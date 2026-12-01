@@ -1465,7 +1465,7 @@ pipeline: schema.#Pipeline & {
 				"cli/Cargo.toml", "cli/src/main.rs", "cli/src/utils/throttler.rs", "funnel-udf/Cargo.toml", "funnel-udf/src/lib.rs",
 				"rust/capture/Cargo.toml", "rust/capture/src", "rust/capture/tests/events.rs",
 				"livestream/events/filter_test.go", "tools/phrocs/go.mod", "tools/phrocs/internal/tui/app_test.go",
-				"nodejs/package.json", "nodejs/tests/cdp/cdp-api.test.ts", "playwright/e2e",
+				"nodejs/package.json", "nodejs/tests/cdp/cdp-api.test.ts", "playwright/e2e", "hog/release/notices.generated.json",
 			]
 			watch_paths: [
 				"tools/hogli-commands/**", "tools/hogli/**", "hogli.yaml", "devenv/**",

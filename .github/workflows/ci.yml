@@ -7062,6 +7062,7 @@ jobs:
           nodejs/package.json
           nodejs/tests/cdp/cdp-api.test.ts
           playwright/e2e
+          hog/release/notices.generated.json
           products/warehouse_sources/sources
           .depot
           tools/workflow-plan
@@ -7755,6 +7756,7 @@ jobs:
           nodejs/package.json
           nodejs/tests/cdp/cdp-api.test.ts
           playwright/e2e
+          hog/release/notices.generated.json
           products/warehouse_sources/sources
           .depot
           tools/workflow-plan
