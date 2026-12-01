@@ -17,7 +17,7 @@ export interface CounterProbe {
 export type ClickHouseAddress = { url: string; database: string }
 
 export const clickhouseOf = (env: NodeJS.ProcessEnv): ClickHouseAddress => ({
-    url: `http://${env.CLICKHOUSE_HOST || 'localhost'}:8123`,
+    url: `http://${env.CLICKHOUSE_HOST || 'localhost'}:${env.CLICKHOUSE_HTTP_PORT || '8123'}`,
     database: env.CLICKHOUSE_DATABASE || 'posthog',
 })
 

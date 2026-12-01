@@ -66,7 +66,7 @@ def _init_fixture_repo(root: Path) -> Path:
     # inputs hash the exact tracked test_databases.sh and template_inputs.py.
     scripts_dir = root / "showcase/scripts"
     scripts_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("snapshot_root.sh", "test_databases.sh", "live_posthog.sh", "live_posthog.py", "template_inputs.py"):
+    for name in ("snapshot_root.sh", "test_databases.sh", "live_posthog.sh", "live_posthog.py", "live_stage_rust.sh", "template_inputs.py"):
         dst = scripts_dir / name
         dst.write_bytes((SCRIPTS / name).read_bytes())
         dst.chmod(0o755)

@@ -57,6 +57,7 @@ pipeline: components: {
 			".github/workflows", ".github/actions", ".depot/actions", "proto", "rust", "nodejs",
 			"docs/onboarding/package.json", "frontend/@posthog/lemon-ui/package.json",
 			"frontend/src/toolbar/extension/release/package.json", "hog/package.json",
+			"hog/evals/fixtures/storefront/package.json",
 			"packages/llm-normalizer/package.json", "packages/quill/package.json",
 			"packages/quill/apps/storybook/package.json", "packages/quill/packages/blocks/package.json",
 			"packages/quill/packages/charts/package.json", "packages/quill/packages/components/package.json",
@@ -78,6 +79,7 @@ pipeline: components: {
 			"tools/*.py", "tools/testmon_high_fanout_files.txt", "proto/**",
 			".github/workflows/ci-backend.yml", ".depot/workflows/ci-backend.yml",
 			".github/new-events-schema-targets.txt",
+			"hog/evals/fixtures/storefront/package.json",
 		]
 		test: {
 			command: "showcase/scripts/run_ci_scripts_tests.sh {targets}"

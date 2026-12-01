@@ -3,12 +3,11 @@ package replay
 import "list"
 
 _storybookTestJob: {
-	needs:     ["build"]
+	needs:     ["build", "quill:build"]
 	resources: *{cpus: 2.0, memory_mb: 4096} | _
 	_args:     string | *""
 	tasks: [
-		{name: "Build products", command: "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh"},
-		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh \(_args){shard_index} {shard_total} {targets}", timeout: "45m"},
+		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} {targets}", timeout: "45m"},
 	]
 }
 

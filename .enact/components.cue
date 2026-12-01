@@ -62,6 +62,7 @@ _baseData: [
 	"products/growth/backend/enrichment/*.hog", "products/signals/skills/*/references/*.json",
 	"services/mcp/schema/tool-definitions-all.json", "common/plugin_transpiler/src/**",
 	"common/plugin_transpiler/{package.json,build.mjs,tsconfig.json}",
+	"services/credentials-service/tests/fixtures/content-digest-vectors.json",
 ]
 
 _python_core_paths: [
@@ -113,6 +114,7 @@ _python_monolith_include: list.Concat([_djangoTree, [
 	"services/mcp/src/lib/oauth-scopes.generated.ts",
 	"services/mcp/src/lib/trace-property-allowlist.generated.ts",
 	"services/mcp/src/resources/ui-apps.generated.ts", "services/mcp/src/templates",
+	"services/credentials-service/tests/fixtures/content-digest-vectors.json",
 	"services/stripe-mock/tests/conftest.py",
 ]])
 
@@ -171,6 +173,7 @@ _djangoRustTree: list.Concat([
 		"packages/owners-yaml", "packages/personhog-proto",
 		"products/__init__.py", "products/db_routing.yaml",
 		"products/ai_observability/shared", "products/experiments/stats", "products/data_warehouse/dags",
+		"products/mcp_analytics/shared/ai_labs.json",
 		"frontend/src/products.json", "products/canvas/packages/canvas_builder/manifest.json",
 	],
 	[for p in _productBackendDirs {"products/\(p)/backend"}],
@@ -463,9 +466,11 @@ pipeline: schema.#Pipeline & {
 			shards:     8
 			jobs: {
 				audit: {
-					name:      "Audit"
-					direct:    true
-					services:  false
+					name:     "Audit"
+					direct:   true
+					services: false
+					// Dedicated 4c/8G headroom keeps test_startup_import_budget.py's solo django.setup()
+					// timing check from tripping under host packing.
 					resources: {cpus: 4.0, memory_mb: 8192}
 					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh"}]
 					target_scope: {
@@ -730,6 +735,15 @@ pipeline: schema.#Pipeline & {
 			technology: "python"
 			root:       "."
 			depends_on: ["py-root"]
+			// Matches hoglint.toml [discovery].first_party plus policy/ledger files so isolated-level
+			// and TEMPORAL wiring checks see the complete Python tree without sparse-cone gaps.
+			workspace_scope: {
+				include_dependencies: false
+				include: list.Concat([_py_cone, [
+					"tools", "services", "packages",
+					"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger",
+				]])
+			}
 			watch_paths: [
 				"products/**/*.py", "posthog/**/*.py", "ee/**/*.py", "common/**/*.py",
 				"products/*/product.yaml", "products/isolation_baseline.txt",
@@ -739,9 +753,12 @@ pipeline: schema.#Pipeline & {
 			jobs: lint: {
 				direct:   true
 				services: false
-				// Measured 2,093 MB cold peak (3,141 MB calibrated); explicit memory_mb prevents Preflight cgroup OOM.
-				resources: {cpus: 1.0, memory_mb: 3584}
-				tasks: [{command: "uv run --no-sync hoglint compare --base HEAD^1 --all"}]
+				// Measured 5,184 MB peak (6,482 MB calibrated) on Attempt 4; own matrix job sized at 7 GiB.
+				resources: {cpus: 1.0, memory_mb: 7168}
+				// Run hoglint against a disposable hardlinked view without overlay-owned showcase/ so
+				// the checkout is never mutated in place (even on SIGKILL/OOM) and hoglint.toml's
+				// ledger-pinned policy hash stays untouched.
+				tasks: [{command: "tmp=$(mktemp -d \"$(dirname \"$PWD\")/.hoglint-XXXXXX\" 2>/dev/null || mktemp -d) && trap 'rm -rf \"$tmp\"' EXIT && ln -s \"$PWD/.git\" \"$tmp/.git\" && for e in \"$PWD\"/* \"$PWD\"/.[!.]*; do [ -e \"$e\" ] || continue; b=$(basename \"$e\"); case \"$b\" in showcase|.git|.venv|node_modules|.enact|.turbo|.playwright-screenshots|rust) continue ;; esac; cp -al \"$e\" \"$tmp/$b\" 2>/dev/null || cp -a \"$e\" \"$tmp/$b\"; done && uv run --no-sync hoglint --repo \"$tmp\" check --all"}]
 			}
 		}
 		"openapi_types": {
@@ -1073,6 +1090,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
+				"products/mcp_analytics/shared/ai_labs.json",
 			], _djangoMigrations])
 			fmt: "cargo fmt --check"
 			jobs: {
@@ -1086,12 +1104,7 @@ pipeline: schema.#Pipeline & {
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; cargo clippy --all-targets --all-features $p -- -D warnings && cargo shear"
-						env: {
-							OPENSSL_NO_VENDOR:       "1"
-							CARGO_INCREMENTAL:       "0"
-							CARGO_PROFILE_DEV_DEBUG: "0"
-						}
+						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; (cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $p -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear)"
 						timeout: "45m"
 					}]
 				}

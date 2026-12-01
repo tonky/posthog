@@ -69,7 +69,10 @@ describe('server', () => {
                 [
                     queue,
                     'rate-limited',
-                    { SES_RATE_LIMITER_VALKEY_HOST: '127.0.0.1', SES_RATE_LIMITER_VALKEY_PORT: 6390 },
+                    {
+                        SES_RATE_LIMITER_VALKEY_HOST: '127.0.0.1',
+                        SES_RATE_LIMITER_VALKEY_PORT: defaultConfig.SES_RATE_LIMITER_VALKEY_PORT,
+                    },
                     1,
                 ],
             ] as const
@@ -86,7 +89,7 @@ describe('server', () => {
                 ...CYCLOTRON_QUEUE_ROLES,
             })
             const pool = new Pool({ connectionString: dbUrl })
-            const valkey = new Redis(6390, '127.0.0.1')
+            const valkey = new Redis(defaultConfig.SES_RATE_LIMITER_VALKEY_PORT, '127.0.0.1')
             let id: string | undefined
             try {
                 const { rows: databases } = await pool.query('SELECT current_database() AS name')

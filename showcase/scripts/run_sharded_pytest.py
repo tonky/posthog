@@ -14,6 +14,7 @@ Core Python orchestration for `run_sharded_pytest.sh`:
 from __future__ import annotations
 
 import dataclasses
+import fcntl
 import glob
 import json
 import os
@@ -351,29 +352,39 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
             stub.touch()
 
     mmdb = root / "share" / "GeoLite2-City.mmdb"
-    if mmdb.is_file():
-        return
     host_cache = env.get("ENACT_HOST_CACHE", "")
     cached = Path(host_cache) / "shared" / "GeoLite2-City.mmdb" if host_cache else None
-    if cached is not None and cached.is_file() and cached.stat().st_size > 0:
-        mmdb.parent.mkdir(parents=True, exist_ok=True)
-        tmp = mmdb.parent / f"GeoLite2-City.mmdb.tmp.{os.getpid()}"
-        shutil.copy2(cached, tmp)
-        tmp.replace(mmdb)
-        return
 
-    subprocess.run(
-        ["showcase/scripts/exclusive.sh", "geoip", "./bin/download-mmdb"],
-        cwd=str(root),
-        env=dict(env),
-        close_fds=True,
-        check=True,
-    )
-    if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cached.parent / f"GeoLite2-City.mmdb.tmp.{os.getpid()}"
-        shutil.copy2(mmdb, tmp)
-        tmp.replace(cached)
+    def _atomic_copy(src: Path, dst: Path) -> None:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=f"{dst.name}.tmp.", dir=str(dst.parent))
+        os.close(fd)
+        tmp = Path(tmp_name)
+        try:
+            shutil.copy2(src, tmp)
+            tmp.replace(dst)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+
+    lock_path = root / ".enact" / "state" / "locks" / "geoip.flock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+") as lock_fd:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
+        if mmdb.is_file() and mmdb.stat().st_size > 0:
+            return
+        if cached is not None and cached.is_file() and cached.stat().st_size > 0:
+            _atomic_copy(cached, mmdb)
+            return
+        subprocess.run(
+            ["./bin/download-mmdb"],
+            cwd=str(root),
+            env=dict(env),
+            close_fds=True,
+            check=True,
+        )
+        if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
+            _atomic_copy(mmdb, cached)
 
 
 def _bootstrap_postgres_if_unmanaged(env: Mapping[str, str]) -> None:

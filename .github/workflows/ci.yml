@@ -583,6 +583,7 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/mcp/src/templates
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           services/stripe-app
           frontend/public/services
@@ -593,6 +594,7 @@ jobs:
           products/ai_observability/shared
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/canvas/packages/canvas_builder/manifest.json
           products/access_control/backend
           products/account_audits/backend
@@ -915,6 +917,7 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/mcp/src/templates
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           services/stripe-app
           frontend/public/services
@@ -925,6 +928,7 @@ jobs:
           products/ai_observability/shared
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/canvas/packages/canvas_builder/manifest.json
           products/access_control/backend
           products/account_audits/backend
@@ -1031,18 +1035,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1622,18 +1626,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2395,7 +2399,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m6g
+    - tonky-ci-c6m5g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches
@@ -2683,6 +2687,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -2790,12 +2795,6 @@ jobs:
           services/mcp/src
           packages/quill/package.json
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
-          hoglint.toml
-          hoglint.exceptions.toml
-          hoglint.ledger
-          tools/hoglint
           services/stripe-app
           packages/agent/packages/harness
           products/ruff.toml
@@ -2807,6 +2806,7 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
           products/account_audits/backend
           products/actions/backend
@@ -3304,6 +3304,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -3411,12 +3412,6 @@ jobs:
           services/mcp/src
           packages/quill/package.json
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
-          hoglint.toml
-          hoglint.exceptions.toml
-          hoglint.ledger
-          tools/hoglint
           services/stripe-app
           packages/agent/packages/harness
           products/ruff.toml
@@ -3428,6 +3423,7 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
           products/account_audits/backend
           products/actions/backend
@@ -3701,18 +3697,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3855,7 +3851,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":6144,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -4069,7 +4065,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":6144,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -4737,18 +4733,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5275,6 +5271,7 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/mcp/src/templates
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           services/stripe-app
           frontend/public/services
@@ -5507,6 +5504,7 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/mcp/src/templates
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           services/stripe-app
           frontend/public/services
@@ -5523,18 +5521,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6143,18 +6141,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6765,6 +6763,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -6841,6 +6840,7 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
           products/account_audits/backend
           products/actions/backend
@@ -6958,6 +6958,7 @@ jobs:
           frontend/@posthog/lemon-ui/package.json
           frontend/src/toolbar/extension/release/package.json
           hog/package.json
+          hog/evals/fixtures/storefront/package.json
           packages/quill/package.json
           packages/quill/apps/storybook/package.json
           packages/quill/packages/blocks/package.json
@@ -7019,11 +7020,11 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
           hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
+          products/isolation_baseline.txt
+          products/model_crossing_uses_baseline.txt
           tools/hoglint
           products/ruff.toml
           products/stamphog/packages
@@ -7472,6 +7473,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -7548,6 +7550,7 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
           products/account_audits/backend
           products/actions/backend
@@ -7665,6 +7668,7 @@ jobs:
           frontend/@posthog/lemon-ui/package.json
           frontend/src/toolbar/extension/release/package.json
           hog/package.json
+          hog/evals/fixtures/storefront/package.json
           packages/quill/package.json
           packages/quill/apps/storybook/package.json
           packages/quill/packages/blocks/package.json
@@ -7726,11 +7730,11 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
           hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
+          products/isolation_baseline.txt
+          products/model_crossing_uses_baseline.txt
           tools/hoglint
           products/ruff.toml
           products/stamphog/packages
@@ -7954,18 +7958,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
+            S_enact="470ad0fab323ebfa3da2d99ace69effc3c577f0400051c584829ec3e64dd6064"
+            S_enve="a41b094e8a88f0b6efb6418a561ab7abef9175e0b91857407fbaf3d8dc7fea7d"
+            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
             ;;
           *)
             P=linux-x86_64
-            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
+            S_enact="f20cea4a43a2d5656abfea13aa323807053878eb818ce3d547128960c0b34d94"
+            S_enve="d80ff9d5ae002300f48ea5bba133563af6d7fe76b5e952ea7ccc4b31363c0d67"
+            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
             ;;
         esac
-        tag="enact-bin-5e95785bc7ed75b8"
+        tag="enact-bin-916d44d0d653225c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

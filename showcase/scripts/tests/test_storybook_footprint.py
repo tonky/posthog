@@ -13,6 +13,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from hermetic import helper_env
+
 SCRIPT = Path(__file__).resolve().parents[1] / "storybook_footprint.mjs"
 
 
@@ -72,7 +74,7 @@ class StorybookFootprintSoundnessTest(unittest.TestCase):
             cmd += ["--status", str(status)]
         if junit is not None:
             cmd += ["--junit", str(junit)]
-        env = {**os.environ, "ENACT_FOOTPRINT_DIR": str(self.out), "ENACT_SHARD_INDEX": "1"}
+        env = {**helper_env(), "ENACT_FOOTPRINT_DIR": str(self.out), "ENACT_SHARD_INDEX": "1"}
         res = subprocess.run(cmd, cwd=self.repo, env=env, capture_output=True, text=True)
         self.assertEqual(0, res.returncode, res.stdout + res.stderr)
         maps = list(self.out.glob("storybook-shard1-*.json"))
@@ -147,6 +149,60 @@ class StorybookFootprintSoundnessTest(unittest.TestCase):
     def test_refuses_skipped_footprint_without_junit(self) -> None:
         data = self.run_recorder(status=0, junit=self.repo / "missing-junit.xml")
         self.assertEqual({}, data["targets"])
+
+    def test_use_built_consumes_restored_outputs_without_rebuilding_and_fails_if_missing(self) -> None:
+        scripts = self.repo / "showcase/scripts"
+        scripts.mkdir(parents=True)
+        run_script = Path(__file__).resolve().parents[1] / "run_storybook_tests.sh"
+        dst = scripts / "run_storybook_tests.sh"
+        dst.write_bytes(run_script.read_bytes())
+        dst.chmod(0o755)
+
+        sentinel = self.repo / "rebuild-attempted"
+        for name in ("build_once.sh", "build_quill.sh", "build_hogvm.sh", "build_products.sh"):
+            stub = scripts / name
+            stub.write_text(f"#!/usr/bin/env bash\necho {name} >> {sentinel}\nexit 99\n")
+            stub.chmod(0o755)
+
+        http_server = self.repo / "common/storybook/node_modules/.bin/http-server"
+        http_server.parent.mkdir(parents=True)
+        http_server.write_text("#!/usr/bin/env bash\nexec sleep 30\n")
+        http_server.chmod(0o755)
+
+        bin_dir = self.repo / "bin"
+        bin_dir.mkdir()
+        pnpm_stub = bin_dir / "pnpm"
+        pnpm_stub.write_text("#!/usr/bin/env bash\nexit 0\n")
+        pnpm_stub.chmod(0o755)
+
+        (self.repo / "common/storybook/dist/index.html").write_text("<html></html>\n")
+        (self.repo / "common/hogvm/typescript/dist").mkdir(parents=True)
+        (self.repo / "frontend/.cache").mkdir(parents=True)
+        (self.repo / "frontend/.cache/products.hash").write_text("abc\n")
+
+        env = {**helper_env(), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+        res = subprocess.run(
+            ["bash", str(dst), "--use-built", "1", "1"],
+            cwd=self.repo,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(0, res.returncode, res.stdout + res.stderr)
+        self.assertFalse(sentinel.exists(), f"unexpected rebuild invoked: {sentinel.read_text() if sentinel.exists() else ''}")
+
+        # Removing a required restored output must fail loudly without rebuilding.
+        (self.repo / "common/storybook/dist/enact-chunks.json").unlink()
+        missing = subprocess.run(
+            ["bash", str(dst), "--use-built", "1", "1"],
+            cwd=self.repo,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(1, missing.returncode, missing.stdout + missing.stderr)
+        self.assertIn("missing restored storybook:build output: common/storybook/dist/enact-chunks.json", missing.stderr)
+        self.assertFalse(sentinel.exists())
 
 
 if __name__ == "__main__":
