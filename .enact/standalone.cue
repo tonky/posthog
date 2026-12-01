@@ -237,11 +237,20 @@ pipeline: components: {
 					name: "Install"
 					dir:  "."
 					once: {
-						key:     "deltalite-venv"
-						inputs:  ["pyproject.toml", "rust/deltalite/python/pyproject.toml", "rust/deltalite/python/Cargo.toml"]
+						key: "deltalite-venv"
+						inputs: [
+							"pyproject.toml",
+							"rust/Cargo.toml",
+							"rust/Cargo.lock",
+							"rust/deltalite/core/**",
+							"rust/deltalite/python/Cargo.toml",
+							"rust/deltalite/python/pyproject.toml",
+							"rust/deltalite/python/build.rs",
+							"rust/deltalite/python/src/**",
+						]
 						outputs: ["rust/deltalite/python/.venv"]
 					}
-					command: "showcase/scripts/build_once.sh deltalite-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/Cargo.toml -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" ./rust/deltalite/python'"
+					command: "showcase/scripts/build_once.sh deltalite-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install maturin pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv rust/deltalite/python/.venv/bin/python -m maturin develop --release --manifest-path rust/deltalite/python/Cargo.toml'"
 				},
 				{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
 			]

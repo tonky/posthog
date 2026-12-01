@@ -237,11 +237,9 @@ async fn a_move_to_the_live_topic_relays_it_from_its_first_record() {
     );
     broker_topics(&[&old, &new, &output, &dlq]).await;
 
-    let kafka = KafkaConfig::init_from_hashmap(&HashMap::from([(
-        "KAFKA_HOSTS".to_string(),
-        broker(),
-    )]))
-    .unwrap();
+    let kafka =
+        KafkaConfig::init_from_hashmap(&HashMap::from([("KAFKA_HOSTS".to_string(), broker())]))
+            .unwrap();
     let mut manager = lifecycle::Manager::builder("test")
         .with_trap_signals(false)
         .build();

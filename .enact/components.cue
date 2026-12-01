@@ -284,7 +284,7 @@ pipeline: schema.#Pipeline & {
 			"owners.yaml", "depot.json", "dist-workspace.toml", "dagster_cloud.yaml",
 		]
 		ignore: [
-			"docs/**", "*.md", "**/CHANGELOG.md", "**/README.md", "products/*/eval/experiments/**",
+			"docs/**/*.md", "docs/**/*.mdx", "*.md", "**/CHANGELOG.md", "**/README.md", "products/*/eval/experiments/**",
 			"**/LICENSE", "**/.env.*", "**/.gitignore", "**/.dockerignore",
 			"compose.yaml", "**/docker-compose*.yml", "otel-collector-config.dev.yaml",
 			".agents/**", "**/.claude/**", ".codex/**", ".cursor/**", ".cursorignore", ".cursorrules",
@@ -1290,10 +1290,11 @@ pipeline: schema.#Pipeline & {
 			}
 			jobs: {
 				test: {
-					recorder: "own_linux"
-					needs:    _mcpUiAppsNeeds
-					name:     "Test"
-					shards:   1
+					recorder:  "own_linux"
+					needs:     _mcpUiAppsNeeds
+					name:      "Test"
+					shards:    1
+					resources: {cpus: 2.0, memory_mb: 3072}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run {relative_targets}"},

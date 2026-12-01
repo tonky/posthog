@@ -201,18 +201,18 @@ pipeline: schema.#Pipeline & {
 				case "$(uname -m)" in
 				  aarch64|arm64)
 				    P=linux-aarch64
-				    S_enact="808eac1eb17ce1bfcab6d54cc2fdc77458e40f806edacf7bcdf86d7674da3a3f"
+				    S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
 				    S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *)
 				    P=linux-x86_64
-				    S_enact="e6e757e77b447c94047e7ba63adb95297274ed66af50c005e340d9124b350152"
+				    S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
 				    S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
 				    S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
 				    ;;
 				esac
-				tag="enact-bin-a316f56d0a6ad241"
+				tag="enact-bin-bd479298c89581e8"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
