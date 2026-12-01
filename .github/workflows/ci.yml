@@ -595,6 +595,7 @@ jobs:
           products/data_warehouse/dags
           products/canvas/packages/canvas_builder/manifest.json
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -607,6 +608,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -614,8 +616,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -633,7 +637,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -655,6 +661,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -666,14 +673,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -916,6 +927,7 @@ jobs:
           products/data_warehouse/dags
           products/canvas/packages/canvas_builder/manifest.json
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -928,6 +940,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -935,8 +948,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -954,7 +969,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -976,6 +993,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -987,14 +1005,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -1009,18 +1031,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1600,18 +1622,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2373,7 +2395,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m5g
+    - tonky-ci-c6m6g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches
@@ -2712,6 +2734,7 @@ jobs:
           services/mcp
           .github/scripts/jest-retries.cjs
           posthog/hogql_queries/utils/breakdowns.py
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -2785,6 +2808,7 @@ jobs:
           products/experiments/stats
           products/data_warehouse/dags
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -2797,6 +2821,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -2804,8 +2829,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -2823,7 +2850,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -2845,6 +2874,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -2856,14 +2886,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -3321,6 +3355,7 @@ jobs:
           services/mcp
           .github/scripts/jest-retries.cjs
           posthog/hogql_queries/utils/breakdowns.py
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -3394,6 +3429,7 @@ jobs:
           products/experiments/stats
           products/data_warehouse/dags
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -3406,6 +3442,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -3413,8 +3450,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -3432,7 +3471,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -3454,6 +3495,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -3465,14 +3507,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -3655,18 +3701,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3809,7 +3855,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":6144,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -4023,7 +4069,7 @@ jobs:
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":6144,\"runtime_reserve_mb\":2048}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -4464,6 +4510,7 @@ jobs:
           services/mcp
           .github/scripts/jest-retries.cjs
           posthog/hogql_queries/utils/breakdowns.py
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -4664,6 +4711,7 @@ jobs:
           services/mcp
           .github/scripts/jest-retries.cjs
           posthog/hogql_queries/utils/breakdowns.py
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -4689,18 +4737,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5475,18 +5523,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6095,18 +6143,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6776,6 +6824,7 @@ jobs:
           services/mcp/src/ui-apps
           tools/openapi-codegen
           proto
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           .github/scripts/jest-retries.cjs
           common/esbuilder
           common/plugin_transpiler
@@ -6793,6 +6842,7 @@ jobs:
           products/experiments/stats
           products/data_warehouse/dags
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -6805,6 +6855,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -6812,8 +6863,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -6831,7 +6884,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -6853,6 +6908,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -6864,14 +6920,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -7471,6 +7531,7 @@ jobs:
           services/mcp/src/ui-apps
           tools/openapi-codegen
           proto
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           .github/scripts/jest-retries.cjs
           common/esbuilder
           common/plugin_transpiler
@@ -7488,6 +7549,7 @@ jobs:
           products/experiments/stats
           products/data_warehouse/dags
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -7500,6 +7562,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -7507,8 +7570,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -7526,7 +7591,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -7548,6 +7615,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -7559,14 +7627,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -7882,18 +7954,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="453c07a9e65808c5081d4f7d6eca5dcbbb017d6bd12470cd249d78556a3d4211"
+            S_enact="8e412c69db73279c0f454dd4b8a875dee5b243be15c35c4601cee1a055fa299a"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            S_loader="a375011d8d46411daa21db840261c9c3779e6fa7d452142a671d4f97f530e32d"
             ;;
           *)
             P=linux-x86_64
-            S_enact="9ff38c2467c414e8879cdc83caf29ca22c71a9e869dc86a7f9d1e720ff447ad9"
+            S_enact="d29ffbd999d2d7b5a432e540e45177832c8e31e59e67e2ae275fa4489e4a27bc"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_loader="fd051acd61c8c27e8a9cb8d87b90095df2bdc8fee733b8776b3c575aad1e9d9b"
             ;;
         esac
-        tag="enact-bin-bd479298c89581e8"
+        tag="enact-bin-5e95785bc7ed75b8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

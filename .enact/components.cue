@@ -147,21 +147,23 @@ _rustCrateRules: [
 _productsFrontendBin: ["products/*/frontend/bin/**"]
 _djangoTree: ["posthog", "ee", "products", "common", "bin", "tools/hogli-commands", "tools/hogli", "packages/owners-yaml", "packages/personhog-proto"]
 _productBackendDirs: [
-	"access_control", "actions", "aeo", "agent_transcripts", "ai_gateway", "ai_observability", "ai_training",
-	"alerts", "alerts_platform", "analytics_platform", "annotations", "apm", "approvals",
-	"autoresearch", "batch_exports", "billing_alerts", "business_knowledge", "canvas", "cdp",
-	"cohorts", "context_layer", "conversations", "customer_analytics", "dashboards",
-	"data_catalog", "data_modeling", "data_quality", "data_tools", "data_warehouse", "demo",
-	"early_access_features", "endpoints", "engineering_analytics", "error_tracking",
-	"event_definitions", "experiments", "exports", "feature_flags", "field_notes", "growth",
-	"legal_documents", "links", "live_debugger", "llm_analytics", "logs", "managed_migrations",
-	"managed_warehouse", "marketing_analytics", "mcp_analytics", "mcp_registry", "mcp_store",
-	"messaging", "metrics", "ml_inference", "notebooks", "notifications", "platform_features",
-	"posthog_ai", "product_analytics", "product_tours", "pulse", "reminders", "replay",
-	"replay_vision", "revenue_analytics", "review_hog", "security", "signals", "skills",
-	"slack_app", "stamphog", "streamlit_apps", "surveys", "tasks", "today", "tracing",
+	"access_control", "account_audits", "actions", "aeo", "agent_transcripts", "ai_gateway",
+	"ai_observability", "ai_training", "alerts", "alerts_platform", "analytics_platform",
+	"annotations", "apm", "approvals", "authorization", "autoresearch", "batch_exports",
+	"billing_alerts", "business_knowledge", "canvas", "cdp", "cohorts", "commands",
+	"context_layer", "conversations", "cross_project_dashboards", "customer_analytics",
+	"dashboards", "data_catalog", "data_modeling", "data_quality", "data_tools", "data_warehouse",
+	"demo", "early_access_features", "endpoints", "engineering_analytics", "error_tracking",
+	"event_definitions", "experiments", "exports", "feature_flags", "field_notes", "groups",
+	"growth", "knowledge_writer", "legal_documents", "links", "live_debugger", "llm_analytics",
+	"logs", "managed_migrations", "managed_warehouse", "marketing_analytics", "mcp_analytics",
+	"mcp_registry", "mcp_store", "messaging", "metrics", "ml_inference", "notebooks",
+	"notifications", "platform_features", "posthog_ai", "product_analytics", "product_tours",
+	"pulse", "release", "reminders", "replay", "replay_vision", "revenue_analytics", "review_hog",
+	"security", "signals", "skills", "slack_app", "stamphog", "streamlit_apps", "subscriptions",
+	"surveys", "tasks", "today", "tracing", "ui_customization", "uptime_monitoring",
 	"user_interviews", "visual_review", "warehouse_sources", "warehouse_sources_queue",
-	"web_analytics", "webmcp", "wizard", "workflows",
+	"warehouse_suggestions", "web_analytics", "webmcp", "wizard", "workflows",
 ]
 _djangoRustTree: list.Concat([
 	[
@@ -734,7 +736,13 @@ pipeline: schema.#Pipeline & {
 				"products/model_crossing_uses_baseline.txt",
 				"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger", "tools/hoglint/**",
 			]
-			lint: "uv run --no-sync hoglint compare --base HEAD^1 --all"
+			jobs: lint: {
+				direct:   true
+				services: false
+				// Measured 2,093 MB cold peak (3,141 MB calibrated); explicit memory_mb prevents Preflight cgroup OOM.
+				resources: {cpus: 1.0, memory_mb: 3584}
+				tasks: [{command: "uv run --no-sync hoglint compare --base HEAD^1 --all"}]
+			}
 		}
 		"openapi_types": {
 			name:            "openapi_types"
@@ -817,8 +825,9 @@ pipeline: schema.#Pipeline & {
 			depends_on:  ["js-root", "quill", "test_quarantine", "frontend_harness"]
 			tags:        ["frontend", "vite", "react", "kea"]
 			workspace_scope: {
-				// jest.config's setupFilesAfterEnv names .github/scripts/jest-retries.cjs.
-				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py"]
+				// jest.config's setupFilesAfterEnv names .github/scripts/jest-retries.cjs;
+				// TaxonomicFilter/telemetryContract.test.ts reads telemetry-contract.md (literal path bypasses workspace_scope.ignore).
+				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py", ".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md"]
 				ignore:  _productsFrontendBin
 			}
 			watch_paths: list.Concat([[
@@ -830,6 +839,7 @@ pipeline: schema.#Pipeline & {
 				"packages/llm-normalizer/package.json", "products/ai_observability/shared/**",
 				".kearc", "posthog.json", "postcss.config.js",
 				"showcase/scripts/build_products.sh", "bin/validate-setup-tasks.mjs",
+				".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 			], _storybookConfig])
 			resources: {cpus: 2.0, memory_mb: 5120}
 			scoping: domain_roots: ["frontend/src", "products", "common", "packages"]
@@ -889,7 +899,8 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:            "Schema drift"
-							command:         "pnpm --filter=@posthog/frontend schema:build:json && git diff --exit-code -- frontend/src/queries/schema.json frontend/src/queries/validators.js && NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter=@posthog/frontend mobile-replay:schema:build:json && git diff --exit-code -- frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"
+							command:         "pnpm --filter=@posthog/frontend schema:build:json && git diff --exit-code -- frontend/src/queries/schema.json frontend/src/queries/validators.js && pnpm --filter=@posthog/frontend mobile-replay:schema:build:json && git diff --exit-code -- frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"
+							env: NODE_OPTIONS: "--max-old-space-size=8192"
 							expect_no_drift: ["frontend/src/queries/schema.json", "frontend/src/queries/validators.js", "frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json", "frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"]
 							filter: include: [
 								"**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}", "**/tsconfig*.json", "**/package.json",
