@@ -187,7 +187,7 @@ pipeline: schema.#Pipeline & {
 				read_access_key_id:     "R2_READ_ACCESS_KEY_ID"
 				read_secret_access_key: "R2_READ_SECRET_ACCESS_KEY"
 			}
-			public_url: "https://cache.tonky.dev"
+			public_url: "https://posthog-cache.tonky.dev"
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/posthog"
 			branch:     "enact"
