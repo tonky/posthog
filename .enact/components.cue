@@ -883,7 +883,7 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:    "tsgo"
-							command: "pnpm --filter=@posthog/frontend exec tsgo --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
+							command: "pnpm --filter=@posthog/frontend exec node ./node_modules/typescript-native/bin/tsc --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
 							env: GOMEMLIMIT: "10GiB"
 							timeout: "20m"
 						},
@@ -1518,21 +1518,25 @@ pipeline: schema.#Pipeline & {
 
 pipeline: caches: {
 	"frontend-tsgo": {
-		name:    "frontend tsgo declaration-emit cache"
-		host:    true
-		refresh: "rolling"
-		key:     ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
-		paths:   [_tsgoCache]
-		seed:    {}
+		name:             "frontend tsgo declaration-emit cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
+		paths:            [_tsgoCache]
+		// Temporary bootstrap while PR #81 fixes `tsgo` -> `typescript-native/bin/tsc`;
+		// restore `seed: {}` (required: true) once `enact` seeds a fresh entry (204-sol/205-opus).
+		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
 	mypy: {
-		name:    "mypy fine-grained cache"
-		host:    true
-		refresh: "rolling"
-		key:     ["pyproject.toml", "uv.lock"]
-		paths:   [".mypy_cache"]
-		seed:    {}
+		name:             "mypy fine-grained cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["pyproject.toml", "uv.lock"]
+		paths:            [".mypy_cache"]
+		seed:             {}
 		used_by: {components: ["products"], jobs: [pipeline.#jobs.typecheck]}
 	}
 }

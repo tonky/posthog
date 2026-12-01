@@ -434,18 +434,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="2464b0899ae63d657cf44f684f49e137eaf623790e10addeafae1203355123aa"
+            S_enact="808eac1eb17ce1bfcab6d54cc2fdc77458e40f806edacf7bcdf86d7674da3a3f"
             S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="89eded137d50dfb3fec778fae215b39404a92da8c1fa59dcaf25c8ac976b0289"
+            S_enact="e6e757e77b447c94047e7ba63adb95297274ed66af50c005e340d9124b350152"
             S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
             S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
             ;;
         esac
-        tag="enact-bin-a7523957fb3041dc"
+        tag="enact-bin-a316f56d0a6ad241"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -636,7 +636,7 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache restore
       env:
-        ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
+        ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
     - name: restore Host Cache [mypy fine-grained cache]
       id: host_cache_mypy
@@ -644,7 +644,7 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache restore
       env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
         ENACT_HOST_CACHE_PATHS: .mypy_cache
     - parallel:
       - name: Restore Python build & venv cache
@@ -882,11 +882,11 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          key: live-migrations-1-${{ runner.os }}-${{ github.sha }}
+          key: live-migrations-1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
           path: |-
             ~/.cache/enact/snapshots/live-v1
             ~/.cache/enact/snapshots/ch-v1
-          restore-keys: live-migrations-1-${{ runner.os }}-
+          restore-keys: live-migrations-1-${{ runner.os }}-${{ runner.arch }}-
       - name: Restore Cache [mypy fine-grained cache]
         id: cache_mypy
         if: ${{ (contains(format(',{0},', matrix.caches), ',mypy,') && steps.host_cache_mypy.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1090,13 +1090,6 @@ jobs:
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
           cache_backend_templates=${{ steps.cache_backend_templates.outputs.cache-hit }}
           cache_live_migrations=${{ steps.cache_live_migrations.outputs.cache-hit }}
-    - name: Require Seeded Cache [frontend tsgo declaration-emit cache]
-      if: ${{ (contains(format(',{0},', matrix.caches), ',frontend-tsgo,') && steps.host_cache_frontend_tsgo.outputs.hit != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && steps.cache_frontend_tsgo.outputs.cache-matched-key == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
-        echo "::error title=Cache seed needed::$ENACT_SEED_MESSAGE"
-        exit 1
-      env:
-        ENACT_SEED_MESSAGE: "cache 'frontend tsgo declaration-emit cache' needs a seed: its jobs never start cold. Run workflow '${{ github.workflow }}' on the default branch by workflow_dispatch with seed_caches=true, then rerun this one."
     - name: Require Seeded Cache [mypy fine-grained cache]
       if: ${{ (contains(format(',{0},', matrix.caches), ',mypy,') && steps.host_cache_mypy.outputs.hit != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && steps.cache_mypy.outputs.cache-matched-key == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
@@ -1413,7 +1406,7 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache save
       env:
-        ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
+        ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
     - name: save Host Cache [mypy fine-grained cache]
       id: save_host_cache_mypy
@@ -1421,7 +1414,7 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache save
       env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
+        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
         ENACT_HOST_CACHE_PATHS: .mypy_cache
     - name: Check Package Caches for New Entries
       id: cache_delta
@@ -1692,7 +1685,7 @@ jobs:
           key: ${{ steps.cache_hogvm_native.outputs.cache-primary-key }}
           path: rust/common/hogvm/node/target
       - name: Save Cache [Live Postgres and ClickHouse migration snapshots]
-        if: ${{ ((!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',live-migrations,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_live_migrations.outputs.cache-matched-key, format('live-migrations-1-{0}-', runner.os)) || steps.cache_delta.outputs.cache_live_migrations == 'true') && steps.cache_live_migrations_publication.outputs.eligible == 'true' && steps.cache_live_migrations_publication.outcome == 'success') && github.event_name != 'pull_request' && steps.cache_live_migrations.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ ((!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',live-migrations,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1') && (github.event_name == 'schedule' || github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_live_migrations.outputs.cache-matched-key, format('live-migrations-1-{0}-{1}-', runner.os, runner.arch)) || steps.cache_delta.outputs.cache_live_migrations == 'true') && steps.cache_live_migrations_publication.outputs.eligible == 'true' && steps.cache_live_migrations_publication.outcome == 'success') && github.event_name != 'pull_request' && steps.cache_live_migrations.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
