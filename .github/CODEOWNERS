@@ -1,0 +1,8 @@
+/.github/CODEOWNERS @tonky
+/.github/workflows/ @tonky
+/.enact/ @tonky
+/cue.mod/ @tonky
+/bin/ @tonky
+/enve.cue @tonky
+/enve.lock @tonky
+/showcase/ @tonky
