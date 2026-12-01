@@ -228,10 +228,12 @@ describe('HomeTabDefault query reuse', () => {
         expect(mockedQuery).not.toHaveBeenCalled()
         expect(screen.queryByText('No previous period data')).not.toBeInTheDocument()
 
-        await act(async () => homeTabDefaultLogic.actions.setSelectedMetric('sessions'))
+        act(() => {
+            homeTabDefaultLogic.actions.setSelectedMetric('sessions')
+        })
         expect(mockedQuery).not.toHaveBeenCalled()
 
-        await act(async () => {
+        act(() => {
             teamLogic.actions.loadCurrentTeamSuccess({ ...MOCK_DEFAULT_TEAM, ingested_event: true, is_demo: false })
         })
 

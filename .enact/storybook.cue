@@ -7,7 +7,7 @@ _storybookTestJob: {
 	resources: *{cpus: 2.0, memory_mb: 4096} | _
 	_args:     string | *""
 	tasks: [
-		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} {targets}", timeout: "45m"},
+		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} @{targets_file}", timeout: "45m"},
 	]
 }
 

@@ -54,7 +54,21 @@ fi
 # Normalize selected paths before the service-instance re-exec. Only explicit test files
 # are already assigned by enact; directories, patterns and selectors still need jest's
 # original shard for discovery. Keep that index for this shard's services and database.
-if [ "$suite" = jest ] && [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ]; then
+if [ "$suite" = jest ] && [ "$#" -eq 1 ] && [[ "$1" == @* ]]; then
+    target_list="${1#@}"
+    shift
+    if [ -n "$target_list" ]; then
+        if [[ "$target_list" != /* && ! -f "$target_list" && -f "$caller/$target_list" ]]; then
+            target_list="$caller/$target_list"
+        fi
+        targets=()
+        while IFS= read -r target || [ -n "$target" ]; do
+            if [[ "$target" =~ [^[:space:]] ]]; then targets+=("$target"); fi
+        done < "$target_list"
+        caller="$PWD"
+        set -- ${targets[@]+"${targets[@]}"}
+    fi
+elif [ "$suite" = jest ] && [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ]; then
     targets=()
     while IFS= read -r target || [ -n "$target" ]; do
         if [[ "$target" =~ [^[:space:]] ]]; then targets+=("$target"); fi

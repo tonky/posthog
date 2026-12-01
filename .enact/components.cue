@@ -551,7 +551,7 @@ pipeline: schema.#Pipeline & {
 			description:     "Each product's Django app, Dagster assets and evaluation harnesses"
 			depends_on:      ["base", "py-root", "test_env"]
 			// messaging's test_message_preference_styles reads the compiled stylesheet (STYLESHEET).
-			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness"]])}
+			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness", "packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]])}
 			tags:            ["backend", "django", "products"]
 			watch_paths: [
 				"products/*.py", "products/ruff.toml", "products/*/*.py", "products/*/backend/**",
@@ -559,6 +559,7 @@ pipeline: schema.#Pipeline & {
 				"products/{data_catalog,posthog_ai,support,tasks,web_analytics}/scripts/**",
 				"products/stamphog/packages/**", "products/knowledge_writer/merge_check/**",
 				"packages/agent/agent-shadow/**",
+				"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
 				".stamphog/**", "dagster_cloud.yaml", ".dagster_home/**",
 			]
 			jobs: typecheck: {
@@ -603,6 +604,11 @@ pipeline: schema.#Pipeline & {
 					{
 						match:  list.Concat([_baseData, ["packages/agent/agent-shadow/**"]])
 						engine: "reach"
+					},
+					{
+						// Cold-safe explicit mapping for agent run-policy contract fixture (416-sol).
+						match:   ["packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]
+						command: "printf '%s\\n' products/tasks/backend/tests/test_agent_run_policy.py"
 					},
 					{
 						// Cold-safe explicit mapping for review_hog runtime prompts: emits reviewer & prompt-guard
@@ -893,9 +899,9 @@ pipeline: schema.#Pipeline & {
 				}
 				typecheck: {
 					direct:    true
-					// Peaks at 10.97 GiB (near 12 GiB cgroup cliff); run on 16 GiB GitHub-hosted with 13 GiB envelope.
+					// Peaks at 10.97 GiB (13,419 MB calibrated); run on 16 GiB GitHub-hosted (13,926 MB usable) with 13.5 GiB envelope.
 					worker:    "github"
-					resources: {cpus: 2.0, memory_mb: 13312}
+					resources: {cpus: 2.0, memory_mb: 13824}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -956,7 +962,7 @@ pipeline: schema.#Pipeline & {
 						{name: "Build products", command: "showcase/scripts/build_products.sh"},
 						{name: "Warm jest", command: "CI=true pnpm --filter=@posthog/frontend exec jest \(_jestFrontendIgnore) --listTests >/dev/null"},
 						// ENACT_TEST_VERBOSE: each test's line (`✓`/`✕`), which enact reads into per-test outcomes.
-						{name: "Run Tests", command: "showcase/scripts/run_frontend_tests.sh {targets}", timeout: "48m"},
+						{name: "Run Tests", command: "showcase/scripts/run_frontend_tests.sh @{targets_file}", timeout: "48m"},
 					]
 				}
 			}
@@ -1456,7 +1462,7 @@ pipeline: schema.#Pipeline & {
 					needs:            ["frontend:build", "plugin_transpiler:build", "build"]
 					tasks: [
 						{name: "Build", command: _frontendBuild + " && showcase/scripts/build_e2e.sh", timeout: "30m"},
-						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh {targets}", timeout: "60m"},
+						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
 					]
 					target_scope: {
 						fallback: "all"

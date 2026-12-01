@@ -35,7 +35,7 @@ _nodejsArea: {
 	resources:        {cpus: 4, memory_mb: 6144}
 	record_resources: resources
 	test: {
-		command: "showcase/scripts/run_nodejs_tests.sh {targets}"
+		command: "showcase/scripts/run_nodejs_tests.sh @{targets_file}"
 		timeout: "90m"
 	}
 	uses: _nodejsServices

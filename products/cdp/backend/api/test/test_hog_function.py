@@ -2186,9 +2186,13 @@ class TestHogFunctionAPI(ClickhouseTestMixin, APIBaseTest, QueryMatchingTest):
     def test_patches_status_on_enabled_update(self, *args):
         internal_api_secret = "test-internal-secret"
         internal_api_headers = {"x-internal-api-secret": internal_api_secret}
+        cdp_api_url = "http://localhost:6738"
         with patch("posthog.plugins.plugin_server_api.internal_requests.get") as mock_get:
             with patch("posthog.plugins.plugin_server_api.internal_requests.patch") as mock_patch:
-                with patch("posthog.plugins.plugin_server_api.INTERNAL_API_SECRET", internal_api_secret):
+                with (
+                    patch("posthog.plugins.plugin_server_api.INTERNAL_API_SECRET", internal_api_secret),
+                    patch("posthog.plugins.plugin_server_api.CDP_API_URL", cdp_api_url),
+                ):
                     mock_get.return_value.status_code = status.HTTP_200_OK
                     mock_get.return_value.json.return_value = {
                         "state": HogFunctionState.DISABLED.value,
@@ -2220,7 +2224,7 @@ class TestHogFunctionAPI(ClickhouseTestMixin, APIBaseTest, QueryMatchingTest):
 
                     assert mock_patch.call_count == 1
                     mock_patch.assert_called_once_with(
-                        f"http://localhost:6738/api/projects/{self.team.id}/hog_functions/{response.json()['id']}/status",
+                        f"{cdp_api_url}/api/projects/{self.team.id}/hog_functions/{response.json()['id']}/status",
                         headers=internal_api_headers,
                         json={"state": 2},
                     )

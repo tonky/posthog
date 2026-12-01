@@ -1,17 +1,154 @@
 #!/usr/bin/env bash
 # Runs @posthog/frontend Jest tests, tracing each requested target individually when
 # recording (`ENACT_FOOTPRINT_DIR` on Linux) using `jest-attribution.cjs` for skip tracking.
+# Passes target lists via a Jest `--filter` module reading `$ENACT_JEST_TARGETS_FILE` and
+# invokes Jest directly (without `pnpm --filter exec`) so large shards never hit `ARG_MAX`
+# or echo hundreds of paths on failure.
 set -euo pipefail
+orig_cwd="$PWD"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 repo="$PWD"
+frontend_dir="$repo/frontend"
 
-if [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_FILE" ]; then
+resolve_from_orig() {
+    local p="$1"
+    if [[ -n "$p" && "$p" != /* ]]; then
+        echo "$orig_cwd/$p"
+    else
+        echo "$p"
+    fi
+}
+
+[ -z "${ENACT_FOOTPRINT_DIR:-}" ] || ENACT_FOOTPRINT_DIR="$(resolve_from_orig "$ENACT_FOOTPRINT_DIR")"
+[ -z "${ENACT_RECORDERS_DIR:-}" ] || ENACT_RECORDERS_DIR="$(resolve_from_orig "$ENACT_RECORDERS_DIR")"
+[ -z "${ENACT_FOOTPRINT_TARGETS:-}" ] || ENACT_FOOTPRINT_TARGETS="$(resolve_from_orig "$ENACT_FOOTPRINT_TARGETS")"
+if [ -n "${ENACT_EXE:-}" ] && [[ "$ENACT_EXE" == */* ]]; then
+    ENACT_EXE="$(resolve_from_orig "$ENACT_EXE")"
+fi
+
+read_targets_file() {
+    local file="$1"
+    if [[ "$file" != /* && ! -f "$file" && -f "$orig_cwd/$file" ]]; then
+        file="$orig_cwd/$file"
+    fi
+    if [ ! -f "$file" ]; then
+        echo "✗ run_frontend_tests.sh: targets file not found: $file" >&2
+        exit 1
+    fi
     targets=()
     while IFS= read -r target || [ -n "$target" ]; do
         if [[ "$target" =~ [^[:space:]] ]]; then targets+=("$target"); fi
-    done < "$ENACT_TARGETS_FILE"
+    done < "$file"
+}
+
+if [ "$#" -eq 1 ] && [[ "$1" == @* ]]; then
+    targets_file="${1#@}"
+    shift
+    if [ -n "$targets_file" ]; then
+        read_targets_file "$targets_file"
+        set -- ${targets[@]+"${targets[@]}"}
+    fi
+elif [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_FILE" ]; then
+    read_targets_file "$ENACT_TARGETS_FILE"
     set -- ${targets[@]+"${targets[@]}"}
 fi
+
+jest_path="$frontend_dir/node_modules/.bin:$repo/node_modules/.bin:$PATH"
+if [ -x "$frontend_dir/node_modules/.bin/jest" ]; then
+    jest_bin="$frontend_dir/node_modules/.bin/jest"
+elif [ -x "$repo/node_modules/.bin/jest" ]; then
+    jest_bin="$repo/node_modules/.bin/jest"
+else
+    jest_bin="jest"
+fi
+
+tmp_dir=""
+cleanup_tmp() {
+    [ -n "$tmp_dir" ] && rm -rf "$tmp_dir" || true
+}
+trap cleanup_tmp EXIT
+
+jest_filter_js=""
+jest_targets_list=""
+prepare_jest_filter() {
+    if [ -z "$tmp_dir" ]; then
+        tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/enact-frontend-jest.XXXXXX")
+    fi
+    jest_filter_js="$tmp_dir/jest-target-filter.cjs"
+    if [ ! -f "$jest_filter_js" ]; then
+        cat > "$jest_filter_js" <<'EOF'
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const repoRaw = process.env.ENACT_JEST_REPO_ROOT || process.cwd();
+let repo = repoRaw;
+try { repo = fs.realpathSync(repoRaw); } catch {}
+const raw = fs.readFileSync(process.env.ENACT_JEST_TARGETS_FILE, 'utf8');
+const wantedFiles = new Map();
+const wantedDirs = [];
+const missing = [];
+for (const line of raw.split(/\r?\n/)) {
+  const trimmed = line.trim();
+  if (!trimmed) continue;
+  const abs = path.isAbsolute(trimmed) ? trimmed : path.resolve(repo, trimmed);
+  if (!fs.existsSync(abs)) {
+    missing.push(trimmed);
+    continue;
+  }
+  let real = abs;
+  try { real = fs.realpathSync(abs); } catch {}
+  let isDir = false;
+  try { isDir = fs.statSync(real).isDirectory(); } catch {}
+  if (isDir) {
+    const p1 = abs.endsWith(path.sep) ? abs : abs + path.sep;
+    const p2 = real.endsWith(path.sep) ? real : real + path.sep;
+    wantedDirs.push({ label: trimmed, prefixes: p1 === p2 ? [p1] : [p1, p2] });
+  } else {
+    wantedFiles.set(abs, trimmed);
+    wantedFiles.set(real, trimmed);
+  }
+}
+if (missing.length > 0) {
+  throw new Error(`ENACT_JEST_TARGETS_FILE contains missing target(s): ${missing.join(', ')}`);
+}
+module.exports = async (testPaths) => {
+  const matchedLabels = new Set();
+  const filtered = testPaths
+    .filter((p) => {
+      let isMatch = false;
+      let real = p;
+      try { real = fs.realpathSync(p); } catch {}
+      if (wantedFiles.has(p)) {
+        matchedLabels.add(wantedFiles.get(p));
+        isMatch = true;
+      }
+      if (wantedFiles.has(real)) {
+        matchedLabels.add(wantedFiles.get(real));
+        isMatch = true;
+      }
+      for (const dir of wantedDirs) {
+        if (dir.prefixes.some((d) => p.startsWith(d) || real.startsWith(d))) {
+          matchedLabels.add(dir.label);
+          isMatch = true;
+        }
+      }
+      return isMatch;
+    })
+    .map((test) => ({ test }));
+  const unmatched = [];
+  for (const label of new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)])) {
+    if (!matchedLabels.has(label)) unmatched.push(label);
+  }
+  if (unmatched.length > 0) {
+    throw new Error(`ENACT_JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
+  }
+  return { filtered };
+};
+EOF
+    fi
+    jest_targets_list="$tmp_dir/targets.txt"
+    printf '%s\n' "$@" > "$jest_targets_list"
+}
 
 pattern='^(?!evaluationBackfillsLogic anchors a relative preset on the project timezone$)'
 ignore_dirs='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)'
@@ -26,7 +163,7 @@ status=0
 
 if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname -s)}" = Linux ]; then
     if [ "$#" -eq 0 ]; then
-        listed=$(CI=true pnpm --filter=@posthog/frontend exec jest "${jest_ignore[@]}" --listTests) || exit 1
+        listed=$(cd "$frontend_dir" && PATH="$jest_path" CI=true "$jest_bin" "${jest_ignore[@]}" --listTests) || exit 1
         while IFS= read -r target; do
             [[ "$target" != *.test.* ]] || set -- "$@" "$target"
         done <<< "$listed"
@@ -46,7 +183,6 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname
         done
         if [ "${#batched[@]}" -gt 0 ]; then
             attr_file="$ENACT_FOOTPRINT_DIR/frontend-batched-attribution.jsonl"
-            frontend_dir="$repo/frontend"
             base_cfg=""
             for candidate in jest.config.ts jest.config.js jest.config.cjs; do
                 if [ -f "$frontend_dir/$candidate" ]; then
@@ -68,17 +204,21 @@ module.exports = () => loadAndExtendJestConfig(
   process.env.ENACT_JEST_ROOT_DIR,
 );
 EOF
+            prepare_jest_filter "${batched[@]}"
             echo "🎙️  tracing ${#batched[@]} frontend test(s) in batched marker mode"
-            CI=true ENACT_JEST_MARKER="$marker" ENACT_JEST_BASE_CONFIG="$base_cfg" ENACT_JEST_ROOT_DIR="$frontend_dir" \
+            (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+                ENACT_JEST_MARKER="$marker" ENACT_JEST_BASE_CONFIG="$base_cfg" ENACT_JEST_ROOT_DIR="$frontend_dir" \
+                ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
-                pnpm --filter=@posthog/frontend exec jest "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
+                "$jest_bin" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
                 --workerIdleMemoryLimit=768MB --forceExit \
                 "--config=$wrapper_cfg" \
+                "--filter=$jest_filter_js" \
                 --reporters=default "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
-                ${ENACT_TEST_VERBOSE:+--verbose} "${batched[@]}" || status=1
+                ${ENACT_TEST_VERBOSE:+--verbose}) || status=1
         fi
         if [ "${#rest[@]}" -eq 0 ]; then
             exit "$status"
@@ -100,12 +240,13 @@ EOF
             fi
             n=$((n + 1))
             echo "🎙️  tracing $test for enact's reach map"
-            CI=true "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+            (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+                "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-traced-$n.json" -t "$test" -- \
-                pnpm --filter=@posthog/frontend exec jest "${jest_ignore[@]}" --runInBand --forceExit \
+                "$jest_bin" "${jest_ignore[@]}" --runInBand --forceExit \
                 --reporters=default "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
-                ${ENACT_TEST_VERBOSE:+--verbose} "$repo/$test" || status=1
+                ${ENACT_TEST_VERBOSE:+--verbose} "$repo/$test") || status=1
         done
         if [ "${#rest[@]}" -eq 0 ]; then
             exit "$status"
@@ -115,7 +256,18 @@ EOF
 fi
 
 # Recycle Jest/jsdom workers at 768MB idle so 3 workers stay <= ~3.9 GiB inside c3m6g containers.
-CI=true pnpm --filter=@posthog/frontend exec jest "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
-    --testNamePattern="$pattern" \
-    ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+if [ "$#" -gt 0 ]; then
+    prepare_jest_filter "$@"
+    (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+        ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
+        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        "--filter=$jest_filter_js" \
+        --testNamePattern="$pattern" \
+        ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+else
+    (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        --testNamePattern="$pattern" \
+        ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+fi
 exit "$status"

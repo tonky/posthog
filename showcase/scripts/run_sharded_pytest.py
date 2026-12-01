@@ -376,13 +376,17 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
         if cached is not None and cached.is_file() and cached.stat().st_size > 0:
             _atomic_copy(cached, mmdb)
             return
-        subprocess.run(
-            ["./bin/download-mmdb"],
-            cwd=str(root),
-            env=dict(env),
-            close_fds=True,
-            check=True,
-        )
+        try:
+            subprocess.run(
+                ["./bin/download-mmdb"],
+                cwd=str(root),
+                env=dict(env),
+                close_fds=True,
+                check=True,
+            )
+        except BaseException:
+            mmdb.unlink(missing_ok=True)
+            raise
         if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
             _atomic_copy(mmdb, cached)
 

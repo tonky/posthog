@@ -31,9 +31,11 @@ raw_args=("$@")
 if [ "${#raw_args[@]}" -eq 1 ] && [[ "${raw_args[0]}" == @* ]]; then
     target_list="${raw_args[0]#@}"
     raw_args=()
-    while IFS= read -r line || [ -n "$line" ]; do
-        [[ "$line" =~ [^[:space:]] ]] && raw_args+=("$line")
-    done < "$target_list"
+    if [ -n "$target_list" ]; then
+        while IFS= read -r line || [ -n "$line" ]; do
+            [[ "$line" =~ [^[:space:]] ]] && raw_args+=("$line")
+        done < "$target_list"
+    fi
 elif [ "${#raw_args[@]}" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_FILE" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
         [[ "$line" =~ [^[:space:]] ]] && raw_args+=("$line")

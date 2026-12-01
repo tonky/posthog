@@ -40,10 +40,22 @@ done
 # from the checkout's root.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stories=()
-for story in "${@:3}"; do
-    story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
-    stories+=("${story#"$root"/}")
-done
+if [ "$#" -eq 3 ] && [[ "$3" == @* ]]; then
+    story_file="${3#@}"
+    if [ -n "$story_file" ]; then
+        while IFS= read -r story || [ -n "$story" ]; do
+            if [[ "$story" =~ [^[:space:]] ]]; then
+                story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
+                stories+=("${story#"$root"/}")
+            fi
+        done < "$story_file"
+    fi
+else
+    for story in "${@:3}"; do
+        story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
+        stories+=("${story#"$root"/}")
+    done
+fi
 cd "$root"
 
 if [ "$use_built" -eq 1 ]; then
