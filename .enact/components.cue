@@ -432,7 +432,7 @@ pipeline: schema.#Pipeline & {
 				".agents/feature-usage-tracking.md",
 				".agents/security.md",
 			]
-			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, _agentGuides, ["frontend/src/scenes/settings/SettingsMap.tsx", "nodejs/src", "rust"]])}
+			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, _agentGuides, ["frontend/src/scenes/settings/SettingsMap.tsx", "hog/release/notices.generated.json", "nodejs/src", "rust"]])}
 			watch_paths: list.Concat([[
 				"posthog/[!d]*/**", "posthog/d[!a]*/**", "posthog/*", "ee/**", "manage.py", "common/__init__.py",
 				"common/hogql_parser/**", "common/migration_utils/**",
@@ -708,7 +708,7 @@ pipeline: schema.#Pipeline & {
 				"products/model_crossing_uses_baseline.txt",
 				"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger", "tools/hoglint/**",
 			]
-			lint: "uv run --no-sync hoglint check --all"
+			lint: "uv run --no-sync hoglint compare --base HEAD^1 --all"
 		}
 		"openapi_types": {
 			name:            "openapi_types"

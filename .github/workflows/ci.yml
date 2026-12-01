@@ -2574,6 +2574,7 @@ jobs:
           .agents/feature-usage-tracking.md
           .agents/security.md
           frontend/src/scenes/settings/SettingsMap.tsx
+          hog/release/notices.generated.json
           nodejs/src
           rust
           common/__init__.py
@@ -3181,6 +3182,7 @@ jobs:
           .agents/feature-usage-tracking.md
           .agents/security.md
           frontend/src/scenes/settings/SettingsMap.tsx
+          hog/release/notices.generated.json
           nodejs/src
           rust
           common/__init__.py
@@ -6617,6 +6619,7 @@ jobs:
           .agents/feature-usage-tracking.md
           .agents/security.md
           frontend/src/scenes/settings/SettingsMap.tsx
+          hog/release/notices.generated.json
           nodejs/src
           rust
           common/__init__.py
@@ -7062,7 +7065,6 @@ jobs:
           nodejs/package.json
           nodejs/tests/cdp/cdp-api.test.ts
           playwright/e2e
-          hog/release/notices.generated.json
           products/warehouse_sources/sources
           .depot
           tools/workflow-plan
@@ -7311,6 +7313,7 @@ jobs:
           .agents/feature-usage-tracking.md
           .agents/security.md
           frontend/src/scenes/settings/SettingsMap.tsx
+          hog/release/notices.generated.json
           nodejs/src
           rust
           common/__init__.py
@@ -7756,7 +7759,6 @@ jobs:
           nodejs/package.json
           nodejs/tests/cdp/cdp-api.test.ts
           playwright/e2e
-          hog/release/notices.generated.json
           products/warehouse_sources/sources
           .depot
           tools/workflow-plan
