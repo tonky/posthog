@@ -250,10 +250,12 @@ mod tests {
     #[ignore = "needs a local Kafka"]
     async fn read_to_end_survives_a_refused_bootstrap_address() {
         // The broker listens on IPv4 only, so `localhost` also resolves to a refused `::1`.
-        let direct = "127.0.0.1:9092";
+        let direct = std::env::var("KAFKA_HOSTS").unwrap_or_else(|_| "127.0.0.1:9092".to_string());
+        let port = direct.rsplit(':').next().unwrap_or("9092");
+        let localhost = format!("localhost:{port}");
         let topic = format!("personhog_harness_reader_{}", Uuid::new_v4().simple());
-        create_topic(direct, &topic, 4).await.unwrap();
-        let producer: BaseProducer = base_config(direct).create().unwrap();
+        create_topic(&direct, &topic, 4).await.unwrap();
+        let producer: BaseProducer = base_config(&direct).create().unwrap();
         for i in 0..100 {
             let key = i.to_string();
             producer
@@ -265,12 +267,12 @@ mod tests {
         // Each fresh reader picks an address at random, so repeat to hit `::1` first.
         let mut failures = Vec::new();
         for _ in 0..20 {
-            match read_to_end("localhost:9092", &topic, Duration::from_secs(20)).await {
+            match read_to_end(&localhost, &topic, Duration::from_secs(20)).await {
                 Ok(records) => assert_eq!(records.len(), 100),
                 Err(e) => failures.push(e.to_string()),
             }
         }
-        delete_topic(direct, &topic).await.unwrap();
+        delete_topic(&direct, &topic).await.unwrap();
         assert!(failures.is_empty(), "reads failed: {failures:?}");
     }
 }

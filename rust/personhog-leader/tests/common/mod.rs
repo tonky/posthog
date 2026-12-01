@@ -56,9 +56,13 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 use tonic::transport::{Channel, Server};
 
-pub const ETCD_ENDPOINT: &str = "http://localhost:2379";
+pub static ETCD_ENDPOINT: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+    std::env::var("ETCD_ENDPOINT").map_or("http://localhost:2379", |v| &*v.leak())
+});
 // Not `localhost`: it also resolves to `::1`, where the broker refuses, and readers fail on that.
-pub const KAFKA_BOOTSTRAP: &str = "127.0.0.1:9092";
+pub static KAFKA_BOOTSTRAP: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+    std::env::var("KAFKA_HOSTS").map_or("127.0.0.1:9092", |v| &*v.leak())
+});
 
 /// A second broker; only the e2e gate job starts one, so cross-cluster cases run only when it is set.
 pub fn secondary_kafka_bootstrap() -> Option<String> {
@@ -67,7 +71,12 @@ pub fn secondary_kafka_bootstrap() -> Option<String> {
         .filter(|hosts| !hosts.is_empty())
 }
 
-pub const PERSONS_DB_URL: &str = "postgres://posthog:posthog@localhost:5432/posthog_persons";
+pub static PERSONS_DB_URL: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+    std::env::var("TEST_PERSONS_DATABASE_URL").map_or(
+        "postgres://posthog:posthog@localhost:5432/posthog_persons",
+        |v| &*v.leak(),
+    )
+});
 pub const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 pub const POLL_INTERVAL: Duration = Duration::from_millis(100);
 pub const NUM_PARTITIONS: u32 = 4;
@@ -340,7 +349,7 @@ pub fn test_recovery(kafka_bootstrap: &str) -> Arc<ChangelogRecovery> {
 
 /// Create a producer against local Kafka for e2e tests.
 pub async fn create_local_kafka_producer() -> FutureProducer<KafkaContext> {
-    create_kafka_producer_on(KAFKA_BOOTSTRAP).await
+    create_kafka_producer_on(*KAFKA_BOOTSTRAP).await
 }
 
 pub async fn create_kafka_producer_on(bootstrap: &str) -> FutureProducer<KafkaContext> {
@@ -427,7 +436,7 @@ impl Drop for TestTopic {
 /// Best effort: a leftover topic costs the next run partitions, not
 /// correctness, and a failing test has already said what went wrong.
 pub async fn delete_broker_topic(topic: &str) {
-    delete_broker_topic_on(KAFKA_BOOTSTRAP, topic).await;
+    delete_broker_topic_on(*KAFKA_BOOTSTRAP, topic).await;
 }
 
 pub async fn delete_broker_topic_on(bootstrap: &str, topic: &str) {
@@ -476,7 +485,7 @@ pub async fn create_test_kafka_with_partitions(partitions: i32) -> TestTopic {
 
 /// A topic of this test's own, deleted when the handle drops.
 pub async fn owned_broker_topic(partitions: i32) -> TestTopic {
-    owned_broker_topic_on(KAFKA_BOOTSTRAP, partitions).await
+    owned_broker_topic_on(*KAFKA_BOOTSTRAP, partitions).await
 }
 
 pub async fn owned_broker_topic_on(bootstrap: &str, partitions: i32) -> TestTopic {
@@ -496,7 +505,7 @@ pub fn unique_topic() -> String {
 /// Auto-creation would use the broker's default partition count, which
 /// is not the one routing and warming expect.
 pub async fn create_broker_topic(topic: &str, partitions: i32) {
-    create_broker_topic_on(KAFKA_BOOTSTRAP, topic, partitions).await;
+    create_broker_topic_on(*KAFKA_BOOTSTRAP, topic, partitions).await;
 }
 
 pub async fn create_broker_topic_on(bootstrap: &str, topic: &str, partitions: i32) {
@@ -573,8 +582,8 @@ pub async fn start_leader_pod(
     // while production drops them.
     let emitted_versions = Arc::new(personhog_leader::emitted::EmittedVersions::new(1_000_000));
     // Recovery must read the broker the service produces to.
-    let recovery = test_recovery(KAFKA_BOOTSTRAP);
-    let warming = test_warming_config(name, KAFKA_BOOTSTRAP);
+    let recovery = test_recovery(*KAFKA_BOOTSTRAP);
+    let warming = test_warming_config(name, *KAFKA_BOOTSTRAP);
     let pools = Arc::new(WarmClientPools::new(
         &warming.kafka,
         name,
@@ -677,8 +686,8 @@ pub async fn start_leader_pod_with_lease_ttl(
     // service never reads, and the floors survive a handoff in tests
     // while production drops them.
     let emitted_versions = Arc::new(personhog_leader::emitted::EmittedVersions::new(1_000_000));
-    let recovery = test_recovery(KAFKA_BOOTSTRAP);
-    let warming = test_warming_config(name, KAFKA_BOOTSTRAP);
+    let recovery = test_recovery(*KAFKA_BOOTSTRAP);
+    let warming = test_warming_config(name, *KAFKA_BOOTSTRAP);
     let pools = Arc::new(WarmClientPools::new(
         &warming.kafka,
         name,
@@ -803,7 +812,7 @@ pub fn test_cached_person() -> CachedPerson {
 
 /// Create a PG pool for the local persons database.
 pub async fn create_persons_pool() -> sqlx::postgres::PgPool {
-    sqlx::postgres::PgPool::connect(PERSONS_DB_URL)
+    sqlx::postgres::PgPool::connect(*PERSONS_DB_URL)
         .await
         .expect("failed to connect to persons DB")
 }
@@ -995,7 +1004,7 @@ fn handoff_handler_over(
     cache: Arc<PartitionedCache>,
     writer_group: &str,
 ) -> personhog_leader::coordination::LeaderHandoffHandler {
-    let mut warming = test_warming_config("test", KAFKA_BOOTSTRAP);
+    let mut warming = test_warming_config("test", *KAFKA_BOOTSTRAP);
     warming.writer_consumer_group = writer_group.to_string();
     personhog_leader::coordination::LeaderHandoffHandler::new(
         cache,

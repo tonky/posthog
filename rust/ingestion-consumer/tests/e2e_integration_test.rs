@@ -51,12 +51,14 @@ use ingestion_worker_proto::ingestion::worker::v1::{
 };
 
 const UNBOUNDED_BYTES: u64 = 1 << 40;
-const KAFKA_BROKERS: &str = "localhost:9092";
+static KAFKA_BROKERS: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+    std::env::var("KAFKA_HOSTS").map_or("localhost:9092", |v| &*v.leak())
+});
 const BUDGET_ATTEMPTS: NonZeroU32 = NonZeroU32::new(3).expect("nonzero attempts");
 
 async fn create_topic(name: &str, partitions: i32) {
     let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BROKERS)
+        .set("bootstrap.servers", *KAFKA_BROKERS)
         .create()
         .expect("admin client");
     let topic = NewTopic::new(name, partitions, TopicReplication::Fixed(1));
@@ -72,7 +74,7 @@ async fn create_topic(name: &str, partitions: i32) {
 
 fn make_producer() -> FutureProducer {
     ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BROKERS)
+        .set("bootstrap.servers", *KAFKA_BROKERS)
         .set("message.timeout.ms", "5000")
         .create()
         .expect("producer")
@@ -158,7 +160,7 @@ async fn produce_keyed_in_one_transaction(
     // which also serves the fake workers.
     tokio::task::spawn_blocking(move || {
         let producer: BaseProducer = ClientConfig::new()
-            .set("bootstrap.servers", KAFKA_BROKERS)
+            .set("bootstrap.servers", *KAFKA_BROKERS)
             .set("message.timeout.ms", "5000")
             .set("transactional.id", format!("e2e-{}", Uuid::new_v4()))
             .create()
@@ -644,7 +646,7 @@ fn make_kafka_consumer_with_context(
 ) -> StreamConsumer<RebalanceContext> {
     let mut config = ClientConfig::new();
     config
-        .set("bootstrap.servers", KAFKA_BROKERS)
+        .set("bootstrap.servers", *KAFKA_BROKERS)
         .set("group.id", group_id)
         .set("auto.offset.reset", "earliest")
         .set("enable.auto.commit", "false")
@@ -1263,7 +1265,7 @@ fn fast_registry_config() -> WorkerRegistryConfig {
 
 fn broker_committed_offset(group_id: &str, topic: &str, partition: i32) -> Option<i64> {
     let probe: BaseConsumer = ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BROKERS)
+        .set("bootstrap.servers", *KAFKA_BROKERS)
         .set("group.id", group_id)
         .create()
         .expect("committed-offset probe");
@@ -1299,7 +1301,7 @@ impl GroupState {
 
 fn group_state(group_id: &str) -> Option<GroupState> {
     let probe: BaseConsumer = ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BROKERS)
+        .set("bootstrap.servers", *KAFKA_BROKERS)
         .set("group.id", group_id)
         .create()
         .expect("group probe");

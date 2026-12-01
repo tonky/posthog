@@ -1,3 +1,4 @@
+import os
 import json
 from typing import Any, cast
 
@@ -245,7 +246,7 @@ class TestUtils(BaseTest):
         self.assertEqual(safe_clickhouse_string("💜 \u1f49c\\ 💜"), "💜 \u1f49c\\ 💜")
 
     def test_public_ip_only_adapter(self):
-        address = "http://localhost:8123"  # Clickhouse's HTTP port
+        address = f"http://localhost:{os.environ.get('CLICKHOUSE_HTTP_PORT', '8123')}"  # Clickhouse's HTTP port
 
         # We can connect OK by default
         self.assertTrue(requests.get(address).ok)

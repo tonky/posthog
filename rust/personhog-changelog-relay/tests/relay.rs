@@ -201,11 +201,13 @@ async fn a_batch_is_relayed_dead_lettered_and_committed() {
 
 /// The local broker (docker), which the writer's suites use too: the mock
 /// broker never answers the rejoin a changed subscription sends.
-const BROKER: &str = "localhost:9092";
+fn broker() -> String {
+    std::env::var("KAFKA_HOSTS").unwrap_or_else(|_| "localhost:9092".to_string())
+}
 
 async fn broker_topics(topics: &[&str]) {
     let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
-        .set("bootstrap.servers", BROKER)
+        .set("bootstrap.servers", &broker())
         .create()
         .unwrap();
     let new: Vec<_> = topics
@@ -237,7 +239,7 @@ async fn a_move_to_the_live_topic_relays_it_from_its_first_record() {
 
     let kafka = KafkaConfig::init_from_hashmap(&HashMap::from([(
         "KAFKA_HOSTS".to_string(),
-        BROKER.to_string(),
+        broker(),
     )]))
     .unwrap();
     let mut manager = lifecycle::Manager::builder("test")
@@ -279,7 +281,7 @@ async fn a_move_to_the_live_topic_relays_it_from_its_first_record() {
     let read = |count: usize| {
         let output = output.clone();
         tokio::task::spawn_blocking(move || {
-            read_all(BROKER, &output, count)
+            read_all(&broker(), &output, count)
                 .iter()
                 .map(|row| {
                     let value: serde_json::Value =

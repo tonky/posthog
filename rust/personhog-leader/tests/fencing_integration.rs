@@ -38,7 +38,7 @@ fn test_person(version: i64) -> Person {
 /// Count the records a `read_committed` consumer can see on partition 0
 /// — the same isolation the warming path uses.
 async fn read_committed_count(topic: &str) -> usize {
-    read_committed_count_on(KAFKA_BOOTSTRAP, topic).await
+    read_committed_count_on(*KAFKA_BOOTSTRAP, topic).await
 }
 
 async fn read_committed_count_on(bootstrap: &str, topic: &str) -> usize {
@@ -199,7 +199,7 @@ async fn a_seal_fences_the_holder_on_the_old_topic() {
         }
         let bootstrap = cluster
             .as_ref()
-            .map_or(KAFKA_BOOTSTRAP, |c| c.hosts.as_str());
+            .map_or(*KAFKA_BOOTSTRAP, |c| c.hosts.as_str());
         assert_eq!(
             read_committed_count_on(bootstrap, &topic).await,
             1,
@@ -1618,7 +1618,7 @@ async fn every_warm_of_a_partition_gets_a_fill_and_tracking_ends_with_it() {
 
     // Applied history: the writer has committed past it, so only a fill restores it.
     let writer: BaseConsumer = rdkafka::ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BOOTSTRAP)
+        .set("bootstrap.servers", *KAFKA_BOOTSTRAP)
         .set("group.id", &writer_group)
         .set("enable.auto.commit", "false")
         .create()

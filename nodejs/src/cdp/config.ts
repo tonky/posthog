@@ -459,15 +459,15 @@ export function getDefaultCdpConfig(): CdpConfig {
         CDP_INTERNAL_LOGS_SOURCES: '',
         CDP_INTERNAL_EVENTS_CONSUMER_METADATA_BROKER_LIST: '',
         CDP_REDIS_HOST: '127.0.0.1',
-        CDP_REDIS_PORT: 6379,
+        CDP_REDIS_PORT: Number(process.env.REDIS_PORT ?? 6379),
         CDP_REDIS_PASSWORD: '',
         CDP_REDIS_READER_HOST: '',
-        CDP_REDIS_READER_PORT: 6379,
+        CDP_REDIS_READER_PORT: Number(process.env.REDIS_PORT ?? 6379),
 
         // Points at the `valkey-cluster` compose service, which publishes on 6390 to stay
         // clear of the 6379 the primary CDP Redis already uses.
         CDP_VALKEY_HOST: isTestEnv() || isDevEnv() ? '127.0.0.1' : '',
-        CDP_VALKEY_PORT: isTestEnv() || isDevEnv() ? 6390 : 6379,
+        CDP_VALKEY_PORT: isTestEnv() || isDevEnv() ? Number(process.env.CDP_VALKEY_PORT ?? 6390) : 6379,
         CDP_VALKEY_PASSWORD: '',
         CDP_VALKEY_READER_HOST: '',
         CDP_VALKEY_READER_PORT: 6379,
@@ -484,17 +484,17 @@ export function getDefaultCdpConfig(): CdpConfig {
         // Dev points at the compose stack's Valkey (same instance as CDP_VALKEY) so the SES gate,
         // per-workflow email rate limits, and the MX-validation cache are exercisable locally.
         SES_RATE_LIMITER_VALKEY_HOST: isDevEnv() ? '127.0.0.1' : '',
-        SES_RATE_LIMITER_VALKEY_PORT: isDevEnv() ? 6390 : 6379,
+        SES_RATE_LIMITER_VALKEY_PORT: isDevEnv() ? Number(process.env.SES_RATE_LIMITER_VALKEY_PORT ?? 6390) : 6379,
         SES_RATE_LIMITER_VALKEY_PASSWORD: '',
         SES_RATE_LIMITER_VALKEY_TLS: false,
 
         CDP_FREQUENCY_CAP_VALKEY_HOST: isTestEnv() || isDevEnv() ? '127.0.0.1' : '',
-        CDP_FREQUENCY_CAP_VALKEY_PORT: isTestEnv() || isDevEnv() ? 6390 : 6379,
+        CDP_FREQUENCY_CAP_VALKEY_PORT: isTestEnv() || isDevEnv() ? Number(process.env.CDP_FREQUENCY_CAP_VALKEY_PORT ?? 6390) : 6379,
         CDP_FREQUENCY_CAP_VALKEY_PASSWORD: '',
         CDP_FREQUENCY_CAP_VALKEY_TLS: false,
 
         CDP_EMAIL_ATTACHMENTS_VALKEY_HOST: isTestEnv() || isDevEnv() ? '127.0.0.1' : '',
-        CDP_EMAIL_ATTACHMENTS_VALKEY_PORT: isTestEnv() || isDevEnv() ? 6390 : 6379,
+        CDP_EMAIL_ATTACHMENTS_VALKEY_PORT: isTestEnv() || isDevEnv() ? Number(process.env.CDP_EMAIL_ATTACHMENTS_VALKEY_PORT ?? 6390) : 6379,
         CDP_EMAIL_ATTACHMENTS_VALKEY_PASSWORD: '',
         CDP_EMAIL_ATTACHMENTS_VALKEY_TLS: false,
 
@@ -590,7 +590,7 @@ export function getDefaultCdpConfig(): CdpConfig {
         CDP_EMAIL_ATTACHMENTS_S3_BUCKET: isDevEnv() || isTestEnv() ? 'email-attachments' : '',
         CDP_EMAIL_ATTACHMENTS_S3_REGION: 'us-east-1',
         CDP_EMAIL_ATTACHMENTS_S3_PREFIX: 'attachments',
-        CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT: isDevEnv() || isTestEnv() ? 'http://localhost:19000' : '',
+        CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT: isDevEnv() || isTestEnv() ? (process.env.CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT ?? 'http://localhost:19000') : '',
         CDP_EMAIL_ATTACHMENTS_S3_PUBLIC_ENDPOINT: '',
         CDP_EMAIL_ATTACHMENTS_S3_ACCESS_KEY_ID: isDevEnv() || isTestEnv() ? 'object_storage_root_user' : '',
         CDP_EMAIL_ATTACHMENTS_S3_SECRET_ACCESS_KEY: isDevEnv() || isTestEnv() ? 'object_storage_root_password' : '',

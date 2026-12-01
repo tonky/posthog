@@ -463,7 +463,7 @@ pub(crate) mod tests {
             .as_nanos();
         let env = HashMap::from([(
             "ETCD_ENDPOINTS".to_string(),
-            "http://localhost:2379".to_string(),
+            std::env::var("ETCD_ENDPOINT").unwrap_or_else(|_| "http://localhost:2379".to_string()),
         )]);
         let config = Config::init_from_hashmap(&env).unwrap();
         let etcd = Arc::new(EtcdHandle::from_config(&config).unwrap());
@@ -475,10 +475,12 @@ pub(crate) mod tests {
         use aws_sdk_s3::types::{BucketVersioningStatus, VersioningConfiguration};
 
         const BUCKET: &str = "control-plane-backup-test";
+        let endpoint = std::env::var("OBJECT_STORAGE_ENDPOINT")
+            .unwrap_or_else(|_| "http://localhost:19000".to_string());
         let config = aws_sdk_s3::Config::builder()
             .behavior_version(aws_config::BehaviorVersion::latest())
             .region(Region::new("us-east-1"))
-            .endpoint_url("http://localhost:19000")
+            .endpoint_url(&endpoint)
             .credentials_provider(Credentials::new(
                 "object_storage_root_user",
                 "object_storage_root_password",

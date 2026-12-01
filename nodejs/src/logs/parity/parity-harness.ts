@@ -248,7 +248,7 @@ function parityHogFunctionManager(functions: ParityHogFunction[]): HogFunctionMa
 /** These follow concurrent message completion, so they are sorted. A histogram's bucket arrays are positional and keep their order. */
 // Database 9, so a parity or benchmark run never flushes the keys a local stack keeps in database 0.
 // nosemgrep: trailofbits.generic.redis-unencrypted-transport.redis-unencrypted-transport
-export const PARITY_REDIS_URL = 'redis://127.0.0.1:6379/9'
+export const PARITY_REDIS_URL = `redis://127.0.0.1:${process.env.REDIS_PORT || '6379'}/9`
 
 const UNORDERED_METRIC_ARRAYS = new Set([
     'resourceMetrics',
@@ -479,7 +479,13 @@ export function buildParityConsumer(
         )
     }
 
-    const config = { ...scenario.config, LOGS_REDIS_HOST: PARITY_REDIS_URL, TRACES_REDIS_HOST: PARITY_REDIS_URL } as any
+    const config = {
+        ...scenario.config,
+        LOGS_REDIS_HOST: PARITY_REDIS_URL,
+        LOGS_REDIS_PORT: Number(process.env.REDIS_PORT || 6379),
+        TRACES_REDIS_HOST: PARITY_REDIS_URL,
+        TRACES_REDIS_PORT: Number(process.env.REDIS_PORT || 6379),
+    } as any
     const consumer = scenario.consumer === 'traces' ? new classes.traces(config, deps) : new classes.logs(config, deps)
     return { consumer, outputs, teamsIngested, metricEmits, usageRecords, quotaChecks }
 }

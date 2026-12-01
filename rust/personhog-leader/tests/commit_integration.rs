@@ -87,7 +87,7 @@ async fn start_harness() -> Harness {
         Arc::new(InflightTracker::new()),
         served_captures(&topic, NUM_PARTITIONS),
         Arc::new(DirtyIndex::new(1_000_000)),
-        test_recovery(KAFKA_BOOTSTRAP),
+        test_recovery(*KAFKA_BOOTSTRAP),
         PropertySizeLimits::new(655360, 524288),
         WarningsProducer::disabled(),
         Arc::new(DashMap::new()),

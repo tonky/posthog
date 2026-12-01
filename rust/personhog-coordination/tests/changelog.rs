@@ -63,7 +63,7 @@ async fn boot_waits_out_an_unreachable_etcd() {
         .seed_changelog_config("personhog_updates_64", 64, "personhog-writer")
         .await
         .unwrap();
-    let proxy = FlakyProxy::start("127.0.0.1:2379").await;
+    let proxy = FlakyProxy::start(ETCD_ENDPOINT.trim_start_matches("http://")).await;
     proxy.set_blackholed(true);
     let store = store_at(&proxy.endpoint, seeded.inner().prefix()).await;
 
@@ -205,10 +205,10 @@ async fn the_watch_delivers_newer_epochs_and_retires_but_nothing_stale() {
 
 #[tokio::test]
 async fn a_severed_watch_still_adopts_the_flip_through_reconcile() {
-    let proxy = FlakyProxy::start("127.0.0.1:2379").await;
+    let proxy = FlakyProxy::start(ETCD_ENDPOINT.trim_start_matches("http://")).await;
     let prefix = format!("/test-changelog-sever-{}/", uuid::Uuid::new_v4());
     let watched = store_at(&proxy.endpoint, &prefix).await;
-    let direct = store_at(ETCD_ENDPOINT, &prefix).await;
+    let direct = store_at(*ETCD_ENDPOINT, &prefix).await;
     direct
         .seed_changelog_config("personhog_updates_64", 64, "personhog-writer")
         .await

@@ -17,7 +17,8 @@ fn random_person_id() -> i64 {
 }
 
 fn database_url() -> String {
-    std::env::var("DATABASE_URL")
+    std::env::var("TEST_PERSONS_DATABASE_URL")
+        .or_else(|_| std::env::var("DATABASE_URL"))
         .unwrap_or_else(|_| "postgres://posthog:posthog@localhost:5432/posthog_persons".to_string())
 }
 

@@ -532,7 +532,9 @@ mod member_failover_tests {
 
     use super::*;
 
-    const LIVE_ETCD: &str = "http://localhost:2379";
+    static LIVE_ETCD: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+        std::env::var("ETCD_ENDPOINT").map_or("http://localhost:2379", |v| &*v.leak())
+    });
     const DEAD_ENDPOINT: &str = "http://127.0.0.1:1";
 
     async fn store_on_dead_member(known_members: Vec<String>) -> EtcdStore {
