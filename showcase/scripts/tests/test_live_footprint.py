@@ -272,6 +272,78 @@ class LiveFootprintTest(unittest.TestCase):
         self.assertNotIn("skipped_on", targets["unreported.spec.ts"])
         self.assertEqual(targets["unreported.spec.ts"].get("outcome"), "partial")
 
+    def test_mcp_skip_records_mark_skipped_and_missing_empty_or_invalid_records_are_partial(self):
+        records = self.recording / "records"
+        specs = [
+            "pass.integration.test.ts",
+            "pass_abs.integration.test.ts",
+            "skip.integration.test.ts",
+            "missing.integration.test.ts",
+            "empty.integration.test.ts",
+            "invalid_json.integration.test.ts",
+            "empty_obj.integration.test.ts",
+            "unknown_outcome.integration.test.ts",
+            "string_skipped.integration.test.ts",
+            "wrong_module.integration.test.ts",
+        ]
+        for idx, spec in enumerate(specs, 1):
+            (records / f"{idx}.started").write_text(f"{spec}\n")
+            (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": ["app.py"]}}))
+            node = self.recording / f"node/{idx}"
+            node.mkdir(parents=True, exist_ok=True)
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+        skips = self.recording / "skips"
+        skips.mkdir(parents=True, exist_ok=True)
+        (skips / "1.jsonl").write_text(
+            json.dumps({"target": specs[0], "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        (skips / "2.jsonl").write_text(
+            json.dumps({"target": str(self.repo / specs[1]), "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        (skips / "3.jsonl").write_text(
+            json.dumps({"target": str(self.repo / specs[2]), "outcome": "skipped", "skipped": True, "reads": []}) + "\n"
+        )
+        # 4.jsonl intentionally missing
+        (skips / "5.jsonl").write_text("\n   \n")
+        (skips / "6.jsonl").write_text("{not valid json\n")
+        (skips / "7.jsonl").write_text("{}\n")
+        (skips / "8.jsonl").write_text(
+            json.dumps({"target": specs[7], "outcome": "bogus", "skipped": False, "reads": []}) + "\n"
+        )
+        (skips / "9.jsonl").write_text(
+            json.dumps({"target": specs[8], "outcome": "passed", "skipped": "false", "reads": []}) + "\n"
+        )
+        (skips / "10.jsonl").write_text(
+            json.dumps({"target": "some/other.integration.test.ts", "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        out = self.repo / "maps"
+        env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_mcp_integration.sh"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "live_footprint.py"),
+                "write",
+                str(self.recording),
+                *(f"{spec}=0" for spec in specs),
+            ],
+            cwd=self.repo,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+        targets = json.loads(written.read_text())["targets"]
+        platform = "linux" if sys.platform.startswith("linux") else sys.platform
+        for ok in specs[:2]:
+            self.assertNotIn("skipped_on", targets[ok], ok)
+            self.assertNotIn("outcome", targets[ok], ok)
+        self.assertEqual(targets[specs[2]].get("skipped_on"), [platform])
+        self.assertNotIn("outcome", targets[specs[2]])
+        for bad in specs[3:]:
+            self.assertNotIn("skipped_on", targets[bad], bad)
+            self.assertEqual(targets[bad].get("outcome"), "partial", bad)
+
     def test_shared_files_dirs_and_loaded_are_deduplicated_from_targets(self):
         records = self.recording / "records"
         (records / "1.started").write_text("<shared>\n")

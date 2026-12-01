@@ -298,6 +298,7 @@ package schema
 	// PR writes to a prefix-restricted token.
 	secrets: {
 		bucket:                  string | *"ENACT_R2_BUCKET"
+		endpoint?:               string
 		access_key_id:           string | *"ENACT_R2_ACCESS_KEY_ID"
 		secret_access_key:       string | *"ENACT_R2_SECRET_ACCESS_KEY"
 		read_access_key_id?:     string
@@ -557,10 +558,16 @@ package schema
 	// Rules see the component's own changed files and its dependencies'.
 	// "ignore" says the matching files reach no test; it is decisive, so no other rule
 	// (full_component included) sees them. "full_component" runs the whole suite when a
-	// file matches, over any selecting rule. A changed file of the component no rule
-	// matches, other than a doc, runs the whole suite; a dependency's file no rule
-	// matches does too, unless the trace reach map answers for it.
-	action?:      "full_component" | "ignore"
+	// file matches, over any selecting rule. "nearest_tests" is an opt-in directory
+	// ownership heuristic: it walks up ancestor directories from each matching file
+	// (bounded by `root` or the component root) until finding a directory with declared
+	// suite tests and selects all declared tests under it (cross-directory consumers still
+	// need an explicit scope edge or reach proof). A changed
+	// file of the component no rule matches, other than a doc, runs the whole suite; a
+	// dependency's file no rule matches does too, unless the trace reach map answers for it.
+	action?:      "full_component" | "ignore" | "nearest_tests"
+	// Optional directory boundary glob/prefix for `action: "nearest_tests"` (e.g. "products/*/").
+	root?:        string
 	granularity?: #TargetGranularityMode
 }
 

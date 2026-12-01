@@ -106,10 +106,11 @@ mcp_app() {
 
 # "Run integration tests".
 mcp_run() { # [test file...]
-    local files=() file
+    local files=() file reporters=()
     for file in "$@"; do files+=("${file#services/mcp/}"); done
+    [ -z "${ENACT_SKIPS_FILE:-}" ] || reporters=("--reporter=default" "--reporter=$root/showcase/scripts/node_reads.mjs")
     (cd services/mcp && TEST_POSTHOG_API_BASE_URL="http://127.0.0.1:$live_web_port" \
         TEST_POSTHOG_PERSONAL_API_KEY=phx_e2e_demo_api_key TEST_ORG_ID="$org_id" TEST_PROJECT_ID="$project_id" \
-        pnpm run test:integration ${files[@]+"${files[@]}"})
+        pnpm run test:integration ${reporters[@]+"${reporters[@]}"} ${files[@]+"${files[@]}"})
 }
 live_each_spec mcp_app mcp_run ${targets[@]+"${targets[@]}"}

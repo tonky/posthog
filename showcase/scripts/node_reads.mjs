@@ -340,8 +340,8 @@ if (dir && repo) {
     }
 }
 
-// Playwright reporter (`--reporter=list,<this file>`): writes one JSON line per spec file to
-// $ENACT_SKIPS_FILE, saying whether the run skipped any test of it (`skipped_on`).
+// Playwright & Vitest reporter (`--reporter=list,<this file>` / `--reporter=default --reporter=<this file>`):
+// writes one JSON line per spec file to $ENACT_SKIPS_FILE, saying whether the run skipped any test of it (`skipped_on`).
 export default class EnactAttribution {
     printsToStdio() {
         return false
@@ -374,5 +374,45 @@ export default class EnactAttribution {
             return `${JSON.stringify({ target, outcome, skipped: skipped > 0, reads: [] })}\n`
         })
         fs.appendFileSync(out, lines.join(''))
+    }
+
+    onTestRunEnd(testModules) {
+        const out = process.env.ENACT_SKIPS_FILE
+        if (!out || !Array.isArray(testModules)) {
+            return
+        }
+        const lines = []
+        for (const mod of testModules) {
+            const target = mod?.moduleId
+            if (!target) {
+                continue
+            }
+            let tests = 0
+            let skipped = 0
+            let failed = 0
+            for (const test of mod.children?.allTests?.() ?? []) {
+                tests += 1
+                const mode = test.options?.mode
+                const state = test.result?.()?.state
+                if (mode === 'skip' || mode === 'todo' || state === 'skipped') {
+                    skipped += 1
+                }
+                if (state === 'failed') {
+                    failed += 1
+                }
+            }
+            const modState = mod.state?.()
+            const skippedAny = modState === 'skipped' || skipped > 0
+            const outcome =
+                failed > 0 || modState === 'failed'
+                    ? 'failed'
+                    : modState === 'skipped' || (tests > 0 && skipped === tests)
+                      ? 'skipped'
+                      : 'passed'
+            lines.push(`${JSON.stringify({ target, outcome, skipped: skippedAny, reads: [] })}\n`)
+        }
+        if (lines.length > 0) {
+            fs.appendFileSync(out, lines.join(''))
+        }
     }
 }

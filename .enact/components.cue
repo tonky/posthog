@@ -202,6 +202,13 @@ _mcpUiAppsFiles: [
 ]
 
 _pytestFiles:  ["test_*.py", "*_test.py"]
+// Non-pytest Python filenames under `products/**`: excludes `_pytestFiles` (`test_*.py`, `*_test.py`)
+// so product/vendor test-only edits do not directly affect `base` and its dependents.
+// ScopePatterns rejects `!` negation, so express the complement with character classes.
+_productsNonTestPy: list.Concat([
+	[for short in ["?", "??", "???", "????", "test[!_]", "test[!_]t", "test[!_]st", "test[!_]est", "test[!_]test", "[!_]test", "t[!e]est", "te[!s]st", "tes[!t]t", "t_est", "te_st", "tes_t"] {"products/**/\(short).py"}],
+	[for pre in ["[!t]", "t[!e]", "te[!s]", "tes[!t]", "test[!_]"] for suf in ["[!t]", "[!s]t", "[!e]st", "[!t]est", "[!_]test"] {"products/**/\(pre)*\(suf).py"}],
+])
 _pytestErrors: [2, 3, 4]
 // The services test_databases.sh's per-worker setup uses before any test (psql,
 // clickhouse-client, create_test_kafka_topics.py's librdkafka): no test footprint names them.
@@ -277,7 +284,8 @@ pipeline: schema.#Pipeline & {
 			"owners.yaml", "depot.json", "dist-workspace.toml", "dagster_cloud.yaml",
 		]
 		ignore: [
-			"**/*.md", "**/*.mdx", "**/LICENSE", "**/.env.*", "**/.gitignore", "**/.dockerignore",
+			"docs/**", "*.md", "**/CHANGELOG.md", "**/README.md", "products/*/eval/experiments/**",
+			"**/LICENSE", "**/.env.*", "**/.gitignore", "**/.dockerignore",
 			"compose.yaml", "**/docker-compose*.yml", "otel-collector-config.dev.yaml",
 			".agents/**", "**/.claude/**", ".codex/**", ".cursor/**", ".cursorignore", ".cursorrules",
 			".posthog-code/**", ".mcp.json", ".coderabbit.yaml", "**/.greptile/**",
@@ -443,11 +451,11 @@ pipeline: schema.#Pipeline & {
 				"tools/hogli-commands/hogli_commands/{__init__,change_detection,projections}.py",
 				"tools/hogli-commands/hogli_commands/{quarantine,product}/**",
 				"tools/hogli/src/hogli/{__init__,manifest}.py",
-				"products/**/*.py", ".semgrep/**",
+				".semgrep/**",
 				"AGENTS.md",
 				"showcase/scripts/fetch_test_durations.sh",
 				"showcase/scripts/repo_invariants.sh",
-			], _agentGuides, _baseData])
+			], _productsNonTestPy, _agentGuides, _baseData])
 			_pyExclude: ["products/**"]
 			max_shards: 12
 			shards:     8
@@ -502,7 +510,13 @@ pipeline: schema.#Pipeline & {
 					reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 				}]
 				rules: [
-					{match: ["posthog/dags/**", "products/*/dags/**", "posthog/test/repo_invariants/**"], action: "ignore"},
+					{
+						match: list.Concat([
+							["posthog/dags/**", "products/*/dags/**", "posthog/test/repo_invariants/**", "products/**/tests/**"],
+							[for f in _pytestFiles {"products/**/\(f)"}],
+						])
+						action: "ignore"
+					},
 					{
 						match: list.Concat([[
 							"posthog/**/*.{py,ambr}", "ee/**/*.{py,ambr}", "common/**/*.py",
@@ -563,7 +577,13 @@ pipeline: schema.#Pipeline & {
 			}
 			target_scope: {
 				rules: [
-					{match: ["posthog/dags/**", "products/*/dags/**"], action: "ignore"},
+					{
+						match: list.Concat([
+							["posthog/dags/**", "products/*/dags/**", "products/warehouse_sources/sources/**/tests/**"],
+							[for f in _pytestFiles {"products/warehouse_sources/sources/**/\(f)"}],
+						])
+						action: "ignore"
+					},
 					{
 						match: list.Concat([[
 							"products/*.py", "products/*/*.py", "products/*/backend/**/*.{py,ambr}",
@@ -576,6 +596,12 @@ pipeline: schema.#Pipeline & {
 					{
 						match:  list.Concat([_baseData, ["packages/agent/agent-shadow/**"]])
 						engine: "reach"
+					},
+					{
+						// Cold-safe explicit mapping for review_hog runtime prompts: emits reviewer & prompt-guard
+						// test targets without scanning physical disk so virtual CorpusSourceTree planning selects them.
+						match:   ["products/review_hog/backend/reviewer/prompts/**"]
+						command: "printf '%s\\n' products/review_hog/backend/reviewer/tests/test_constants.py products/review_hog/backend/reviewer/tests/test_direct_llm.py products/review_hog/backend/reviewer/tests/test_executor.py products/review_hog/backend/reviewer/tests/test_github_client.py products/review_hog/backend/reviewer/tests/test_github_meta.py products/review_hog/backend/reviewer/tests/test_github_threads.py products/review_hog/backend/reviewer/tests/test_issue_cleaner.py products/review_hog/backend/reviewer/tests/test_issue_combination.py products/review_hog/backend/reviewer/tests/test_issue_deduplicator.py products/review_hog/backend/reviewer/tests/test_outcome_comment_signal.py products/review_hog/backend/reviewer/tests/test_outcome_github_fetch.py products/review_hog/backend/reviewer/tests/test_outcome_line_proximity.py products/review_hog/backend/reviewer/tests/test_prepare_validation_markdown.py products/review_hog/backend/reviewer/tests/test_publish_review.py products/review_hog/backend/reviewer/tests/test_redaction.py products/review_hog/backend/reviewer/tests/test_select_perspectives.py products/review_hog/backend/reviewer/tests/test_split_pr_into_chunks.py products/review_hog/backend/reviewer/tests/test_thread_resolution.py products/review_hog/backend/tests/test_prompt_injection_guards.py"
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
@@ -1199,7 +1225,7 @@ pipeline: schema.#Pipeline & {
 				"frontend/src/lib/agentScopes.generated.ts", "frontend/src/scenes/settings/types.ts",
 			]
 			watch_paths: [
-				"services/mcp/**", "products/*/mcp/**", "packages/llm-normalizer/**",
+				"services/mcp/**", "services/mcp/README.md", "products/*/mcp/**", "packages/llm-normalizer/**",
 				"packages/quill/**", "common/mosaic/**", ".config/.markdownlint-cli2.jsonc",
 				"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
 				"products/*/skills/**",
