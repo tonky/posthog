@@ -1263,9 +1263,11 @@ pipeline: schema.#Pipeline & {
 				}]
 			}
 			jobs: {
-				test: _mcpVitestJob & {
-					name:   "Test"
-					shards: 1
+				test: {
+					recorder: "own_linux"
+					needs:    _mcpUiAppsNeeds
+					name:     "Test"
+					shards:   1
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run {relative_targets}"},
