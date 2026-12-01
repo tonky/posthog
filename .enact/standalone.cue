@@ -393,6 +393,7 @@ pipeline: components: {
 			}
 			test: {
 				recorder:         "own"
+				recorded_by:      ["live_footprint.py"]
 				resources:        {cpus: 2, memory_mb: 8192}
 				record_resources: resources
 				needs:            list.Concat([_mcpUiAppsNeeds, ["build"]])

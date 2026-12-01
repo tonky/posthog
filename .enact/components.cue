@@ -1396,6 +1396,7 @@ pipeline: schema.#Pipeline & {
 				}
 				test: {
 					recorder:         "own"
+					recorded_by:      ["live_footprint.py"]
 					shards:           4
 					max_shards:       4
 					resources:        {cpus: 4, memory_mb: 10240}
