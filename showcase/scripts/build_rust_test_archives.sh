@@ -77,6 +77,47 @@ else
             --archive-file "$archive_file"
         archive_count=$((archive_count + 1))
     done
+
+    # Precompute static Cargo build-graph footprints once on the producer (while `rust/target`
+    # and `.d` dep-info files are warm on disk) so downstream recording shards can run
+    # `cargo-nextest --archive-file` under `enact trace run` with zero Cargo invocations.
+    tmp_fp="$(mktemp -d)"
+    trap 'rm -rf "$tmp_fp"' EXIT
+    cargo metadata --format-version 1 > "$tmp_fp/metadata.json"
+    : > "$tmp_fp/artifacts.jsonl"
+    echo "rust_services:test_build emitting static cargo-footprint build graph" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+        --workspace "${exclude_args[@]}" >> "$tmp_fp/artifacts.jsonl"
+    for package in "${isolated_packages[@]}"; do
+        own_build "$package"
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+            "${own[@]}" >> "$tmp_fp/artifacts.jsonl"
+    done
+    passed_flags=()
+    while IFS= read -r target_file; do
+        [ -n "$target_file" ] && passed_flags+=(--passed "$target_file")
+    done < <(jq -r '(.workspace_root + "/") as $ws
+        | (.workspace_members | map({(.): true}) | add) as $wm
+        | .packages[] | select($wm[.id]) | .targets[]
+        | select(.test and ((."required-features" // []) | length == 0))
+        | "rust/" + (.src_path | ltrimstr($ws))' "$tmp_fp/metadata.json" | sort -u)
+    python3 "$root/showcase/scripts/rust_footprint.py" \
+        --repo "$root" \
+        --artifacts "$tmp_fp/artifacts.jsonl" \
+        --metadata "$tmp_fp/metadata.json" \
+        --recorder "rust_footprint.py/3" \
+        --out "$out_dir/static-footprints" \
+        "${passed_flags[@]}"
+
+    # Verify doctests once on the producer (warm `rust/target`, services=false) so
+    # downstream test shards don't re-invoke `cargo test --doc -p` across every lib crate.
+    echo "rust_services:test_build running workspace doctests" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc --workspace "${exclude_args[@]}"
+    for package in "${isolated_packages[@]}"; do
+        own_build "$package"
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc "${own[@]}"
+    done
+    printf 'ok\n' > "$out_dir/doctests-passed.txt"
 fi
 
 echo "rust_services:test_build published $archive_count archives ($arch_tag) -> $out_dir" >&2

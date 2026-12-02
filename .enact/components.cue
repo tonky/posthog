@@ -132,6 +132,7 @@ _rustCrates: ["rust/*/**/Cargo.toml"]
 _rustCrateRules: [
 	{
 		match: [
+			"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
 			"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 			"showcase/scripts/rust_nextest.toml", "showcase/scripts/tests/**",
 		]
@@ -1154,11 +1155,12 @@ pipeline: schema.#Pipeline & {
 			watch_paths: list.Concat([[
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
-				"showcase/scripts/build_rust_test_archives.sh",
+				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
 				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
 				"products/mcp_analytics/shared/ai_labs.json",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 			], _djangoMigrations])
 			fmt: "cargo fmt --check"
 			jobs: {
@@ -1184,7 +1186,9 @@ pipeline: schema.#Pipeline & {
 							"proto/**",
 							"packages/personhog-proto/**",
 							"nodejs/src/session-recording/**",
+							"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 							"showcase/scripts/build_rust_test_archives.sh",
+							"showcase/scripts/merge_rust_footprints.py",
 							"showcase/scripts/run_rust_tests.sh",
 							"showcase/scripts/rust_ci_env.sh",
 							"showcase/scripts/rust_nextest.toml",

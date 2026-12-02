@@ -604,10 +604,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -1319,10 +1321,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py

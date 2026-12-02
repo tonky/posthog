@@ -37,7 +37,7 @@ _rustCargoCrate: {
 	technology:       "rust"
 	depends_on:       ["root"]
 	resources:        {cpus: number, memory_mb: int} | *_recordCargo
-	recorder:         "own_linux"
+	recorder:         string | *"own_linux"
 	record_resources: _recordCargo
 }
 
@@ -217,6 +217,11 @@ pipeline: components: {
 		title:       "PostHog ClickHouse Funnel UDF"
 		description: "PostHog ClickHouse Funnel User Defined Function in Rust"
 		root:        "funnel-udf"
+		// Single-target Rust binary whose unit tests perform zero runtime repo reads (no sibling trace
+		// to borrow enact-trace from); pin static Cargo build-graph provenance until per-invocation
+		// healthy-empty tracer health lands in the post-rollout engine batch (662-sol, 663-opus, 664-sol).
+		recorder:    "own"
+		recorded_by: ["rust_footprint.py"]
 		watch_paths: ["funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
 		test:        "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"
 		target_scope: {

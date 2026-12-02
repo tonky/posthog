@@ -2690,7 +2690,7 @@ jobs:
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"enact-trace\"],\"funnel_udf-test\":[\"enact-trace\"],\"github_scripts\":[\"enact-node\",\"enact-trace\"],\"github_scripts-test\":[\"enact-node\",\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-node\",\"enact-trace\"],\"github_scripts-test\":[\"enact-node\",\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
         ENACT_GATE_STAGE_11_RESULT: ${{ needs.build-outputs-storybook--build.result }}
@@ -3248,10 +3248,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -3872,10 +3874,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -7480,10 +7484,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -8197,10 +8203,12 @@ jobs:
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
           showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py

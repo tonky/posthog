@@ -130,7 +130,9 @@ pipeline: analysis: {
 			inputs: [
 				"enve.cue", "enve.lock", "rust/**", "proto/**", "packages/personhog-proto/**",
 				"nodejs/src/session-recording/**",
-				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/run_rust_tests.sh",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
+				"showcase/scripts/run_rust_tests.sh",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 			]
 		},
