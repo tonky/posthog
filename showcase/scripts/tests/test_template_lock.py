@@ -363,6 +363,37 @@ restore_from_snapshots() {
         self.assertEqual("keep-live\n", live_sentinel.read_text(encoding="utf-8"))
         self.assertEqual("keep-ch\n", ch_sentinel.read_text(encoding="utf-8"))
 
+    def test_sibling_key_artifact_seeded_for_bootstrap_base_topup(self) -> None:
+        # Simulate hosted x64 consumer (KEY_B) receiving self-hosted x64 producer artifact (KEY_A).
+        repo_dir = Path(self.tmp.name) / "repo-sibling"
+        gen = "v3.abcd5678"
+        art_gen = repo_dir / ".enact" / "state" / "pg-templates" / "v3" / KEY_A / gen
+        art_gen.mkdir(parents=True)
+        for fname in ("manifest", "postgres.dump", "persons.dump", "migrations.json"):
+            (art_gen / fname).write_text(f"artifact:{KEY_A}:{gen}:{fname}\n", encoding="utf-8")
+        (art_gen.parent / "current-v3").write_text(f"{gen}\n", encoding="utf-8")
+
+        consumer_body = f"""
+cd "$REPO_CWD"
+bootstrap_templates() {{
+    local sibling="$SNAPSHOT_ROOT/v3/{KEY_A}/current-v3"
+    if [ ! -f "$sibling" ]; then
+        echo "ERROR: expected sibling base snapshot at $sibling before bootstrap_templates" >&2
+        return 1
+    fi
+    cat "$sibling" > "$SYNC_DIR/sibling.gen"
+}}
+"""
+        proc = self._spawn_worker("seed-sib", KEY_B, consumer_body, {"REPO_CWD": str(repo_dir)})
+        rc, out, err = self._finish(proc)
+        self.assertEqual(0, rc, f"seed-sib failed: out={out!r} err={err!r}")
+        self.assertIn(f"test_db:template consumer seeded TEMPLATE_KEY={KEY_A}", err)
+        self.assertEqual(gen, (self.sync_dir / "sibling.gen").read_text(encoding="utf-8").strip())
+        self.assertEqual(
+            {"current-v3", gen},
+            {p.name for p in (self.snapshots / "v3" / KEY_A).iterdir()},
+        )
+
     def test_all_test_databases_callers_source_template_lock_after_test_databases(self) -> None:
         callers = []
         for path in sorted(SCRIPTS.glob("*.sh")):

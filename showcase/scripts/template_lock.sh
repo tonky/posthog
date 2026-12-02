@@ -29,11 +29,11 @@ template_key_lock_path() {
     printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
 }
 
-# Atomically seed `$SNAPSHOT_DIR` from repo-relative `.enact/state/pg-templates/v3/$TEMPLATE_KEY`
-# materialized by `test_db:template`. Must be called while holding `flock -x 8` on `publish.lock`.
-# Never touches `live-v1/` or `ch-v1/`.
-seed_snapshot_from_artifact() {
-    local artifact_dir=".enact/state/pg-templates/v3/$TEMPLATE_KEY"
+# Atomically seed `<dest_dir>` from repo-relative `.enact/state/pg-templates/v3/<key>`
+# materialized by `test_db:template`. Never touches `live-v1/` or `ch-v1/`.
+_seed_artifact_key() {
+    local key="$1" dest_dir="$2"
+    local artifact_dir=".enact/state/pg-templates/v3/$key"
     [ -f "$artifact_dir/current-v3" ] || return 1
     local gen
     gen=$(cat "$artifact_dir/current-v3") || return 1
@@ -43,16 +43,16 @@ seed_snapshot_from_artifact() {
     for fname in manifest postgres.dump persons.dump migrations.json; do
         [ -s "$artifact_dir/$gen/$fname" ] || return 1
     done
-    mkdir -p "$SNAPSHOT_DIR" || return 1
+    mkdir -p "$dest_dir" || return 1
     local stage_dir pointer
-    stage_dir=$(mktemp -d "$SNAPSHOT_DIR/.seed.XXXXXXXX") || return 1
-    pointer="$SNAPSHOT_DIR/$gen.pointer.$$"
+    stage_dir=$(mktemp -d "$dest_dir/.seed.XXXXXXXX") || return 1
+    pointer="$dest_dir/$gen.pointer.$$"
     if ! cp -a "$artifact_dir/$gen/." "$stage_dir/"; then
         rm -rf "$stage_dir"
         return 1
     fi
-    rm -rf "${SNAPSHOT_DIR:?}/$gen"
-    if ! mv "$stage_dir" "$SNAPSHOT_DIR/$gen"; then
+    rm -rf "${dest_dir:?}/$gen"
+    if ! mv "$stage_dir" "$dest_dir/$gen"; then
         rm -rf "$stage_dir"
         return 1
     fi
@@ -60,12 +60,45 @@ seed_snapshot_from_artifact() {
         rm -f "$pointer"
         return 1
     fi
-    if ! mv -f "$pointer" "$SNAPSHOT_DIR/current-v3"; then
+    if ! mv -f "$pointer" "$dest_dir/current-v3"; then
         rm -f "$pointer"
         return 1
     fi
-    echo "test_db:template consumer seeded TEMPLATE_KEY=$TEMPLATE_KEY ($gen) from $artifact_dir" >&2
+    echo "test_db:template consumer seeded TEMPLATE_KEY=$key ($gen) from $artifact_dir" >&2
     return 0
+}
+
+# Atomically seed `$SNAPSHOT_DIR` from repo-relative `.enact/state/pg-templates/v3/$TEMPLATE_KEY`
+# materialized by `test_db:template`. Must be called while holding `flock -x 8` on `publish.lock`.
+seed_snapshot_from_artifact() {
+    _seed_artifact_key "$TEMPLATE_KEY" "$SNAPSHOT_DIR"
+}
+
+# On exact-key miss (e.g. hosted x64 consumer whose ENVE_STORE_DIR differs from the self-hosted
+# producer), seed any verified sibling key from `.enact/state/pg-templates/v3/*` into
+# `$SNAPSHOT_ROOT/v3/<other_key>` so `bootstrap_templates` (`pg-template base`) can restore and
+# verify it in ~30s instead of re-running all 3,925 Django migrations (~17m).
+seed_base_snapshots_from_artifact() {
+    local artifact_root=".enact/state/pg-templates/v3"
+    [ -d "$artifact_root" ] || return 1
+    local seeded=1 entry key dest lock_path
+    for entry in "$artifact_root"/*; do
+        [ -d "$entry" ] || continue
+        key=$(basename "$entry")
+        [ "$key" = "$TEMPLATE_KEY" ] && continue
+        dest="${SNAPSHOT_ROOT%/}/v3/$key"
+        [ -f "$dest/current-v3" ] && { seeded=0; continue; }
+        lock_path="${SNAPSHOT_ROOT%/}/locks/v3/$key/publish.lock"
+        mkdir -p "$(dirname "$lock_path")" || continue
+        if (
+            flock -n 7 || exit 1
+            [ -f "$dest/current-v3" ] && exit 0
+            _seed_artifact_key "$key" "$dest"
+        ) 7>>"$lock_path"; then
+            seeded=0
+        fi
+    done
+    return "$seeded"
 }
 
 with_templates() { # <command...>
@@ -97,6 +130,7 @@ with_templates() { # <command...>
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1
                 else
+                    seed_base_snapshots_from_artifact || true
                     bootstrap_templates || exit 1
                 fi
             fi

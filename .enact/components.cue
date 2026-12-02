@@ -1146,9 +1146,9 @@ pipeline: schema.#Pipeline & {
 			domain:          "ingestion"
 			technology:      ["rust", "python"]
 			root:            "rust"
-			depends_on:      ["test_env", "proto", "geoip"]
+			depends_on:      ["test_env", "proto", "geoip", "test_db"]
 			// affected-services' integration tests parse the image list (load_test_fixtures).
-			workspace_scope: include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml"]])
+			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml"]])}
 			watch_paths: list.Concat([[
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
@@ -1174,6 +1174,7 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
+					needs:            ["test_db:template"]
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
@@ -1198,10 +1199,11 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
+					needs:            ["test_db:template"]
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 8192}
 					record_resources: resources
-					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "45m"}]
+					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
 						fallback: "none"
 						rules:    _rustTestScopeRules
