@@ -1169,7 +1169,7 @@ pipeline: schema.#Pipeline & {
 					worker:      "mac1"
 					arch:        "aarch64"
 					arch_reason: "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
-					resources:   {cpus: 10, memory_mb: 11264}
+					resources:   {cpus: 6, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
