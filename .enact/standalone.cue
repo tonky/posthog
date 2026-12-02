@@ -200,7 +200,7 @@ pipeline: components: {
 				direct:    true
 				services:  false
 				resources: {cpus: 3.0, memory_mb: 3072}
-				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings"}]
+				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings", timeout: "30m"}]
 			}
 		}
 		shards:            1
@@ -237,14 +237,15 @@ pipeline: components: {
 		root: "rust/deltalite/python", depends_on: ["py-root", "build_once"]
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
 		watch_paths:     ["rust/deltalite/**"]
-		recorder:        "trace", record_resources: {cpus: 2.0, memory_mb: 6144}
+		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
 		jobs: test: {
 			name:      "Test"
-			resources: {cpus: 2.0, memory_mb: 6144}
+			resources: {cpus: 4.0, memory_mb: 8192}
 			tasks: [
 				{
-					name: "Install"
-					dir:  "."
+					name:    "Install"
+					dir:     "."
+					timeout: "30m"
 					once: {
 						key: "deltalite-venv"
 						inputs: [
