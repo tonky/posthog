@@ -265,6 +265,7 @@ _mcpVitestJob: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	needs:       _mcpUiAppsNeeds
+	resources:   {cpus: 2.0, memory_mb: 3072}
 }
 
 _rustTestScopeRules: [
@@ -469,17 +470,18 @@ pipeline: schema.#Pipeline & {
 					name:     "Audit"
 					direct:   true
 					services: false
-					// Dedicated 4c/8G headroom keeps test_startup_import_budget.py's solo django.setup()
-					// timing check from tripping under host packing.
-					resources: {cpus: 4.0, memory_mb: 8192}
+					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
+					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
+					resources: {cpus: 4.0, memory_mb: 10240}
 					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh"}]
 					target_scope: {
 						tests: [for f in _pytestFiles {"posthog/test/repo_invariants/**/\(f)"}]
 					}
 				}
 				migrate: {
-					name:     "Migrate"
-					services: false
+					name:      "Migrate"
+					services:  false
+					resources: {cpus: 1.0, memory_mb: 2048}
 					tasks: [{
 						name:    "Check Migrations"
 						command: "uv run --no-sync python manage.py makemigrations --check --dry-run"
@@ -1220,10 +1222,17 @@ pipeline: schema.#Pipeline & {
 			depends_on:      ["root"]
 			workspace_scope: include: ["bin", "nodejs", "packages/personhog-proto", "pyproject.toml", "uv.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]
 			watch_paths:     ["proto/**", "packages/personhog-proto/**", "bin/generate_personhog_proto.sh"]
-			lint: {
-				timeout:         "20m"
-				command:         "buf lint proto/ && buf breaking proto/ --against '../.git#ref=HEAD,subdir=proto' && ../showcase/scripts/exclusive.sh proto-venv env UV_PROJECT_ENVIRONMENT=.enact/state/proto-venv uv sync --frozen --no-install-project --only-group proto-codegen && PATH=\"$(realpath ../.enact/state/proto-venv)/bin:$PATH\" bash ../bin/generate_personhog_proto.sh && git add -N ../packages/personhog-proto/ && git diff --exit-code -- ../packages/personhog-proto/ && if [ ! -x ../nodejs/node_modules/.bin/protoc-gen-es ]; then ../showcase/scripts/exclusive.sh pnpm-install pnpm --dir .. install --frozen-lockfile --filter=@posthog/nodejs...; fi && pnpm --dir ../nodejs run generate:personhog-proto && pnpm --dir ../nodejs run generate:ingestion-worker-proto && git add -N ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/ && git diff --exit-code -- ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/"
-				expect_no_drift: ["packages/personhog-proto/**", "nodejs/src/common/generated/personhog/**", "nodejs/src/common/generated/ingestion-worker/**"]
+			jobs: lint: {
+				name:      "Lint"
+				direct:    true
+				services:  false
+				resources: {cpus: 2.0, memory_mb: 3072}
+				tasks: [{
+					name:            "Run Linter"
+					timeout:         "20m"
+					command:         "buf lint proto/ && buf breaking proto/ --against '../.git#ref=HEAD,subdir=proto' && ../showcase/scripts/exclusive.sh proto-venv env UV_PROJECT_ENVIRONMENT=.enact/state/proto-venv uv sync --frozen --no-install-project --only-group proto-codegen && PATH=\"$(realpath ../.enact/state/proto-venv)/bin:$PATH\" bash ../bin/generate_personhog_proto.sh && git add -N ../packages/personhog-proto/ && git diff --exit-code -- ../packages/personhog-proto/ && if [ ! -x ../nodejs/node_modules/.bin/protoc-gen-es ]; then ../showcase/scripts/exclusive.sh pnpm-install pnpm --dir .. install --frozen-lockfile --filter=@posthog/nodejs...; fi && pnpm --dir ../nodejs run generate:personhog-proto && pnpm --dir ../nodejs run generate:ingestion-worker-proto && git add -N ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/ && git diff --exit-code -- ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/"
+					expect_no_drift: ["packages/personhog-proto/**", "nodejs/src/common/generated/personhog/**", "nodejs/src/common/generated/ingestion-worker/**"]
+				}]
 			}
 		}
 		"workflows": {

@@ -81,9 +81,16 @@ pipeline: components: {
 			".github/new-events-schema-targets.txt",
 			"hog/evals/fixtures/storefront/package.json",
 		]
-		test: {
-			command: "showcase/scripts/run_ci_scripts_tests.sh {targets}"
-			timeout: "20m"
+		jobs: test: {
+			name:       "Test"
+			test_suite: true
+			services:   false
+			resources:  {cpus: 2.0, memory_mb: 2560}
+			tasks: [{
+				name:    "Run Tests"
+				command: "showcase/scripts/run_ci_scripts_tests.sh {targets}"
+				timeout: "20m"
+			}]
 		}
 		recorder:         "own_linux"
 		record_resources: _recordPy

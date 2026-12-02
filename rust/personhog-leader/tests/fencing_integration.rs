@@ -1702,7 +1702,7 @@ async fn a_pods_fills_run_side_by_side_on_one_pace() {
 
     // Long enough that one fill alone runs for seconds, well past any warm.
     let writer: BaseConsumer = rdkafka::ClientConfig::new()
-        .set("bootstrap.servers", KAFKA_BOOTSTRAP)
+        .set("bootstrap.servers", *KAFKA_BOOTSTRAP)
         .set("group.id", &writer_group)
         .set("enable.auto.commit", "false")
         .create()

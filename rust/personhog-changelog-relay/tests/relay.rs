@@ -207,7 +207,7 @@ fn broker() -> String {
 
 async fn broker_topics(topics: &[&str]) {
     let admin: AdminClient<DefaultClientContext> = ClientConfig::new()
-        .set("bootstrap.servers", &broker())
+        .set("bootstrap.servers", broker())
         .create()
         .unwrap();
     let new: Vec<_> = topics
