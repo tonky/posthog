@@ -745,6 +745,8 @@ jobs:
           products/workflows/backend
           proto
           .github/rust-images.yml
+          nodejs
+          showcase/scripts
           .enact/ci.cue
     - name: Checkout Repository (sparse)
       id: sparse_checkout
@@ -1081,6 +1083,8 @@ jobs:
           products/workflows/backend
           proto
           .github/rust-images.yml
+          nodejs
+          showcase/scripts
           .enact/ci.cue
     - name: Fetch enact & enve
       timeout-minutes: 5
