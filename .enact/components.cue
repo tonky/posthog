@@ -1433,14 +1433,17 @@ pipeline: schema.#Pipeline & {
 			}
 			jobs: {
 				test: {
-					recorder:  "own_linux"
-					needs:     _mcpUiAppsNeeds
-					name:      "Test"
-					shards:    1
-					resources: {cpus: 2.0, memory_mb: 3072}
+					recorder:         "own_linux"
+					needs:            _mcpUiAppsNeeds
+					name:             "Test"
+					shards:           1
+					resources:        {cpus: 2.0, memory_mb: 3072}
+					// A24 hit 11,331 memory.max events at 7.88 GiB on l7's 8-GiB cap, throttling cli-catalog-load past 10s.
+					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while raising memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
+					record_resources: {cpus: 2.0, memory_mb: 8192}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
-						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run {relative_targets}"},
+						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}"},
 					]
 				}
 				test_hono: _mcpVitestJob & {

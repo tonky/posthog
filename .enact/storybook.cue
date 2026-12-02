@@ -99,7 +99,7 @@ pipeline: components: {
 			}
 			test: _storybookTestJob & {
 				name:        "Test"
-				shards:      16
+				shards:      8
 				recorder:    "own"
 				recorded_by: ["storybook_footprint.mjs"]
 				// Measured recording peaks are 3.50-3.68 GB; 5120 MiB + 2048 MiB runtime_reserve_mb
