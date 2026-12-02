@@ -29,6 +29,45 @@ template_key_lock_path() {
     printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
 }
 
+# Atomically seed `$SNAPSHOT_DIR` from repo-relative `.enact/state/pg-templates/v3/$TEMPLATE_KEY`
+# materialized by `test_db:template`. Must be called while holding `flock -x 8` on `publish.lock`.
+# Never touches `live-v1/` or `ch-v1/`.
+seed_snapshot_from_artifact() {
+    local artifact_dir=".enact/state/pg-templates/v3/$TEMPLATE_KEY"
+    [ -f "$artifact_dir/current-v3" ] || return 1
+    local gen
+    gen=$(cat "$artifact_dir/current-v3") || return 1
+    [[ "$gen" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || return 1
+    [ -d "$artifact_dir/$gen" ] || return 1
+    local fname
+    for fname in manifest postgres.dump persons.dump migrations.json; do
+        [ -s "$artifact_dir/$gen/$fname" ] || return 1
+    done
+    mkdir -p "$SNAPSHOT_DIR" || return 1
+    local stage_dir pointer
+    stage_dir=$(mktemp -d "$SNAPSHOT_DIR/.seed.XXXXXXXX") || return 1
+    pointer="$SNAPSHOT_DIR/$gen.pointer.$$"
+    if ! cp -a "$artifact_dir/$gen/." "$stage_dir/"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+    rm -rf "${SNAPSHOT_DIR:?}/$gen"
+    if ! mv "$stage_dir" "$SNAPSHOT_DIR/$gen"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+    if ! printf '%s\n' "$gen" > "$pointer"; then
+        rm -f "$pointer"
+        return 1
+    fi
+    if ! mv -f "$pointer" "$SNAPSHOT_DIR/current-v3"; then
+        rm -f "$pointer"
+        return 1
+    fi
+    echo "test_db:template consumer seeded TEMPLATE_KEY=$TEMPLATE_KEY ($gen) from $artifact_dir" >&2
+    return 0
+}
+
 with_templates() { # <command...>
     mkdir -p "$(dirname "$TEST_DB_LOCK")" || return 1
     (
@@ -49,6 +88,11 @@ with_templates() { # <command...>
                 flock -x 8 || exit 1
                 if [ -f "$SNAPSHOT_DIR/current-v3" ]; then
                     # A racing producer published this key while we waited: downgrade
+                    # to shared so concurrent warm readers proceed in parallel.
+                    flock -s 8 || exit 1
+                    restore_from_snapshots || exit 1
+                elif seed_snapshot_from_artifact; then
+                    # Seeded $SNAPSHOT_DIR from test_db:template's artifact: downgrade
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1

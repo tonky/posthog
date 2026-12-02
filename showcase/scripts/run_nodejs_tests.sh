@@ -51,6 +51,17 @@ if [ "${1:-}" = "--rust-ingestion-e2e" ]; then
     source showcase/scripts/rust_ci_env.sh
 fi
 
+# Optional default target for whole-suite runs where `{targets_file}` expands to empty (`@`).
+default_target=""
+if [ "$suite" = jest ] && [ "${1:-}" = "--default-target" ]; then
+    if [ "$#" -lt 2 ] || [ -z "$2" ]; then
+        echo "✗ run_nodejs_tests.sh: --default-target requires a non-empty value" >&2
+        exit 64
+    fi
+    default_target="$2"
+    shift 2
+fi
+
 # Normalize selected paths before the service-instance re-exec. Only explicit test files
 # are already assigned by enact; directories, patterns and selectors still need jest's
 # original shard for discovery. Keep that index for this shard's services and database.
@@ -65,14 +76,33 @@ if [ "$suite" = jest ] && [ "$#" -eq 1 ] && [[ "$1" == @* ]]; then
         while IFS= read -r target || [ -n "$target" ]; do
             if [[ "$target" =~ [^[:space:]] ]]; then targets+=("$target"); fi
         done < "$target_list"
+        if [ "${#targets[@]}" -eq 0 ]; then
+            echo "✗ run_nodejs_tests.sh: empty target list ($target_list)" >&2
+            exit 64
+        fi
+        caller="$PWD"
+        set -- "${targets[@]}"
+    elif [ -n "$default_target" ]; then
+        read -r -a targets <<< "$default_target"
         caller="$PWD"
         set -- ${targets[@]+"${targets[@]}"}
+    else
+        echo "✗ run_nodejs_tests.sh: empty target list (@) with no --default-target" >&2
+        exit 64
     fi
 elif [ "$suite" = jest ] && [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ]; then
     targets=()
     while IFS= read -r target || [ -n "$target" ]; do
         if [[ "$target" =~ [^[:space:]] ]]; then targets+=("$target"); fi
     done < "$ENACT_TARGETS_FILE"
+    if [ "${#targets[@]}" -eq 0 ]; then
+        echo "✗ run_nodejs_tests.sh: empty target list ($ENACT_TARGETS_FILE)" >&2
+        exit 64
+    fi
+    caller="$PWD"
+    set -- "${targets[@]}"
+elif [ "$suite" = jest ] && [ "$#" -eq 0 ] && [ -n "$default_target" ]; then
+    read -r -a targets <<< "$default_target"
     caller="$PWD"
     set -- ${targets[@]+"${targets[@]}"}
 fi

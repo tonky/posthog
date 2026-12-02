@@ -126,6 +126,26 @@ pipeline: analysis: {
 			inputs:  ["rust/Cargo.toml", "rust/Cargo.lock"]
 		},
 		{
+			outputs: [".enact/state/pg-templates", ".enact/state/pg-templates/**"]
+			inputs: [
+				"products/db_routing.yaml", "posthog/product_db_config.py", "posthog/product_db_router.py",
+				"showcase/scripts/test_databases.sh", "showcase/scripts/template_inputs.py",
+				"showcase/scripts/snapshot_root.sh", "showcase/scripts/template_lock.sh",
+				"showcase/scripts/build_test_db_template.sh",
+				"rust/persons_migrations/**", "posthog/migrations/**", "ee/migrations/**",
+				"products/**/migrations/**", "posthog/management/commands/setup_test_environment.py",
+			]
+		},
+		{
+			outputs: ["rust/deltalite/python/dist", "rust/deltalite/python/dist/**", "rust/deltalite/python/.venv", "rust/deltalite/python/.venv/**"]
+			inputs: [
+				"pyproject.toml", "rust/Cargo.toml", "rust/Cargo.lock",
+				"rust/deltalite/core/**", "rust/deltalite/python/Cargo.toml",
+				"rust/deltalite/python/pyproject.toml", "rust/deltalite/python/build.rs",
+				"rust/deltalite/python/src/**",
+			]
+		},
+		{
 			outputs: [".turbo", ".turbo/**", ".parcel-cache", ".parcel-cache/**"]
 			inputs:  ["package.json", "pnpm-lock.yaml", "turbo.json"]
 		},

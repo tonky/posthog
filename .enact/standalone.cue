@@ -238,32 +238,49 @@ pipeline: components: {
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
 		watch_paths:     ["rust/deltalite/**"]
 		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
-		jobs: test: {
-			name:      "Test"
-			resources: {cpus: 4.0, memory_mb: 8192}
-			tasks: [
-				{
-					name:    "Install"
+		jobs: {
+			build: {
+				services:   false
+				builds:     true
+				technology: ["python", "rust"]
+				resources:  {cpus: 4.0, memory_mb: 8192}
+				outputs: {
+					paths: ["rust/deltalite/python/dist"]
+					key: [
+						"enve.cue",
+						"enve.lock",
+						"pyproject.toml",
+						"rust/Cargo.toml",
+						"rust/Cargo.lock",
+						"rust/deltalite/core/**",
+						"rust/deltalite/python/Cargo.toml",
+						"rust/deltalite/python/pyproject.toml",
+						"rust/deltalite/python/build.rs",
+						"rust/deltalite/python/src/**",
+						"showcase/scripts/build_once.sh",
+					]
+				}
+				tasks: [{
+					name:    "Build wheel"
 					dir:     "."
 					timeout: "30m"
-					once: {
-						key: "deltalite-venv"
-						inputs: [
-							"pyproject.toml",
-							"rust/Cargo.toml",
-							"rust/Cargo.lock",
-							"rust/deltalite/core/**",
-							"rust/deltalite/python/Cargo.toml",
-							"rust/deltalite/python/pyproject.toml",
-							"rust/deltalite/python/build.rs",
-							"rust/deltalite/python/src/**",
-						]
-						outputs: ["rust/deltalite/python/.venv"]
-					}
-					command: "showcase/scripts/build_once.sh deltalite-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install maturin pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv rust/deltalite/python/.venv/bin/python -m maturin develop --release --manifest-path rust/deltalite/python/Cargo.toml'"
-				},
-				{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
-			]
+					command: "rm -f rust/deltalite/python/dist/.enact-build-key && showcase/scripts/build_once.sh deltalite-wheel rust/deltalite/python/dist/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src -- bash -c 'uv venv --clear .enact/state/deltalite-maturin-venv --python \"$(command -v python3)\" && VIRTUAL_ENV=$PWD/.enact/state/deltalite-maturin-venv uv pip install maturin && rm -rf rust/deltalite/python/dist && .enact/state/deltalite-maturin-venv/bin/python -m maturin build --release --manifest-path rust/deltalite/python/Cargo.toml --out rust/deltalite/python/dist'"
+				}]
+			}
+			test: {
+				name:      "Test"
+				needs:     ["build"]
+				resources: {cpus: 2.0, memory_mb: 4096}
+				tasks: [
+					{
+						name:    "Install wheel & test deps"
+						dir:     "."
+						timeout: "10m"
+						command: "showcase/scripts/build_once.sh deltalite-test-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/deltalite/python/dist -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" rust/deltalite/python/dist/deltalite-*.whl'"
+					},
+					{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
+				]
+			}
 		}
 		target_scope: {
 			tests: ["rust/deltalite/python/tests/**/test_*.py"]

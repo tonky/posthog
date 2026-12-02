@@ -34,9 +34,20 @@ _nodejsArea: {
 	recorded_by:      ["enact-node"]
 	resources:        {cpus: 4, memory_mb: 6144}
 	record_resources: resources
-	test: {
-		command: "showcase/scripts/run_nodejs_tests.sh @{targets_file}"
-		timeout: "90m"
+	target_scope?: {
+		default_target?: string
+	}
+	jobs: test: {
+		needs: ["test_db:template"]
+		tasks: [{
+			command: [
+				if target_scope != _|_ && target_scope.default_target != _|_ {
+					"showcase/scripts/run_nodejs_tests.sh --default-target '\(target_scope.default_target)' @{targets_file}"
+				},
+				"showcase/scripts/run_nodejs_tests.sh @{targets_file}",
+			][0]
+			timeout: "90m"
+		}]
 	}
 	uses: _nodejsServices
 }
@@ -47,7 +58,7 @@ pipeline: components: {
 		title:           "PostHog Node.js suites' environment"
 		technology:      "shell"
 		root:            "."
-		depends_on:      ["js-root", "test_env", "test_quarantine", "build_once", "nodejs_harness"]
+		depends_on:      ["js-root", "test_env", "test_db", "test_quarantine", "build_once", "nodejs_harness"]
 		workspace_scope: include: _nodejsCone
 		watch_paths: list.Concat([[
 			"common/replay-headless/**",
@@ -282,7 +293,7 @@ pipeline: components: {
 		technology:      ["typescript", "python", "rust"]
 		root:            "nodejs"
 		cargo: workspace: "rust"
-		depends_on:      ["nodejs_servers", "proto"]
+		depends_on:      ["nodejs_servers", "proto", "test_db"]
 		workspace_scope: include: list.Concat([_nodejsCone, [".github/workflows/update-ai-costs.yml"]])
 		watch_paths: [
 			"rust/ingestion-consumer/**",
@@ -305,6 +316,7 @@ pipeline: components: {
 				resources:        {cpus: 4, memory_mb: 8192}
 				recorder:         "own_linux"
 				record_resources: resources
+				needs:            ["test_db:template"]
 				tasks: [{command: "../showcase/scripts/run_nodejs_tests.sh --rust-ingestion-e2e {targets}", timeout: "45m"}]
 			}
 			build: {

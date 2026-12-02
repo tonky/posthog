@@ -103,6 +103,29 @@ env:
   UV_CACHE_DIR: /tmp/.cache/uv
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
+  build-outputs-deltalite--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (deltalite:build)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_deltalite__build != '{"include":[]}' && needs.detect.outputs.builds_deltalite__build != '[]' && needs.detect.outputs.builds_deltalite__build != '' }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.builds_deltalite__build }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
   build-outputs-e2e--build:
     permissions:
       actions: read
@@ -268,6 +291,29 @@ jobs:
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
+  build-outputs-test_db--template:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (test_db:template)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_test_db__template != '{"include":[]}' && needs.detect.outputs.builds_test_db__template != '[]' && needs.detect.outputs.builds_test_db__template != '' }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.builds_test_db__template }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
   detect:
     name: Detect Affected Components
     env:
@@ -282,6 +328,7 @@ jobs:
     - tonky-ci-c2m6g
     timeout-minutes: 10
     outputs:
+      builds_deltalite__build: ${{ steps.diff.outputs.builds_deltalite__build }}
       builds_e2e__build: ${{ steps.diff.outputs.builds_e2e__build }}
       builds_frontend__build: ${{ steps.diff.outputs.builds_frontend__build }}
       builds_mcp__ui_apps: ${{ steps.diff.outputs.builds_mcp__ui_apps }}
@@ -289,12 +336,15 @@ jobs:
       builds_plugin_transpiler__build: ${{ steps.diff.outputs.builds_plugin_transpiler__build }}
       builds_quill__build: ${{ steps.diff.outputs.builds_quill__build }}
       builds_storybook__build: ${{ steps.diff.outputs.builds_storybook__build }}
-      built_e2e__build_frontend__build_plugin_transpiler__build_quill__build: ${{ steps.diff.outputs.built_e2e__build_frontend__build_plugin_transpiler__build_quill__build }}
+      builds_test_db__template: ${{ steps.diff.outputs.builds_test_db__template }}
+      built_deltalite__build: ${{ steps.diff.outputs.built_deltalite__build }}
+      built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72: ${{ steps.diff.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 }}
       built_mcp__ui_apps_mcp_integration__build_quill__build: ${{ steps.diff.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build }}
       built_mcp__ui_apps_quill__build: ${{ steps.diff.outputs.built_mcp__ui_apps_quill__build }}
-      built_plugin_transpiler__build: ${{ steps.diff.outputs.built_plugin_transpiler__build }}
+      built_plugin_transpiler__build_test_db__template: ${{ steps.diff.outputs.built_plugin_transpiler__build_test_db__template }}
       built_quill__build: ${{ steps.diff.outputs.built_quill__build }}
       built_quill__build_storybook__build: ${{ steps.diff.outputs.built_quill__build_storybook__build }}
+      built_test_db__template: ${{ steps.diff.outputs.built_test_db__template }}
       control_pr_head_sha: ${{ steps.control_restore.outputs.head_sha }}
       empty_plan: ${{ steps.diff.outputs.empty_plan }}
       gate_expected: ${{ steps.diff.outputs.gate_expected }}
@@ -500,6 +550,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -835,6 +886,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -1366,6 +1418,16 @@ jobs:
         GATE_EXPECTED=$(printf '%s' "$matrix_for_gate" | jq -c '{matrix: [(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]}')
         GATE_PACKED_MEMBERS=$(printf '%s' "$matrix_for_gate" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
         if [ -f "$GITHUB_OUTPUT" ]; then
+          role_val=$(awk -F= -v k="builds_deltalite__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_deltalite__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="builds_mcp_integration__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
@@ -1394,6 +1456,16 @@ jobs:
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="builds_e2e__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1436,14 +1508,24 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_storybook__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="built_deltalite__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_deltalite__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="built_mcp__ui_apps_mcp_integration__build_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1466,14 +1548,14 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_mcp__ui_apps_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="built_plugin_transpiler__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="built_plugin_transpiler__build_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_plugin_transpiler__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_plugin_transpiler__build_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="built_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1494,6 +1576,16 @@ jobs:
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_quill__build_storybook__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           sw_val=$(awk -F= -v k="stage_work" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1596,19 +1688,23 @@ jobs:
     - detect
     - preflight
     - test
+    - build-outputs-deltalite--build
     - build-outputs-mcp_integration--build
     - build-outputs-plugin_transpiler--build
     - build-outputs-quill--build
+    - build-outputs-test_db--template
     - build-outputs-e2e--build
     - build-outputs-frontend--build
     - build-outputs-mcp--ui_apps
     - build-outputs-storybook--build
-    - test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build
+    - test-built-deltalite--build
+    - test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72
     - test-built-mcp--ui_apps-mcp_integration--build-quill--build
     - test-built-mcp--ui_apps-quill--build
-    - test-built-plugin_transpiler--build
+    - test-built-plugin_transpiler--build-test_db--template
     - test-built-quill--build
     - test-built-quill--build-storybook--build
+    - test-built-test_db--template
     if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true')
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -1759,9 +1855,35 @@ jobs:
             fi
           fi
         fi
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_deltalite__build" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_deltalite__build" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_2_RESULT:-}" in
+          success) ;;
+          skipped)
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+              echo "::error::enact-gate: required stage 'build-outputs-deltalite--build' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              fail=1
+            fi
+            ;;
+          *)
+            echo "::error::enact-gate: required stage 'build-outputs-deltalite--build' did not succeed (result=${ENACT_GATE_STAGE_2_RESULT:-<empty>})" >&2
+            fail=1
+            ;;
+        esac
+        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "builds_deltalite__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          if [ "$missing_task_id" -ne 0 ]; then
+            echo "::error::enact-gate: stage 'build-outputs-deltalite--build' matrix has $missing_task_id row(s) missing required task_id" >&2
+            fail=1
+          fi
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "builds_deltalite__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          if [ -n "$stage_shards" ]; then
+            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
+          fi
+        fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_2_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_3_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1770,7 +1892,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-mcp_integration--build' did not succeed (result=${ENACT_GATE_STAGE_2_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-mcp_integration--build' did not succeed (result=${ENACT_GATE_STAGE_3_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1787,7 +1909,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_plugin_transpiler__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_plugin_transpiler__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_3_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_4_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1796,7 +1918,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-plugin_transpiler--build' did not succeed (result=${ENACT_GATE_STAGE_3_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-plugin_transpiler--build' did not succeed (result=${ENACT_GATE_STAGE_4_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1813,7 +1935,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_quill__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_quill__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_4_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_5_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1822,7 +1944,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-quill--build' did not succeed (result=${ENACT_GATE_STAGE_4_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-quill--build' did not succeed (result=${ENACT_GATE_STAGE_5_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1837,9 +1959,35 @@ jobs:
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
           fi
         fi
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_test_db__template" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_test_db__template" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_6_RESULT:-}" in
+          success) ;;
+          skipped)
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+              echo "::error::enact-gate: required stage 'build-outputs-test_db--template' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              fail=1
+            fi
+            ;;
+          *)
+            echo "::error::enact-gate: required stage 'build-outputs-test_db--template' did not succeed (result=${ENACT_GATE_STAGE_6_RESULT:-<empty>})" >&2
+            fail=1
+            ;;
+        esac
+        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "builds_test_db__template" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          if [ "$missing_task_id" -ne 0 ]; then
+            echo "::error::enact-gate: stage 'build-outputs-test_db--template' matrix has $missing_task_id row(s) missing required task_id" >&2
+            fail=1
+          fi
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "builds_test_db__template" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          if [ -n "$stage_shards" ]; then
+            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
+          fi
+        fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_e2e__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_e2e__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_5_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_7_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1848,7 +1996,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-e2e--build' did not succeed (result=${ENACT_GATE_STAGE_5_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-e2e--build' did not succeed (result=${ENACT_GATE_STAGE_7_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1865,7 +2013,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_frontend__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_frontend__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_6_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_8_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1874,7 +2022,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-frontend--build' did not succeed (result=${ENACT_GATE_STAGE_6_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-frontend--build' did not succeed (result=${ENACT_GATE_STAGE_8_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1891,7 +2039,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp__ui_apps" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp__ui_apps" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_7_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_9_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1900,7 +2048,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-mcp--ui_apps' did not succeed (result=${ENACT_GATE_STAGE_7_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-mcp--ui_apps' did not succeed (result=${ENACT_GATE_STAGE_9_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1917,7 +2065,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_storybook__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_storybook__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_8_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_10_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1926,7 +2074,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'build-outputs-storybook--build' did not succeed (result=${ENACT_GATE_STAGE_8_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'build-outputs-storybook--build' did not succeed (result=${ENACT_GATE_STAGE_10_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -1941,35 +2089,69 @@ jobs:
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
           fi
         fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_9_RESULT:-}" in
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_deltalite__build" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_deltalite__build" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_11_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
-              echo "::error::enact-gate: required stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              echo "::error::enact-gate: required stage 'test-built-deltalite--build' was unexpectedly skipped without affirmative empty-plan evidence" >&2
               fail=1
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build' did not succeed (result=${ENACT_GATE_STAGE_9_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-deltalite--build' did not succeed (result=${ENACT_GATE_STAGE_11_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
         if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_deltalite__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
           if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build' matrix has $missing_task_id row(s) missing required task_id" >&2
+            echo "::error::enact-gate: stage 'test-built-deltalite--build' matrix has $missing_task_id row(s) missing required task_id" >&2
             fail=1
           fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_deltalite__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
             packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
             [ -n "$packed_members_stage" ] || packed_members_stage='{}'
             scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
             [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build_quill__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_deltalite__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            if [ -n "$stage_recording_shards" ]; then
+              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
+            fi
+          fi
+        fi
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_12_RESULT:-}" in
+          success) ;;
+          skipped)
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+              echo "::error::enact-gate: required stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              fail=1
+            fi
+            ;;
+          *)
+            echo "::error::enact-gate: required stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72' did not succeed (result=${ENACT_GATE_STAGE_12_RESULT:-<empty>})" >&2
+            fail=1
+            ;;
+        esac
+        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          if [ "$missing_task_id" -ne 0 ]; then
+            echo "::error::enact-gate: stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72' matrix has $missing_task_id row(s) missing required task_id" >&2
+            fail=1
+          fi
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          if [ -n "$stage_shards" ]; then
+            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
+            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
+            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
+            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
+            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
@@ -1977,7 +2159,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_10_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_13_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -1986,7 +2168,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-mcp--ui_apps-mcp_integration--build-quill--build' did not succeed (result=${ENACT_GATE_STAGE_10_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-mcp--ui_apps-mcp_integration--build-quill--build' did not succeed (result=${ENACT_GATE_STAGE_13_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -2011,7 +2193,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_quill__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_quill__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_11_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_14_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -2020,7 +2202,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-mcp--ui_apps-quill--build' did not succeed (result=${ENACT_GATE_STAGE_11_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-mcp--ui_apps-quill--build' did not succeed (result=${ENACT_GATE_STAGE_14_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -2043,35 +2225,35 @@ jobs:
             fi
           fi
         fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_12_RESULT:-}" in
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_15_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
-              echo "::error::enact-gate: required stage 'test-built-plugin_transpiler--build' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              echo "::error::enact-gate: required stage 'test-built-plugin_transpiler--build-test_db--template' was unexpectedly skipped without affirmative empty-plan evidence" >&2
               fail=1
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-plugin_transpiler--build' did not succeed (result=${ENACT_GATE_STAGE_12_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-plugin_transpiler--build-test_db--template' did not succeed (result=${ENACT_GATE_STAGE_15_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
         if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
           if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'test-built-plugin_transpiler--build' matrix has $missing_task_id row(s) missing required task_id" >&2
+            echo "::error::enact-gate: stage 'test-built-plugin_transpiler--build-test_db--template' matrix has $missing_task_id row(s) missing required task_id" >&2
             fail=1
           fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
             packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
             [ -n "$packed_members_stage" ] || packed_members_stage='{}'
             scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
             [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
@@ -2079,7 +2261,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_13_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_16_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -2088,7 +2270,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-quill--build' did not succeed (result=${ENACT_GATE_STAGE_13_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-quill--build' did not succeed (result=${ENACT_GATE_STAGE_16_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -2113,7 +2295,7 @@ jobs:
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build_storybook__build" 'if has($k) then "true" else "false" end')
         stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build_storybook__build" '(.[$k] // []) | length')
-        case "${ENACT_GATE_STAGE_14_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_17_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
@@ -2122,7 +2304,7 @@ jobs:
             fi
             ;;
           *)
-            echo "::error::enact-gate: required stage 'test-built-quill--build-storybook--build' did not succeed (result=${ENACT_GATE_STAGE_14_RESULT:-<empty>})" >&2
+            echo "::error::enact-gate: required stage 'test-built-quill--build-storybook--build' did not succeed (result=${ENACT_GATE_STAGE_17_RESULT:-<empty>})" >&2
             fail=1
             ;;
         esac
@@ -2140,6 +2322,40 @@ jobs:
             scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
             [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
             stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build_storybook__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            if [ -n "$stage_recording_shards" ]; then
+              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
+            fi
+          fi
+        fi
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" '(.[$k] // []) | length')
+        case "${ENACT_GATE_STAGE_18_RESULT:-}" in
+          success) ;;
+          skipped)
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+              echo "::error::enact-gate: required stage 'test-built-test_db--template' was unexpectedly skipped without affirmative empty-plan evidence" >&2
+              fail=1
+            fi
+            ;;
+          *)
+            echo "::error::enact-gate: required stage 'test-built-test_db--template' did not succeed (result=${ENACT_GATE_STAGE_18_RESULT:-<empty>})" >&2
+            fail=1
+            ;;
+        esac
+        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          if [ "$missing_task_id" -ne 0 ]; then
+            echo "::error::enact-gate: stage 'test-built-test_db--template' matrix has $missing_task_id row(s) missing required task_id" >&2
+            fail=1
+          fi
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          if [ -n "$stage_shards" ]; then
+            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
+            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
+            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
+            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
+            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
@@ -2359,26 +2575,30 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-audit\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e-build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"mcp_integration-build\",\"nodejs-build\",\"nodejs-fmt\",\"nodejs-lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-audit\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e-build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"mcp_integration-build\",\"nodejs-build\",\"nodejs-fmt\",\"nodejs-lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
         ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"enact-trace\"],\"funnel_udf-test\":[\"enact-trace\"],\"github_scripts\":[\"enact-node\",\"enact-trace\"],\"github_scripts-test\":[\"enact-node\",\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
-        ENACT_GATE_STAGE_10_RESULT: ${{ needs.test-built-mcp--ui_apps-mcp_integration--build-quill--build.result }}
-        ENACT_GATE_STAGE_11_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
-        ENACT_GATE_STAGE_12_RESULT: ${{ needs.test-built-plugin_transpiler--build.result }}
-        ENACT_GATE_STAGE_13_RESULT: ${{ needs.test-built-quill--build.result }}
-        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
+        ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-storybook--build.result }}
+        ENACT_GATE_STAGE_11_RESULT: ${{ needs.test-built-deltalite--build.result }}
+        ENACT_GATE_STAGE_12_RESULT: ${{ needs.test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72.result }}
+        ENACT_GATE_STAGE_13_RESULT: ${{ needs.test-built-mcp--ui_apps-mcp_integration--build-quill--build.result }}
+        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
+        ENACT_GATE_STAGE_15_RESULT: ${{ needs.test-built-plugin_transpiler--build-test_db--template.result }}
+        ENACT_GATE_STAGE_16_RESULT: ${{ needs.test-built-quill--build.result }}
+        ENACT_GATE_STAGE_17_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
+        ENACT_GATE_STAGE_18_RESULT: ${{ needs.test-built-test_db--template.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
-        ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-mcp_integration--build.result }}
-        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-plugin_transpiler--build.result }}
-        ENACT_GATE_STAGE_4_RESULT: ${{ needs.build-outputs-quill--build.result }}
-        ENACT_GATE_STAGE_5_RESULT: ${{ needs.build-outputs-e2e--build.result }}
-        ENACT_GATE_STAGE_6_RESULT: ${{ needs.build-outputs-frontend--build.result }}
-        ENACT_GATE_STAGE_7_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
-        ENACT_GATE_STAGE_8_RESULT: ${{ needs.build-outputs-storybook--build.result }}
-        ENACT_GATE_STAGE_9_RESULT: ${{ needs.test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build.result }}
+        ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-deltalite--build.result }}
+        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-mcp_integration--build.result }}
+        ENACT_GATE_STAGE_4_RESULT: ${{ needs.build-outputs-plugin_transpiler--build.result }}
+        ENACT_GATE_STAGE_5_RESULT: ${{ needs.build-outputs-quill--build.result }}
+        ENACT_GATE_STAGE_6_RESULT: ${{ needs.build-outputs-test_db--template.result }}
+        ENACT_GATE_STAGE_7_RESULT: ${{ needs.build-outputs-e2e--build.result }}
+        ENACT_GATE_STAGE_8_RESULT: ${{ needs.build-outputs-frontend--build.result }}
+        ENACT_GATE_STAGE_9_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
         GH_TOKEN: ${{ github.token }}
     - name: Upload Gate Attestation
       uses: actions/upload-artifact@v7
@@ -2598,6 +2818,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -3216,6 +3437,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -4008,7 +4230,7 @@ jobs:
         ENACT_ENVIRONMENT_DIRS: "[\".\",\"bin/hobby-installer\",\"cli\",\"livestream\",\"nodejs\",\"products/desktop\",\"proto\",\"rust\",\"services/agent-proxy\",\"services/mcp\",\"services/oauth-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\"enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -4018,7 +4240,7 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Install Python Dependencies
       id: python_install
       if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.stage_plan.outputs.stage_needs_python == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -4468,6 +4690,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -4669,6 +4892,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -4881,7 +5105,7 @@ jobs:
         ENACT_ENVIRONMENT_DIRS: "[\".\",\"packages/quill\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -4891,7 +5115,7 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Seed [frontend:typecheck]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact run --pipeline .enact --workflow ci --all --no-cache -c frontend:typecheck
@@ -5192,6 +5416,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -5426,6 +5651,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -5787,19 +6013,23 @@ jobs:
     - detect
     - preflight
     - test
+    - build-outputs-deltalite--build
     - build-outputs-mcp_integration--build
     - build-outputs-plugin_transpiler--build
     - build-outputs-quill--build
+    - build-outputs-test_db--template
     - build-outputs-e2e--build
     - build-outputs-frontend--build
     - build-outputs-mcp--ui_apps
     - build-outputs-storybook--build
-    - test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build
+    - test-built-deltalite--build
+    - test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72
     - test-built-mcp--ui_apps-mcp_integration--build-quill--build
     - test-built-mcp--ui_apps-quill--build
-    - test-built-plugin_transpiler--build
+    - test-built-plugin_transpiler--build-test_db--template
     - test-built-quill--build
     - test-built-quill--build-storybook--build
+    - test-built-test_db--template
     if: "!cancelled()"
     runs-on:
     - self-hosted
@@ -6320,18 +6550,15 @@ jobs:
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
-  test-built-e2e--build-frontend--build-plugin_transpiler--build-quill--build:
+  test-built-deltalite--build:
     permissions:
       actions: read
       contents: read
-    name: Run Tests after e2e:build, frontend:build
+    name: Run Tests after deltalite:build
     needs:
     - detect
-    - build-outputs-plugin_transpiler--build
-    - build-outputs-quill--build
-    - build-outputs-e2e--build
-    - build-outputs-frontend--build
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build_quill__build != '{"include":[]}' && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build_quill__build != '[]' && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build_quill__build != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    - build-outputs-deltalite--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_deltalite__build != '{"include":[]}' && needs.detect.outputs.built_deltalite__build != '[]' && needs.detect.outputs.built_deltalite__build != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -6339,7 +6566,35 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      matrix: ${{ needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build_quill__build }}
+      matrix: ${{ needs.detect.outputs.built_deltalite__build }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
+  test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72:
+    permissions:
+      actions: read
+      contents: read
+    name: Run Tests after e2e:build, frontend:build, test_db:template
+    needs:
+    - detect
+    - build-outputs-plugin_transpiler--build
+    - build-outputs-quill--build
+    - build-outputs-test_db--template
+    - build-outputs-e2e--build
+    - build-outputs-frontend--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 != '{"include":[]}' && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 != '[]' && needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
@@ -6398,15 +6653,16 @@ jobs:
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
-  test-built-plugin_transpiler--build:
+  test-built-plugin_transpiler--build-test_db--template:
     permissions:
       actions: read
       contents: read
-    name: Run Tests after plugin_transpiler:build
+    name: Run Tests after plugin_transpiler:build, test_db:template
     needs:
     - detect
     - build-outputs-plugin_transpiler--build
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_plugin_transpiler__build != '{"include":[]}' && needs.detect.outputs.built_plugin_transpiler__build != '[]' && needs.detect.outputs.built_plugin_transpiler__build != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    - build-outputs-test_db--template
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' && needs.detect.outputs.built_plugin_transpiler__build_test_db__template != '[]' && needs.detect.outputs.built_plugin_transpiler__build_test_db__template != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -6414,7 +6670,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      matrix: ${{ needs.detect.outputs.built_plugin_transpiler__build }}
+      matrix: ${{ needs.detect.outputs.built_plugin_transpiler__build_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
@@ -6464,6 +6720,30 @@ jobs:
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
       matrix: ${{ needs.detect.outputs.built_quill__build_storybook__build }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
+  test-built-test_db--template:
+    permissions:
+      actions: read
+      contents: read
+    name: Run Tests after test_db:template
+    needs:
+    - detect
+    - build-outputs-test_db--template
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_test_db__template != '{"include":[]}' && needs.detect.outputs.built_test_db__template != '[]' && needs.detect.outputs.built_test_db__template != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.built_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
@@ -6677,6 +6957,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -7388,6 +7669,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -8116,9 +8398,9 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\".\",\"bin/hobby-installer\",\"cli\",\"clickhouse-udfs\",\"common/hogvm\",\"funnel-udf\",\"livestream\",\"nodejs\",\"packages/agent\",\"packages/quill\",\"posthog/api/test/rust_integration\",\"products/desktop\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/agent-proxy\",\"services/mcp\",\"services/mcp/tests\",\"services/oauth-proxy\",\"tools/openapi-codegen\",\"tools/phrocs\"]"
-        ENACT_ENVIRONMENT_FILES: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\"enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -8128,7 +8410,7 @@ jobs:
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Install Python Dependencies
       id: python_install
       if: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}

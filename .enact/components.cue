@@ -279,7 +279,7 @@ pipeline: schema.#Pipeline & {
 	env: {}
 	workspace_scope: {
 		include: [
-			"enve.cue", "enve.lock", ".enact", "cue.mod", "showcase", "patches",
+			"enve.cue", "enve.lock", "enve/tools", ".enact", "cue.mod", "showcase", "patches",
 			"tools/hogli", "packages/owners-yaml", "packages/personhog-proto",
 			"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 			"tsconfig.json", "tsconfig.dev.json", "tsconfig.kea-typegen.json",
@@ -312,7 +312,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", ".enact/*", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -324,6 +324,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"js-root": _harness & {
 			name: "js-root", title: "pnpm workspace root", technology: "typescript"
+			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 				"tsconfig.json", "tsconfig.*.json", ".oxfmtrc.json", ".oxlintrc.json",
@@ -355,9 +356,50 @@ pipeline: schema.#Pipeline & {
 			watch_paths: [
 				"infra/clickhouse/config.xml", "infra/clickhouse/start.sh",
 				"infra/clickhouse/users.d/**", "infra/clickhouse/build_host_udfs.sh",
-				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "rust/persons_migrations/**",
+				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "showcase/scripts/build_test_db_template.sh", "rust/persons_migrations/**",
 				"showcase/scripts/template_inputs.py", "showcase/scripts/template_publications.py",
 				"showcase/scripts/create_test_kafka_topics.py", "showcase/scripts/seaweedfs_setup.sh", "showcase/.gitignore",
+			]
+		}
+		"test_db": {
+			name:            "test_db"
+			title:           "Shared test database template"
+			description:     "Builds and publishes the migrated Django & persons Postgres template once per schema key"
+			technology:      "python"
+			root:            "."
+			depends_on:      ["py-root", "test_env"]
+			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
+			jobs: template: {
+				name:      "Template"
+				builds:    true
+				resources: {cpus: 2.0, memory_mb: 4096}
+				outputs: {
+					paths: [".enact/state/pg-templates/v3"]
+					key: [
+						"enve.cue",
+						"enve.lock",
+						"uv.lock",
+						"products/db_routing.yaml",
+						"posthog/product_db_config.py",
+						"posthog/product_db_router.py",
+						"showcase/scripts/test_databases.sh",
+						"showcase/scripts/template_inputs.py",
+						"showcase/scripts/snapshot_root.sh",
+						"showcase/scripts/template_lock.sh",
+						"showcase/scripts/build_test_db_template.sh",
+						"rust/persons_migrations/**",
+						"posthog/**/migrations/**",
+						"ee/**/migrations/**",
+						"products/**/migrations/**",
+						"posthog/management/commands/setup_test_environment.py",
+					]
+				}
+				tasks: [{name: "Build test DB template", command: "showcase/scripts/build_test_db_template.sh", timeout: "45m"}]
+			}
+			uses: [
+				{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
+				{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse, title: "Pytest session setup touches ClickHouse"},
+				{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
 			]
 		}
 		"geoip": _harness & {
@@ -433,7 +475,7 @@ pipeline: schema.#Pipeline & {
 			name:        "base"
 			title:       "PostHog Core Django API & Analytics Backend"
 			description: "Django ASGI server, models, HogQL, REST endpoints and ClickHouse queries"
-			depends_on:  ["py-root", "pytest_plugins", "pytest_runner", "test_env", "build_once", "plugin_transpiler"]
+			depends_on:  ["py-root", "pytest_plugins", "pytest_runner", "test_env", "test_db", "build_once", "plugin_transpiler"]
 			tags:        ["backend", "django", "api"]
 			// ee/hogai/test/test_llm.py reads the settings scene's ids (SETTINGS_MAP_PATH).
 			// posthog/test/repo_invariants/test_oob_denylist_coverage.py scans nodejs/src and rust;
@@ -499,7 +541,7 @@ pipeline: schema.#Pipeline & {
 					// >= 2 CPUs prevent 7-service shard starvation on c1m7g.
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					record_resources: resources
-					needs:            ["plugin_transpiler:build"]
+					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
 						{name: "Build plugin transpiler", command: "showcase/scripts/build_plugin_transpiler.sh", timeout: "15m"},
 						_pytestRunTask & {name: "Run Tests"},
@@ -551,7 +593,7 @@ pipeline: schema.#Pipeline & {
 			name:            "products"
 			title:           "PostHog Product Backends"
 			description:     "Each product's Django app, Dagster assets and evaluation harnesses"
-			depends_on:      ["base", "py-root", "test_env"]
+			depends_on:      ["base", "py-root", "test_env", "test_db"]
 			// messaging's test_message_preference_styles reads the compiled stylesheet (STYLESHEET).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness", "packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]])}
 			tags:            ["backend", "django", "products"]
@@ -564,16 +606,24 @@ pipeline: schema.#Pipeline & {
 				"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
 				".stamphog/**", "dagster_cloud.yaml", ".dagster_home/**",
 			]
-			jobs: typecheck: {
-				direct:    true
-				services:  false
-				resources: {cpus: 2.0, memory_mb: 11264}
-				tasks: [{
-					command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
-					env: MYPY_NUM_WORKERS: "2"
-					filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
-					timeout: "30m"
-				}]
+			jobs: {
+				typecheck: {
+					direct:    true
+					services:  false
+					resources: {cpus: 2.0, memory_mb: 11264}
+					tasks: [{
+						command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
+						env: MYPY_NUM_WORKERS: "2"
+						filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
+						timeout: "30m"
+					}]
+				}
+				test: {
+					needs: ["test_db:template"]
+					tasks: [_pytestRunTask & {
+						command: "showcase/scripts/build_once.sh canvas-builder-deps products/canvas/packages/canvas_builder/node_modules/.enact-build-key products/canvas/packages/canvas_builder/package.json products/canvas/packages/canvas_builder/package-lock.json -- npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix products/canvas/packages/canvas_builder && bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+					}]
+				}
 			}
 			max_shards:   12
 			shards:       10
@@ -639,9 +689,6 @@ pipeline: schema.#Pipeline & {
 						reason: "O1 pin: upstream-failing assertions at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 					},
 				]
-			}
-			test: _pytestRunTask & {
-				command: "showcase/scripts/build_once.sh canvas-builder-deps products/canvas/packages/canvas_builder/node_modules/.enact-build-key products/canvas/packages/canvas_builder/package.json products/canvas/packages/canvas_builder/package-lock.json -- npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix products/canvas/packages/canvas_builder && bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 			}
 			uses: _backendServices
 		}
@@ -951,6 +998,7 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 				test: {
+					environment_file: ".enact/env/js/enve.cue"
 					name:             "Test"
 					shards:           12
 					max_shards:       12
@@ -1022,8 +1070,10 @@ pipeline: schema.#Pipeline & {
 			tags:        ["design-system", "frontend", "tokens"]
 			watch_paths: ["packages/quill/**", "showcase/scripts/build_quill.sh"]
 			jobs: build: {
-				services: false
-				builds:   true
+				services:  false
+				builds:    true
+				// Measured 3,571 MiB / 1.9c peak in 574-sol (vs 1,024 MiB / 1.0c default).
+				resources: {cpus: 2.0, memory_mb: 4096}
 				outputs: {
 					arch_independent: true
 					paths: [
@@ -1417,7 +1467,7 @@ pipeline: schema.#Pipeline & {
 			technology:       ["typescript", "python", "rust"]
 			root:             "."
 			cargo: workspace: "rust"
-			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler"]
+			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "test_db"]
 			workspace_scope: include: list.Concat([_djangoTree, [
 				"playwright", "frontend", "packages", "services/mcp/src/ui-apps", "tools/openapi-codegen",
 				"nodejs", "rust", "proto", "docker", "infra",
@@ -1468,7 +1518,7 @@ pipeline: schema.#Pipeline & {
 					resources:        {cpus: 4, memory_mb: 10240}
 					worker:           "github"
 					record_resources: resources
-					needs:            ["frontend:build", "plugin_transpiler:build", "build"]
+					needs:            ["frontend:build", "plugin_transpiler:build", "build", "test_db:template"]
 					tasks: [
 						{name: "Build", command: _frontendBuild + " && showcase/scripts/build_e2e.sh", timeout: "30m"},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
