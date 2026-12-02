@@ -126,6 +126,15 @@ pipeline: analysis: {
 			inputs:  ["rust/Cargo.toml", "rust/Cargo.lock"]
 		},
 		{
+			outputs: [".enact/state/rust-test-archives", ".enact/state/rust-test-archives/**"]
+			inputs: [
+				"enve.cue", "enve.lock", "rust/**", "proto/**", "packages/personhog-proto/**",
+				"nodejs/src/session-recording/**",
+				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/run_rust_tests.sh",
+				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
+			]
+		},
+		{
 			outputs: [".enact/state/pg-templates", ".enact/state/pg-templates/**"]
 			inputs: [
 				"products/db_routing.yaml", "posthog/product_db_config.py", "posthog/product_db_router.py",

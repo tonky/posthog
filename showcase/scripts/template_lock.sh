@@ -74,18 +74,91 @@ seed_snapshot_from_artifact() {
     _seed_artifact_key "$TEMPLATE_KEY" "$SNAPSHOT_DIR"
 }
 
+# Canonical JSON of every `pg-template key` input with the enve store-root prefix
+# normalized out of resolved `sys.executable` (Opus 617).
+# Two sibling keys whose `template_seed_inputs_json` match identically differ ONLY by
+# the host's enve store root (`/cache/repo/enve-store/...` vs `~/.local/share/enve/store/...`).
+template_seed_inputs_json() {
+    local server_version sqlx_ver mig_sha
+    server_version=$(pg -d postgres -c 'SHOW server_version_num') || return 1
+    sqlx_ver=$(sqlx --version 2>/dev/null) || return 1
+    mig_sha=$(pg_template migrations | sha256sum | awk '{print $1}') || return 1
+    TEMPLATE_SEED_SERVER_VERSION="$server_version" \
+    TEMPLATE_SEED_SQLX_VERSION="$sqlx_ver" \
+    TEMPLATE_SEED_MIGRATIONS_SHA256="$mig_sha" \
+    TEMPLATE_SEED_BOOTSTRAP_TEST="${TEMPLATE_BOOTSTRAP_TEST:-}" \
+    python3 - <<'PY'
+import hashlib, json, os, pathlib, re, sys
+
+exe = str(pathlib.Path(sys.executable).resolve())
+store_rel = exe
+store_dir = os.environ.get("ENVE_STORE_DIR", "").rstrip("/")
+if store_dir and exe.startswith(store_dir + "/"):
+    store_rel = exe[len(store_dir) + 1 :]
+else:
+    m = re.search(r"/(?:enve-store|enve/store)/([a-z0-9]{32}-.+)$", exe)
+    if m:
+        store_rel = m.group(1)
+
+schema_files = [
+    "enve.cue",
+    "enve.lock",
+    "uv.lock",
+    "products/db_routing.yaml",
+    "posthog/product_db_config.py",
+    "posthog/product_db_router.py",
+    "showcase/scripts/test_databases.sh",
+    "showcase/scripts/template_inputs.py",
+    "posthog/management/commands/setup_test_environment.py",
+]
+file_hashes = {}
+for rel in schema_files:
+    p = pathlib.Path(rel)
+    file_hashes[rel] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+payload = {
+    "version": 1,
+    "python_version": sys.version,
+    "python_store_rel": store_rel,
+    "server_version": os.environ["TEMPLATE_SEED_SERVER_VERSION"].strip(),
+    "sqlx_version": os.environ["TEMPLATE_SEED_SQLX_VERSION"].strip(),
+    "bootstrap_test": os.environ["TEMPLATE_SEED_BOOTSTRAP_TEST"],
+    "migrations_sha256": os.environ["TEMPLATE_SEED_MIGRATIONS_SHA256"].strip(),
+    "env": {
+        k: os.environ.get(k)
+        for k in ("CI", "DJANGO_SETTINGS_MODULE", "ENACT_TEMPLATE_BOOTSTRAP_TEST")
+    },
+    "files": file_hashes,
+}
+print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+PY
+}
+
 # On exact-key miss (e.g. hosted x64 consumer whose ENVE_STORE_DIR differs from the self-hosted
-# producer), seed any verified sibling key from `.enact/state/pg-templates/v3/*` into
-# `$SNAPSHOT_ROOT/v3/<other_key>` so `bootstrap_templates` (`pg-template base`) can restore and
-# verify it in ~30s instead of re-running all 3,925 Django migrations (~17m).
+# producer), seed ONLY a verified sibling key from `.enact/state/pg-templates/v3/*` whose
+# `seed-inputs.json` matches the consumer's `template_seed_inputs_json` identically after
+# normalizing the enve store-root prefix. Fails closed when `seed-inputs.json` is absent or
+# differs in any field (Postgres/Python/sqlx version, uv.lock/enve.lock, migrations, or env).
 seed_base_snapshots_from_artifact() {
     local artifact_root=".enact/state/pg-templates/v3"
     [ -d "$artifact_root" ] || return 1
-    local seeded=1 entry key dest lock_path
+    local expected_inputs
+    expected_inputs=$(template_seed_inputs_json) || return 1
+    [ -n "$expected_inputs" ] || return 1
+    local seeded=1 entry key dest lock_path sibling_inputs
     for entry in "$artifact_root"/*; do
         [ -d "$entry" ] || continue
         key=$(basename "$entry")
         [ "$key" = "$TEMPLATE_KEY" ] && continue
+        if [ ! -s "$entry/seed-inputs.json" ]; then
+            echo "test_db:template consumer skipped sibling TEMPLATE_KEY=$key (missing seed-inputs.json)" >&2
+            continue
+        fi
+        sibling_inputs=$(cat "$entry/seed-inputs.json") || continue
+        if [ "$sibling_inputs" != "$expected_inputs" ]; then
+            echo "test_db:template consumer rejected sibling TEMPLATE_KEY=$key (seed-inputs.json mismatch)" >&2
+            continue
+        fi
         dest="${SNAPSHOT_ROOT%/}/v3/$key"
         [ -f "$dest/current-v3" ] && { seeded=0; continue; }
         lock_path="${SNAPSHOT_ROOT%/}/locks/v3/$key/publish.lock"

@@ -434,18 +434,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="0b5f56fbbdbed90227fae28e31cee226d774690c978204b45796184c68298394"
+            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
-            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="2e6352154dfe9aa9f12b8217a6f1f0d1e0c17cae5016b7db72f3d8b98209c42b"
+            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
+            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
             ;;
         esac
-        tag="enact-bin-74635239b6c8a104"
+        tag="enact-bin-ff14a399d0513ba1"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -593,7 +593,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e--build":{"job":"e2e:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"mcp_integration--build":{"job":"mcp_integration:build","paths":".enact/state/live-bin/mcp_integration\n.enact/state/outputs/mcp_integration--build.key\n.enact/state/outputs/mcp_integration--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json"}}
+        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e--build":{"job":"e2e:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"mcp_integration--build":{"job":"mcp_integration:build","paths":".enact/state/live-bin/mcp_integration\n.enact/state/outputs/mcp_integration--build.key\n.enact/state/outputs/mcp_integration--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"rust_services--test_build":{"job":"rust_services:test_build","paths":".enact/state/rust-test-archives\n.enact/state/outputs/rust_services--test_build.key\n.enact/state/outputs/rust_services--test_build.manifest-v1.json"},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -997,6 +997,17 @@ jobs:
             packages/quill/packages/quill/dist/.enact-build-key
             .enact/state/outputs/quill--build.key
             .enact/state/outputs/quill--build.manifest-v1.json
+      - name: Restore Built Outputs (rust_services:test_build)
+        id: outputs-rust_services--test_build
+        if: ${{ (matrix.output_keys['rust_services--test_build'] != '' && steps.outputs-host.outputs['rust_services--test_build'] != 'true' && steps.outputs-remote.outputs['rust_services--test_build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-rust_services--test_build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['rust_services--test_build'] }}
+          path: |-
+            .enact/state/rust-test-archives
+            .enact/state/outputs/rust_services--test_build.key
+            .enact/state/outputs/rust_services--test_build.manifest-v1.json
       - name: Restore Built Outputs (storybook:build)
         id: outputs-storybook--build
         if: ${{ (matrix.output_keys['storybook--build'] != '' && steps.outputs-host.outputs['storybook--build'] != 'true' && steps.outputs-remote.outputs['storybook--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1016,7 +1027,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          key: enact-outputs-test_db--template-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['test_db--template'] }}
+          key: enact-outputs-test_db--template-${{ runner.os }}-${{ matrix.output_keys['test_db--template'] }}
           path: |-
             .enact/state/pg-templates/v3
             .enact/state/outputs/test_db--template.key
@@ -1085,6 +1096,14 @@ jobs:
       with:
         name: enact-outputs-quill--build-${{ runner.os }}
         path: '.'
+    - name: Restore Built Outputs Artifact (rust_services:test_build)
+      id: outputs-artifact-rust_services--test_build
+      if: ${{ (matrix.output_keys['rust_services--test_build'] != '' && steps.outputs-host.outputs['rust_services--test_build'] != 'true' && steps.outputs-remote.outputs['rust_services--test_build'] != 'true' && steps.outputs-rust_services--test_build.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-rust_services--test_build-${{ runner.os }}-${{ runner.arch }}
+        path: '.'
     - name: Restore Built Outputs Artifact (storybook:build)
       id: outputs-artifact-storybook--build
       if: ${{ (matrix.output_keys['storybook--build'] != '' && steps.outputs-host.outputs['storybook--build'] != 'true' && steps.outputs-remote.outputs['storybook--build'] != 'true' && steps.outputs-storybook--build.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1099,7 +1118,7 @@ jobs:
       continue-on-error: true
       uses: actions/download-artifact@v8
       with:
-        name: enact-outputs-test_db--template-${{ runner.os }}-${{ runner.arch }}
+        name: enact-outputs-test_db--template-${{ runner.os }}
         path: '.'
     - name: Require Built Outputs
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1353,7 +1372,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty footprint in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-audit base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e-build frontend-build frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps mcp_integration-build nodejs-build nodejs-fmt nodejs-lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_services-build rust_services-fmt rust_services-lint shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
+        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-audit base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e-build frontend-build frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps mcp_integration-build nodejs-build nodejs-fmt nodejs-lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_services-build rust_services-fmt rust_services-lint rust_services-test_build shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}

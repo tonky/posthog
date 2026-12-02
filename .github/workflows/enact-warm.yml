@@ -358,6 +358,10 @@ jobs:
           services/mcp/schema/tool-definitions-all.json
           common/plugin_transpiler/src
           cli
+          cli/CHANGELOG.md
+          cli/.sampo/README.md
+          cli/README.md
+          cli/src/experimental/logs/README.md
           clippy.toml
           showcase/scripts/run_cargo_tests.sh
           rust/cymbal/tests/static/native
@@ -599,6 +603,7 @@ jobs:
           posthog/api/feature_flag.py
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
+          showcase/scripts/build_rust_test_archives.sh
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
@@ -1068,6 +1073,10 @@ jobs:
           services/mcp/schema/tool-definitions-all.json
           common/plugin_transpiler/src
           cli
+          cli/CHANGELOG.md
+          cli/.sampo/README.md
+          cli/README.md
+          cli/src/experimental/logs/README.md
           clippy.toml
           showcase/scripts/run_cargo_tests.sh
           rust/cymbal/tests/static/native
@@ -1309,6 +1318,7 @@ jobs:
           posthog/api/feature_flag.py
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
+          showcase/scripts/build_rust_test_archives.sh
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
@@ -1520,18 +1530,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="0b5f56fbbdbed90227fae28e31cee226d774690c978204b45796184c68298394"
+            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
-            S_loader="d5fc4369a749225cb7212959b12c03466527af3f8600f92266f495ef93551703"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="2e6352154dfe9aa9f12b8217a6f1f0d1e0c17cae5016b7db72f3d8b98209c42b"
+            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="9b821e2cfbb0e3c25ec1d940bad9eeb20a5ec2f2b4253f627110e59a76769566"
+            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
             ;;
         esac
-        tag="enact-bin-74635239b6c8a104"
+        tag="enact-bin-ff14a399d0513ba1"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

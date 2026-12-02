@@ -209,11 +209,30 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "$(uname -s)" = Linux ]; then
 fi
 wanted() { case $'\n'"$wanted_list"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
 
+# Optional prebuilt nextest archives materialized by `rust_services:test_build`
+# (`.enact/state/rust-test-archives/<package>.tar.zst`). Used only when not tracing
+# (`$record -eq 0`), and verified against `$(uname -s)-$(uname -m)` so an archive built
+# on one architecture can never be executed on another.
+archive_dir="$repo/.enact/state/rust-test-archives"
+host_arch_tag="$(uname -s)-$(uname -m)"
+if [ "$record" -eq 0 ] && [ -d "$archive_dir" ]; then
+    if [ ! -f "$archive_dir/arch.txt" ]; then
+        echo "✗ run_rust_tests.sh: $archive_dir missing arch.txt; refusing untrusted archive" >&2
+        exit 1
+    fi
+    archive_arch_tag="$(cat "$archive_dir/arch.txt")"
+    if [ "$archive_arch_tag" != "$host_arch_tag" ]; then
+        echo "✗ run_rust_tests.sh: archive arch '$archive_arch_tag' does not match host '$host_arch_tag'" >&2
+        exit 1
+    fi
+fi
+
 status=0 passed=()
 # <package> <filter> [command prefix...]: the package's run, as ci-rust.yml's. With $prebuilt
 # (`nextest list`'s binaries of the package), it runs those without cargo: a traced run then
 # holds what its tests read, not what cargo reads checking the build is fresh (every
-# member's manifest and target directories).
+# member's manifest and target directories). With a prebuilt `.tar.zst` archive from
+# `rust_services:test_build`, it runs directly from the archive with zero Cargo compilation.
 prebuilt=""
 # A filter of binaries, within the package's ignored step's own filter ($tests).
 with_tests() { if [ -n "$tests" ]; then echo "($1) & $tests"; else echo "$1"; fi; }
@@ -229,6 +248,9 @@ nextest() {
     if [ -n "$prebuilt" ]; then
         nextest=(cargo-nextest nextest run --binaries-metadata "$prebuilt"
             --cargo-metadata "$traces/build/metadata.json" --workspace-remap "$PWD")
+    elif [ "$record" -eq 0 ] && [ -f "$archive_dir/$package.tar.zst" ]; then
+        nextest=(cargo-nextest nextest run --archive-file "$archive_dir/$package.tar.zst"
+            --workspace-remap "$PWD")
     fi
     local run=(env "${unset_args[@]}" "${endpoints[@]}")
     case "$ignored:$package" in

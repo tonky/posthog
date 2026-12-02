@@ -209,10 +209,11 @@ _mcpUiAppsFiles: [
 _pytestFiles:  ["test_*.py", "*_test.py"]
 // Non-pytest Python filenames under `products/**`: excludes `_pytestFiles` (`test_*.py`, `*_test.py`)
 // so product/vendor test-only edits do not directly affect `base` and its dependents.
-// ScopePatterns rejects `!` negation, so express the complement with character classes.
+// ScopePatterns rejects `!` negation, so express the complement with separator-safe character classes
+// (every negated class explicitly excludes `/` so `globset` never matches across path segments).
 _productsNonTestPy: list.Concat([
-	[for short in ["?", "??", "???", "????", "test[!_]", "test[!_]t", "test[!_]st", "test[!_]est", "test[!_]test", "[!_]test", "t[!e]est", "te[!s]st", "tes[!t]t", "t_est", "te_st", "tes_t"] {"products/**/\(short).py"}],
-	[for pre in ["[!t]", "t[!e]", "te[!s]", "tes[!t]", "test[!_]"] for suf in ["[!t]", "[!s]t", "[!e]st", "[!t]est", "[!_]test"] {"products/**/\(pre)*\(suf).py"}],
+	[for short in ["[!/]", "[!/][!/]", "[!/][!/][!/]", "[!/][!/][!/][!/]", "test[!_/]", "test[!_/]t", "test[!_/]st", "test[!_/]est", "test[!_/]test", "[!_/]test", "t[!e/]est", "te[!s/]st", "tes[!t/]t", "t_est", "te_st", "tes_t"] {"products/**/\(short).py"}],
+	[for pre in ["[!t/]", "t[!e/]", "te[!s/]", "tes[!t/]", "test[!_/]"] for suf in ["[!t/]", "[!s/]t", "[!e/]st", "[!t/]est", "[!_/]test"] {"products/**/\(pre)*\(suf).py"}],
 ])
 _pytestErrors: [2, 3, 4]
 // The services test_databases.sh's per-worker setup uses before any test (psql,
@@ -374,6 +375,7 @@ pipeline: schema.#Pipeline & {
 				builds:    true
 				resources: {cpus: 2.0, memory_mb: 4096}
 				outputs: {
+					arch_independent: true
 					paths: [".enact/state/pg-templates/v3"]
 					key: [
 						"enve.cue",
@@ -625,8 +627,8 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 			}
-			max_shards:   12
-			shards:       10
+			max_shards:   16
+			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
 			// Measured 2.1-3.3 GiB peak RSS across shards; 3 CPUs prevent Kafka JVM healthcheck starvation under 7 services, and 4096 + 2048 reserve quantizes to c3m6g.
 			resources:        {cpus: 3.0, memory_mb: 4096}
@@ -1152,6 +1154,7 @@ pipeline: schema.#Pipeline & {
 			watch_paths: list.Concat([[
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
+				"showcase/scripts/build_rust_test_archives.sh",
 				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
@@ -1159,6 +1162,41 @@ pipeline: schema.#Pipeline & {
 			], _djangoMigrations])
 			fmt: "cargo fmt --check"
 			jobs: {
+				test_build: {
+					name:        "Test Build"
+					builds:      true
+					services:    false
+					worker:      "mac1"
+					arch:        "aarch64"
+					arch_reason: "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
+					resources:   {cpus: 6, memory_mb: 10240}
+					outputs: {
+						// Arch-bound (arch_independent defaults to false): compiles native Rust
+						// test binaries into per-package cargo-nextest archives keyed by
+						// `${{ runner.os }}-${{ runner.arch }}` (Linux-ARM64 on mac1).
+						// Both `rust_services:test` and `rust_services:test_ignored` are pinned
+						// to `worker: "mac1"` so an ARM64 archive is never handed to x86_64.
+						paths: [".enact/state/rust-test-archives"]
+						key: [
+							"enve.cue",
+							"enve.lock",
+							"rust/**",
+							"proto/**",
+							"packages/personhog-proto/**",
+							"nodejs/src/session-recording/**",
+							"showcase/scripts/build_rust_test_archives.sh",
+							"showcase/scripts/run_rust_tests.sh",
+							"showcase/scripts/rust_ci_env.sh",
+							"showcase/scripts/rust_nextest.toml",
+						]
+					}
+					tasks: [{
+						dir:     "."
+						name:    "Build Rust test archives"
+						command: "showcase/scripts/build_rust_test_archives.sh"
+						timeout: "45m"
+					}]
+				}
 				lint: {
 					direct:    true
 					services:  false
@@ -1174,11 +1212,13 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					needs:            ["test_db:template"]
+					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "mac1"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 8192}
+					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services = 9728M <= 11264M usable on mac1.
+					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
 					tasks: [{command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
 					target_scope: {
@@ -1199,9 +1239,10 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
-					needs:            ["test_db:template"]
+					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "mac1"
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 8192}
+					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
 					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
@@ -1623,8 +1664,7 @@ pipeline: caches: {
 		refresh:          "rolling"
 		key:              ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
 		paths:            [_tsgoCache]
-		// Temporary bootstrap while PR #81 fixes `tsgo` -> `typescript-native/bin/tsc`;
-		// restore `seed: {}` (required: true) once `enact` seeds a fresh entry (204-sol/205-opus).
+		// Keep optional until post-merge `seed_caches=true` populates a fresh entry after PR #82 merges.
 		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}

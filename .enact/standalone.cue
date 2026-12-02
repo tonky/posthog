@@ -188,7 +188,11 @@ pipeline: components: {
 		title:             "PostHog Developer CLI"
 		description:       "PostHog Developer CLI in Rust"
 		root:              "cli"
-		watch_paths:       ["cli/**", "dist-workspace.toml", "clippy.toml", "showcase/scripts/run_cargo_tests.sh", "rust/cymbal/tests/static/native/**"]
+		watch_paths: [
+			"cli/**",
+			"cli/CHANGELOG.md", "cli/.sampo/README.md", "cli/README.md", "cli/src/experimental/logs/README.md",
+			"dist-workspace.toml", "clippy.toml", "showcase/scripts/run_cargo_tests.sh", "rust/cymbal/tests/static/native/**",
+		]
 		jobs: {
 			fmt: {
 				direct:    true

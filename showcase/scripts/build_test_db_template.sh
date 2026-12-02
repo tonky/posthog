@@ -34,4 +34,5 @@ rm -rf "$out_root"
 mkdir -p "$out_dir"
 cp -a "$SNAPSHOT_DIR/$gen" "$out_dir/$gen"
 cp -a "$SNAPSHOT_DIR/current-v3" "$out_dir/current-v3"
+template_seed_inputs_json > "$out_dir/seed-inputs.json"
 echo "test_db:template published TEMPLATE_KEY=$TEMPLATE_KEY ($gen) -> $out_dir" >&2

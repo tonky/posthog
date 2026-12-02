@@ -363,8 +363,9 @@ restore_from_snapshots() {
         self.assertEqual("keep-live\n", live_sentinel.read_text(encoding="utf-8"))
         self.assertEqual("keep-ch\n", ch_sentinel.read_text(encoding="utf-8"))
 
-    def test_sibling_key_artifact_seeded_for_bootstrap_base_topup(self) -> None:
-        # Simulate hosted x64 consumer (KEY_B) receiving self-hosted x64 producer artifact (KEY_A).
+    def test_sibling_key_artifact_seeded_only_on_matching_seed_inputs(self) -> None:
+        # Simulate hosted x64 consumer (KEY_B) receiving self-hosted x64 producer artifact (KEY_A)
+        # whose normalized `seed-inputs.json` matches identically (only store-root prefix differs).
         repo_dir = Path(self.tmp.name) / "repo-sibling"
         gen = "v3.abcd5678"
         art_gen = repo_dir / ".enact" / "state" / "pg-templates" / "v3" / KEY_A / gen
@@ -372,9 +373,14 @@ restore_from_snapshots() {
         for fname in ("manifest", "postgres.dump", "persons.dump", "migrations.json"):
             (art_gen / fname).write_text(f"artifact:{KEY_A}:{gen}:{fname}\n", encoding="utf-8")
         (art_gen.parent / "current-v3").write_text(f"{gen}\n", encoding="utf-8")
+        matching_inputs = '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_store_rel":"hash-python3/bin/python3","python_version":"3.14","server_version":"150008","sqlx_version":"sqlx-cli 0.8.6","version":1}'
+        (art_gen.parent / "seed-inputs.json").write_text(matching_inputs + "\n", encoding="utf-8")
 
         consumer_body = f"""
 cd "$REPO_CWD"
+template_seed_inputs_json() {{
+    printf '%s\\n' '{matching_inputs}'
+}}
 bootstrap_templates() {{
     local sibling="$SNAPSHOT_ROOT/v3/{KEY_A}/current-v3"
     if [ ! -f "$sibling" ]; then
@@ -393,6 +399,48 @@ bootstrap_templates() {{
             {"current-v3", gen},
             {p.name for p in (self.snapshots / "v3" / KEY_A).iterdir()},
         )
+
+    def test_sibling_key_artifact_rejected_when_seed_inputs_missing_or_mismatched(self) -> None:
+        # KEY_A has no seed-inputs.json; KEY_C has a mismatched server_version. Both must fail closed.
+        repo_dir = Path(self.tmp.name) / "repo-sibling-reject"
+        gen = "v3.abcd9999"
+        for key, inputs_text in (
+            (KEY_A, None),
+            (
+                KEY_C,
+                '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_store_rel":"hash-python3/bin/python3","python_version":"3.14","server_version":"160001","sqlx_version":"sqlx-cli 0.8.6","version":1}\n',
+            ),
+        ):
+            art_gen = repo_dir / ".enact" / "state" / "pg-templates" / "v3" / key / gen
+            art_gen.mkdir(parents=True)
+            for fname in ("manifest", "postgres.dump", "persons.dump", "migrations.json"):
+                (art_gen / fname).write_text(f"artifact:{key}:{gen}:{fname}\n", encoding="utf-8")
+            (art_gen.parent / "current-v3").write_text(f"{gen}\n", encoding="utf-8")
+            if inputs_text is not None:
+                (art_gen.parent / "seed-inputs.json").write_text(inputs_text, encoding="utf-8")
+
+        consumer_inputs = '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_store_rel":"hash-python3/bin/python3","python_version":"3.14","server_version":"150008","sqlx_version":"sqlx-cli 0.8.6","version":1}'
+        consumer_body = f"""
+cd "$REPO_CWD"
+template_seed_inputs_json() {{
+    printf '%s\\n' '{consumer_inputs}'
+}}
+bootstrap_templates() {{
+    if [ -e "$SNAPSHOT_ROOT/v3/{KEY_A}" ] || [ -e "$SNAPSHOT_ROOT/v3/{KEY_C}" ]; then
+        echo "ERROR: mismatched/unverified sibling must not be seeded" >&2
+        return 1
+    fi
+    echo "rejected" > "$SYNC_DIR/rejected.flag"
+}}
+"""
+        proc = self._spawn_worker("seed-rej", KEY_B, consumer_body, {"REPO_CWD": str(repo_dir)})
+        rc, out, err = self._finish(proc)
+        self.assertEqual(0, rc, f"seed-rej failed: out={out!r} err={err!r}")
+        self.assertIn(f"skipped sibling TEMPLATE_KEY={KEY_A} (missing seed-inputs.json)", err)
+        self.assertIn(f"rejected sibling TEMPLATE_KEY={KEY_C} (seed-inputs.json mismatch)", err)
+        self.assertEqual("rejected", (self.sync_dir / "rejected.flag").read_text(encoding="utf-8").strip())
+        self.assertFalse((self.snapshots / "v3" / KEY_A).exists())
+        self.assertFalse((self.snapshots / "v3" / KEY_C).exists())
 
     def test_all_test_databases_callers_source_template_lock_after_test_databases(self) -> None:
         callers = []
