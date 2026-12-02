@@ -1100,34 +1100,41 @@ pipeline: schema.#Pipeline & {
 			technology:  "typescript"
 			root:        "packages/agent"
 			depends_on:  ["root", "build_once", "vitest_marker"]
-			build: {
-				lock:    "agent-node-modules"
-				command: "pnpm install --frozen-lockfile && pnpm run build"
-			}
-			jobs: test: {
-				name:        "Test"
-				shards:      1
-				resources:   {cpus: 2.0, memory_mb: 6144}
-				recorder:    "own_linux"
-				recorded_by: ["enact-node"]
-				tasks: [
-					{
-						name: "Build"
-						dir:  "."
-						lock: "agent-node-modules"
-						once: {
-							key:     "agent-node-modules"
-							inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
-							outputs: ["packages/agent/node_modules"]
-						}
-						command: "showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
-					},
-					{
-						name:      "Run Tests"
-						command:   "../../showcase/scripts/agent_vitest.sh {relative_targets}"
-						unset_env: ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]
-					},
-				]
+			jobs: {
+				build: {
+					services:  false
+					builds:    true
+					resources: {cpus: 2.0, memory_mb: 4096}
+					tasks: [{
+						lock:    "agent-node-modules"
+						command: "pnpm install --frozen-lockfile && pnpm run build"
+					}]
+				}
+				test: {
+					name:        "Test"
+					shards:      1
+					resources:   {cpus: 2.0, memory_mb: 6144}
+					recorder:    "own_linux"
+					recorded_by: ["enact-node"]
+					tasks: [
+						{
+							name: "Build"
+							dir:  "."
+							lock: "agent-node-modules"
+							once: {
+								key:     "agent-node-modules"
+								inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
+								outputs: ["packages/agent/node_modules"]
+							}
+							command: "showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
+						},
+						{
+							name:      "Run Tests"
+							command:   "../../showcase/scripts/agent_vitest.sh {relative_targets}"
+							unset_env: ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]
+						},
+					]
+				}
 			}
 			watch_paths:  ["showcase/scripts/agent_vitest.sh"]
 			target_scope: tests: ["packages/agent/packages/*/src/**/*.test.ts"]
