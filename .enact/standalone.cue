@@ -193,7 +193,7 @@ pipeline: components: {
 			fmt: {
 				direct:    true
 				services:  false
-				resources: {cpus: 1.0, memory_mb: 512}
+				resources: {cpus: 1.0, memory_mb: 2048}
 				tasks: [{command: "cargo fmt --all -- --check"}]
 			}
 			lint: {
