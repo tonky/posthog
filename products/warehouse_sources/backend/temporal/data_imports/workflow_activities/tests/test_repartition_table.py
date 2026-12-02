@@ -1305,12 +1305,16 @@ class TestRepartitionActivityHasWork:
         for attribute, value in overrides.items():
             setattr(schema, attribute, value)
 
-        with patch(
-            f"{CONTROLLER_MODULE}.pre_extraction_measurement_is_redundant",
-            side_effect=measurement_holds if isinstance(measurement_holds, Exception) else None,
-            return_value=measurement_holds,
+        with (
+            patch(
+                f"{CONTROLLER_MODULE}.pre_extraction_measurement_is_redundant",
+                side_effect=measurement_holds if isinstance(measurement_holds, Exception) else None,
+                return_value=measurement_holds,
+            ),
+            patch(f"{CONTROLLER_MODULE}.close_old_connections") as mock_close,
         ):
             assert repartition_activity_has_work(schema, MagicMock()) is expected
+            assert mock_close.call_count == int(isinstance(measurement_holds, OperationalError))
 
 
 _COMPLETED = ExternalDataJob.Status.COMPLETED

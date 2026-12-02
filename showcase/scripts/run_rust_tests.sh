@@ -241,9 +241,7 @@ nextest() {
     shift 2
     local own
     own_build "$package"
-    local args=(--profile ci --tool-config-file "$tool_config" --no-tests=pass -E "$filter")
-    # As ci-rust.yml's ignored steps: one at a time (the load test's throughput stays clean).
-    [ "$ignored" -eq 0 ] || args+=(--run-ignored only --test-threads=1)
+    local effective_filter="$filter"
     local nextest=(cargo nextest run "${own[@]}")
     if [ -n "$prebuilt" ]; then
         nextest=(cargo-nextest nextest run --binaries-metadata "$prebuilt"
@@ -251,7 +249,14 @@ nextest() {
     elif [ "$record" -eq 0 ] && [ -f "$archive_dir/$package.tar.zst" ]; then
         nextest=(cargo-nextest nextest run --archive-file "$archive_dir/$package.tar.zst"
             --workspace-remap "$PWD")
+    elif [ "$record" -eq 0 ] && [ -f "$archive_dir/workspace.tar.zst" ]; then
+        nextest=(cargo-nextest nextest run --archive-file "$archive_dir/workspace.tar.zst"
+            --workspace-remap "$PWD")
+        effective_filter="package(=$package) & ($filter)"
     fi
+    local args=(--profile ci --tool-config-file "$tool_config" --no-tests=pass -E "$effective_filter")
+    # As ci-rust.yml's ignored steps: one at a time (the load test's throughput stays clean).
+    [ "$ignored" -eq 0 ] || args+=(--run-ignored only --test-threads=1)
     local run=(env "${unset_args[@]}" "${endpoints[@]}")
     case "$ignored:$package" in
         # Its sqlx pool's limit.

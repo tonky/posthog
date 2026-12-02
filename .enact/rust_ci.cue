@@ -73,7 +73,7 @@ pipeline: components: {
 		description:     "Django's flag API and the Rust flags service, evaluated side by side"
 		technology:      ["rust", "python"]
 		root:            "posthog/api/test/rust_integration"
-		depends_on:      ["test_env", "proto", "geoip"]
+		depends_on:      ["test_env", "proto", "geoip", "test_db"]
 		workspace_scope: include: list.Concat([_djangoRustTree, ["products", "rust", "proto", "docker", "infra"]])
 		watch_paths: list.Concat([[
 			"posthog/api/feature_flag.py",
@@ -87,16 +87,19 @@ pipeline: components: {
 			"showcase/scripts/rust_footprint.py",
 		], _liveFlagsRust])
 		resources: {cpus: 2, memory_mb: 6144}
-		target_scope: {
-			tests: ["posthog/api/test/rust_integration/test_*.py"]
-			rules: [
-				{match: _liveFlagsRust, engine: "reach"},
-				{match: ["posthog/**/*.py", "products/**/*.py", "ee/**/*.py", "common/**/*.py"], engine: "python", granularity: "file"},
-			]
-		}
-		test: {
-			command: "../../../../showcase/scripts/run_flags_integration.sh {targets}"
-			timeout: "45m"
+		jobs: test: {
+			needs: ["test_db:template"]
+			tasks: [{
+				command: "../../../../showcase/scripts/run_flags_integration.sh {targets}"
+				timeout: "45m"
+			}]
+			target_scope: {
+				tests: ["posthog/api/test/rust_integration/test_*.py"]
+				rules: [
+					{match: _liveFlagsRust, engine: "reach"},
+					{match: ["posthog/**/*.py", "products/**/*.py", "ee/**/*.py", "common/**/*.py"], engine: "python", granularity: "file"},
+				]
+			}
 		}
 		uses: _ingestionServices
 	}
