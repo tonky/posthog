@@ -1110,7 +1110,7 @@ pipeline: schema.#Pipeline & {
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; (cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $p -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear)"
+						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
 						timeout: "45m"
 					}]
 				}
