@@ -19,36 +19,74 @@
 # .enact/state/storybook (.enact/vitest/node_env_preload.cjs), never the committed baselines.
 set -euo pipefail
 browser=chromium
-if [ "${1:-}" = --browser ]; then
-    browser="${2:?usage: run_storybook_tests.sh [--browser chromium|webkit] <shard> <total> [story files...] | --build}"
-    shift 2
-fi
+use_built=0
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --browser)
+            browser="${2:?usage: run_storybook_tests.sh [--use-built] [--browser chromium|webkit] <shard> <total> [story files...] | --build}"
+            shift 2
+            ;;
+        --use-built)
+            use_built=1
+            shift
+            ;;
+        *)
+            break
+            ;;
+    esac
+done
 # enact gives the story files relative to the task's directory; jest matches them as
 # patterns against absolute paths, so they go as upstream's selective mode passes them,
 # from the checkout's root.
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 stories=()
-for story in "${@:3}"; do
-    story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
-    stories+=("${story#"$root"/}")
-done
+if [ "$#" -eq 3 ] && [[ "$3" == @* ]]; then
+    story_file="${3#@}"
+    if [ -n "$story_file" ]; then
+        while IFS= read -r story || [ -n "$story" ]; do
+            if [[ "$story" =~ [^[:space:]] ]]; then
+                story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
+                stories+=("${story#"$root"/}")
+            fi
+        done < "$story_file"
+    fi
+else
+    for story in "${@:3}"; do
+        story="$(cd "$(dirname "$story")" && pwd)/$(basename "$story")"
+        stories+=("${story#"$root"/}")
+    done
+fi
 cd "$root"
 
-# "Build Storybook", once per source state of what it reads (.storybook/main.ts's stories and
-# static dirs, the workspace's manifests).
-# quill and hogvm first, once for every job (build_quill.sh, build_hogvm.sh): turbo's
-# prepare then restores them.
-showcase/scripts/build_quill.sh
-showcase/scripts/build_hogvm.sh
-# build:products too: storybook's build runs it, a no-op after this one (build_products.sh).
-showcase/scripts/build_products.sh
-showcase/scripts/build_once.sh storybook-build common/storybook/dist/.enact-build-key \
-    frontend products common packages ee/frontend services/mcp/src/ui-apps \
-    posthog/templates/replay_player_frame package.json pnpm-lock.yaml pnpm-workspace.yaml \
-    turbo.json tsconfig.json patches -- \
-    bash -c 'rm -rf common/storybook/dist && bin/turbo --filter=@posthog/storybook prepare &&
-        NODE_OPTIONS="--max-old-space-size=${STORYBOOK_BUILD_HEAP_MB:-8192}" pnpm --filter=@posthog/storybook build --test -c .storybook-enact'
-[ "${1:-}" != --build ] || exit 0
+if [ "$use_built" -eq 1 ]; then
+    [ "${1:-}" != --build ] || { echo "✗ run_storybook_tests.sh: --use-built cannot be combined with --build" >&2; exit 2; }
+    # Consumer path after storybook:build's engine-verified output restore: never re-enter
+    # build_once.sh (whose physical-tree hash diverges on sparse consumer cones).
+    for req in \
+        common/storybook/dist/index.html \
+        common/storybook/dist/index.json \
+        common/storybook/dist/enact-chunks.json \
+        common/hogvm/typescript/dist \
+        frontend/.cache/products.hash; do
+        [ -e "$req" ] || { echo "✗ run_storybook_tests.sh --use-built: missing restored storybook:build output: $req" >&2; exit 1; }
+    done
+else
+    # "Build Storybook", once per source state of what it reads (.storybook/main.ts's stories and
+    # static dirs, the workspace's manifests).
+    # quill and hogvm first, once for every job (build_quill.sh, build_hogvm.sh): turbo's
+    # prepare then restores them.
+    showcase/scripts/build_quill.sh
+    showcase/scripts/build_hogvm.sh
+    # build:products too: storybook's build runs it, a no-op after this one (build_products.sh).
+    showcase/scripts/build_products.sh
+    showcase/scripts/build_once.sh storybook-build common/storybook/dist/.enact-build-key \
+        frontend products common packages ee/frontend services/mcp/src/ui-apps \
+        posthog/templates/replay_player_frame package.json pnpm-lock.yaml pnpm-workspace.yaml \
+        turbo.json tsconfig.json patches -- \
+        bash -c 'rm -rf common/storybook/dist && bin/turbo --filter=@posthog/storybook prepare &&
+            NODE_OPTIONS="--max-old-space-size=${STORYBOOK_BUILD_HEAP_MB:-8192}" pnpm --filter=@posthog/storybook build --test -c .storybook-enact'
+    [ "${1:-}" != --build ] || exit 0
+fi
 
 shard="${1:?usage: run_storybook_tests.sh [--browser chromium|webkit] <shard> <total> [story files...] | --build}"
 total="${2:?usage: run_storybook_tests.sh [--browser chromium|webkit] <shard> <total> [story files...] | --build}"

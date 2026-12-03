@@ -24,6 +24,9 @@ if [ "${1:-}" = "--provision-db" ]; then
     fi
     WORKER_ID="$(test_worker_name "${ENACT_COMPONENT:-}" "${ENACT_JOB:-}" "$_shard")"
     prepare_worker_databases "$WORKER_ID"
+    if [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
+        TEST=1 .venv/bin/python manage.py setup_test_environment --only-clickhouse
+    fi
     export ENACT_WORKER_ID="$WORKER_ID"
     python3 -c 'import json, os, pathlib, sys; pathlib.Path(sys.argv[1]).write_text(json.dumps(dict(os.environ)), encoding="utf-8")' "$_out_json"
     exit 0

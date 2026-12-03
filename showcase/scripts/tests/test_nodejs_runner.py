@@ -290,6 +290,130 @@ class NodejsRecordingDispatchTest(unittest.TestCase):
             self.assertTrue(all(call["shard"] == execution_shard for call in [*runs, *traces]), calls)
 
 
+class NodejsDefaultTargetTest(unittest.TestCase):
+    """Whole-suite bare `@` expands `--default-target` (or fails closed without it)."""
+
+    def _run_dispatch(self, args: list[str], targets_file_content: str | None = None) -> tuple[subprocess.CompletedProcess[str], Path, list[dict]]:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary).resolve()
+            runner = root / "showcase/scripts/run_nodejs_tests.sh"
+            runner.parent.mkdir(parents=True)
+            runner.write_text(RUNNER.read_text())
+            tools = root / "bin"
+            tools.mkdir()
+            stub = tools / "tool.py"
+            stub.write_text(f"#!{sys.executable}\n" + STUB)
+            stub.chmod(0o755)
+            for name in ("pnpm", "enact", "uname", "uv", "clickhouse-client", "realpath"):
+                (tools / name).symlink_to(stub)
+            migrate = root / "rust/bin/migrate-entry"
+            migrate.parent.mkdir(parents=True)
+            migrate.symlink_to(stub)
+            catalogue = [
+                "nodejs/src/logs/pipeline.test.ts",
+                "nodejs/tests/logs/ingestion.test.ts",
+                "nodejs/src/cdp/services/cyclotron-v2/cyclotron-v2.test.ts",
+            ]
+            for name in [*catalogue, "nodejs/src/common/kafka/config.ts"]:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text("")
+            resolved_args = list(args)
+            if targets_file_content is not None:
+                tf = root / "targets.txt"
+                tf.write_text(targets_file_content, encoding="utf-8")
+                resolved_args = [a.replace("@FILE", f"@{tf}") for a in resolved_args]
+            log = root / "calls.jsonl"
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("ENACT_", "ENVE_"))}
+            env.update(
+                PATH=f"{tools}:{env['PATH']}",
+                CALL_LOG=str(log),
+                NODEJS_SHARD_INSTANCE="fixture",
+                JEST_FILES=json.dumps([str(root / name) for name in catalogue]),
+                ENVE_INSTANCE="fixture",
+                NODEJS_LANES="parallel",
+                PGUSER="posthog",
+                PGHOST="127.0.0.1",
+                PGPORT="1",
+                NODEJS_DJANGO_DATABASE_URL="postgres://fixture",
+                KAFKA_HOSTS="127.0.0.1:1",
+                CLICKHOUSE_TCP_PORT="1",
+                ENACT_SHARD_INDEX="1",
+                ENACT_SHARD_TOTAL="1",
+            )
+            for variable in (
+                "ENVE_SERVICE_VALKEY_CLUSTER_PORT",
+                "ENVE_SERVICE_SEAWEEDFS_OPEN_PORT",
+                "ENVE_SERVICE_DYNAMODB_PORT",
+                "ENVE_SERVICE_MAILDEV_PORT",
+                "ENVE_SERVICE_MAILDEV_PORT_SMTP",
+            ):
+                env[variable] = "1"
+            result = subprocess.run(
+                ["bash", str(runner), *resolved_args],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+            return result, root, calls
+
+    def test_bare_at_expands_default_target_and_excludes_foreign_tests(self) -> None:
+        result, root, calls = self._run_dispatch(
+            ["--default-target", "nodejs/src/logs nodejs/tests/logs", "@"]
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        runs = [call for call in calls if call["tool"] == "pnpm" and "--listTests" not in call["args"]]
+        self.assertEqual(len(runs), 1, calls)
+        passed = runs[0]["args"][runs[0]["args"].index("--ci") + 1 :]
+        self.assertEqual(passed, [str(root / "nodejs/src/logs"), str(root / "nodejs/tests/logs")])
+        ran_rel = sorted(Path(t).relative_to(root).as_posix() for t in runs[0]["tests"])
+        self.assertEqual(
+            ran_rel,
+            ["nodejs/src/logs/pipeline.test.ts", "nodejs/tests/logs/ingestion.test.ts"],
+        )
+
+    def test_nonempty_targets_file_overrides_default_target(self) -> None:
+        result, root, calls = self._run_dispatch(
+            ["--default-target", "nodejs/src/logs nodejs/tests/logs", "@FILE"],
+            targets_file_content="nodejs/src/logs/pipeline.test.ts\n",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        runs = [call for call in calls if call["tool"] == "pnpm" and "--listTests" not in call["args"]]
+        self.assertEqual(len(runs), 1, calls)
+        passed = runs[0]["args"][runs[0]["args"].index("--ci") + 1 :]
+        self.assertEqual(passed, [str(root / "nodejs/src/logs/pipeline.test.ts")])
+        ran_rel = [Path(t).relative_to(root).as_posix() for t in runs[0]["tests"]]
+        self.assertEqual(ran_rel, ["nodejs/src/logs/pipeline.test.ts"])
+
+    def test_bare_at_without_default_target_fails_closed(self) -> None:
+        result, _root, calls = self._run_dispatch(["@"])
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertIn("empty target list", result.stderr)
+        self.assertEqual(calls, [])
+
+    def test_empty_targets_file_fails_closed_even_with_default_target(self) -> None:
+        result, _root, calls = self._run_dispatch(
+            ["--default-target", "nodejs/src/logs nodejs/tests/logs", "@FILE"],
+            targets_file_content="\n   \n",
+        )
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertIn("empty target list", result.stderr)
+        self.assertEqual(calls, [])
+
+    def test_e2e_runner_bare_at_fails_closed(self) -> None:
+        e2e_runner = ROOT / "showcase/scripts/run_e2e_tests.sh"
+        result = subprocess.run(
+            ["bash", str(e2e_runner), "@"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(result.returncode, 64, result.stdout + result.stderr)
+        self.assertIn("empty target list", result.stderr)
+
+
 def lane_arguments(lane: str) -> list[str]:
     match = re.search(rf'pnpm run {re.escape(lane)} (.*?)"\$@"', RUNNER.read_text())
     assert match, f"the runner runs no {lane} lane"

@@ -62,6 +62,7 @@ _baseData: [
 	"products/growth/backend/enrichment/*.hog", "products/signals/skills/*/references/*.json",
 	"services/mcp/schema/tool-definitions-all.json", "common/plugin_transpiler/src/**",
 	"common/plugin_transpiler/{package.json,build.mjs,tsconfig.json}",
+	"services/credentials-service/tests/fixtures/content-digest-vectors.json",
 ]
 
 _python_core_paths: [
@@ -113,6 +114,7 @@ _python_monolith_include: list.Concat([_djangoTree, [
 	"services/mcp/src/lib/oauth-scopes.generated.ts",
 	"services/mcp/src/lib/trace-property-allowlist.generated.ts",
 	"services/mcp/src/resources/ui-apps.generated.ts", "services/mcp/src/templates",
+	"services/credentials-service/tests/fixtures/content-digest-vectors.json",
 	"services/stripe-mock/tests/conftest.py",
 ]])
 
@@ -130,6 +132,7 @@ _rustCrates: ["rust/*/**/Cargo.toml"]
 _rustCrateRules: [
 	{
 		match: [
+			"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
 			"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 			"showcase/scripts/rust_nextest.toml", "showcase/scripts/tests/**",
 		]
@@ -147,21 +150,23 @@ _rustCrateRules: [
 _productsFrontendBin: ["products/*/frontend/bin/**"]
 _djangoTree: ["posthog", "ee", "products", "common", "bin", "tools/hogli-commands", "tools/hogli", "packages/owners-yaml", "packages/personhog-proto"]
 _productBackendDirs: [
-	"access_control", "actions", "aeo", "agent_transcripts", "ai_gateway", "ai_observability", "ai_training",
-	"alerts", "alerts_platform", "analytics_platform", "annotations", "apm", "approvals",
-	"autoresearch", "batch_exports", "billing_alerts", "business_knowledge", "canvas", "cdp",
-	"cohorts", "context_layer", "conversations", "customer_analytics", "dashboards",
-	"data_catalog", "data_modeling", "data_quality", "data_tools", "data_warehouse", "demo",
-	"early_access_features", "endpoints", "engineering_analytics", "error_tracking",
-	"event_definitions", "experiments", "exports", "feature_flags", "field_notes", "growth",
-	"legal_documents", "links", "live_debugger", "llm_analytics", "logs", "managed_migrations",
-	"managed_warehouse", "marketing_analytics", "mcp_analytics", "mcp_registry", "mcp_store",
-	"messaging", "metrics", "ml_inference", "notebooks", "notifications", "platform_features",
-	"posthog_ai", "product_analytics", "product_tours", "pulse", "reminders", "replay",
-	"replay_vision", "revenue_analytics", "review_hog", "security", "signals", "skills",
-	"slack_app", "stamphog", "streamlit_apps", "surveys", "tasks", "today", "tracing",
+	"access_control", "account_audits", "actions", "aeo", "agent_transcripts", "ai_gateway",
+	"ai_observability", "ai_training", "alerts", "alerts_platform", "analytics_platform",
+	"annotations", "apm", "approvals", "authorization", "autoresearch", "batch_exports",
+	"billing_alerts", "business_knowledge", "canvas", "cdp", "cohorts", "commands",
+	"context_layer", "conversations", "cross_project_dashboards", "customer_analytics",
+	"dashboards", "data_catalog", "data_modeling", "data_quality", "data_tools", "data_warehouse",
+	"demo", "early_access_features", "endpoints", "engineering_analytics", "error_tracking",
+	"event_definitions", "experiments", "exports", "feature_flags", "field_notes", "groups",
+	"growth", "knowledge_writer", "legal_documents", "links", "live_debugger", "llm_analytics",
+	"logs", "managed_migrations", "managed_warehouse", "marketing_analytics", "mcp_analytics",
+	"mcp_registry", "mcp_store", "messaging", "metrics", "ml_inference", "notebooks",
+	"notifications", "platform_features", "posthog_ai", "product_analytics", "product_tours",
+	"pulse", "release", "reminders", "replay", "replay_vision", "revenue_analytics", "review_hog",
+	"security", "signals", "skills", "slack_app", "stamphog", "streamlit_apps", "subscriptions",
+	"surveys", "tasks", "today", "tracing", "ui_customization", "uptime_monitoring",
 	"user_interviews", "visual_review", "warehouse_sources", "warehouse_sources_queue",
-	"web_analytics", "webmcp", "wizard", "workflows",
+	"warehouse_suggestions", "web_analytics", "webmcp", "wizard", "workflows",
 ]
 _djangoRustTree: list.Concat([
 	[
@@ -169,6 +174,7 @@ _djangoRustTree: list.Concat([
 		"packages/owners-yaml", "packages/personhog-proto",
 		"products/__init__.py", "products/db_routing.yaml",
 		"products/ai_observability/shared", "products/experiments/stats", "products/data_warehouse/dags",
+		"products/mcp_analytics/shared/ai_labs.json",
 		"frontend/src/products.json", "products/canvas/packages/canvas_builder/manifest.json",
 	],
 	[for p in _productBackendDirs {"products/\(p)/backend"}],
@@ -202,6 +208,14 @@ _mcpUiAppsFiles: [
 ]
 
 _pytestFiles:  ["test_*.py", "*_test.py"]
+// Non-pytest Python filenames under `products/**`: excludes `_pytestFiles` (`test_*.py`, `*_test.py`)
+// so product/vendor test-only edits do not directly affect `base` and its dependents.
+// ScopePatterns rejects `!` negation, so express the complement with separator-safe character classes
+// (every negated class explicitly excludes `/` so `globset` never matches across path segments).
+_productsNonTestPy: list.Concat([
+	[for short in ["[!/]", "[!/][!/]", "[!/][!/][!/]", "[!/][!/][!/][!/]", "test[!_/]", "test[!_/]t", "test[!_/]st", "test[!_/]est", "test[!_/]test", "[!_/]test", "t[!e/]est", "te[!s/]st", "tes[!t/]t", "t_est", "te_st", "tes_t"] {"products/**/\(short).py"}],
+	[for pre in ["[!t/]", "t[!e/]", "te[!s/]", "tes[!t/]", "test[!_/]"] for suf in ["[!t/]", "[!s/]t", "[!e/]st", "[!t/]est", "[!_/]test"] {"products/**/\(pre)*\(suf).py"}],
+])
 _pytestErrors: [2, 3, 4]
 // The services test_databases.sh's per-worker setup uses before any test (psql,
 // clickhouse-client, create_test_kafka_topics.py's librdkafka): no test footprint names them.
@@ -253,6 +267,7 @@ _mcpVitestJob: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	needs:       _mcpUiAppsNeeds
+	resources:   {cpus: 2.0, memory_mb: 3072}
 }
 
 _rustTestScopeRules: [
@@ -266,7 +281,7 @@ pipeline: schema.#Pipeline & {
 	env: {}
 	workspace_scope: {
 		include: [
-			"enve.cue", "enve.lock", ".enact", "cue.mod", "showcase", "patches",
+			"enve.cue", "enve.lock", "enve/tools", ".enact", "cue.mod", "showcase", "patches",
 			"tools/hogli", "packages/owners-yaml", "packages/personhog-proto",
 			"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 			"tsconfig.json", "tsconfig.dev.json", "tsconfig.kea-typegen.json",
@@ -277,7 +292,8 @@ pipeline: schema.#Pipeline & {
 			"owners.yaml", "depot.json", "dist-workspace.toml", "dagster_cloud.yaml",
 		]
 		ignore: [
-			"**/*.md", "**/*.mdx", "**/LICENSE", "**/.env.*", "**/.gitignore", "**/.dockerignore",
+			"docs/**/*.md", "docs/**/*.mdx", "*.md", "**/CHANGELOG.md", "**/README.md", "products/*/eval/experiments/**",
+			"**/LICENSE", "**/.env.*", "**/.gitignore", "**/.dockerignore",
 			"compose.yaml", "**/docker-compose*.yml", "otel-collector-config.dev.yaml",
 			".agents/**", "**/.claude/**", ".codex/**", ".cursor/**", ".cursorignore", ".cursorrules",
 			".posthog-code/**", ".mcp.json", ".coderabbit.yaml", "**/.greptile/**",
@@ -298,7 +314,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", ".enact/*", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -310,6 +326,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"js-root": _harness & {
 			name: "js-root", title: "pnpm workspace root", technology: "typescript"
+			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 				"tsconfig.json", "tsconfig.*.json", ".oxfmtrc.json", ".oxlintrc.json",
@@ -341,9 +358,51 @@ pipeline: schema.#Pipeline & {
 			watch_paths: [
 				"infra/clickhouse/config.xml", "infra/clickhouse/start.sh",
 				"infra/clickhouse/users.d/**", "infra/clickhouse/build_host_udfs.sh",
-				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "rust/persons_migrations/**",
+				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "showcase/scripts/build_test_db_template.sh", "rust/persons_migrations/**",
 				"showcase/scripts/template_inputs.py", "showcase/scripts/template_publications.py",
 				"showcase/scripts/create_test_kafka_topics.py", "showcase/scripts/seaweedfs_setup.sh", "showcase/.gitignore",
+			]
+		}
+		"test_db": {
+			name:            "test_db"
+			title:           "Shared test database template"
+			description:     "Builds and publishes the migrated Django & persons Postgres template once per schema key"
+			technology:      "python"
+			root:            "."
+			depends_on:      ["py-root", "test_env"]
+			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
+			jobs: template: {
+				name:      "Template"
+				builds:    true
+				resources: {cpus: 2.0, memory_mb: 4096}
+				outputs: {
+					arch_independent: true
+					paths: [".enact/state/pg-templates/v3"]
+					key: [
+						"enve.cue",
+						"enve.lock",
+						"uv.lock",
+						"products/db_routing.yaml",
+						"posthog/product_db_config.py",
+						"posthog/product_db_router.py",
+						"showcase/scripts/test_databases.sh",
+						"showcase/scripts/template_inputs.py",
+						"showcase/scripts/snapshot_root.sh",
+						"showcase/scripts/template_lock.sh",
+						"showcase/scripts/build_test_db_template.sh",
+						"rust/persons_migrations/**",
+						"posthog/**/migrations/**",
+						"ee/**/migrations/**",
+						"products/**/migrations/**",
+						"posthog/management/commands/setup_test_environment.py",
+					]
+				}
+				tasks: [{name: "Build test DB template", command: "showcase/scripts/build_test_db_template.sh", timeout: "45m"}]
+			}
+			uses: [
+				{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
+				{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse, title: "Pytest session setup touches ClickHouse"},
+				{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
 			]
 		}
 		"geoip": _harness & {
@@ -419,7 +478,7 @@ pipeline: schema.#Pipeline & {
 			name:        "base"
 			title:       "PostHog Core Django API & Analytics Backend"
 			description: "Django ASGI server, models, HogQL, REST endpoints and ClickHouse queries"
-			depends_on:  ["py-root", "pytest_plugins", "pytest_runner", "test_env", "build_once", "plugin_transpiler"]
+			depends_on:  ["py-root", "pytest_plugins", "pytest_runner", "test_env", "test_db", "build_once", "plugin_transpiler"]
 			tags:        ["backend", "django", "api"]
 			// ee/hogai/test/test_llm.py reads the settings scene's ids (SETTINGS_MAP_PATH).
 			// posthog/test/repo_invariants/test_oob_denylist_coverage.py scans nodejs/src and rust;
@@ -443,28 +502,31 @@ pipeline: schema.#Pipeline & {
 				"tools/hogli-commands/hogli_commands/{__init__,change_detection,projections}.py",
 				"tools/hogli-commands/hogli_commands/{quarantine,product}/**",
 				"tools/hogli/src/hogli/{__init__,manifest}.py",
-				"products/**/*.py", ".semgrep/**",
+				".semgrep/**",
 				"AGENTS.md",
 				"showcase/scripts/fetch_test_durations.sh",
 				"showcase/scripts/repo_invariants.sh",
-			], _agentGuides, _baseData])
+			], _productsNonTestPy, _agentGuides, _baseData])
 			_pyExclude: ["products/**"]
 			max_shards: 12
 			shards:     8
 			jobs: {
 				audit: {
-					name:      "Audit"
-					direct:    true
-					services:  false
-					resources: {cpus: 4.0, memory_mb: 8192}
+					name:     "Audit"
+					direct:   true
+					services: false
+					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
+					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
+					resources: {cpus: 4.0, memory_mb: 10240}
 					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh"}]
 					target_scope: {
 						tests: [for f in _pytestFiles {"posthog/test/repo_invariants/**/\(f)"}]
 					}
 				}
 				migrate: {
-					name:     "Migrate"
-					services: false
+					name:      "Migrate"
+					services:  false
+					resources: {cpus: 1.0, memory_mb: 2048}
 					tasks: [{
 						name:    "Check Migrations"
 						command: "uv run --no-sync python manage.py makemigrations --check --dry-run"
@@ -482,7 +544,7 @@ pipeline: schema.#Pipeline & {
 					// >= 2 CPUs prevent 7-service shard starvation on c1m7g.
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					record_resources: resources
-					needs:            ["plugin_transpiler:build"]
+					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
 						{name: "Build plugin transpiler", command: "showcase/scripts/build_plugin_transpiler.sh", timeout: "15m"},
 						_pytestRunTask & {name: "Run Tests"},
@@ -502,7 +564,13 @@ pipeline: schema.#Pipeline & {
 					reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 				}]
 				rules: [
-					{match: ["posthog/dags/**", "products/*/dags/**", "posthog/test/repo_invariants/**"], action: "ignore"},
+					{
+						match: list.Concat([
+							["posthog/dags/**", "products/*/dags/**", "posthog/test/repo_invariants/**", "products/**/tests/**"],
+							[for f in _pytestFiles {"products/**/\(f)"}],
+						])
+						action: "ignore"
+					},
 					{
 						match: list.Concat([[
 							"posthog/**/*.{py,ambr}", "ee/**/*.{py,ambr}", "common/**/*.py",
@@ -528,9 +596,9 @@ pipeline: schema.#Pipeline & {
 			name:            "products"
 			title:           "PostHog Product Backends"
 			description:     "Each product's Django app, Dagster assets and evaluation harnesses"
-			depends_on:      ["base", "py-root", "test_env"]
+			depends_on:      ["base", "py-root", "test_env", "test_db"]
 			// messaging's test_message_preference_styles reads the compiled stylesheet (STYLESHEET).
-			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness"]])}
+			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness", "packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]])}
 			tags:            ["backend", "django", "products"]
 			watch_paths: [
 				"products/*.py", "products/ruff.toml", "products/*/*.py", "products/*/backend/**",
@@ -538,21 +606,30 @@ pipeline: schema.#Pipeline & {
 				"products/{data_catalog,posthog_ai,support,tasks,web_analytics}/scripts/**",
 				"products/stamphog/packages/**", "products/knowledge_writer/merge_check/**",
 				"packages/agent/agent-shadow/**",
+				"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
 				".stamphog/**", "dagster_cloud.yaml", ".dagster_home/**",
 			]
-			jobs: typecheck: {
-				direct:    true
-				services:  false
-				resources: {cpus: 2.0, memory_mb: 11264}
-				tasks: [{
-					command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
-					env: MYPY_NUM_WORKERS: "2"
-					filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
-					timeout: "30m"
-				}]
+			jobs: {
+				typecheck: {
+					direct:    true
+					services:  false
+					resources: {cpus: 2.0, memory_mb: 11264}
+					tasks: [{
+						command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
+						env: MYPY_NUM_WORKERS: "2"
+						filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
+						timeout: "30m"
+					}]
+				}
+				test: {
+					needs: ["test_db:template"]
+					tasks: [_pytestRunTask & {
+						command: "showcase/scripts/build_once.sh canvas-builder-deps products/canvas/packages/canvas_builder/node_modules/.enact-build-key products/canvas/packages/canvas_builder/package.json products/canvas/packages/canvas_builder/package-lock.json -- npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix products/canvas/packages/canvas_builder && bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+					}]
+				}
 			}
-			max_shards:   12
-			shards:       10
+			max_shards:   16
+			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
 			// Measured 2.1-3.3 GiB peak RSS across shards; 3 CPUs prevent Kafka JVM healthcheck starvation under 7 services, and 4096 + 2048 reserve quantizes to c3m6g.
 			resources:        {cpus: 3.0, memory_mb: 4096}
@@ -563,7 +640,13 @@ pipeline: schema.#Pipeline & {
 			}
 			target_scope: {
 				rules: [
-					{match: ["posthog/dags/**", "products/*/dags/**"], action: "ignore"},
+					{
+						match: list.Concat([
+							["posthog/dags/**", "products/*/dags/**", "products/warehouse_sources/sources/**/tests/**"],
+							[for f in _pytestFiles {"products/warehouse_sources/sources/**/\(f)"}],
+						])
+						action: "ignore"
+					},
 					{
 						match: list.Concat([[
 							"products/*.py", "products/*/*.py", "products/*/backend/**/*.{py,ambr}",
@@ -576,6 +659,17 @@ pipeline: schema.#Pipeline & {
 					{
 						match:  list.Concat([_baseData, ["packages/agent/agent-shadow/**"]])
 						engine: "reach"
+					},
+					{
+						// Cold-safe explicit mapping for agent run-policy contract fixture (416-sol).
+						match:   ["packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]
+						command: "printf '%s\\n' products/tasks/backend/tests/test_agent_run_policy.py"
+					},
+					{
+						// Cold-safe explicit mapping for review_hog runtime prompts: emits reviewer & prompt-guard
+						// test targets without scanning physical disk so virtual CorpusSourceTree planning selects them.
+						match:   ["products/review_hog/backend/reviewer/prompts/**"]
+						command: "printf '%s\\n' products/review_hog/backend/reviewer/tests/test_constants.py products/review_hog/backend/reviewer/tests/test_direct_llm.py products/review_hog/backend/reviewer/tests/test_executor.py products/review_hog/backend/reviewer/tests/test_github_client.py products/review_hog/backend/reviewer/tests/test_github_meta.py products/review_hog/backend/reviewer/tests/test_github_threads.py products/review_hog/backend/reviewer/tests/test_issue_cleaner.py products/review_hog/backend/reviewer/tests/test_issue_combination.py products/review_hog/backend/reviewer/tests/test_issue_deduplicator.py products/review_hog/backend/reviewer/tests/test_outcome_comment_signal.py products/review_hog/backend/reviewer/tests/test_outcome_github_fetch.py products/review_hog/backend/reviewer/tests/test_outcome_line_proximity.py products/review_hog/backend/reviewer/tests/test_prepare_validation_markdown.py products/review_hog/backend/reviewer/tests/test_publish_review.py products/review_hog/backend/reviewer/tests/test_redaction.py products/review_hog/backend/reviewer/tests/test_select_perspectives.py products/review_hog/backend/reviewer/tests/test_split_pr_into_chunks.py products/review_hog/backend/reviewer/tests/test_thread_resolution.py products/review_hog/backend/tests/test_prompt_injection_guards.py"
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
@@ -598,9 +692,6 @@ pipeline: schema.#Pipeline & {
 						reason: "O1 pin: upstream-failing assertions at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 					},
 				]
-			}
-			test: _pytestRunTask & {
-				command: "showcase/scripts/build_once.sh canvas-builder-deps products/canvas/packages/canvas_builder/node_modules/.enact-build-key products/canvas/packages/canvas_builder/package.json products/canvas/packages/canvas_builder/package-lock.json -- npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix products/canvas/packages/canvas_builder && bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 			}
 			uses: _backendServices
 		}
@@ -702,13 +793,31 @@ pipeline: schema.#Pipeline & {
 			technology: "python"
 			root:       "."
 			depends_on: ["py-root"]
+			// Matches hoglint.toml [discovery].first_party plus policy/ledger files so isolated-level
+			// and TEMPORAL wiring checks see the complete Python tree without sparse-cone gaps.
+			workspace_scope: {
+				include_dependencies: false
+				include: list.Concat([_py_cone, [
+					"tools", "services", "packages",
+					"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger",
+				]])
+			}
 			watch_paths: [
 				"products/**/*.py", "posthog/**/*.py", "ee/**/*.py", "common/**/*.py",
 				"products/*/product.yaml", "products/isolation_baseline.txt",
 				"products/model_crossing_uses_baseline.txt",
 				"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger", "tools/hoglint/**",
 			]
-			lint: "uv run --no-sync hoglint compare --base HEAD^1 --all"
+			jobs: lint: {
+				direct:   true
+				services: false
+				// Measured 5,184 MB peak (6,482 MB calibrated) on Attempt 4; own matrix job sized at 7 GiB.
+				resources: {cpus: 1.0, memory_mb: 7168}
+				// Run hoglint against a disposable hardlinked view without overlay-owned showcase/ so
+				// the checkout is never mutated in place (even on SIGKILL/OOM) and hoglint.toml's
+				// ledger-pinned policy hash stays untouched.
+				tasks: [{command: "tmp=$(mktemp -d \"$(dirname \"$PWD\")/.hoglint-XXXXXX\" 2>/dev/null || mktemp -d) && trap 'rm -rf \"$tmp\"' EXIT && ln -s \"$PWD/.git\" \"$tmp/.git\" && for e in \"$PWD\"/* \"$PWD\"/.[!.]*; do [ -e \"$e\" ] || continue; b=$(basename \"$e\"); case \"$b\" in showcase|.git|.venv|node_modules|.enact|.turbo|.playwright-screenshots|rust) continue ;; esac; cp -al \"$e\" \"$tmp/$b\" 2>/dev/null || cp -a \"$e\" \"$tmp/$b\"; done && uv run --no-sync hoglint --repo \"$tmp\" check --all"}]
+			}
 		}
 		"openapi_types": {
 			name:            "openapi_types"
@@ -791,8 +900,9 @@ pipeline: schema.#Pipeline & {
 			depends_on:  ["js-root", "quill", "test_quarantine", "frontend_harness"]
 			tags:        ["frontend", "vite", "react", "kea"]
 			workspace_scope: {
-				// jest.config's setupFilesAfterEnv names .github/scripts/jest-retries.cjs.
-				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py"]
+				// jest.config's setupFilesAfterEnv names .github/scripts/jest-retries.cjs;
+				// TaxonomicFilter/telemetryContract.test.ts reads telemetry-contract.md (literal path bypasses workspace_scope.ignore).
+				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py", ".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md"]
 				ignore:  _productsFrontendBin
 			}
 			watch_paths: list.Concat([[
@@ -804,6 +914,7 @@ pipeline: schema.#Pipeline & {
 				"packages/llm-normalizer/package.json", "products/ai_observability/shared/**",
 				".kearc", "posthog.json", "postcss.config.js",
 				"showcase/scripts/build_products.sh", "bin/validate-setup-tasks.mjs",
+				".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 			], _storybookConfig])
 			resources: {cpus: 2.0, memory_mb: 5120}
 			scoping: domain_roots: ["frontend/src", "products", "common", "packages"]
@@ -840,9 +951,9 @@ pipeline: schema.#Pipeline & {
 				}
 				typecheck: {
 					direct:    true
-					// Peaks at 10.97 GiB (near 12 GiB cgroup cliff); run on 16 GiB GitHub-hosted with 13 GiB envelope.
+					// Peaks at 10.97 GiB (13,419 MB calibrated); run on 16 GiB GitHub-hosted (13,926 MB usable) with 13.5 GiB envelope.
 					worker:    "github"
-					resources: {cpus: 2.0, memory_mb: 13312}
+					resources: {cpus: 2.0, memory_mb: 13824}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -857,13 +968,14 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:    "tsgo"
-							command: "pnpm --filter=@posthog/frontend exec tsgo --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
+							command: "pnpm --filter=@posthog/frontend exec node ./node_modules/typescript-native/bin/tsc --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
 							env: GOMEMLIMIT: "10GiB"
 							timeout: "20m"
 						},
 						{
 							name:            "Schema drift"
-							command:         "pnpm --filter=@posthog/frontend schema:build:json && git diff --exit-code -- frontend/src/queries/schema.json frontend/src/queries/validators.js && NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter=@posthog/frontend mobile-replay:schema:build:json && git diff --exit-code -- frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"
+							command:         "pnpm --filter=@posthog/frontend schema:build:json && git diff --exit-code -- frontend/src/queries/schema.json frontend/src/queries/validators.js && pnpm --filter=@posthog/frontend mobile-replay:schema:build:json && git diff --exit-code -- frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"
+							env: NODE_OPTIONS: "--max-old-space-size=8192"
 							expect_no_drift: ["frontend/src/queries/schema.json", "frontend/src/queries/validators.js", "frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json", "frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"]
 							filter: include: [
 								"**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}", "**/tsconfig*.json", "**/package.json",
@@ -889,6 +1001,7 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 				test: {
+					environment_file: ".enact/env/js/enve.cue"
 					name:             "Test"
 					shards:           12
 					max_shards:       12
@@ -902,7 +1015,7 @@ pipeline: schema.#Pipeline & {
 						{name: "Build products", command: "showcase/scripts/build_products.sh"},
 						{name: "Warm jest", command: "CI=true pnpm --filter=@posthog/frontend exec jest \(_jestFrontendIgnore) --listTests >/dev/null"},
 						// ENACT_TEST_VERBOSE: each test's line (`✓`/`✕`), which enact reads into per-test outcomes.
-						{name: "Run Tests", command: "showcase/scripts/run_frontend_tests.sh {targets}", timeout: "48m"},
+						{name: "Run Tests", command: "showcase/scripts/run_frontend_tests.sh @{targets_file}", timeout: "48m"},
 					]
 				}
 			}
@@ -960,8 +1073,10 @@ pipeline: schema.#Pipeline & {
 			tags:        ["design-system", "frontend", "tokens"]
 			watch_paths: ["packages/quill/**", "showcase/scripts/build_quill.sh"]
 			jobs: build: {
-				services: false
-				builds:   true
+				services:  false
+				builds:    true
+				// Measured 3,571 MiB / 1.9c peak in 574-sol (vs 1,024 MiB / 1.0c default).
+				resources: {cpus: 2.0, memory_mb: 4096}
 				outputs: {
 					arch_independent: true
 					paths: [
@@ -988,34 +1103,41 @@ pipeline: schema.#Pipeline & {
 			technology:  "typescript"
 			root:        "packages/agent"
 			depends_on:  ["root", "build_once", "vitest_marker"]
-			build: {
-				lock:    "agent-node-modules"
-				command: "pnpm install --frozen-lockfile && pnpm run build"
-			}
-			jobs: test: {
-				name:        "Test"
-				shards:      1
-				resources:   {cpus: 2.0, memory_mb: 6144}
-				recorder:    "own_linux"
-				recorded_by: ["enact-node"]
-				tasks: [
-					{
-						name: "Build"
-						dir:  "."
-						lock: "agent-node-modules"
-						once: {
-							key:     "agent-node-modules"
-							inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
-							outputs: ["packages/agent/node_modules"]
-						}
-						command: "showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
-					},
-					{
-						name:      "Run Tests"
-						command:   "../../showcase/scripts/agent_vitest.sh {relative_targets}"
-						unset_env: ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]
-					},
-				]
+			jobs: {
+				build: {
+					services:  false
+					builds:    true
+					resources: {cpus: 2.0, memory_mb: 4096}
+					tasks: [{
+						lock:    "agent-node-modules"
+						command: "pnpm install --frozen-lockfile && pnpm run build"
+					}]
+				}
+				test: {
+					name:        "Test"
+					shards:      1
+					resources:   {cpus: 2.0, memory_mb: 6144}
+					recorder:    "own_linux"
+					recorded_by: ["enact-node"]
+					tasks: [
+						{
+							name: "Build"
+							dir:  "."
+							lock: "agent-node-modules"
+							once: {
+								key:     "agent-node-modules"
+								inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
+								outputs: ["packages/agent/node_modules"]
+							}
+							command: "showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
+						},
+						{
+							name:      "Run Tests"
+							command:   "../../showcase/scripts/agent_vitest.sh {relative_targets}"
+							unset_env: ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]
+						},
+					]
+				}
 			}
 			watch_paths:  ["showcase/scripts/agent_vitest.sh"]
 			target_scope: tests: ["packages/agent/packages/*/src/**/*.test.ts"]
@@ -1027,18 +1149,58 @@ pipeline: schema.#Pipeline & {
 			domain:          "ingestion"
 			technology:      ["rust", "python"]
 			root:            "rust"
-			depends_on:      ["test_env", "proto", "geoip"]
+			depends_on:      ["test_env", "proto", "geoip", "test_db"]
 			// affected-services' integration tests parse the image list (load_test_fixtures).
-			workspace_scope: include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml"]])
+			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([[
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
+				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
 				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
+				"products/mcp_analytics/shared/ai_labs.json",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 			], _djangoMigrations])
 			fmt: "cargo fmt --check"
 			jobs: {
+				test_build: {
+					name:        "Test Build"
+					builds:      true
+					services:    false
+					worker:      "mac1"
+					arch:        "aarch64"
+					arch_reason: "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
+					resources:   {cpus: 6, memory_mb: 11264}
+					outputs: {
+						// Arch-bound (arch_independent defaults to false): compiles native Rust
+						// test binaries into per-package cargo-nextest archives keyed by
+						// `${{ runner.os }}-${{ runner.arch }}` (Linux-ARM64 on mac1).
+						// Both `rust_services:test` and `rust_services:test_ignored` are pinned
+						// to `worker: "mac1"` so an ARM64 archive is never handed to x86_64.
+						paths: [".enact/state/rust-test-archives"]
+						key: [
+							"enve.cue",
+							"enve.lock",
+							"rust/**",
+							"proto/**",
+							"packages/personhog-proto/**",
+							"nodejs/src/session-recording/**",
+							"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+							"showcase/scripts/build_rust_test_archives.sh",
+							"showcase/scripts/merge_rust_footprints.py",
+							"showcase/scripts/run_rust_tests.sh",
+							"showcase/scripts/rust_ci_env.sh",
+							"showcase/scripts/rust_nextest.toml",
+						]
+					}
+					tasks: [{
+						dir:     "."
+						name:    "Build Rust test archives"
+						command: "showcase/scripts/build_rust_test_archives.sh"
+						timeout: "45m"
+					}]
+				}
 				lint: {
 					direct:    true
 					services:  false
@@ -1049,20 +1211,18 @@ pipeline: schema.#Pipeline & {
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; cargo clippy --all-targets --all-features $p -- -D warnings && cargo shear"
-						env: {
-							OPENSSL_NO_VENDOR:       "1"
-							CARGO_INCREMENTAL:       "0"
-							CARGO_PROFILE_DEV_DEBUG: "0"
-						}
+						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
 						timeout: "45m"
 					}]
 				}
 				test: {
+					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "mac1"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 8192}
+					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services = 9728M <= 11264M usable on mac1.
+					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
 					tasks: [{command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
 					target_scope: {
@@ -1083,10 +1243,12 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
+					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "mac1"
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 8192}
+					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
-					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "45m"}]
+					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
 						fallback: "none"
 						rules:    _rustTestScopeRules
@@ -1164,10 +1326,17 @@ pipeline: schema.#Pipeline & {
 			depends_on:      ["root"]
 			workspace_scope: include: ["bin", "nodejs", "packages/personhog-proto", "pyproject.toml", "uv.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]
 			watch_paths:     ["proto/**", "packages/personhog-proto/**", "bin/generate_personhog_proto.sh"]
-			lint: {
-				timeout:         "20m"
-				command:         "buf lint proto/ && buf breaking proto/ --against '../.git#ref=HEAD,subdir=proto' && ../showcase/scripts/exclusive.sh proto-venv env UV_PROJECT_ENVIRONMENT=.enact/state/proto-venv uv sync --frozen --no-install-project --only-group proto-codegen && PATH=\"$(realpath ../.enact/state/proto-venv)/bin:$PATH\" bash ../bin/generate_personhog_proto.sh && git add -N ../packages/personhog-proto/ && git diff --exit-code -- ../packages/personhog-proto/ && if [ ! -x ../nodejs/node_modules/.bin/protoc-gen-es ]; then ../showcase/scripts/exclusive.sh pnpm-install pnpm --dir .. install --frozen-lockfile --filter=@posthog/nodejs...; fi && pnpm --dir ../nodejs run generate:personhog-proto && pnpm --dir ../nodejs run generate:ingestion-worker-proto && git add -N ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/ && git diff --exit-code -- ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/"
-				expect_no_drift: ["packages/personhog-proto/**", "nodejs/src/common/generated/personhog/**", "nodejs/src/common/generated/ingestion-worker/**"]
+			jobs: lint: {
+				name:      "Lint"
+				direct:    true
+				services:  false
+				resources: {cpus: 2.0, memory_mb: 3072}
+				tasks: [{
+					name:            "Run Linter"
+					timeout:         "20m"
+					command:         "buf lint proto/ && buf breaking proto/ --against '../.git#ref=HEAD,subdir=proto' && ../showcase/scripts/exclusive.sh proto-venv env UV_PROJECT_ENVIRONMENT=.enact/state/proto-venv uv sync --frozen --no-install-project --only-group proto-codegen && PATH=\"$(realpath ../.enact/state/proto-venv)/bin:$PATH\" bash ../bin/generate_personhog_proto.sh && git add -N ../packages/personhog-proto/ && git diff --exit-code -- ../packages/personhog-proto/ && if [ ! -x ../nodejs/node_modules/.bin/protoc-gen-es ]; then ../showcase/scripts/exclusive.sh pnpm-install pnpm --dir .. install --frozen-lockfile --filter=@posthog/nodejs...; fi && pnpm --dir ../nodejs run generate:personhog-proto && pnpm --dir ../nodejs run generate:ingestion-worker-proto && git add -N ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/ && git diff --exit-code -- ../nodejs/src/common/generated/personhog/ ../nodejs/src/common/generated/ingestion-worker/"
+					expect_no_drift: ["packages/personhog-proto/**", "nodejs/src/common/generated/personhog/**", "nodejs/src/common/generated/ingestion-worker/**"]
+				}]
 			}
 		}
 		"workflows": {
@@ -1199,7 +1368,7 @@ pipeline: schema.#Pipeline & {
 				"frontend/src/lib/agentScopes.generated.ts", "frontend/src/scenes/settings/types.ts",
 			]
 			watch_paths: [
-				"services/mcp/**", "products/*/mcp/**", "packages/llm-normalizer/**",
+				"services/mcp/**", "services/mcp/README.md", "products/*/mcp/**", "packages/llm-normalizer/**",
 				"packages/quill/**", "common/mosaic/**", ".config/.markdownlint-cli2.jsonc",
 				"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
 				"products/*/skills/**",
@@ -1264,13 +1433,17 @@ pipeline: schema.#Pipeline & {
 			}
 			jobs: {
 				test: {
-					recorder: "own_linux"
-					needs:    _mcpUiAppsNeeds
-					name:     "Test"
-					shards:   1
+					recorder:         "own_linux"
+					needs:            _mcpUiAppsNeeds
+					name:             "Test"
+					shards:           1
+					resources:        {cpus: 2.0, memory_mb: 3072}
+					// A24 hit 11,331 memory.max events at 7.88 GiB on l7's 8-GiB cap, throttling cli-catalog-load past 10s.
+					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while raising memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
+					record_resources: {cpus: 2.0, memory_mb: 8192}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
-						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run {relative_targets}"},
+						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}"},
 					]
 				}
 				test_hono: _mcpVitestJob & {
@@ -1351,7 +1524,7 @@ pipeline: schema.#Pipeline & {
 			technology:       ["typescript", "python", "rust"]
 			root:             "."
 			cargo: workspace: "rust"
-			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler"]
+			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "test_db"]
 			workspace_scope: include: list.Concat([_djangoTree, [
 				"playwright", "frontend", "packages", "services/mcp/src/ui-apps", "tools/openapi-codegen",
 				"nodejs", "rust", "proto", "docker", "infra",
@@ -1402,10 +1575,10 @@ pipeline: schema.#Pipeline & {
 					resources:        {cpus: 4, memory_mb: 10240}
 					worker:           "github"
 					record_resources: resources
-					needs:            ["frontend:build", "plugin_transpiler:build", "build"]
+					needs:            ["frontend:build", "plugin_transpiler:build", "build", "test_db:template"]
 					tasks: [
 						{name: "Build", command: _frontendBuild + " && showcase/scripts/build_e2e.sh", timeout: "30m"},
-						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh {targets}", timeout: "60m"},
+						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
 					]
 					target_scope: {
 						fallback: "all"
@@ -1492,21 +1665,24 @@ pipeline: schema.#Pipeline & {
 
 pipeline: caches: {
 	"frontend-tsgo": {
-		name:    "frontend tsgo declaration-emit cache"
-		host:    true
-		refresh: "rolling"
-		key:     ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
-		paths:   [_tsgoCache]
-		seed:    {}
+		name:             "frontend tsgo declaration-emit cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
+		paths:            [_tsgoCache]
+		// Keep optional until post-merge `seed_caches=true` populates a fresh entry after PR #82 merges.
+		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
 	mypy: {
-		name:    "mypy fine-grained cache"
-		host:    true
-		refresh: "rolling"
-		key:     ["pyproject.toml", "uv.lock"]
-		paths:   [".mypy_cache"]
-		seed:    {}
+		name:             "mypy fine-grained cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["pyproject.toml", "uv.lock"]
+		paths:            [".mypy_cache"]
+		seed:             {}
 		used_by: {components: ["products"], jobs: [pipeline.#jobs.typecheck]}
 	}
 }

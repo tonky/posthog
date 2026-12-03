@@ -231,6 +231,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -323,6 +324,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -356,6 +358,10 @@ jobs:
           services/mcp/schema/tool-definitions-all.json
           common/plugin_transpiler/src
           cli
+          cli/CHANGELOG.md
+          cli/.sampo/README.md
+          cli/README.md
+          cli/src/experimental/logs/README.md
           clippy.toml
           showcase/scripts/run_cargo_tests.sh
           rust/cymbal/tests/static/native
@@ -382,12 +388,14 @@ jobs:
           services/mcp/src/ui-apps
           tools/openapi-codegen
           proto
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           .github/scripts/jest-retries.cjs
           common/esbuilder
           common/plugin_transpiler
           docs/onboarding
           frontend/public/services
           infra/clickhouse/config.xml
+          packages/agent/packages/agent/src/server/launch/run-policy-cases.json
           packages/agent/packages/harness
           packages/quill
           posthog/hogql_queries/utils/breakdowns.py
@@ -398,7 +406,9 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -411,6 +421,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -418,8 +429,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -437,7 +450,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -459,6 +474,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -470,14 +486,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -504,6 +524,7 @@ jobs:
           frontend/@posthog/lemon-ui/package.json
           frontend/src/toolbar/extension/release/package.json
           hog/package.json
+          hog/evals/fixtures/storefront/package.json
           packages/quill/package.json
           packages/quill/apps/storybook/package.json
           packages/quill/packages/blocks/package.json
@@ -541,6 +562,7 @@ jobs:
           frontend/src/taxonomy
           frontend/bin
           frontend/src/scenes/settings/types.ts
+          services/mcp/README.md
           .config/.markdownlint-cli2.jsonc
           products/ai_observability/backend/prompts/parser_recipe_examples.yaml
           products/notebooks/frontend
@@ -564,11 +586,11 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
           hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
+          products/isolation_baseline.txt
+          products/model_crossing_uses_baseline.txt
           tools/hoglint
           products/ruff.toml
           products/stamphog/packages
@@ -581,10 +603,13 @@ jobs:
           posthog/api/feature_flag.py
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
+          showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -923,6 +948,7 @@ jobs:
           bin
           enve.cue
           enve.lock
+          enve/tools
           showcase
           patches
           tools/hogli
@@ -1015,6 +1041,7 @@ jobs:
           services/mcp/src/lib/oauth-scopes.generated.ts
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
+          services/credentials-service/tests/fixtures/content-digest-vectors.json
           services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
@@ -1048,6 +1075,10 @@ jobs:
           services/mcp/schema/tool-definitions-all.json
           common/plugin_transpiler/src
           cli
+          cli/CHANGELOG.md
+          cli/.sampo/README.md
+          cli/README.md
+          cli/src/experimental/logs/README.md
           clippy.toml
           showcase/scripts/run_cargo_tests.sh
           rust/cymbal/tests/static/native
@@ -1074,12 +1105,14 @@ jobs:
           services/mcp/src/ui-apps
           tools/openapi-codegen
           proto
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           .github/scripts/jest-retries.cjs
           common/esbuilder
           common/plugin_transpiler
           docs/onboarding
           frontend/public/services
           infra/clickhouse/config.xml
+          packages/agent/packages/agent/src/server/launch/run-policy-cases.json
           packages/agent/packages/harness
           packages/quill
           posthog/hogql_queries/utils/breakdowns.py
@@ -1090,7 +1123,9 @@ jobs:
           products/__init__.py
           products/experiments/stats
           products/data_warehouse/dags
+          products/mcp_analytics/shared/ai_labs.json
           products/access_control/backend
+          products/account_audits/backend
           products/actions/backend
           products/aeo/backend
           products/agent_transcripts/backend
@@ -1103,6 +1138,7 @@ jobs:
           products/annotations/backend
           products/apm/backend
           products/approvals/backend
+          products/authorization/backend
           products/autoresearch/backend
           products/batch_exports/backend
           products/billing_alerts/backend
@@ -1110,8 +1146,10 @@ jobs:
           products/canvas/backend
           products/cdp/backend
           products/cohorts/backend
+          products/commands/backend
           products/context_layer/backend
           products/conversations/backend
+          products/cross_project_dashboards/backend
           products/customer_analytics/backend
           products/dashboards/backend
           products/data_catalog/backend
@@ -1129,7 +1167,9 @@ jobs:
           products/exports/backend
           products/feature_flags/backend
           products/field_notes/backend
+          products/groups/backend
           products/growth/backend
+          products/knowledge_writer/backend
           products/legal_documents/backend
           products/links/backend
           products/live_debugger/backend
@@ -1151,6 +1191,7 @@ jobs:
           products/product_analytics/backend
           products/product_tours/backend
           products/pulse/backend
+          products/release/backend
           products/reminders/backend
           products/replay/backend
           products/replay_vision/backend
@@ -1162,14 +1203,18 @@ jobs:
           products/slack_app/backend
           products/stamphog/backend
           products/streamlit_apps/backend
+          products/subscriptions/backend
           products/surveys/backend
           products/tasks/backend
           products/today/backend
           products/tracing/backend
+          products/ui_customization/backend
+          products/uptime_monitoring/backend
           products/user_interviews/backend
           products/visual_review/backend
           products/warehouse_sources/backend
           products/warehouse_sources_queue/backend
+          products/warehouse_suggestions/backend
           products/web_analytics/backend
           products/webmcp/backend
           products/wizard/backend
@@ -1196,6 +1241,7 @@ jobs:
           frontend/@posthog/lemon-ui/package.json
           frontend/src/toolbar/extension/release/package.json
           hog/package.json
+          hog/evals/fixtures/storefront/package.json
           packages/quill/package.json
           packages/quill/apps/storybook/package.json
           packages/quill/packages/blocks/package.json
@@ -1233,6 +1279,7 @@ jobs:
           frontend/src/taxonomy
           frontend/bin
           frontend/src/scenes/settings/types.ts
+          services/mcp/README.md
           .config/.markdownlint-cli2.jsonc
           products/ai_observability/backend/prompts/parser_recipe_examples.yaml
           products/notebooks/frontend
@@ -1256,11 +1303,11 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          products/isolation_baseline.txt
-          products/model_crossing_uses_baseline.txt
           hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
+          products/isolation_baseline.txt
+          products/model_crossing_uses_baseline.txt
           tools/hoglint
           products/ruff.toml
           products/stamphog/packages
@@ -1273,10 +1320,13 @@ jobs:
           posthog/api/feature_flag.py
           posthog/models/feature_flag/flags_cache.py
           posthog/models/feature_flag/feature_flag.py
+          showcase/scripts/build_rust_test_archives.sh
+          showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
           showcase/scripts/rust_footprint.py
           showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
+          nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
           ee/migrations
           posthog/management/commands/setup_test_environment.py
@@ -1484,18 +1534,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f31b6bbe4452474e880e333e3ce99843b45a5c22ac452788f8ac8bd2b468cd6b"
-            S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
+            S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="b0ca95108c88cb85a48385e2eadb5ec890e09897dc61d0caab3878b2158eaae7"
-            S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-            S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
+            S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-0a47f420b3649433"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1632,10 +1682,11 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\".\",\"bin/hobby-installer\",\"cli\",\"clickhouse-udfs\",\"common/hogvm\",\"funnel-udf\",\"livestream\",\"nodejs\",\"packages/agent\",\"packages/quill\",\"posthog/api/test/rust_integration\",\"products/desktop\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/agent-proxy\",\"services/mcp\",\"services/mcp/tests\",\"services/oauth-proxy\",\"tools/openapi-codegen\",\"tools/phrocs\"]"
-        ENACT_ENVIRONMENT_FILES: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\"enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -1645,7 +1696,7 @@ jobs:
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps install node --manager pnpm
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Install Python Dependencies
       id: python_install
       if: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}

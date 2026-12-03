@@ -16,9 +16,10 @@ _preflightStage: {
 			{component: "agent_proxy", job: J.typecheck},
 			{component: "oauth_proxy", job: J.typecheck},
 		],
-		// Keep heavy Rust `cargo clippy` lints (`rust_services:lint`, `cli:lint`) in the matrix
-		// stage so `Stage: Preflight` stays lightweight and avoids pulling Rust caches.
-		[for name, c in pipeline.components if name != "rust_services" && name != "cli" && (c.lint != _|_ || c.jobs.lint != _|_) {
+		// Keep heavy Rust `cargo clippy` lints (`rust_services:lint`, `cli:lint`) and cold
+		// `hoglint compare` (`product_structure:lint`, ~6.5 GiB) in the matrix stage so
+		// `Stage: Preflight` stays lightweight and avoids pulling Rust caches or stalling on memory.
+		[for name, c in pipeline.components if name != "rust_services" && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
 			component: name, job: J.lint
 		}],
 	])
@@ -38,6 +39,7 @@ _testStage: {
 		{component: "dagster", job: J.typecheck},
 		{component: "rust_services", job: J.lint},
 		{component: "cli", job: J.lint},
+		{component: "product_structure", job: J.lint},
 		J.audit, J.build, J.jscpd,
 	]
 	fail_fast: false
@@ -181,6 +183,7 @@ pipeline: schema.#Pipeline & {
 		]
 		remote_cache: {
 			secrets: {
+				endpoint:               "R2_ENDPOINT"
 				bucket:                 "R2_BUCKET"
 				access_key_id:          "R2_ACCESS_KEY_ID"
 				secret_access_key:      "R2_SECRET_ACCESS_KEY"
@@ -200,18 +203,18 @@ pipeline: schema.#Pipeline & {
 				case "$(uname -m)" in
 				  aarch64|arm64)
 				    P=linux-aarch64
-				    S_enact="f31b6bbe4452474e880e333e3ce99843b45a5c22ac452788f8ac8bd2b468cd6b"
-				    S_enve="7613bb238763d12cfd0e9c82c91f3c4faa549cae0394307009c08defd7277aaa"
+				    S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
+				    S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *)
 				    P=linux-x86_64
-				    S_enact="b0ca95108c88cb85a48385e2eadb5ec890e09897dc61d0caab3878b2158eaae7"
-				    S_enve="8adb0629da75b1ff236b0e1147c52e3281577f7351f426d809f54a5546b8ae85"
-				    S_loader="ebe7af7effd946b4e379b6b4c36c15fb5d408a7f0dc2fe30bd8fc7ccfd532805"
+				    S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
+				    S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
+				    S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
 				    ;;
 				esac
-				tag="enact-bin-0a47f420b3649433"
+				tag="enact-bin-59854d6e08e8a5e8"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

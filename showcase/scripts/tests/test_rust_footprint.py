@@ -222,14 +222,15 @@ class RustFootprintTest(unittest.TestCase):
         self.assertEqual(targets["rust/other/tests/none.rs"]["outcome"], "partial")
 
     def test_a_passing_test_binary_that_read_nothing_holds_what_it_was_built_from(self):
-        # The tracer refused its empty footprint: its map holds another binary only.
+        # The tracer refused its empty footprint: its map holds another binary only,
+        # proving the eBPF tracer was healthy in this session.
         run, targets = self.record(
             {"rust/app/src/lib.rs": ["rust/app/src/lib.rs"]}, "--passed", "rust/app/tests/flow.rs", "--passed", "rust/app/src/lib.rs"
         )
         self.assertEqual(run.returncode, 0, run.stderr)
-        self.assertEqual(targets["rust/app/tests/flow.rs"]["recorders"], ["rust_footprint.py/3"])
+        self.assertEqual(targets["rust/app/tests/flow.rs"]["recorders"], ["enact-trace/1", "rust_footprint.py/3"])
         self.assertIn("rust/common/core/src/lib.rs", targets["rust/app/tests/flow.rs"]["files"])
-        self.assertEqual(targets["rust/app/tests/flow.rs"]["outcome"], "partial")
+        self.assertEqual(targets["rust/app/tests/flow.rs"]["outcome"], "complete")
 
     def test_a_target_named_by_its_tests_file_holds_what_its_binary_was_built_from(self):
         # rust_services:test_ignored's: the file declaring the ignored tests, run in the
@@ -244,7 +245,7 @@ class RustFootprintTest(unittest.TestCase):
         for target in ("rust/app/src/api.rs", "rust/app/src/main.rs"):
             files = set(targets[target]["files"])
             self.assertTrue({"rust/app/src/lib.rs", "rust/common/core/src/lib.rs", "rust/testkit/src/lib.rs"} <= files, target)
-            self.assertEqual(targets[target].get("outcome"), "partial" if target.endswith("main.rs") else None)
+            self.assertEqual(targets[target].get("outcome"), "complete" if target.endswith("main.rs") else None)
 
     def test_a_test_driving_a_server_holds_what_the_server_was_built_from(self):
         test = "posthog/api/test/rust_integration/test_flags.py"

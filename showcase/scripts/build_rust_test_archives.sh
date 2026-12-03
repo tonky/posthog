@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Single-producer build script for the `rust_services:test_build` job.
+#
+# By default (no explicit package arguments), compiles one workspace-wide nextest
+# archive (`.enact/state/rust-test-archives/workspace.tar.zst`, excluding the small
+# set of crates that need isolated feature resolution) plus individual archives for
+# those isolated crates (`cohort-seeder`, `personhog-router`, `personhog-common`,
+# `capture`) so shared dependencies compile once instead of ~85 times.
+#
+# Downstream `rust_services:test` shards and `rust_services:test_ignored` restore
+# `.enact/state/rust-test-archives` and run `cargo-nextest nextest run --archive-file`
+# with zero Cargo compilation.
+#
+# Optional arguments: explicit package names to archive individually.
+set -euo pipefail
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+cd "$root"
+
+# shellcheck source=rust_ci_env.sh
+source showcase/scripts/rust_ci_env.sh
+
+cd rust
+
+# Packages archived individually with their own feature resolution:
+# - cohort-seeder: requires `--features pg-test-support,ch-test-support` (upstream ci-rust.yml).
+# - personhog-router, personhog-common, capture: workspace feature unification changes
+#   rustls CryptoProvider / serde_json float_roundtrip / flate2 zlib-rs (LEARNINGS.md).
+isolated_packages=(
+    cohort-seeder
+    personhog-router
+    personhog-common
+    capture
+)
+
+own_build() {
+    own=(-p "$1")
+    if [ "$1" = cohort-seeder ]; then own+=(--features "pg-test-support,ch-test-support"); fi
+}
+
+out_dir="$root/.enact/state/rust-test-archives"
+rm -rf "$out_dir"
+mkdir -p "$out_dir"
+
+arch_tag="$(uname -s)-$(uname -m)"
+printf '%s\n' "$arch_tag" > "$out_dir/arch.txt"
+
+archive_count=0
+if [ "$#" -gt 0 ]; then
+    for package in "$@"; do
+        own_build "$package"
+        archive_file="$out_dir/$package.tar.zst"
+        echo "rust_services:test_build archiving $package -> $archive_file ($arch_tag)" >&2
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo nextest archive \
+            "${own[@]}" \
+            --archive-file "$archive_file"
+        archive_count=$((archive_count + 1))
+    done
+else
+    exclude_args=()
+    for package in "${isolated_packages[@]}"; do
+        exclude_args+=(--exclude "$package")
+    done
+    workspace_archive="$out_dir/workspace.tar.zst"
+    echo "rust_services:test_build archiving workspace (excluding ${isolated_packages[*]}) -> $workspace_archive ($arch_tag)" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo nextest archive \
+        --workspace "${exclude_args[@]}" \
+        --archive-file "$workspace_archive"
+    archive_count=$((archive_count + 1))
+
+    for package in "${isolated_packages[@]}"; do
+        own_build "$package"
+        archive_file="$out_dir/$package.tar.zst"
+        echo "rust_services:test_build archiving $package -> $archive_file ($arch_tag)" >&2
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo nextest archive \
+            "${own[@]}" \
+            --archive-file "$archive_file"
+        archive_count=$((archive_count + 1))
+    done
+
+    # Precompute static Cargo build-graph footprints once on the producer (while `rust/target`
+    # and `.d` dep-info files are warm on disk) so downstream recording shards can run
+    # `cargo-nextest --archive-file` under `enact trace run` with zero Cargo invocations.
+    tmp_fp="$(mktemp -d)"
+    trap 'rm -rf "$tmp_fp"' EXIT
+    cargo metadata --format-version 1 > "$tmp_fp/metadata.json"
+    : > "$tmp_fp/artifacts.jsonl"
+    echo "rust_services:test_build emitting static cargo-footprint build graph" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+        --workspace "${exclude_args[@]}" >> "$tmp_fp/artifacts.jsonl"
+    for package in "${isolated_packages[@]}"; do
+        own_build "$package"
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+            "${own[@]}" >> "$tmp_fp/artifacts.jsonl"
+    done
+    passed_flags=()
+    while IFS= read -r target_file; do
+        [ -n "$target_file" ] && passed_flags+=(--passed "$target_file")
+    done < <(jq -r '(.workspace_root + "/") as $ws
+        | (.workspace_members | map({(.): true}) | add) as $wm
+        | .packages[] | select($wm[.id]) | .targets[]
+        | select(.test and ((."required-features" // []) | length == 0))
+        | "rust/" + (.src_path | ltrimstr($ws))' "$tmp_fp/metadata.json" | sort -u)
+    python3 "$root/showcase/scripts/rust_footprint.py" \
+        --repo "$root" \
+        --artifacts "$tmp_fp/artifacts.jsonl" \
+        --metadata "$tmp_fp/metadata.json" \
+        --recorder "rust_footprint.py/3" \
+        --out "$out_dir/static-footprints" \
+        "${passed_flags[@]}"
+
+    # Verify doctests once on the producer (warm `rust/target`, services=false) so
+    # downstream test shards don't re-invoke `cargo test --doc -p` across every lib crate.
+    echo "rust_services:test_build running workspace doctests" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc --workspace "${exclude_args[@]}"
+    for package in "${isolated_packages[@]}"; do
+        own_build "$package"
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc "${own[@]}"
+    done
+    printf 'ok\n' > "$out_dir/doctests-passed.txt"
+fi
+
+echo "rust_services:test_build published $archive_count archives ($arch_tag) -> $out_dir" >&2

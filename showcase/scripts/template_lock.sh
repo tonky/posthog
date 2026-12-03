@@ -29,6 +29,151 @@ template_key_lock_path() {
     printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
 }
 
+# Atomically seed `<dest_dir>` from repo-relative `.enact/state/pg-templates/v3/<key>`
+# materialized by `test_db:template`. Never touches `live-v1/` or `ch-v1/`.
+_seed_artifact_key() {
+    local key="$1" dest_dir="$2"
+    local artifact_dir=".enact/state/pg-templates/v3/$key"
+    [ -f "$artifact_dir/current-v3" ] || return 1
+    local gen
+    gen=$(cat "$artifact_dir/current-v3") || return 1
+    [[ "$gen" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || return 1
+    [ -d "$artifact_dir/$gen" ] || return 1
+    local fname
+    for fname in manifest postgres.dump persons.dump migrations.json; do
+        [ -s "$artifact_dir/$gen/$fname" ] || return 1
+    done
+    mkdir -p "$dest_dir" || return 1
+    local stage_dir pointer
+    stage_dir=$(mktemp -d "$dest_dir/.seed.XXXXXXXX") || return 1
+    pointer="$dest_dir/$gen.pointer.$$"
+    if ! cp -a "$artifact_dir/$gen/." "$stage_dir/"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+    rm -rf "${dest_dir:?}/$gen"
+    if ! mv "$stage_dir" "$dest_dir/$gen"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+    if ! printf '%s\n' "$gen" > "$pointer"; then
+        rm -f "$pointer"
+        return 1
+    fi
+    if ! mv -f "$pointer" "$dest_dir/current-v3"; then
+        rm -f "$pointer"
+        return 1
+    fi
+    echo "test_db:template consumer seeded TEMPLATE_KEY=$key ($gen) from $artifact_dir" >&2
+    return 0
+}
+
+# Atomically seed `$SNAPSHOT_DIR` from repo-relative `.enact/state/pg-templates/v3/$TEMPLATE_KEY`
+# materialized by `test_db:template`. Must be called while holding `flock -x 8` on `publish.lock`.
+seed_snapshot_from_artifact() {
+    _seed_artifact_key "$TEMPLATE_KEY" "$SNAPSHOT_DIR"
+}
+
+# Canonical JSON of every `pg-template key` input with the enve store-root prefix
+# normalized out of resolved `sys.executable` (Opus 617).
+# Two sibling keys whose `template_seed_inputs_json` match identically differ ONLY by
+# the host's enve store root (`/cache/repo/enve-store/...` vs `~/.local/share/enve/store/...`).
+template_seed_inputs_json() {
+    local server_version sqlx_ver mig_sha
+    server_version=$(pg -d postgres -c 'SHOW server_version_num') || return 1
+    sqlx_ver=$(sqlx --version 2>/dev/null) || return 1
+    mig_sha=$(pg_template migrations | sha256sum | awk '{print $1}') || return 1
+    TEMPLATE_SEED_SERVER_VERSION="$server_version" \
+    TEMPLATE_SEED_SQLX_VERSION="$sqlx_ver" \
+    TEMPLATE_SEED_MIGRATIONS_SHA256="$mig_sha" \
+    TEMPLATE_SEED_BOOTSTRAP_TEST="${TEMPLATE_BOOTSTRAP_TEST:-}" \
+    python3 - <<'PY'
+import hashlib, json, os, pathlib, re, sys
+
+exe = str(pathlib.Path(sys.executable).resolve())
+store_rel = exe
+store_dir = os.environ.get("ENVE_STORE_DIR", "").rstrip("/")
+if store_dir and exe.startswith(store_dir + "/"):
+    store_rel = exe[len(store_dir) + 1 :]
+else:
+    m = re.search(r"/(?:enve-store|enve/store)/([a-z0-9]{32}-.+)$", exe)
+    if m:
+        store_rel = m.group(1)
+
+schema_files = [
+    "enve.cue",
+    "enve.lock",
+    "uv.lock",
+    "products/db_routing.yaml",
+    "posthog/product_db_config.py",
+    "posthog/product_db_router.py",
+    "showcase/scripts/test_databases.sh",
+    "showcase/scripts/template_inputs.py",
+    "posthog/management/commands/setup_test_environment.py",
+]
+file_hashes = {}
+for rel in schema_files:
+    p = pathlib.Path(rel)
+    file_hashes[rel] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+
+payload = {
+    "version": 1,
+    "python_version": sys.version,
+    "python_store_rel": store_rel,
+    "server_version": os.environ["TEMPLATE_SEED_SERVER_VERSION"].strip(),
+    "sqlx_version": os.environ["TEMPLATE_SEED_SQLX_VERSION"].strip(),
+    "bootstrap_test": os.environ["TEMPLATE_SEED_BOOTSTRAP_TEST"],
+    "migrations_sha256": os.environ["TEMPLATE_SEED_MIGRATIONS_SHA256"].strip(),
+    "env": {
+        k: os.environ.get(k)
+        for k in ("CI", "DJANGO_SETTINGS_MODULE", "ENACT_TEMPLATE_BOOTSTRAP_TEST")
+    },
+    "files": file_hashes,
+}
+print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
+PY
+}
+
+# On exact-key miss (e.g. hosted x64 consumer whose ENVE_STORE_DIR differs from the self-hosted
+# producer), seed ONLY a verified sibling key from `.enact/state/pg-templates/v3/*` whose
+# `seed-inputs.json` matches the consumer's `template_seed_inputs_json` identically after
+# normalizing the enve store-root prefix. Fails closed when `seed-inputs.json` is absent or
+# differs in any field (Postgres/Python/sqlx version, uv.lock/enve.lock, migrations, or env).
+seed_base_snapshots_from_artifact() {
+    local artifact_root=".enact/state/pg-templates/v3"
+    [ -d "$artifact_root" ] || return 1
+    local expected_inputs
+    expected_inputs=$(template_seed_inputs_json) || return 1
+    [ -n "$expected_inputs" ] || return 1
+    local seeded=1 entry key dest lock_path sibling_inputs
+    for entry in "$artifact_root"/*; do
+        [ -d "$entry" ] || continue
+        key=$(basename "$entry")
+        [ "$key" = "$TEMPLATE_KEY" ] && continue
+        if [ ! -s "$entry/seed-inputs.json" ]; then
+            echo "test_db:template consumer skipped sibling TEMPLATE_KEY=$key (missing seed-inputs.json)" >&2
+            continue
+        fi
+        sibling_inputs=$(cat "$entry/seed-inputs.json") || continue
+        if [ "$sibling_inputs" != "$expected_inputs" ]; then
+            echo "test_db:template consumer rejected sibling TEMPLATE_KEY=$key (seed-inputs.json mismatch)" >&2
+            continue
+        fi
+        dest="${SNAPSHOT_ROOT%/}/v3/$key"
+        [ -f "$dest/current-v3" ] && { seeded=0; continue; }
+        lock_path="${SNAPSHOT_ROOT%/}/locks/v3/$key/publish.lock"
+        mkdir -p "$(dirname "$lock_path")" || continue
+        if (
+            flock -n 7 || exit 1
+            [ -f "$dest/current-v3" ] && exit 0
+            _seed_artifact_key "$key" "$dest"
+        ) 7>>"$lock_path"; then
+            seeded=0
+        fi
+    done
+    return "$seeded"
+}
+
 with_templates() { # <command...>
     mkdir -p "$(dirname "$TEST_DB_LOCK")" || return 1
     (
@@ -52,7 +197,13 @@ with_templates() { # <command...>
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1
+                elif seed_snapshot_from_artifact; then
+                    # Seeded $SNAPSHOT_DIR from test_db:template's artifact: downgrade
+                    # to shared so concurrent warm readers proceed in parallel.
+                    flock -s 8 || exit 1
+                    restore_from_snapshots || exit 1
                 else
+                    seed_base_snapshots_from_artifact || true
                     bootstrap_templates || exit 1
                 fi
             fi

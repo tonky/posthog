@@ -15,7 +15,7 @@ for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
 done
 extra_labels="$(
     {
-        printf 'tonky-ci\nmac1\n'
+        printf 'tonky-ci\nmac1\nubuntu-26.04\n'
         grep -hoE 'tonky-ci-[a-z0-9-]+' "$flat"/* 2>/dev/null || true
     } | sort -u | tr '\n' ' '
 )"

@@ -37,7 +37,7 @@ _rustCargoCrate: {
 	technology:       "rust"
 	depends_on:       ["root"]
 	resources:        {cpus: number, memory_mb: int} | *_recordCargo
-	recorder:         "own_linux"
+	recorder:         string | *"own_linux"
 	record_resources: _recordCargo
 }
 
@@ -57,6 +57,7 @@ pipeline: components: {
 			".github/workflows", ".github/actions", ".depot/actions", "proto", "rust", "nodejs",
 			"docs/onboarding/package.json", "frontend/@posthog/lemon-ui/package.json",
 			"frontend/src/toolbar/extension/release/package.json", "hog/package.json",
+			"hog/evals/fixtures/storefront/package.json",
 			"packages/llm-normalizer/package.json", "packages/quill/package.json",
 			"packages/quill/apps/storybook/package.json", "packages/quill/packages/blocks/package.json",
 			"packages/quill/packages/charts/package.json", "packages/quill/packages/components/package.json",
@@ -78,14 +79,22 @@ pipeline: components: {
 			"tools/*.py", "tools/testmon_high_fanout_files.txt", "proto/**",
 			".github/workflows/ci-backend.yml", ".depot/workflows/ci-backend.yml",
 			".github/new-events-schema-targets.txt",
+			"hog/evals/fixtures/storefront/package.json",
 		]
-		test: {
-			command: "showcase/scripts/run_ci_scripts_tests.sh {targets}"
-			timeout: "20m"
+		jobs: test: {
+			name:       "Test"
+			test_suite: true
+			services:   false
+			resources:  {cpus: 2.0, memory_mb: 2560}
+			tasks: [{
+				name:    "Run Tests"
+				command: "showcase/scripts/run_ci_scripts_tests.sh {targets}"
+				timeout: "20m"
+			}]
 		}
+		// Polyglot suite (Python + JS): require enact-trace across all targets (Python targets never run under Node).
 		recorder:         "own_linux"
 		record_resources: _recordPy
-		recorded_by:      ["enact-node"]
 		target_scope: {
 			incidental_reads: ["posthog/**", "products/**", "ee/**", "common/**", "services/stripe-mock/**", "tools/*/**"]
 			tests: [
@@ -179,19 +188,23 @@ pipeline: components: {
 		title:             "PostHog Developer CLI"
 		description:       "PostHog Developer CLI in Rust"
 		root:              "cli"
-		watch_paths:       ["cli/**", "dist-workspace.toml", "clippy.toml", "showcase/scripts/run_cargo_tests.sh", "rust/cymbal/tests/static/native/**"]
+		watch_paths: [
+			"cli/**",
+			"cli/CHANGELOG.md", "cli/.sampo/README.md", "cli/README.md", "cli/src/experimental/logs/README.md",
+			"dist-workspace.toml", "clippy.toml", "showcase/scripts/run_cargo_tests.sh", "rust/cymbal/tests/static/native/**",
+		]
 		jobs: {
 			fmt: {
 				direct:    true
 				services:  false
-				resources: {cpus: 1.0, memory_mb: 512}
+				resources: {cpus: 1.0, memory_mb: 2048}
 				tasks: [{command: "cargo fmt --all -- --check"}]
 			}
 			lint: {
 				direct:    true
 				services:  false
 				resources: {cpus: 3.0, memory_mb: 3072}
-				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings"}]
+				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings", timeout: "30m"}]
 			}
 		}
 		shards:            1
@@ -204,6 +217,11 @@ pipeline: components: {
 		title:       "PostHog ClickHouse Funnel UDF"
 		description: "PostHog ClickHouse Funnel User Defined Function in Rust"
 		root:        "funnel-udf"
+		// Single-target Rust binary whose unit tests perform zero runtime repo reads (no sibling trace
+		// to borrow enact-trace from); pin static Cargo build-graph provenance until per-invocation
+		// healthy-empty tracer health lands in the post-rollout engine batch (662-sol, 663-opus, 664-sol).
+		recorder:    "own"
+		recorded_by: ["rust_footprint.py"]
 		watch_paths: ["funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
 		test:        "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"
 		target_scope: {
@@ -228,23 +246,50 @@ pipeline: components: {
 		root: "rust/deltalite/python", depends_on: ["py-root", "build_once"]
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
 		watch_paths:     ["rust/deltalite/**"]
-		recorder:        "trace", record_resources: {cpus: 2.0, memory_mb: 6144}
-		jobs: test: {
-			name:      "Test"
-			resources: {cpus: 2.0, memory_mb: 6144}
-			tasks: [
-				{
-					name: "Install"
-					dir:  "."
-					once: {
-						key:     "deltalite-venv"
-						inputs:  ["pyproject.toml", "rust/deltalite/python/pyproject.toml", "rust/deltalite/python/Cargo.toml"]
-						outputs: ["rust/deltalite/python/.venv"]
-					}
-					command: "showcase/scripts/build_once.sh deltalite-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/Cargo.toml -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" ./rust/deltalite/python'"
-				},
-				{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
-			]
+		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
+		jobs: {
+			build: {
+				services:   false
+				builds:     true
+				technology: ["python", "rust"]
+				resources:  {cpus: 4.0, memory_mb: 8192}
+				outputs: {
+					paths: ["rust/deltalite/python/dist"]
+					key: [
+						"enve.cue",
+						"enve.lock",
+						"pyproject.toml",
+						"rust/Cargo.toml",
+						"rust/Cargo.lock",
+						"rust/deltalite/core/**",
+						"rust/deltalite/python/Cargo.toml",
+						"rust/deltalite/python/pyproject.toml",
+						"rust/deltalite/python/build.rs",
+						"rust/deltalite/python/src/**",
+						"showcase/scripts/build_once.sh",
+					]
+				}
+				tasks: [{
+					name:    "Build wheel"
+					dir:     "."
+					timeout: "30m"
+					command: "rm -f rust/deltalite/python/dist/.enact-build-key && showcase/scripts/build_once.sh deltalite-wheel rust/deltalite/python/dist/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src -- bash -c 'uv venv --clear .enact/state/deltalite-maturin-venv --python \"$(command -v python3)\" && VIRTUAL_ENV=$PWD/.enact/state/deltalite-maturin-venv uv pip install maturin && rm -rf rust/deltalite/python/dist && .enact/state/deltalite-maturin-venv/bin/python -m maturin build --release --manifest-path rust/deltalite/python/Cargo.toml --out rust/deltalite/python/dist'"
+				}]
+			}
+			test: {
+				name:      "Test"
+				needs:     ["build"]
+				resources: {cpus: 2.0, memory_mb: 4096}
+				tasks: [
+					{
+						name:    "Install wheel & test deps"
+						dir:     "."
+						timeout: "10m"
+						command: "showcase/scripts/build_once.sh deltalite-test-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/deltalite/python/dist -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" rust/deltalite/python/dist/deltalite-*.whl'"
+					},
+					{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
+				]
+			}
 		}
 		target_scope: {
 			tests: ["rust/deltalite/python/tests/**/test_*.py"]

@@ -830,6 +830,9 @@ class TestScorerRecordsFacts(ClickhouseTestMixin, _ScorerTestMixin, BaseTest):
 
     def _signal(self, team_id: int, report_id: str, source_product: str) -> None:
         metadata = {"report_id": report_id, "source_product": source_product, "deleted": False}
+        signal_at = (datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=2)).replace(
+            tzinfo=None, microsecond=0
+        )
         sync_execute(
             f"""
             INSERT INTO distributed_{self.signals_table} (
@@ -845,12 +848,12 @@ class TestScorerRecordsFacts(ClickhouseTestMixin, _ScorerTestMixin, BaseTest):
                     "signal",
                     "plain",
                     f"{team_id}-{report_id}",
-                    LANDED.replace(tzinfo=None),
-                    LANDED.replace(tzinfo=None),
+                    signal_at,
+                    signal_at,
                     "a signal",
                     json.dumps(metadata),
                     [0.0] * EMBEDDING_DIMENSIONS,
-                    LANDED.replace(tzinfo=None),
+                    signal_at,
                     0,
                     0,
                 )

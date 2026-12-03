@@ -3,12 +3,11 @@ package replay
 import "list"
 
 _storybookTestJob: {
-	needs:     ["build"]
+	needs:     ["build", "quill:build"]
 	resources: *{cpus: 2.0, memory_mb: 4096} | _
 	_args:     string | *""
 	tasks: [
-		{name: "Build products", command: "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh"},
-		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh \(_args){shard_index} {shard_total} {targets}", timeout: "45m"},
+		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} @{targets_file}", timeout: "45m"},
 	]
 }
 
@@ -100,12 +99,12 @@ pipeline: components: {
 			}
 			test: _storybookTestJob & {
 				name:        "Test"
-				shards:      16
+				shards:      8
 				recorder:    "own"
 				recorded_by: ["storybook_footprint.mjs"]
-				// Measured recording peaks are 3.50-3.68 GB; 5120 MiB + 2048 MiB runtime_reserve_mb
-				// resolves to tonky-ci-c2m7g (unlocking l7 and higher mac1/ibp8 concurrency).
-				record_resources: {cpus: 2.0, memory_mb: 5120}
+				// 8-way Storybook peaked at 6.26 GiB nonreclaimable / 9-12 GiB total in A25 (699-sol, 706-sol, 707-sol);
+				// preserve the proven 4c/12g class (10240 + 2048 reserve -> c4m12g) until a matched smaller-class canary.
+				record_resources: {cpus: 4.0, memory_mb: 10240}
 			}
 			webkit: _storybookTestJob & {
 				name:         "WebKit"

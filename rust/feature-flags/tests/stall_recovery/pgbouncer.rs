@@ -28,6 +28,7 @@ pub struct PoolerSettings {
     pub write_statement_timeout_ms: u64,
 }
 
+#[allow(clippy::large_enum_variant)]
 enum Backend {
     Local {
         dir: PathBuf,

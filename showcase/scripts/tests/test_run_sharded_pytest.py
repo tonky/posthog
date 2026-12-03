@@ -267,6 +267,41 @@ class ShardExecutionAndExitCodesTest(unittest.TestCase):
         )
         self.assertIn(node_id, whole_suite)
 
+    def test_clamp_stack_rlimit_lowers_unlimited_and_oversized_only(self) -> None:
+        import resource
+
+        calls: list[tuple[int, tuple[int, int]]] = []
+        eight_mib = 8 * 1024 * 1024
+
+        # Unlimited soft & hard -> clamp soft to 8 MiB, keep hard unlimited.
+        res = rsp.clamp_stack_rlimit(
+            eight_mib,
+            getrlimit_fn=lambda _: (resource.RLIM_INFINITY, resource.RLIM_INFINITY),
+            setrlimit_fn=lambda r, v: calls.append((r, v)),
+        )
+        self.assertEqual(res, (resource.RLIM_INFINITY, eight_mib))
+        self.assertEqual(calls, [(resource.RLIMIT_STACK, (eight_mib, resource.RLIM_INFINITY))])
+
+        # Oversized soft (16 MiB) -> clamp soft to 8 MiB, keep hard.
+        calls.clear()
+        res = rsp.clamp_stack_rlimit(
+            eight_mib,
+            getrlimit_fn=lambda _: (16 * 1024 * 1024, 64 * 1024 * 1024),
+            setrlimit_fn=lambda r, v: calls.append((r, v)),
+        )
+        self.assertEqual(res, (16 * 1024 * 1024, eight_mib))
+        self.assertEqual(calls, [(resource.RLIMIT_STACK, (eight_mib, 64 * 1024 * 1024))])
+
+        # Standard 8 MiB soft -> no-op.
+        calls.clear()
+        res = rsp.clamp_stack_rlimit(
+            eight_mib,
+            getrlimit_fn=lambda _: (eight_mib, resource.RLIM_INFINITY),
+            setrlimit_fn=lambda r, v: calls.append((r, v)),
+        )
+        self.assertIsNone(res)
+        self.assertEqual(calls, [])
+
 
 if __name__ == "__main__":
     unittest.main()

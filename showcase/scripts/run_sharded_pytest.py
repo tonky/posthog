@@ -14,10 +14,12 @@ Core Python orchestration for `run_sharded_pytest.sh`:
 from __future__ import annotations
 
 import dataclasses
+import fcntl
 import glob
 import json
 import os
 import platform
+import resource
 import shlex
 import shutil
 import subprocess
@@ -351,29 +353,43 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
             stub.touch()
 
     mmdb = root / "share" / "GeoLite2-City.mmdb"
-    if mmdb.is_file():
-        return
     host_cache = env.get("ENACT_HOST_CACHE", "")
     cached = Path(host_cache) / "shared" / "GeoLite2-City.mmdb" if host_cache else None
-    if cached is not None and cached.is_file() and cached.stat().st_size > 0:
-        mmdb.parent.mkdir(parents=True, exist_ok=True)
-        tmp = mmdb.parent / f"GeoLite2-City.mmdb.tmp.{os.getpid()}"
-        shutil.copy2(cached, tmp)
-        tmp.replace(mmdb)
-        return
 
-    subprocess.run(
-        ["showcase/scripts/exclusive.sh", "geoip", "./bin/download-mmdb"],
-        cwd=str(root),
-        env=dict(env),
-        close_fds=True,
-        check=True,
-    )
-    if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        tmp = cached.parent / f"GeoLite2-City.mmdb.tmp.{os.getpid()}"
-        shutil.copy2(mmdb, tmp)
-        tmp.replace(cached)
+    def _atomic_copy(src: Path, dst: Path) -> None:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=f"{dst.name}.tmp.", dir=str(dst.parent))
+        os.close(fd)
+        tmp = Path(tmp_name)
+        try:
+            shutil.copy2(src, tmp)
+            tmp.replace(dst)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+
+    lock_path = root / ".enact" / "state" / "locks" / "geoip.flock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+") as lock_fd:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
+        if mmdb.is_file() and mmdb.stat().st_size > 0:
+            return
+        if cached is not None and cached.is_file() and cached.stat().st_size > 0:
+            _atomic_copy(cached, mmdb)
+            return
+        try:
+            subprocess.run(
+                ["./bin/download-mmdb"],
+                cwd=str(root),
+                env=dict(env),
+                close_fds=True,
+                check=True,
+            )
+        except BaseException:
+            mmdb.unlink(missing_ok=True)
+            raise
+        if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
+            _atomic_copy(mmdb, cached)
 
 
 def _bootstrap_postgres_if_unmanaged(env: Mapping[str, str]) -> None:
@@ -504,6 +520,30 @@ def _args_may_collect(args: Sequence[str], file_path: str) -> bool:
         if not base.endswith(".py") and (target == Path(base) or Path(base) in target.parents):
             return True
     return False
+
+
+DEFAULT_MAX_STACK_BYTES = 8 * 1024 * 1024
+
+
+def clamp_stack_rlimit(
+    max_bytes: int = DEFAULT_MAX_STACK_BYTES,
+    *,
+    getrlimit_fn: Callable[[int], tuple[int, int]] = resource.getrlimit,
+    setrlimit_fn: Callable[[int, tuple[int, int]], None] = resource.setrlimit,
+) -> tuple[int, int] | None:
+    """Lower an oversized/unlimited RLIMIT_STACK soft limit before spawning pytest.
+
+    CPython 3.14's `_json` checks actual C stack bytes against `RLIMIT_STACK` at process start.
+    Hosts that grant >=14 MiB or unlimited stack (such as GitHub-hosted `ubuntu-26.04`) let
+    100k-deep JSON parse without `RecursionError` and crash PyArrow 26.0.1 in C++ (`abort()`).
+    Returns `(old_soft, new_soft)` when clamped, or `None` when already within `max_bytes`.
+    """
+    soft, hard = getrlimit_fn(resource.RLIMIT_STACK)
+    if soft != resource.RLIM_INFINITY and soft <= max_bytes:
+        return None
+    new_soft = max_bytes if hard == resource.RLIM_INFINITY else min(max_bytes, hard)
+    setrlimit_fn(resource.RLIMIT_STACK, (new_soft, hard))
+    return (soft, new_soft)
 
 
 def build_pytest_command(
@@ -730,6 +770,16 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 1
+
+    clamped_stack = clamp_stack_rlimit()
+    if clamped_stack is not None:
+        old_soft, new_soft = clamped_stack
+        old_label = "unlimited" if old_soft == resource.RLIM_INFINITY else f"{old_soft} bytes"
+        print(
+            f"run_sharded_pytest: clamped RLIMIT_STACK from {old_label} to {new_soft} bytes for Linux 8 MiB parity",
+            file=sys.stderr,
+            flush=True,
+        )
 
     reuse_db_arg = ["--reuse-db"] if services_active else []
     product_endpoint = product_object_storage_endpoint(env.get("OBJECT_STORAGE_ENDPOINT"))

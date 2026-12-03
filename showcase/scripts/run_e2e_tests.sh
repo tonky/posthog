@@ -31,13 +31,25 @@ raw_args=("$@")
 if [ "${#raw_args[@]}" -eq 1 ] && [[ "${raw_args[0]}" == @* ]]; then
     target_list="${raw_args[0]#@}"
     raw_args=()
+    if [ -z "$target_list" ]; then
+        echo "✗ run_e2e_tests.sh: empty target list (@)" >&2
+        exit 64
+    fi
     while IFS= read -r line || [ -n "$line" ]; do
         [[ "$line" =~ [^[:space:]] ]] && raw_args+=("$line")
     done < "$target_list"
+    if [ "${#raw_args[@]}" -eq 0 ]; then
+        echo "✗ run_e2e_tests.sh: empty target list ($target_list)" >&2
+        exit 64
+    fi
 elif [ "${#raw_args[@]}" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_FILE" ]; then
     while IFS= read -r line || [ -n "$line" ]; do
         [[ "$line" =~ [^[:space:]] ]] && raw_args+=("$line")
     done < "$ENACT_TARGETS_FILE"
+    if [ "${#raw_args[@]}" -eq 0 ]; then
+        echo "✗ run_e2e_tests.sh: empty target list ($ENACT_TARGETS_FILE)" >&2
+        exit 64
+    fi
 fi
 specs=()
 for spec in ${raw_args[@]+"${raw_args[@]}"}; do

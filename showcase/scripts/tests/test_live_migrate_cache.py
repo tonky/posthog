@@ -756,9 +756,13 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
             for name, body in (
                 ("realpath", '#!/usr/bin/env bash\necho "${!#}"\n'),
                 (
-                    "pnpm",
+                    "jest",
                     "#!/usr/bin/env bash\n"
-                    f'echo "PNPM:$*" >> "{calls_log}"\n'
+                    f'targets_dump=""\n'
+                    'if [ -n "${ENACT_JEST_TARGETS_FILE:-}" ] && [ -f "$ENACT_JEST_TARGETS_FILE" ]; then\n'
+                    '  targets_dump=$(tr "\\n" "," < "$ENACT_JEST_TARGETS_FILE")\n'
+                    "fi\n"
+                    f'echo "JEST:$* | FILTER_TARGETS=$targets_dump" >> "{calls_log}"\n'
                     "exit 0\n",
                 ),
             ):
@@ -800,16 +804,117 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
                 "ENACT_MAX_AUTO_TRACE_FILES": "2",
             }
 
-            subprocess.run(["bash", str(runner), *targets], cwd=repo, env={**base_env, "ENACT_RECORD": "auto"}, check=True)
+            subprocess.run(["bash", str(runner), f"@{wanted}"], cwd=repo, env={**base_env, "ENACT_RECORD": "auto"}, check=True)
             auto_lines = calls_log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len([l for l in auto_lines if l.startswith("TRACE:")]), 2, auto_lines)
-            self.assertTrue(any("--maxWorkers=3" in l and "t_2.test.tsx" in l for l in auto_lines), auto_lines)
+            untraced = [l for l in auto_lines if l.startswith("JEST:") and "--maxWorkers=3" in l]
+            self.assertEqual(len(untraced), 1, auto_lines)
+            self.assertIn("--filter=", untraced[0])
+            self.assertIn("t_2.test.tsx", untraced[0])
+            # Targets must NOT be passed as positional CLI args in the untraced batch run.
+            self.assertNotIn("t_2.test.tsx", untraced[0].split(" | ")[0])
 
             calls_log.write_text("", encoding="utf-8")
-            subprocess.run(["bash", str(runner), *targets], cwd=repo, env={**base_env, "ENACT_RECORD": "every"}, check=True)
+            subprocess.run(["bash", str(runner), f"@{wanted}"], cwd=repo, env={**base_env, "ENACT_RECORD": "every"}, check=True)
             every_lines = calls_log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len([l for l in every_lines if l.startswith("TRACE:")]), 5, every_lines)
             self.assertFalse(any("--maxWorkers=3" in l for l in every_lines), every_lines)
+
+            # Empty `@` (whole-suite run when {targets_file} is empty) must invoke jest without --filter.
+            calls_log.write_text("", encoding="utf-8")
+            plain_env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+            plain_env.pop("ENACT_FOOTPRINT_DIR", None)
+            plain_env.pop("ENACT_TARGETS_FILE", None)
+            subprocess.run(["bash", str(runner), "@"], cwd=repo, env=plain_env, check=True)
+            whole_lines = calls_log.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(whole_lines), 1, whole_lines)
+            self.assertNotIn("--filter=", whole_lines[0])
+
+    def test_frontend_runner_jest_filter_exact_match_and_missing_target_guard(self) -> None:
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not on PATH")
+        runner_text = (SCRIPTS / "run_frontend_tests.sh").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as work:
+            repo = Path(work).resolve()
+            (repo / "showcase/scripts").mkdir(parents=True)
+            runner = repo / "showcase/scripts/run_frontend_tests.sh"
+            runner.write_text(runner_text, encoding="utf-8")
+            runner.chmod(0o755)
+
+            ts_file = repo / "frontend/src/scenes/sceneLogic.test.ts"
+            tsx_file = repo / "frontend/src/scenes/sceneLogic.test.tsx"
+            unmatched_file = repo / "frontend/src/scenes/ignored.test.ts"
+            for f in (ts_file, tsx_file, unmatched_file):
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text("test()\n", encoding="utf-8")
+
+            jest_bin = repo / "frontend/node_modules/.bin/jest"
+            jest_bin.parent.mkdir(parents=True, exist_ok=True)
+            out_json = repo / "filtered.json"
+            jest_bin.write_text(
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'filter_js=""\n'
+                'for arg in "$@"; do case "$arg" in --filter=*) filter_js="${arg#--filter=}" ;; esac; done\n'
+                'test -n "$filter_js"\n'
+                f'"{node}" -e \'\n'
+                'const fs = require("node:fs");\n'
+                'const filter = require(process.argv[1]);\n'
+                'const candidates = JSON.parse(process.env.TEST_CANDIDATES);\n'
+                'filter(candidates).then((res) => {\n'
+                '  fs.writeFileSync(process.env.TEST_OUT_JSON, JSON.stringify(res.filtered.map((x) => x.test)));\n'
+                '}).catch((err) => { console.error(err.message); process.exit(1); });\n'
+                '\' "$filter_js"\n',
+                encoding="utf-8",
+            )
+            jest_bin.chmod(0o755)
+
+            candidates = json.dumps([str(ts_file), str(tsx_file)])
+            env = {
+                **os.environ,
+                "TEST_CANDIDATES": candidates,
+                "TEST_OUT_JSON": str(out_json),
+            }
+            env.pop("ENACT_FOOTPRINT_DIR", None)
+            env.pop("ENACT_TARGETS_FILE", None)
+
+            # 1. Exact Set match: sceneLogic.test.ts must NOT match sceneLogic.test.tsx.
+            t_exact = repo / "exact.txt"
+            t_exact.write_text("frontend/src/scenes/sceneLogic.test.ts\n", encoding="utf-8")
+            subprocess.run(["bash", str(runner), f"@{t_exact}"], cwd=repo, env=env, check=True)
+            matched = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(matched, [str(ts_file)])
+
+            # 1b. Overlapping directory + exact file (and nested dirs) must record all labels without false unmatched error.
+            t_overlap = repo / "overlap.txt"
+            t_overlap.write_text(
+                "frontend/src\nfrontend/src/scenes\nfrontend/src/scenes/sceneLogic.test.ts\n",
+                encoding="utf-8",
+            )
+            subprocess.run(["bash", str(runner), f"@{t_overlap}"], cwd=repo, env=env, check=True)
+            matched_overlap = json.loads(out_json.read_text(encoding="utf-8"))
+            self.assertEqual(matched_overlap, [str(ts_file), str(tsx_file)])
+
+            # 2. Missing file on disk must fail non-zero with clear error.
+            t_missing = repo / "missing.txt"
+            t_missing.write_text("frontend/src/scenes/doesNotExist.test.ts\n", encoding="utf-8")
+            res_missing = subprocess.run(
+                ["bash", str(runner), f"@{t_missing}"], cwd=repo, env=env, capture_output=True, text=True
+            )
+            self.assertNotEqual(res_missing.returncode, 0)
+            self.assertIn("missing target(s)", res_missing.stderr)
+            self.assertIn("doesNotExist.test.ts", res_missing.stderr)
+
+            # 3. Existing file not matched by any Jest test suite must fail non-zero.
+            t_unmatched = repo / "unmatched.txt"
+            t_unmatched.write_text("frontend/src/scenes/ignored.test.ts\n", encoding="utf-8")
+            res_unmatched = subprocess.run(
+                ["bash", str(runner), f"@{t_unmatched}"], cwd=repo, env=env, capture_output=True, text=True
+            )
+            self.assertNotEqual(res_unmatched.returncode, 0)
+            self.assertIn("matched no Jest test suite", res_unmatched.stderr)
+            self.assertIn("ignored.test.ts", res_unmatched.stderr)
 
 
 def _live_ch_http_url() -> str | None:

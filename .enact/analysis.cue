@@ -126,6 +126,37 @@ pipeline: analysis: {
 			inputs:  ["rust/Cargo.toml", "rust/Cargo.lock"]
 		},
 		{
+			outputs: [".enact/state/rust-test-archives", ".enact/state/rust-test-archives/**"]
+			inputs: [
+				"enve.cue", "enve.lock", "rust/**", "proto/**", "packages/personhog-proto/**",
+				"nodejs/src/session-recording/**",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
+				"showcase/scripts/run_rust_tests.sh",
+				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
+			]
+		},
+		{
+			outputs: [".enact/state/pg-templates", ".enact/state/pg-templates/**"]
+			inputs: [
+				"products/db_routing.yaml", "posthog/product_db_config.py", "posthog/product_db_router.py",
+				"showcase/scripts/test_databases.sh", "showcase/scripts/template_inputs.py",
+				"showcase/scripts/snapshot_root.sh", "showcase/scripts/template_lock.sh",
+				"showcase/scripts/build_test_db_template.sh",
+				"rust/persons_migrations/**", "posthog/migrations/**", "ee/migrations/**",
+				"products/**/migrations/**", "posthog/management/commands/setup_test_environment.py",
+			]
+		},
+		{
+			outputs: ["rust/deltalite/python/dist", "rust/deltalite/python/dist/**", "rust/deltalite/python/.venv", "rust/deltalite/python/.venv/**"]
+			inputs: [
+				"pyproject.toml", "rust/Cargo.toml", "rust/Cargo.lock",
+				"rust/deltalite/core/**", "rust/deltalite/python/Cargo.toml",
+				"rust/deltalite/python/pyproject.toml", "rust/deltalite/python/build.rs",
+				"rust/deltalite/python/src/**",
+			]
+		},
+		{
 			outputs: [".turbo", ".turbo/**", ".parcel-cache", ".parcel-cache/**"]
 			inputs:  ["package.json", "pnpm-lock.yaml", "turbo.json"]
 		},

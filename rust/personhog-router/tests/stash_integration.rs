@@ -57,8 +57,9 @@ async fn new_test_handler(backend: Arc<LeaderBackend>) -> RouterStashHandler {
 /// A store under a fresh prefix: a drain's config read finds nothing and keeps the backend's.
 async fn test_store() -> Arc<PersonhogStore> {
     let inner = EtcdStore::connect(StoreConfig {
-        endpoints: vec![std::env::var("ETCD_ENDPOINT")
-            .unwrap_or_else(|_| "http://localhost:2379".to_string())],
+        endpoints: vec![
+            std::env::var("ETCD_ENDPOINT").unwrap_or_else(|_| "http://localhost:2379".to_string())
+        ],
         prefix: format!("/stash-test-{}/", rand::random::<u64>()),
     })
     .await

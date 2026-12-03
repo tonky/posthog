@@ -109,21 +109,65 @@ def prepare(directory: str) -> None:
         f.write(core.BOOT)
 
 
-def skipped_tests(directory: str, n: int) -> bool | None:
+_VALID_SKIP_OUTCOMES = frozenset({"passed", "skipped", "failed"})
+
+
+def _skip_target_matches(target: str, spec: str) -> bool:
+    norm_spec = os.path.normpath(spec).replace("\\", "/")
+    norm_target = os.path.normpath(target).replace("\\", "/")
+    if norm_target == norm_spec:
+        return True
+    if os.path.isabs(target):
+        try:
+            rel = os.path.relpath(os.path.realpath(target), os.path.realpath(ROOT)).replace("\\", "/")
+            if rel == norm_spec:
+                return True
+        except ValueError:
+            pass
+        try:
+            rel = os.path.relpath(target, ROOT).replace("\\", "/")
+            if rel == norm_spec:
+                return True
+        except ValueError:
+            pass
+    return False
+
+
+def skipped_tests(directory: str, n: int, spec: str) -> bool | None:
     """Whether the n-th spec's run skipped tests (its reporter's lines in skips/<n>.jsonl);
-    None: it left no record."""
+    None: it left no valid record bound to `spec` (missing, empty, malformed, or wrong target)."""
     try:
         with open(os.path.join(directory, "skips", f"{n}.jsonl")) as f:
             text = f.read()
-    except FileNotFoundError:
+    except OSError:
         return None
+    matched = False
+    any_skipped = False
     for raw in text.splitlines():
         if not raw.strip():
             continue
-        line = json.loads(raw)
-        if line.get("skipped") is True or line.get("outcome") == "skipped":
-            return True
-    return False
+        try:
+            line = json.loads(raw)
+        except ValueError:
+            return None
+        if not isinstance(line, dict):
+            return None
+        target = line.get("target")
+        outcome = line.get("outcome")
+        skipped_flag = line.get("skipped")
+        if (
+            not isinstance(target, str)
+            or not target.strip()
+            or not isinstance(outcome, str)
+            or outcome not in _VALID_SKIP_OUTCOMES
+            or not isinstance(skipped_flag, bool)
+        ):
+            return None
+        if _skip_target_matches(target, spec):
+            matched = True
+            if skipped_flag or outcome == "skipped":
+                any_skipped = True
+    return any_skipped if matched else None
 
 
 def python_records(directory: str) -> dict[str, core.Footprint]:
@@ -533,8 +577,12 @@ def write(directory: str, results: list[str]) -> None:
         if not fp.code and not fp.reads:
             fp.opaque.add("no app process recorded for it")
         fp.update(node_records(os.path.join(directory, "node", str(index))))
-        skipped = skipped_tests(directory, index)
-        if skipped is None and job == "run_e2e_tests.sh" and os.path.isdir(os.path.join(directory, "skips")):
+        skipped = skipped_tests(directory, index, spec)
+        if (
+            skipped is None
+            and job in ("run_e2e_tests.sh", "run_mcp_integration.sh")
+            and os.path.isdir(os.path.join(directory, "skips"))
+        ):
             fp.opaque.add("its run left no record of the tests it skipped")
         map_built(fp, frontend)
         fp.reads.add(spec)

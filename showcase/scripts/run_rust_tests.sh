@@ -209,11 +209,61 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "$(uname -s)" = Linux ]; then
 fi
 wanted() { case $'\n'"$wanted_list"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
 
+# Optional prebuilt nextest archives materialized by `rust_services:test_build`
+# (`.enact/state/rust-test-archives/{workspace,<package>}.tar.zst`). Verified against
+# `$(uname -s)-$(uname -m)` so an archive built on one architecture can never be
+# executed on another. In recording mode (`$record -eq 1`), archives are used whenever
+# precomputed `static-footprints/rust_passed.json` is also present, avoiding redundant
+# per-crate Cargo compilation on downstream shards.
+archive_dir="$repo/.enact/state/rust-test-archives"
+host_arch_tag="$(uname -s)-$(uname -m)"
+use_archives=0
+extracted_archives=""
+if [ -d "$archive_dir" ]; then
+    if [ ! -f "$archive_dir/arch.txt" ]; then
+        echo "✗ run_rust_tests.sh: $archive_dir missing arch.txt; refusing untrusted archive" >&2
+        exit 1
+    fi
+    archive_arch_tag="$(cat "$archive_dir/arch.txt")"
+    if [ "$archive_arch_tag" != "$host_arch_tag" ]; then
+        echo "✗ run_rust_tests.sh: archive arch '$archive_arch_tag' does not match host '$host_arch_tag'" >&2
+        exit 1
+    fi
+    if [ "$record" -eq 0 ] || [ -f "$archive_dir/static-footprints/rust_passed.json" ]; then
+        use_archives=1
+        extracted_archives="$(mktemp -d)"
+        if [ -n "${traces:-}" ]; then
+            trap 'rm -rf "$traces" "$extracted_archives"' EXIT
+        else
+            trap 'rm -rf "$extracted_archives"' EXIT
+        fi
+    fi
+fi
+
+# Extract each `.tar.zst` archive at most once per shard via `cargo-nextest nextest list`
+# so tracing dozens of test targets reuses the unpacked binaries directly without
+# re-extracting a multi-hundred-MiB archive on every target.
+ensure_extracted_archive() {
+    local name="$1" archive_file="$2"
+    local dest="$extracted_archives/$name"
+    if [ ! -f "$dest/target/nextest/binaries-metadata.json" ]; then
+        mkdir -p "$dest"
+        cargo-nextest nextest list \
+            --archive-file "$archive_file" \
+            --extract-to "$dest" \
+            --extract-overwrite \
+            --list-type binaries-only >/dev/null
+    fi
+}
+
 status=0 passed=()
 # <package> <filter> [command prefix...]: the package's run, as ci-rust.yml's. With $prebuilt
 # (`nextest list`'s binaries of the package), it runs those without cargo: a traced run then
 # holds what its tests read, not what cargo reads checking the build is fresh (every
-# member's manifest and target directories).
+# member's manifest and target directories). With a prebuilt `.tar.zst` archive from
+# `rust_services:test_build`, it extracts once per shard and runs directly from the unpacked
+# binaries with zero Cargo compilation (both in plain runs and under `enact trace run` when
+# static footprints are precomputed).
 prebuilt=""
 # A filter of binaries, within the package's ignored step's own filter ($tests).
 with_tests() { if [ -n "$tests" ]; then echo "($1) & $tests"; else echo "$1"; fi; }
@@ -222,14 +272,32 @@ nextest() {
     shift 2
     local own
     own_build "$package"
-    local args=(--profile ci --tool-config-file "$tool_config" --no-tests=pass -E "$filter")
-    # As ci-rust.yml's ignored steps: one at a time (the load test's throughput stays clean).
-    [ "$ignored" -eq 0 ] || args+=(--run-ignored only --test-threads=1)
+    local effective_filter="$filter"
     local nextest=(cargo nextest run "${own[@]}")
     if [ -n "$prebuilt" ]; then
         nextest=(cargo-nextest nextest run --binaries-metadata "$prebuilt"
             --cargo-metadata "$traces/build/metadata.json" --workspace-remap "$PWD")
+    elif [ "$use_archives" -eq 1 ] && [ -f "$archive_dir/$package.tar.zst" ]; then
+        ensure_extracted_archive "$package" "$archive_dir/$package.tar.zst"
+        local dest="$extracted_archives/$package"
+        nextest=(cargo-nextest nextest run
+            --binaries-metadata "$dest/target/nextest/binaries-metadata.json"
+            --cargo-metadata "$dest/target/nextest/cargo-metadata.json"
+            --target-dir-remap "$dest/target"
+            --workspace-remap "$PWD")
+    elif [ "$use_archives" -eq 1 ] && [ -f "$archive_dir/workspace.tar.zst" ]; then
+        ensure_extracted_archive "workspace" "$archive_dir/workspace.tar.zst"
+        local dest="$extracted_archives/workspace"
+        nextest=(cargo-nextest nextest run
+            --binaries-metadata "$dest/target/nextest/binaries-metadata.json"
+            --cargo-metadata "$dest/target/nextest/cargo-metadata.json"
+            --target-dir-remap "$dest/target"
+            --workspace-remap "$PWD")
+        effective_filter="package(=$package) & ($filter)"
     fi
+    local args=(--profile ci --tool-config-file "$tool_config" --no-tests=pass -E "$effective_filter")
+    # As ci-rust.yml's ignored steps: one at a time (the load test's throughput stays clean).
+    [ "$ignored" -eq 0 ] || args+=(--run-ignored only --test-threads=1)
     local run=(env "${unset_args[@]}" "${endpoints[@]}")
     case "$ignored:$package" in
         # Its sqlx pool's limit.
@@ -279,13 +347,17 @@ for package in "${members[@]}"; do
         nextest "$package" "$(with_tests "$filter")" || status=1
     fi
     [ "${#traced[@]}" -gt 0 ] || continue
-    # The traced binaries: built (and listed) untraced, then each run alone under the tracer.
-    own_build "$package"
-    prebuilt="$traces/build/$package.json"
-    if ! env "${unset_args[@]}" "${endpoints[@]}" cargo nextest list "${own[@]}" --list-type binaries-only \
-        --message-format json >"$prebuilt"; then
-        status=1 prebuilt=""
-        continue
+    # The traced binaries: when prebuilt archives + static footprints are available, run
+    # directly from the extracted archive under `enact trace run` (zero Cargo compilation).
+    # Otherwise, build (and list) untraced via Cargo, then run each binary alone under the tracer.
+    if [ "$use_archives" -eq 0 ]; then
+        own_build "$package"
+        prebuilt="$traces/build/$package.json"
+        if ! env "${unset_args[@]}" "${endpoints[@]}" cargo nextest list "${own[@]}" --list-type binaries-only \
+            --message-format json >"$prebuilt"; then
+            status=1 prebuilt=""
+            continue
+        fi
     fi
     for k in ${traced[@]+"${traced[@]}"}; do
         target="${run_targets[$k]}" filter="binary_id(=${binary_ids[${run_ix[$k]}]})"
@@ -303,43 +375,54 @@ for package in "${members[@]}"; do
 done
 
 if [ "$record" -eq 1 ] && { compgen -G "$traces/rust_*.json" >/dev/null || [ "${#passed[@]}" -gt 0 ]; }; then
-    # What each traced binary was built from (rust_footprint.py): its package's build
-    # artifacts, as nextest built them (a no-op rebuild), and the workspace's dependency graph.
-    : >"$traces/artifacts.jsonl"
-    built=1
     # A target named by the file declaring its tests (--ignored) takes its binary's.
     binaries=()
     for k in ${run_ix[@]+"${!run_ix[@]}"}; do
         [ "${run_targets[$k]}" = "${files[${run_ix[$k]}]}" ] \
             || binaries+=(--binary "${run_targets[$k]}=${files[${run_ix[$k]}]}")
     done
-    for package in "${members[@]}"; do
-        for k in ${run_ix[@]+"${!run_ix[@]}"}; do
-            [ "${packages[${run_ix[$k]}]}" = "$package" ] && wanted "${run_targets[$k]}" || continue
-            own_build "$package"
-            env "${unset_args[@]}" "${endpoints[@]}" cargo test --no-run --message-format json "${own[@]}" \
-                >>"$traces/artifacts.jsonl" || built=0
-            break
-        done
-    done
-    if [ "$built" -eq 1 ]; then
-        maps=()
-        for map in "$traces"/rust_*.json; do [ -e "$map" ] && maps+=("$map"); done
-        python3 ../showcase/scripts/rust_footprint.py --repo "$repo" --artifacts "$traces/artifacts.jsonl" \
-            --metadata "$traces/build/metadata.json" --recorder "rust_footprint.py/3" \
-            --out "$ENACT_FOOTPRINT_DIR" ${binaries[@]+"${binaries[@]}"} ${passed[@]+"${passed[@]}"} \
+    maps=()
+    for map in "$traces"/rust_*.json; do [ -e "$map" ] && maps+=("$map"); done
+    if [ "$use_archives" -eq 1 ] && [ -f "$archive_dir/static-footprints/rust_passed.json" ]; then
+        python3 ../showcase/scripts/merge_rust_footprints.py \
+            --static "$archive_dir/static-footprints/rust_passed.json" \
+            --recorder "rust_footprint.py/3" \
+            --out "$ENACT_FOOTPRINT_DIR" \
+            ${binaries[@]+"${binaries[@]}"} ${passed[@]+"${passed[@]}"} \
             ${maps[@]+"${maps[@]}"} || status=1
     else
-        status=1
+        # What each traced binary was built from (rust_footprint.py): its package's build
+        # artifacts, as nextest built them (a no-op rebuild), and the workspace's dependency graph.
+        : >"$traces/artifacts.jsonl"
+        built=1
+        for package in "${members[@]}"; do
+            for k in ${run_ix[@]+"${!run_ix[@]}"}; do
+                [ "${packages[${run_ix[$k]}]}" = "$package" ] && wanted "${run_targets[$k]}" || continue
+                own_build "$package"
+                env "${unset_args[@]}" "${endpoints[@]}" cargo test --no-run --message-format json "${own[@]}" \
+                    >>"$traces/artifacts.jsonl" || built=0
+                break
+            done
+        done
+        if [ "$built" -eq 1 ]; then
+            python3 ../showcase/scripts/rust_footprint.py --repo "$repo" --artifacts "$traces/artifacts.jsonl" \
+                --metadata "$traces/build/metadata.json" --recorder "rust_footprint.py/3" \
+                --out "$ENACT_FOOTPRINT_DIR" ${binaries[@]+"${binaries[@]}"} ${passed[@]+"${passed[@]}"} \
+                ${maps[@]+"${maps[@]}"} || status=1
+        else
+            status=1
+        fi
     fi
 fi
 
 # As ci-rust.yml's, the doctests of each package whose library's unit tests ran: a `lib`
 # target's (`cargo test --doc` fails on a package without one, a cdylib's too).
 # The ignored steps run none.
-for i in ${run_ix[@]+"${run_ix[@]}"}; do
-    if [ "$ignored" -eq 0 ] && [ "${doctests[$i]}" = doc ]; then
-        env "${unset_args[@]}" "${endpoints[@]}" cargo test --doc -p "${packages[$i]}" || status=1
-    fi
-done
+if [ "$use_archives" -eq 0 ] || [ ! -f "$archive_dir/doctests-passed.txt" ]; then
+    for i in ${run_ix[@]+"${run_ix[@]}"}; do
+        if [ "$ignored" -eq 0 ] && [ "${doctests[$i]}" = doc ]; then
+            env "${unset_args[@]}" "${endpoints[@]}" cargo test --doc -p "${packages[$i]}" || status=1
+        fi
+    done
+fi
 exit "$status"

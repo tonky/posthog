@@ -158,6 +158,7 @@ class ShardProvisioningTest(unittest.TestCase):
         (self.repo / "pyproject.toml").write_text("[project]\nname = 'x'\n")
         env = {
             **self.env(),
+            "GITHUB_ACTIONS": "false",
             "UV_CACHE_DIR": str(uv_cache),
             "STUB_LOG": str(self.log),
             "PATH": f"{self.repo / 'bin'}:{os.environ['PATH']}",
