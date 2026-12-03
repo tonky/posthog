@@ -507,8 +507,11 @@ class Frontend:
                     import brotli  # type: ignore[import-not-found]
                 except ImportError:
                     return False
-                with open(raw_static_path, "rb") as br_f, open(dist_path, "rb") as dist_f:
-                    return brotli.decompress(br_f.read()) == dist_f.read()
+                try:
+                    with open(raw_static_path, "rb") as br_f, open(dist_path, "rb") as dist_f:
+                        return brotli.decompress(br_f.read()) == dist_f.read()
+                except brotli.error:
+                    return False
             return filecmp.cmp(raw_static_path, dist_path, shallow=False)
         except (OSError, EOFError, ValueError):
             return False

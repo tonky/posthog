@@ -288,6 +288,7 @@ profiles: dev: schema.#Profile & {
 		},
 		{pname: "etcd"},
 		{pname: "pgbouncer"},
+		{pname: "VictoriaMetrics", attr: "victoriametrics"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

@@ -530,6 +530,8 @@ class LiveFootprintTest(unittest.TestCase):
         (dist / "StaleGz-S5555555555.js").write_bytes(b"console.log('new-gz');\n")
         with gzip.open(static / "StaleGz-S5555555555.js.gz", "wb") as gz:
             gz.write(b"console.log('old-gz');\n")
+        (dist / "CorruptBr-S7777777777.js").write_bytes(b"console.log('br-dist');\n")
+        (static / "CorruptBr-S7777777777.js.br").write_bytes(b"\xff\xfe\xfdnot-valid-brotli")
         (dist / "MissingStaticCopy-S6666666666.js").write_text("console.log('dist-only');\n")
         # Unrelated collected staticfile (not in frontend/dist, posthog/static, ee/static, or .venv).
         (static / "unrelated-app/widget.js").parent.mkdir(parents=True, exist_ok=True)
@@ -557,6 +559,7 @@ class LiveFootprintTest(unittest.TestCase):
                         "@posthog/missing": "static/MissingOnDisk-S3333333333.js",
                         "@posthog/compressed": "static/Compressed-S4444444444.js",
                         "@posthog/stale-gz": "static/StaleGz-S5555555555.js",
+                        "@posthog/corrupt-br": "static/CorruptBr-S7777777777.js",
                         "@posthog/missing-static": "static/MissingStaticCopy-S6666666666.js",
                         "@css/lazy": "static/lazy-87654321.css",
                     },
@@ -590,6 +593,11 @@ class LiveFootprintTest(unittest.TestCase):
             (
                 "stale_gz_static.spec.ts",
                 ["staticfiles/StaleGz-S5555555555.js.gz", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "corrupt_br_static.spec.ts",
+                ["staticfiles/CorruptBr-S7777777777.js.br", "posthog/views.py"],
                 {"outcome": "passed", "skipped": False},
             ),
             (
@@ -663,6 +671,7 @@ class LiveFootprintTest(unittest.TestCase):
             ("unrelated_static.spec.ts", "staticfiles/unrelated-app/widget.js"),
             ("diverged_static.spec.ts", "staticfiles/Diverged-S2222222222.js"),
             ("stale_gz_static.spec.ts", "staticfiles/StaleGz-S5555555555.js.gz"),
+            ("corrupt_br_static.spec.ts", "staticfiles/CorruptBr-S7777777777.js.br"),
             ("missing_static_copy.spec.ts", "staticfiles/MissingStaticCopy-S6666666666.js"),
             ("stale_manifest_chunk.spec.ts", "staticfiles/MissingOnDisk-S3333333333.js"),
         ):
@@ -676,6 +685,34 @@ class LiveFootprintTest(unittest.TestCase):
         all_skipped = raw["targets"]["all_skipped_verified.spec.ts"]
         self.assertEqual(all_skipped.get("outcome"), "partial")
         self.assertIn("all tests in spec were skipped", stats["opaque"].get("all_skipped_verified.spec.ts", []))
+
+    def test_static_matches_dist_corrupt_brotli_fails_closed(self):
+        """Corrupt .br bytes raising brotli.error must return False instead of aborting the recorder."""
+        import types
+        from unittest import mock
+
+        mod_spec = importlib.util.spec_from_file_location("live_footprint_under_test", SCRIPTS / "live_footprint.py")
+        live_fp = importlib.util.module_from_spec(mod_spec)
+        mod_spec.loader.exec_module(live_fp)
+
+        dist = self.repo / "frontend/dist"
+        static = self.repo / "staticfiles"
+        dist.mkdir(parents=True, exist_ok=True)
+        static.mkdir(parents=True, exist_ok=True)
+        dist_file = dist / "Corrupt-S8888888888.js"
+        dist_file.write_bytes(b"console.log('ok');\n")
+        (static / "Corrupt-S8888888888.js.br").write_bytes(b"\xff\xfe\xfdnot-valid-brotli")
+
+        class _BrotliError(Exception):
+            pass
+
+        fake_brotli = types.SimpleNamespace(
+            error=_BrotliError,
+            decompress=mock.Mock(side_effect=_BrotliError("BrotliDecompress failed")),
+        )
+        with mock.patch.object(live_fp, "ROOT", str(self.repo)), mock.patch.dict(sys.modules, {"brotli": fake_brotli}):
+            self.assertFalse(live_fp.Frontend._static_matches_dist("Corrupt-S8888888888.js.br", str(dist_file)))
+        fake_brotli.decompress.assert_called_once()
 
     def test_level1_missing_or_malformed_producer_manifest_stays_partial(self):
         """(c) Without a valid stable-chunks-manifest.json, reading the manifest or an unmapped
