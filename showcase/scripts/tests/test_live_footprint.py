@@ -277,6 +277,7 @@ class LiveFootprintTest(unittest.TestCase):
         specs = [
             "pass.integration.test.ts",
             "pass_abs.integration.test.ts",
+            "mixed_skip.integration.test.ts",
             "skip.integration.test.ts",
             "missing.integration.test.ts",
             "empty.integration.test.ts",
@@ -302,19 +303,22 @@ class LiveFootprintTest(unittest.TestCase):
             json.dumps({"target": str(self.repo / specs[1]), "outcome": "passed", "skipped": False, "reads": []}) + "\n"
         )
         (skips / "3.jsonl").write_text(
-            json.dumps({"target": str(self.repo / specs[2]), "outcome": "skipped", "skipped": True, "reads": []}) + "\n"
+            json.dumps({"target": str(self.repo / specs[2]), "outcome": "passed", "skipped": True, "reads": []}) + "\n"
         )
-        # 4.jsonl intentionally missing
-        (skips / "5.jsonl").write_text("\n   \n")
-        (skips / "6.jsonl").write_text("{not valid json\n")
-        (skips / "7.jsonl").write_text("{}\n")
-        (skips / "8.jsonl").write_text(
-            json.dumps({"target": specs[7], "outcome": "bogus", "skipped": False, "reads": []}) + "\n"
+        (skips / "4.jsonl").write_text(
+            json.dumps({"target": str(self.repo / specs[3]), "outcome": "skipped", "skipped": True, "reads": []}) + "\n"
         )
+        # 5.jsonl intentionally missing
+        (skips / "6.jsonl").write_text("\n   \n")
+        (skips / "7.jsonl").write_text("{not valid json\n")
+        (skips / "8.jsonl").write_text("{}\n")
         (skips / "9.jsonl").write_text(
-            json.dumps({"target": specs[8], "outcome": "passed", "skipped": "false", "reads": []}) + "\n"
+            json.dumps({"target": specs[8], "outcome": "bogus", "skipped": False, "reads": []}) + "\n"
         )
         (skips / "10.jsonl").write_text(
+            json.dumps({"target": specs[9], "outcome": "passed", "skipped": "false", "reads": []}) + "\n"
+        )
+        (skips / "11.jsonl").write_text(
             json.dumps({"target": "some/other.integration.test.ts", "outcome": "passed", "skipped": False, "reads": []}) + "\n"
         )
         out = self.repo / "maps"
@@ -340,7 +344,9 @@ class LiveFootprintTest(unittest.TestCase):
             self.assertNotIn("outcome", targets[ok], ok)
         self.assertEqual(targets[specs[2]].get("skipped_on"), [platform])
         self.assertNotIn("outcome", targets[specs[2]])
-        for bad in specs[3:]:
+        self.assertEqual(targets[specs[3]].get("skipped_on"), [platform])
+        self.assertEqual(targets[specs[3]].get("outcome"), "partial")
+        for bad in specs[4:]:
             self.assertNotIn("skipped_on", targets[bad], bad)
             self.assertEqual(targets[bad].get("outcome"), "partial", bad)
 
@@ -374,6 +380,279 @@ class LiveFootprintTest(unittest.TestCase):
         self.assertIn("spec_only.py", target["files"])
         self.assertEqual(target["dirs"], ["spec_dir"])
         self.assertEqual(target["loaded"], ["mod_spec"])
+
+    def test_stable_by_file_reverse_map_frontend_select_and_unrelated_skip_controls(self):
+        """Reverse-mapping hashed bundles through frontend/dist/meta.json stableByFile selects
+        specs on mapped frontend edits, skips unrelated frontend/backend edits, and fails closed
+        on unmapped or dangling aliases."""
+        (self.repo / "frontend/app-esbuild-meta.json").unlink()
+        dist = self.repo / "frontend/dist"
+        dist.mkdir(parents=True)
+        for rel in [
+            "frontend/src/App.tsx",
+            "frontend/src/Unrelated.tsx",
+            "products/billing/frontend/Billing.tsx",
+            "posthog/api/billing.py",
+            "posthog/api/unrelated_backend.py",
+        ]:
+            (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / rel).write_text("export {}\n")
+        for asset in [
+            "App-S1DB24489F6.js",
+            "Unknown-SDEADBEEF01.js",
+            "Broken-S0000000000.js",
+            "EmptyAlias-S1111111111.js",
+        ]:
+            (dist / asset).write_text("console.log(1);\n")
+        (dist / "meta.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {
+                        "src/App.tsx": {},
+                        "../products/billing/frontend/Billing.tsx": {},
+                        "src/Unrelated.tsx": {},
+                    },
+                    "outputs": {
+                        "dist/App-ABCD1234.js": {
+                            "entryPoint": "src/index.tsx",
+                            "inputs": {
+                                "src/App.tsx": {"bytesInOutput": 100},
+                                "../products/billing/frontend/Billing.tsx": {"bytesInOutput": 50},
+                            },
+                        },
+                        "dist/Other-99999999.js": {
+                            "inputs": {"src/Unrelated.tsx": {"bytesInOutput": 40}},
+                        },
+                        "dist/Empty-11111111.js": {
+                            "inputs": {},
+                        },
+                    },
+                    "stableByFile": {
+                        "App-ABCD1234.js": "App-S1DB24489F6.js",
+                        "Other-99999999.js": "Other-S9999999999.js",
+                        "Missing-00000000.js": "Broken-S0000000000.js",
+                        "Empty-11111111.js": "EmptyAlias-S1111111111.js",
+                    },
+                }
+            )
+        )
+        specs = [
+            ("billing.spec.ts", ["staticfiles/App-S1DB24489F6.js", "posthog/api/billing.py"]),
+            ("unmapped.spec.ts", ["staticfiles/Unknown-SDEADBEEF01.js"]),
+            ("broken_alias.spec.ts", ["staticfiles/Broken-S0000000000.js"]),
+            ("empty_alias.spec.ts", ["staticfiles/EmptyAlias-S1111111111.js"]),
+        ]
+        records = self.recording / "records"
+        for idx, (spec, reads) in enumerate(specs, 1):
+            (records / f"{idx}.started").write_text(f"{spec}\n")
+            (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": reads}}))
+            node = self.recording / f"node/{idx}"
+            node.mkdir(parents=True, exist_ok=True)
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+        out = self.repo / "maps"
+        env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "live_footprint.py"),
+                "write",
+                str(self.recording),
+                *(f"{spec}=0" for spec, _ in specs),
+            ],
+            cwd=self.repo,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+        raw = json.loads(written.read_text())
+        stats = json.loads(next(out.glob("*.stats")).read_text())
+        shared_files = set(raw["shared"]["files"])
+        billing = raw["targets"]["billing.spec.ts"]
+        billing_files = shared_files | set(billing["files"])
+        # Frontend-select control: mapped frontend sources select billing.spec.ts, complete.
+        self.assertNotIn("outcome", billing)
+        self.assertIn("frontend/src/App.tsx", billing_files)
+        self.assertIn("products/billing/frontend/Billing.tsx", billing_files)
+        self.assertIn("posthog/api/billing.py", billing_files)
+        # Backend-skip / unrelated-frontend control: unrelated files do NOT select billing.spec.ts.
+        self.assertNotIn("frontend/src/Unrelated.tsx", billing_files)
+        self.assertNotIn("posthog/api/unrelated_backend.py", billing_files)
+        # Fail-closed fallback: unmapped, dangling, and empty-input aliases stay partial.
+        for bad, asset in [
+            ("unmapped.spec.ts", "staticfiles/Unknown-SDEADBEEF01.js"),
+            ("broken_alias.spec.ts", "staticfiles/Broken-S0000000000.js"),
+            ("empty_alias.spec.ts", "staticfiles/EmptyAlias-S1111111111.js"),
+        ]:
+            self.assertEqual(raw["targets"][bad].get("outcome"), "partial", bad)
+            self.assertTrue(
+                any(asset in reason for reason in stats["opaque"].get(bad, [])),
+                (bad, stats["opaque"].get(bad)),
+            )
+
+    def test_manifest_css_group_without_producer_inputs_stays_partial(self):
+        """Regression for 742-sol: a static CSS read backed by a manifest CSS group with JS-only
+        esbuild metadata and a normal backend read MUST stay partial, never complete with zero CSS
+        edges."""
+        (self.repo / "frontend/app-esbuild-meta.json").unlink()
+        dist = self.repo / "frontend/dist"
+        meta_dir = dist / ".enact-esbuild-meta"
+        meta_dir.mkdir(parents=True)
+        for rel in [
+            "frontend/src/index.tsx",
+            "posthog/views.py",
+        ]:
+            (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / rel).write_text("x\n")
+        for asset in ["styles-12345678.css", "lazy-87654321.css"]:
+            (dist / asset).write_text("body { color: red; }\n")
+        # JS-only esbuild metadata: no CSS outputs or CSS inputs recorded.
+        (meta_dir / "posthog-app-esbuild-meta.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {"src/index.tsx": {}},
+                    "outputs": {
+                        "dist/App-ABCD1234.js": {
+                            "entryPoint": "src/index.tsx",
+                            "inputs": {"src/index.tsx": {"bytesInOutput": 100}},
+                        },
+                    },
+                }
+            )
+        )
+        (dist / "stable-chunks-manifest.json").write_text(
+            json.dumps(
+                {
+                    "imports": {
+                        "@css/lazy": "static/lazy-87654321.css",
+                    },
+                    "eagerCss": ["static/styles-12345678.css"],
+                }
+            )
+        )
+        specs = [
+            ("eager_css.spec.ts", ["staticfiles/styles-12345678.css", "posthog/views.py"]),
+            ("lazy_css.spec.ts", ["staticfiles/lazy-87654321.css", "posthog/views.py"]),
+        ]
+        records = self.recording / "records"
+        for idx, (spec, reads) in enumerate(specs, 1):
+            (records / f"{idx}.started").write_text(f"{spec}\n")
+            (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": reads}}))
+            node = self.recording / f"node/{idx}"
+            node.mkdir(parents=True, exist_ok=True)
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+        out = self.repo / "maps"
+        env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "live_footprint.py"),
+                "write",
+                str(self.recording),
+                *(f"{spec}=0" for spec, _ in specs),
+            ],
+            cwd=self.repo,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+        raw = json.loads(written.read_text())
+        stats = json.loads(next(out.glob("*.stats")).read_text())
+        for spec, asset in [
+            ("eager_css.spec.ts", "staticfiles/styles-12345678.css"),
+            ("lazy_css.spec.ts", "staticfiles/lazy-87654321.css"),
+        ]:
+            self.assertEqual(raw["targets"][spec].get("outcome"), "partial", spec)
+            self.assertTrue(
+                any(asset in reason for reason in stats["opaque"].get(spec, [])),
+                (spec, stats["opaque"].get(spec)),
+            )
+
+    def test_playwright_reporter_outcome_controls_all_skipped_mixed_and_executed(self):
+        """All-skipped Playwright specs stay partial even when app startup/health reads were
+        recorded; mixed and genuinely executed specs stay complete."""
+        specs = [
+            "products/billing/frontend/e2e/organization-billing-api.spec.ts",
+            "mixed.spec.ts",
+            "executed.spec.ts",
+            "multi_mixed.spec.ts",
+            "multi_all_skipped.spec.ts",
+        ]
+        records = self.recording / "records"
+        for idx, spec in enumerate(specs, 1):
+            (records / f"{idx}.started").write_text(f"{spec}\n")
+            # App process recorded startup/health reads for every spec, including all-skipped ones.
+            (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": ["posthog/views.py"]}}))
+            node = self.recording / f"node/{idx}"
+            node.mkdir(parents=True, exist_ok=True)
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+        skips = self.recording / "skips"
+        skips.mkdir(parents=True, exist_ok=True)
+        # 1. All-skipped (zero test bodies executed)
+        (skips / "1.jsonl").write_text(
+            json.dumps({"target": specs[0], "outcome": "skipped", "skipped": True, "reads": []}) + "\n"
+        )
+        # 2. Mixed (some executed, some skipped)
+        (skips / "2.jsonl").write_text(
+            json.dumps({"target": specs[1], "outcome": "passed", "skipped": True, "reads": []}) + "\n"
+        )
+        # 3. Genuinely executed (zero skipped)
+        (skips / "3.jsonl").write_text(
+            json.dumps({"target": specs[2], "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        # 4. Multi-line mixed (one skipped, one passed)
+        (skips / "4.jsonl").write_text(
+            json.dumps({"target": specs[3], "outcome": "skipped", "skipped": True, "reads": []})
+            + "\n"
+            + json.dumps({"target": specs[3], "outcome": "passed", "skipped": False, "reads": []})
+            + "\n"
+        )
+        # 5. Multi-line all-skipped
+        (skips / "5.jsonl").write_text(
+            json.dumps({"target": specs[4], "outcome": "skipped", "skipped": True, "reads": []})
+            + "\n"
+            + json.dumps({"target": specs[4], "outcome": "skipped", "skipped": True, "reads": []})
+            + "\n"
+        )
+        out = self.repo / "maps"
+        env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "live_footprint.py"),
+                "write",
+                str(self.recording),
+                *(f"{spec}=0" for spec in specs),
+            ],
+            cwd=self.repo,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+        targets = json.loads(written.read_text())["targets"]
+        stats = json.loads(next(out.glob("*.stats")).read_text())
+        platform = "linux" if sys.platform.startswith("linux") else sys.platform
+
+        # All-skipped: retains skipped_on AND stays partial.
+        for all_skipped_spec in (specs[0], specs[4]):
+            self.assertEqual(targets[all_skipped_spec].get("skipped_on"), [platform], all_skipped_spec)
+            self.assertEqual(targets[all_skipped_spec].get("outcome"), "partial", all_skipped_spec)
+            self.assertIn("all tests in spec were skipped", stats["opaque"].get(all_skipped_spec, []))
+
+        # Mixed: retains skipped_on and stays complete.
+        for mixed_spec in (specs[1], specs[3]):
+            self.assertEqual(targets[mixed_spec].get("skipped_on"), [platform], mixed_spec)
+            self.assertNotIn("outcome", targets[mixed_spec], mixed_spec)
+
+        # Genuinely executed: no skipped_on and complete.
+        self.assertNotIn("skipped_on", targets[specs[2]])
+        self.assertNotIn("outcome", targets[specs[2]])
 
 
 # The spec's runner: reads a.txt, starts a worker that reads b.txt and then never returns (as

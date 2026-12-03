@@ -133,8 +133,8 @@ def _skip_target_matches(target: str, spec: str) -> bool:
     return False
 
 
-def skipped_tests(directory: str, n: int, spec: str) -> bool | None:
-    """Whether the n-th spec's run skipped tests (its reporter's lines in skips/<n>.jsonl);
+def skipped_tests(directory: str, n: int, spec: str) -> tuple[bool, bool] | None:
+    """Skip summary `(any_skipped, all_skipped)` for the n-th spec's run from skips/<n>.jsonl;
     None: it left no valid record bound to `spec` (missing, empty, malformed, or wrong target)."""
     try:
         with open(os.path.join(directory, "skips", f"{n}.jsonl")) as f:
@@ -143,6 +143,7 @@ def skipped_tests(directory: str, n: int, spec: str) -> bool | None:
         return None
     matched = False
     any_skipped = False
+    all_skipped = True
     for raw in text.splitlines():
         if not raw.strip():
             continue
@@ -167,7 +168,9 @@ def skipped_tests(directory: str, n: int, spec: str) -> bool | None:
             matched = True
             if skipped_flag or outcome == "skipped":
                 any_skipped = True
-    return any_skipped if matched else None
+            if outcome != "skipped":
+                all_skipped = False
+    return (any_skipped, all_skipped) if matched else None
 
 
 def python_records(directory: str) -> dict[str, core.Footprint]:
@@ -245,11 +248,21 @@ def _walk(directory: str, keep) -> list[str]:
     return found
 
 
+def _dist_rel(path: str) -> str:
+    """Normalize a dist/static output path from a build manifest to a dist-relative filename."""
+    norm = path.lstrip("/")
+    for prefix in (DIST, "dist/", STATIC_ROOT, "static/"):
+        if norm.startswith(prefix):
+            return norm[len(prefix):]
+    return norm
+
+
 class Frontend:
     """The production build's outputs (frontend/dist) and what each was made from."""
 
     def __init__(self):
         self.outputs: dict[str, set[str]] = {}  # dist-relative name -> repository files
+        self.stable_to_originals: dict[str, set[str]] = {}  # stable dist-relative name -> original output names
         self.held: set[str] = set()
         self.loaded = False
         meta_dir = os.path.join(ROOT, "frontend", "dist", ".enact-esbuild-meta")
@@ -260,17 +273,28 @@ class Frontend:
         )
         if not metas:
             frontend = os.path.join(ROOT, "frontend")
-            metas = [
-                os.path.join(frontend, n)
-                for n in sorted(os.listdir(frontend))
-                if n.endswith("-esbuild-meta.json")
-            ]
+            metas = (
+                [
+                    os.path.join(frontend, n)
+                    for n in sorted(os.listdir(frontend))
+                    if n.endswith("-esbuild-meta.json")
+                ]
+                if os.path.isdir(frontend)
+                else []
+            )
+        dist_meta = os.path.join(ROOT, "frontend", "dist", "meta.json")
+        if os.path.isfile(dist_meta):
+            metas.append(dist_meta)
         if not metas:
             return
         self.loaded = True
         for meta in metas:
             with open(meta) as f:
-                self._add(json.load(f))
+                data = json.load(f)
+            if isinstance(data, dict):
+                self._add(data)
+                self._add_stable_by_file(data.get("stableByFile"))
+        self._load_stable_manifest()
         self.held = set().union(*self.outputs.values()) if self.outputs else set()
         manifest = os.path.join(ROOT, STATIC_ROOT, "staticfiles.json")
         self.unhashed: dict[str, str] = {}
@@ -296,20 +320,47 @@ class Frontend:
             return None
         return rel
 
+    def _add_stable_by_file(self, mapping: object) -> None:
+        """Invert a producer-emitted `stableByFile` map (original -> stable) into stable -> originals."""
+        if not isinstance(mapping, dict):
+            return
+        for original, stable in mapping.items():
+            if not isinstance(original, str) or not isinstance(stable, str):
+                continue
+            orig_name = _dist_rel(original)
+            stable_name = _dist_rel(stable)
+            if orig_name and stable_name:
+                self.stable_to_originals.setdefault(stable_name, set()).add(orig_name)
+
+    def _load_stable_manifest(self) -> None:
+        """Load explicit producer-emitted `stableByFile` from `stable-chunks-manifest.json` if present."""
+        manifest_path = os.path.join(ROOT, "frontend", "dist", "stable-chunks-manifest.json")
+        try:
+            with open(manifest_path) as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            return
+        if isinstance(manifest, dict):
+            self._add_stable_by_file(manifest.get("stableByFile"))
+
     def _add(self, meta: dict) -> None:
         inputs = meta.get("inputs", {})
         holders: dict[str, set[str]] = {}
         for output, info in meta.get("outputs", {}).items():
+            if not isinstance(info, dict):
+                continue
             name = self._repo(output)
             if not name or not name.startswith(DIST):
                 continue
             name = name[len(DIST):]
             files = self.outputs.setdefault(name, set())
-            for path in info.get("inputs", {}):
-                holders.setdefault(path, set()).add(name)
-                rel = self._repo(path)
-                if rel:
-                    files.add(rel)
+            output_inputs = info.get("inputs", {})
+            if isinstance(output_inputs, dict):
+                for path in output_inputs:
+                    holders.setdefault(path, set()).add(name)
+                    rel = self._repo(path)
+                    if rel:
+                        files.add(rel)
         # An input no output holds (shaken out whole): the outputs of its nearest held
         # importers, where an added side effect would land.
         importers: dict[str, set[str]] = {}
@@ -337,6 +388,11 @@ class Frontend:
         """The repository files frontend/dist/<name> was made from; None: unknown."""
         if name in self.outputs:
             return sorted(self.outputs[name])
+        if name in self.stable_to_originals:
+            originals = self.stable_to_originals[name]
+            if originals and all(orig in self.outputs and self.outputs[orig] for orig in originals):
+                return sorted(set().union(*(self.outputs[orig] for orig in originals)))
+            return None
         # A worker's fixed name (workers.config.mjs' outfileName) beside the hashed output the
         # metafile names: the same bytes, the same sources.
         stem, ext = os.path.splitext(name)
@@ -373,7 +429,11 @@ class Frontend:
             if name.endswith(suffix):
                 name = name[: -len(suffix)]
         name = self.unhashed.get(name, name)
-        if os.path.exists(os.path.join(ROOT, DIST, name)):
+        if (
+            os.path.exists(os.path.join(ROOT, DIST, name))
+            or name in self.outputs
+            or name in self.stable_to_originals
+        ):
             return self.sources(name)
         # An app's static files: the repository's own, or an installed package's.
         for app in ("posthog", "ee"):
@@ -568,7 +628,7 @@ def write(directory: str, results: list[str]) -> None:
     if listed:
         with open(listed) as f:
             wanted = {line.strip().split("::")[0] for line in f if line.strip()}
-    prepared_specs: list[tuple[str, str, core.Footprint, bool | None]] = []
+    prepared_specs: list[tuple[str, str, core.Footprint, bool]] = []
     for index, result in enumerate(results, 1):
         spec, _, status = result.rpartition("=")
         if wanted is not None and spec not in wanted:
@@ -577,13 +637,19 @@ def write(directory: str, results: list[str]) -> None:
         if not fp.code and not fp.reads:
             fp.opaque.add("no app process recorded for it")
         fp.update(node_records(os.path.join(directory, "node", str(index))))
-        skipped = skipped_tests(directory, index, spec)
+        skip_summary = skipped_tests(directory, index, spec)
+        skipped = False
         if (
-            skipped is None
+            skip_summary is None
             and job in ("run_e2e_tests.sh", "run_mcp_integration.sh")
             and os.path.isdir(os.path.join(directory, "skips"))
         ):
             fp.opaque.add("its run left no record of the tests it skipped")
+        elif skip_summary is not None:
+            any_skipped, all_skipped = skip_summary
+            skipped = any_skipped
+            if all_skipped:
+                fp.opaque.add("all tests in spec were skipped")
         map_built(fp, frontend)
         fp.reads.add(spec)
         fp.flush_codes()
