@@ -92,9 +92,9 @@ pipeline: components: {
 				timeout: "20m"
 			}]
 		}
+		// Polyglot suite (Python + JS): require enact-trace across all targets (Python targets never run under Node).
 		recorder:         "own_linux"
 		record_resources: _recordPy
-		recorded_by:      ["enact-node"]
 		target_scope: {
 			incidental_reads: ["posthog/**", "products/**", "ee/**", "common/**", "services/stripe-mock/**", "tools/*/**"]
 			tests: [

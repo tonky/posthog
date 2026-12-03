@@ -102,9 +102,9 @@ pipeline: components: {
 				shards:      8
 				recorder:    "own"
 				recorded_by: ["storybook_footprint.mjs"]
-				// Measured recording peaks are 3.50-3.68 GB; 5120 MiB + 2048 MiB runtime_reserve_mb
-				// resolves to tonky-ci-c2m7g (unlocking l7 and higher mac1/ibp8 concurrency).
-				record_resources: {cpus: 2.0, memory_mb: 5120}
+				// 8-way Storybook peaked at 6.26 GiB nonreclaimable / 9-12 GiB total in A25 (699-sol, 706-sol, 707-sol);
+				// preserve the proven 4c/12g class (10240 + 2048 reserve -> c4m12g) until a matched smaller-class canary.
+				record_resources: {cpus: 4.0, memory_mb: 10240}
 			}
 			webkit: _storybookTestJob & {
 				name:         "WebKit"

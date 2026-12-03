@@ -122,6 +122,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -146,6 +147,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -170,6 +172,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -194,6 +197,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -217,6 +221,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -240,6 +245,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -263,6 +269,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -286,6 +293,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -310,6 +318,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -333,6 +342,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -377,6 +387,7 @@ jobs:
       history_input_artifact: ${{ steps.history_restore.outputs.artifact }}
       matrix: ${{ steps.diff.outputs.matrix }}
       reach_map_ready: ${{ steps.diff.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
       shard_manifest_artifact_id: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
       stage_cargo: ${{ steps.diff.outputs.stage_cargo }}
       stage_work: ${{ steps.diff.outputs.stage_work }}
@@ -1118,18 +1129,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1420,6 +1431,47 @@ jobs:
           ${{ runner.temp }}/enact-history-input/snapshot.json
           ${{ runner.temp }}/enact-history-input/snapshot.manifest.json
         retention-days: "14"
+    - name: Seed PR Recording Reach Map
+      id: pr-reach-seed
+      if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
+      continue-on-error: true
+      run: |-
+        if [ -n "${GITHUB_WORKSPACE:-}" ] && [ -d "${GITHUB_WORKSPACE}" ]; then
+          cd "${GITHUB_WORKSPACE}"
+        fi
+        rm -rf "$RUNNER_TEMP/enact-recording-reach"
+        mkdir -p "$RUNNER_TEMP/enact-recording-reach"
+        base_arg=()
+        if [ -n "${ENACT_REACH_FILE:-}" ] && [ -f "$ENACT_REACH_FILE" ]; then
+          base_arg=(--base-reach-file "$ENACT_REACH_FILE")
+        fi
+        enact ci pr-reach-seed \
+          --repo "$GITHUB_REPOSITORY" \
+          --repository-id "$GITHUB_REPOSITORY_ID" \
+          --head-repository-id "$ENACT_HEAD_REPO_ID" \
+          --same-repo-pr "$ENACT_SAME_REPO_PR" \
+          --run-id "$GITHUB_RUN_ID" \
+          --pr-number "$ENACT_PR_NUMBER" \
+          --head-branch "$ENACT_HEAD_BRANCH" \
+          --workflow-id "$ENACT_WORKFLOW_ID" \
+          --head-sha "$ENACT_HEAD_SHA" \
+          "${base_arg[@]}" \
+          --out-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin" \
+          --scope-recorders-json "$ENACT_SCOPE_RECORDERS_JSON"
+        if [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        ENACT_HEAD_BRANCH: ${{ github.head_ref }}
+        ENACT_HEAD_REPO_ID: ${{ github.event.pull_request.head.repo.id }}
+        ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
+        ENACT_SAME_REPO_PR: "true"
+        ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_WORKFLOW_ID: .github/workflows/ci.yml
+        GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
       id: diff
       run: |-
@@ -1428,7 +1480,11 @@ jobs:
         fi
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
-        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "$@" --format json) || {
+        REC_REACH_ARGS=()
+        if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
+          REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
+        fi
+        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "${REC_REACH_ARGS[@]}" "$@" --format json) || {
           status=$?
           if [ "$status" -ge 128 ]; then
             echo "::error::enact ci matrix terminated by signal/OOM (exit $status)" >&2
@@ -1676,6 +1732,7 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_REACH_SEED_READY: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'every' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'auto' || 'off' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
@@ -1728,6 +1785,15 @@ jobs:
         name: enact-reach-map
         path: ${{ runner.temp }}/enact-reach
         retention-days: "1"
+    - name: Upload PR Recording Reach Map
+      if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        compression-level: "0"
+        name: enact-recording-reach-a${{ github.run_attempt }}
+        path: ${{ runner.temp }}/enact-recording-reach
+        retention-days: "1"
   enact-gate:
     name: enact-gate
     permissions:
@@ -1775,18 +1841,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2690,7 +2756,7 @@ jobs:
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-node\",\"enact-trace\"],\"github_scripts-test\":[\"enact-node\",\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
         ENACT_GATE_STAGE_11_RESULT: ${{ needs.build-outputs-storybook--build.result }}
@@ -4050,18 +4116,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5088,18 +5154,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5880,18 +5946,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6506,18 +6572,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6675,6 +6741,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6699,6 +6766,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6727,6 +6795,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6753,6 +6822,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6778,6 +6848,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6803,6 +6874,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6827,6 +6899,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6852,6 +6925,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6877,6 +6951,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -6901,6 +6976,7 @@ jobs:
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
       seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
@@ -8416,18 +8492,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="314b4e6cb853775e8b563549adc15efb0d70f2cf2980bafbfcba25d7213af927"
+            S_enact="0e215ed029af9d3768bce9418b44513c39d5ece0be057fddb2f06fe47be9d223"
             S_enve="7c7e129bbdff86fc639a17fdaf5d19a93d04294cf0f3f0cd22cccc3631089603"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="3a28643458328100d33871a1d1bc90bb6b1019acb62f74dfedc06942d55d5e2f"
+            S_enact="091126bcb367dac2f13375de5eae55286908872fb3d651c94abd24e09212db02"
             S_enve="380eb6c718f5f5b66e80ebaeffac9cb4a14827366f191bbfe4da49b3c211971b"
-            S_loader="64e3b093db711c85af4be1b517aa17d64d418c83ccb92e7a892fa62846c52065"
+            S_loader="6f86cda1800845906469d3337902128a7c0b925753e0ac79ec88df25c6b9e2b9"
             ;;
         esac
-        tag="enact-bin-ff14a399d0513ba1"
+        tag="enact-bin-59854d6e08e8a5e8"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
