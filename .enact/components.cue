@@ -673,6 +673,11 @@ pipeline: schema.#Pipeline & {
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
+				arch_exclusions: [{
+					arch:   "x86_64"
+					tests:  ["products/cdp/backend/templates/reddit/**"]
+					reason: "STPyV8 has no linux aarch64 wheel (targets/posthog/LEARNINGS.md, platform row): the reddit pixel templates moved from posthog/cdp to products/cdp/backend and need x86_64"
+				}]
 				not_run: [
 					{
 						tests: [

@@ -442,6 +442,47 @@ bootstrap_templates() {{
         self.assertFalse((self.snapshots / "v3" / KEY_A).exists())
         self.assertFalse((self.snapshots / "v3" / KEY_C).exists())
 
+    def test_v2_seed_inputs_json_portable_python_and_sensitive_to_schema_inputs(self) -> None:
+        import json
+        # Exercise the real `template_seed_inputs_json` function directly.
+        repo_dir = Path(self.tmp.name) / "repo-v2-manifest"
+        repo_dir.mkdir(parents=True)
+        (repo_dir / "uv.lock").write_text("lock-v1\n", encoding="utf-8")
+
+        def run_manifest(pg_ver: str, sqlx_ver: str, mig: str, store_dir: str) -> str:
+            script = f"""
+set -euo pipefail
+cd "{repo_dir}"
+export ENVE_STORE_DIR="{store_dir}"
+pg() {{ printf '%s\\n' "{pg_ver}"; }}
+sqlx() {{ printf '%s\\n' "{sqlx_ver}"; }}
+pg_template() {{ printf '%s\\n' "{mig}"; }}
+source "{SCRIPTS / 'template_lock.sh'}"
+template_seed_inputs_json
+"""
+            res = subprocess.run(
+                ["bash", "-c", script],
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            return res.stdout.strip()
+
+        arm_json = run_manifest("150013", "sqlx-cli 0.8.6", "m1", "/cache/repo/enve-store")
+        x64_json = run_manifest("150013", "sqlx-cli 0.8.6", "m1", "/home/runner/.local/share/enve/store")
+        self.assertEqual(arm_json, x64_json)
+        parsed = json.loads(arm_json)
+        self.assertEqual(2, parsed["version"])
+        self.assertNotIn("python_store_rel", parsed)
+        self.assertRegex(parsed["python_version"], r"^\d+\.\d+\.\d+$")
+
+        # Mutating Postgres version, sqlx version, migration digest, or uv.lock must change the manifest.
+        self.assertNotEqual(arm_json, run_manifest("160001", "sqlx-cli 0.8.6", "m1", "/cache/repo/enve-store"))
+        self.assertNotEqual(arm_json, run_manifest("150013", "sqlx-cli 0.9.0", "m1", "/cache/repo/enve-store"))
+        self.assertNotEqual(arm_json, run_manifest("150013", "sqlx-cli 0.8.6", "m2", "/cache/repo/enve-store"))
+        (repo_dir / "uv.lock").write_text("lock-v2\n", encoding="utf-8")
+        self.assertNotEqual(arm_json, run_manifest("150013", "sqlx-cli 0.8.6", "m1", "/cache/repo/enve-store"))
+
     def test_all_test_databases_callers_source_template_lock_after_test_databases(self) -> None:
         callers = []
         for path in sorted(SCRIPTS.glob("*.sh")):
