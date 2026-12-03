@@ -31,6 +31,7 @@ root, made at start) or a listing of the static root says nothing of the spec.
 """
 
 import filecmp
+import gzip
 import json
 import os
 import re
@@ -263,6 +264,9 @@ class Frontend:
     def __init__(self):
         self.outputs: dict[str, set[str]] = {}  # dist-relative name -> repository files
         self.stable_to_originals: dict[str, set[str]] = {}  # stable dist-relative name -> original output names
+        self.manifest_outputs: set[str] = set()  # dist-relative outputs named in stable-chunks-manifest.json
+        self.stable_manifest_loaded = False
+        self._installed_static_dirs: list[str] | None = None
         self.held: set[str] = set()
         self.loaded = False
         meta_dir = os.path.join(ROOT, "frontend", "dist", ".enact-esbuild-meta")
@@ -333,15 +337,77 @@ class Frontend:
                 self.stable_to_originals.setdefault(stable_name, set()).add(orig_name)
 
     def _load_stable_manifest(self) -> None:
-        """Load explicit producer-emitted `stableByFile` from `stable-chunks-manifest.json` if present."""
+        """Load `stable-chunks-manifest.json` if present: explicit `stableByFile` (Level 2) and
+        verified manifest output names (Level 1 producer-input fallback)."""
         manifest_path = os.path.join(ROOT, "frontend", "dist", "stable-chunks-manifest.json")
         try:
             with open(manifest_path) as f:
                 manifest = json.load(f)
         except (OSError, ValueError):
             return
-        if isinstance(manifest, dict):
-            self._add_stable_by_file(manifest.get("stableByFile"))
+        if not isinstance(manifest, dict):
+            return
+        self.stable_manifest_loaded = True
+        self._add_stable_by_file(manifest.get("stableByFile"))
+        imports = manifest.get("imports")
+        if isinstance(imports, dict):
+            for target in imports.values():
+                if isinstance(target, str):
+                    rel = _dist_rel(target)
+                    if rel:
+                        self.manifest_outputs.add(rel)
+        eager_css = manifest.get("eagerCss")
+        if isinstance(eager_css, list):
+            for item in eager_css:
+                if isinstance(item, str):
+                    rel = _dist_rel(item)
+                    if rel:
+                        self.manifest_outputs.add(rel)
+        preload = manifest.get("preload")
+        if isinstance(preload, dict):
+            for key in ("js", "authenticatedJs"):
+                items = preload.get(key)
+                if isinstance(items, list):
+                    for item in items:
+                        if isinstance(item, str):
+                            rel = _dist_rel(item)
+                            if rel:
+                                self.manifest_outputs.add(rel)
+
+    def is_verified_dist_output(self, name: str) -> bool:
+        """True when `frontend/dist/<name>` is a verified output of this build eligible for Level 1
+        producer-input mapping (`producer_derived.rs`). Requires non-empty esbuild metadata, a valid
+        `stable-chunks-manifest.json`, and the file present in `frontend/dist/`. Broken/dangling
+        `stableByFile` aliases stay excluded so they fail closed."""
+        if not (self.loaded and self.outputs and self.stable_manifest_loaded):
+            return False
+        if name in self.stable_to_originals:
+            return False
+        if name != "stable-chunks-manifest.json" and name not in self.manifest_outputs:
+            return False
+        return os.path.isfile(os.path.join(ROOT, DIST, name))
+
+    def _is_installed_static(self, name: str) -> bool:
+        if self._installed_static_dirs is None:
+            dirs: list[str] = []
+            venv_lib = os.path.join(ROOT, ".venv", "lib")
+            if os.path.isdir(venv_lib):
+                for pyver in sorted(os.listdir(venv_lib)):
+                    site = os.path.join(venv_lib, pyver, "site-packages")
+                    if not os.path.isdir(site):
+                        continue
+                    for pkg in sorted(os.listdir(site)):
+                        pkg_static = os.path.join(site, pkg, "static")
+                        if os.path.isdir(pkg_static):
+                            dirs.append(pkg_static)
+                    django_contrib = os.path.join(site, "django", "contrib")
+                    if os.path.isdir(django_contrib):
+                        for app in sorted(os.listdir(django_contrib)):
+                            app_static = os.path.join(django_contrib, app, "static")
+                            if os.path.isdir(app_static):
+                                dirs.append(app_static)
+            self._installed_static_dirs = dirs
+        return any(os.path.isfile(os.path.join(d, name)) for d in self._installed_static_dirs)
 
     def _add(self, meta: dict) -> None:
         inputs = meta.get("inputs", {})
@@ -421,26 +487,75 @@ class Frontend:
             return []
         return None
 
+    @staticmethod
+    def _static_matches_dist(raw_name: str, dist_path: str) -> bool:
+        """Content-prove that `staticfiles/<raw_name>` was collected from `dist_path`.
+        Fails closed (False) if the actual read file is missing, unreadable, compressed with an
+        unverifiable codec, or differs in bytes from `dist_path`."""
+        raw_static_path = os.path.join(ROOT, STATIC_ROOT, raw_name)
+        if not (os.path.isfile(raw_static_path) and os.path.isfile(dist_path)):
+            return False
+        try:
+            if raw_name.endswith(".gz"):
+                with gzip.open(raw_static_path, "rb") as gz, open(dist_path, "rb") as dist_f:
+                    return gz.read() == dist_f.read()
+            if raw_name.endswith(".br"):
+                dist_br = dist_path + ".br"
+                if os.path.isfile(dist_br) and filecmp.cmp(raw_static_path, dist_br, shallow=False):
+                    return True
+                try:
+                    import brotli  # type: ignore[import-not-found]
+                except ImportError:
+                    return False
+                with open(raw_static_path, "rb") as br_f, open(dist_path, "rb") as dist_f:
+                    return brotli.decompress(br_f.read()) == dist_f.read()
+            return filecmp.cmp(raw_static_path, dist_path, shallow=False)
+        except (OSError, EOFError, ValueError):
+            return False
+
     def static_sources(self, name: str) -> list[str] | None:
         """staticfiles/<name>, collected from frontend/dist (STATICFILES_DIRS) or an app."""
         if name == "staticfiles.json":
             return []  # the names' index: each file served counts by its own read
+        raw_name = name
         for suffix in (".gz", ".br"):
             if name.endswith(suffix):
                 name = name[: -len(suffix)]
+        stripped = name
         name = self.unhashed.get(name, name)
+        dist_path = os.path.join(ROOT, DIST, name)
         if (
-            os.path.exists(os.path.join(ROOT, DIST, name))
+            os.path.exists(dist_path)
             or name in self.outputs
             or name in self.stable_to_originals
         ):
-            return self.sources(name)
+            static_path = os.path.join(ROOT, STATIC_ROOT, stripped)
+            if os.path.isfile(static_path) and os.path.isfile(dist_path):
+                try:
+                    if not filecmp.cmp(static_path, dist_path, shallow=False):
+                        return None
+                except OSError:
+                    return None
+            exact = self.sources(name)
+            if exact is not None:
+                return exact
+            if self.is_verified_dist_output(name) and self._static_matches_dist(raw_name, dist_path):
+                return [f"{DIST}{name}"]
+            return None
         # An app's static files: the repository's own, or an installed package's.
         for app in ("posthog", "ee"):
             own = f"{app}/static/{name}"
             if os.path.isfile(os.path.join(ROOT, own)):
                 return [own]
-        return []
+        products_dir = os.path.join(ROOT, "products")
+        if os.path.isdir(products_dir):
+            for product in sorted(os.listdir(products_dir)):
+                own = f"products/{product}/static/{name}"
+                if os.path.isfile(os.path.join(ROOT, own)):
+                    return [own]
+        if self._is_installed_static(name):
+            return []
+        return None
 
     def stylesheets(self) -> list[str]:
         """Stylesheets no output holds: Sass partials, which esbuild's inputs leave out."""
@@ -480,7 +595,10 @@ def map_built(fp: core.Footprint, frontend: Frontend) -> None:
         if built(rel) == "static":
             sources = frontend.static_sources(rel[len(STATIC_ROOT):])
         else:
-            sources = frontend.sources(rel[len(DIST):])
+            dist_name = rel[len(DIST):]
+            sources = frontend.sources(dist_name)
+            if sources is None and frontend.is_verified_dist_output(dist_name):
+                sources = [f"{DIST}{dist_name}"]
         if sources is None:
             fp.opaque.add(f"read a build output it can't trace to its sources: {rel}")
         else:

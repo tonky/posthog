@@ -6,6 +6,7 @@ file in it that the job never read selects its whole suite. A spec's own footpri
 node_reads.mjs's records of its Node.js processes and their worker threads (NodeReadsTest).
 """
 
+import gzip
 import importlib.util
 import json
 import os
@@ -492,23 +493,48 @@ class LiveFootprintTest(unittest.TestCase):
                 (bad, stats["opaque"].get(bad)),
             )
 
-    def test_manifest_css_group_without_producer_inputs_stays_partial(self):
-        """Regression for 742-sol: a static CSS read backed by a manifest CSS group with JS-only
-        esbuild metadata and a normal backend read MUST stay partial, never complete with zero CSS
-        edges."""
+    def test_level1_verified_dist_chunk_and_manifest_preserved_and_fail_closed_controls(self):
+        """Level 1 producer-input fallback (255-sol / 256-opus / 257-sol):
+        (a) verified frontend/dist chunks (JS & CSS) + stable-chunks-manifest.json reads (with no
+            stableByFile) are preserved as frontend/dist/** reads for producer_derived.rs expansion
+            (never complete with zero CSS/frontend edges);
+        (b) unrelated staticfiles reads and diverged staticfiles copies stay opaque/partial;
+        (c) missing, malformed, or stale producer manifests stay partial;
+        (d) all-skipped specs stay partial even when every asset read is verified."""
         (self.repo / "frontend/app-esbuild-meta.json").unlink()
         dist = self.repo / "frontend/dist"
         meta_dir = dist / ".enact-esbuild-meta"
         meta_dir.mkdir(parents=True)
+        static = self.repo / "staticfiles"
+        static.mkdir(parents=True)
         for rel in [
             "frontend/src/index.tsx",
             "posthog/views.py",
         ]:
             (self.repo / rel).parent.mkdir(parents=True, exist_ok=True)
             (self.repo / rel).write_text("x\n")
-        for asset in ["styles-12345678.css", "lazy-87654321.css"]:
-            (dist / asset).write_text("body { color: red; }\n")
-        # JS-only esbuild metadata: no CSS outputs or CSS inputs recorded.
+        for asset, body in [
+            ("App-S1DB24489F6.js", "console.log('app');\n"),
+            ("styles-12345678.css", "body { color: red; }\n"),
+            ("lazy-87654321.css", "body { color: blue; }\n"),
+        ]:
+            (dist / asset).write_text(body)
+            (static / asset).write_text(body)
+        # Diverged staticfile copy (different bytes from frontend/dist -> not proven from this build).
+        (dist / "Diverged-S2222222222.js").write_text("console.log('new');\n")
+        (static / "Diverged-S2222222222.js").write_text("console.log('stale');\n")
+        # Verified .gz staticfile matching frontend/dist vs stale .gz and missing staticfile copy.
+        (dist / "Compressed-S4444444444.js").write_bytes(b"console.log('fresh-gz');\n")
+        with gzip.open(static / "Compressed-S4444444444.js.gz", "wb") as gz:
+            gz.write(b"console.log('fresh-gz');\n")
+        (dist / "StaleGz-S5555555555.js").write_bytes(b"console.log('new-gz');\n")
+        with gzip.open(static / "StaleGz-S5555555555.js.gz", "wb") as gz:
+            gz.write(b"console.log('old-gz');\n")
+        (dist / "MissingStaticCopy-S6666666666.js").write_text("console.log('dist-only');\n")
+        # Unrelated collected staticfile (not in frontend/dist, posthog/static, ee/static, or .venv).
+        (static / "unrelated-app/widget.js").parent.mkdir(parents=True, exist_ok=True)
+        (static / "unrelated-app/widget.js").write_text("console.log('other');\n")
+        # JS-only esbuild metadata without stableByFile (matches upstream stableChunkNames.mjs).
         (meta_dir / "posthog-app-esbuild-meta.json").write_text(
             json.dumps(
                 {
@@ -526,6 +552,12 @@ class LiveFootprintTest(unittest.TestCase):
             json.dumps(
                 {
                     "imports": {
+                        "@posthog/app": "static/App-S1DB24489F6.js",
+                        "@posthog/diverged": "static/Diverged-S2222222222.js",
+                        "@posthog/missing": "static/MissingOnDisk-S3333333333.js",
+                        "@posthog/compressed": "static/Compressed-S4444444444.js",
+                        "@posthog/stale-gz": "static/StaleGz-S5555555555.js",
+                        "@posthog/missing-static": "static/MissingStaticCopy-S6666666666.js",
                         "@css/lazy": "static/lazy-87654321.css",
                     },
                     "eagerCss": ["static/styles-12345678.css"],
@@ -533,17 +565,66 @@ class LiveFootprintTest(unittest.TestCase):
             )
         )
         specs = [
-            ("eager_css.spec.ts", ["staticfiles/styles-12345678.css", "posthog/views.py"]),
-            ("lazy_css.spec.ts", ["staticfiles/lazy-87654321.css", "posthog/views.py"]),
+            (
+                "verified_bundle.spec.ts",
+                [
+                    "frontend/dist/stable-chunks-manifest.json",
+                    "staticfiles/App-S1DB24489F6.js",
+                    "staticfiles/Compressed-S4444444444.js.gz",
+                    "staticfiles/styles-12345678.css",
+                    "staticfiles/lazy-87654321.css",
+                    "posthog/views.py",
+                ],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "unrelated_static.spec.ts",
+                ["staticfiles/unrelated-app/widget.js", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "diverged_static.spec.ts",
+                ["staticfiles/Diverged-S2222222222.js", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "stale_gz_static.spec.ts",
+                ["staticfiles/StaleGz-S5555555555.js.gz", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "missing_static_copy.spec.ts",
+                ["staticfiles/MissingStaticCopy-S6666666666.js", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "stale_manifest_chunk.spec.ts",
+                ["staticfiles/MissingOnDisk-S3333333333.js", "posthog/views.py"],
+                {"outcome": "passed", "skipped": False},
+            ),
+            (
+                "all_skipped_verified.spec.ts",
+                [
+                    "frontend/dist/stable-chunks-manifest.json",
+                    "staticfiles/App-S1DB24489F6.js",
+                    "posthog/views.py",
+                ],
+                {"outcome": "skipped", "skipped": True},
+            ),
         ]
         records = self.recording / "records"
-        for idx, (spec, reads) in enumerate(specs, 1):
+        skips = self.recording / "skips"
+        skips.mkdir(parents=True, exist_ok=True)
+        for idx, (spec, reads, skip_info) in enumerate(specs, 1):
             (records / f"{idx}.started").write_text(f"{spec}\n")
             (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": reads}}))
             node = self.recording / f"node/{idx}"
             node.mkdir(parents=True, exist_ok=True)
             (node / "1.started").write_text("node\n")
             (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+            (skips / f"{idx}.jsonl").write_text(
+                json.dumps({"target": spec, "reads": [], **skip_info}) + "\n"
+            )
         out = self.repo / "maps"
         env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
         subprocess.run(
@@ -552,7 +633,7 @@ class LiveFootprintTest(unittest.TestCase):
                 str(SCRIPTS / "live_footprint.py"),
                 "write",
                 str(self.recording),
-                *(f"{spec}=0" for spec, _ in specs),
+                *(f"{spec}=0" for spec, _, _ in specs),
             ],
             cwd=self.repo,
             env=env,
@@ -562,15 +643,95 @@ class LiveFootprintTest(unittest.TestCase):
         (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
         raw = json.loads(written.read_text())
         stats = json.loads(next(out.glob("*.stats")).read_text())
-        for spec, asset in [
-            ("eager_css.spec.ts", "staticfiles/styles-12345678.css"),
-            ("lazy_css.spec.ts", "staticfiles/lazy-87654321.css"),
-        ]:
-            self.assertEqual(raw["targets"][spec].get("outcome"), "partial", spec)
+        shared_files = set(raw["shared"]["files"])
+
+        # (a) Verified frontend/dist chunk + manifest + CSS reads are preserved for Level 1 mapping.
+        verified = raw["targets"]["verified_bundle.spec.ts"]
+        verified_files = shared_files | set(verified["files"])
+        self.assertNotIn("outcome", verified)
+        for expected_dist in (
+            "frontend/dist/stable-chunks-manifest.json",
+            "frontend/dist/App-S1DB24489F6.js",
+            "frontend/dist/Compressed-S4444444444.js",
+            "frontend/dist/styles-12345678.css",
+            "frontend/dist/lazy-87654321.css",
+        ):
+            self.assertIn(expected_dist, verified_files, expected_dist)
+
+        # (b) Unrelated staticfiles, diverged/stale compressed copies, and unverified missing copies stay opaque/partial.
+        for bad_spec, asset in (
+            ("unrelated_static.spec.ts", "staticfiles/unrelated-app/widget.js"),
+            ("diverged_static.spec.ts", "staticfiles/Diverged-S2222222222.js"),
+            ("stale_gz_static.spec.ts", "staticfiles/StaleGz-S5555555555.js.gz"),
+            ("missing_static_copy.spec.ts", "staticfiles/MissingStaticCopy-S6666666666.js"),
+            ("stale_manifest_chunk.spec.ts", "staticfiles/MissingOnDisk-S3333333333.js"),
+        ):
+            self.assertEqual(raw["targets"][bad_spec].get("outcome"), "partial", bad_spec)
             self.assertTrue(
-                any(asset in reason for reason in stats["opaque"].get(spec, [])),
-                (spec, stats["opaque"].get(spec)),
+                any(asset in reason for reason in stats["opaque"].get(bad_spec, [])),
+                (bad_spec, stats["opaque"].get(bad_spec)),
             )
+
+        # (d) All-skipped spec stays partial even when every frontend/dist read is verified.
+        all_skipped = raw["targets"]["all_skipped_verified.spec.ts"]
+        self.assertEqual(all_skipped.get("outcome"), "partial")
+        self.assertIn("all tests in spec were skipped", stats["opaque"].get("all_skipped_verified.spec.ts", []))
+
+    def test_level1_missing_or_malformed_producer_manifest_stays_partial(self):
+        """(c) Without a valid stable-chunks-manifest.json, reading the manifest or an unmapped
+        frontend/dist chunk MUST stay partial (never silently complete)."""
+        (self.repo / "frontend/app-esbuild-meta.json").unlink()
+        dist = self.repo / "frontend/dist"
+        meta_dir = dist / ".enact-esbuild-meta"
+        meta_dir.mkdir(parents=True)
+        (dist / "App-S1DB24489F6.js").write_text("console.log('app');\n")
+        (meta_dir / "posthog-app-esbuild-meta.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {"src/index.tsx": {}},
+                    "outputs": {
+                        "dist/App-ABCD1234.js": {
+                            "inputs": {"src/index.tsx": {"bytesInOutput": 100}},
+                        },
+                    },
+                }
+            )
+        )
+        for case_name, manifest_content in (("missing", None), ("malformed", "{not-json")):
+            manifest_path = dist / "stable-chunks-manifest.json"
+            if manifest_content is None:
+                manifest_path.unlink(missing_ok=True)
+            else:
+                manifest_path.write_text(manifest_content)
+            records = self.recording / "records"
+            (records / "1.started").write_text("spec.ts\n")
+            (records / "1.json").write_text(
+                json.dumps(
+                    {
+                        "footprint": {
+                            "reads": [
+                                "frontend/dist/stable-chunks-manifest.json",
+                                "staticfiles/App-S1DB24489F6.js",
+                            ]
+                        }
+                    }
+                )
+            )
+            node = self.recording / "node/1"
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": ["spec.ts"]}))
+            out = self.repo / f"maps-{case_name}"
+            env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+            subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_footprint.py"), "write", str(self.recording), "spec.ts=0"],
+                cwd=self.repo,
+                env=env,
+                check=True,
+                capture_output=True,
+            )
+            (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+            raw = json.loads(written.read_text())
+            self.assertEqual(raw["targets"]["spec.ts"].get("outcome"), "partial", case_name)
 
     def test_playwright_reporter_outcome_controls_all_skipped_mixed_and_executed(self):
         """All-skipped Playwright specs stay partial even when app startup/health reads were

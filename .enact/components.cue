@@ -748,15 +748,21 @@ pipeline: schema.#Pipeline & {
 			depends_on:      ["base", "products", "py-root", "test_env"]
 			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
 			watch_paths:     ["posthog/dags/**", "products/*/dags/**", "dagster_cloud.yaml", ".dagster_home/**"]
-			jobs: typecheck: {
-				direct:    true
-				services:  false
-				resources: {cpus: 2.0, memory_mb: 4096}
-				tasks: [{
-					command: "uv run --no-sync ty check {changed_files} && uv run --no-sync mypy {changed_files}"
-					filter:  include: ["posthog/dags/**/*.py", "posthog/dags/**/*.pyi"]
-					timeout: "15m"
-				}]
+			jobs: {
+				typecheck: {
+					direct:    true
+					services:  false
+					resources: {cpus: 2.0, memory_mb: 4096}
+					tasks: [{
+						command: "uv run --no-sync ty check {changed_files} && uv run --no-sync mypy {changed_files}"
+						filter:  include: ["posthog/dags/**/*.py", "posthog/dags/**/*.pyi"]
+						timeout: "15m"
+					}]
+				}
+				test: {
+					needs: ["test_db:template"]
+					tasks: [_pytestRunTask & {services: ["postgres", "clickhouse"]}]
+				}
 			}
 			shards:    3
 			resources: {cpus: 2.0, memory_mb: 5120}
@@ -784,7 +790,6 @@ pipeline: schema.#Pipeline & {
 				tests: [for root in ["posthog/dags", "products/*/dags"] for f in _pytestFiles {"\(root)/**/\(f)"}]
 			}
 			record_resources: resources
-			test:             _pytestRunTask & {services: ["postgres", "clickhouse"]}
 			uses: [
 				{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Reads & writes app metadata"},
 				{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Caches sessions & flags"},
