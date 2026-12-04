@@ -594,6 +594,16 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.skip(reason="true is a multicall coreutils binary"))
 
 
+def pytest_runtest_setup(item):
+    """Clear the process-level cached instance license before `test_cloud_utils.py` tests so an
+    earlier test in the same shard creating a `License` does not leak into
+    `test_get_cached_instance_license_if_license_exists` (which omits `TEST_clear_instance_license_cache()`)."""
+    if "test_cloud_utils.py" in item.nodeid:
+        from posthog.cloud_utils import TEST_clear_instance_license_cache
+
+        TEST_clear_instance_license_cache()
+
+
 def pytest_runtest_teardown(item):
     """Clean up materialized columns after `test_compile_hogql_predicate_emits_unqualified_materialized_column`
     so `mat_$current_url` does not leak into subsequent tests in the same shard."""
