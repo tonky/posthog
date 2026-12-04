@@ -1,25 +1,35 @@
 """pytest plugin: fail closed when any planned `file::Class` or `file::case` operand
-collects 0 test items.
+collects 0 test items, and record per-group collection/deselection disposition evidence.
 
 When a shard mixes an empty `file::Class` operand (e.g. a class decorated with
 `@parameterized_class` whose bare class name loses its `test_*` methods, or a renamed
 class) with passing siblings, pytest runs the siblings and exits 0 — silently dropping
 the empty operand's coverage.
 
-This plugin records every item nodeid collected before `-m`/`-k`/`--deselect` filtering
-(and any item passed to `pytest_deselected`), then verifies in `pytest_collection_finish`
-that every `::`-qualified operand in `config.args` matched at least one collected item.
-File-level operands (no `::`) and classes whose items were legitimately deselected by
-`-m`/`-k`/`--deselect` pass without false positives; collection errors (`testsfailed > 0`)
-are left to pytest so real import/syntax tracebacks are never masked.
+Conversely, when CI deselects every collected item in a product group via an expected
+marker filter (such as `posthog/conftest.py`'s CI `requires_vendor_credentials` gate or
+an active `-m` mark expression), pytest exits 5 (`NO_TESTS_COLLECTED`). Recording exact
+collected/selected/deselected counts and per-item deselection reasons to
+`ENACT_PYTEST_DISPOSITION_FILE` lets `run_sharded_pytest.py` distinguish expected CI
+marker exclusions (`collected > 0`, `selected == 0`, `deselected == collected`, every
+deselected item accounted for by an expected CI marker filter) from genuinely empty or
+unmatched selectors (which remain fail-closed exit 5).
 
-Repository-neutral: reads only `config.args`, `config.rootpath`,
-`config.invocation_params.dir`, and collected item nodeids.
+This plugin records every item nodeid collected before `-m`/`-k`/`--deselect`/conftest
+filtering (and any item passed to `pytest_deselected`), verifies in
+`pytest_collection_finish` that every `::`-qualified operand in `config.args` matched at
+least one collected item, and writes the collection disposition JSON when
+`ENACT_PYTEST_DISPOSITION_FILE` is set. File-level operands (no `::`) and classes whose
+items were legitimately deselected by `-m`/`-k`/`--deselect`/markers pass the operand
+guard without false positives; collection errors (`testsfailed > 0`) are left to pytest
+so real import/syntax tracebacks are never masked.
 """
 
 from __future__ import annotations
 
+import json
 import os
+from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
@@ -27,6 +37,9 @@ try:
     import pytest
 except ImportError:  # pragma: no cover - pure unit tests without pytest installed
     pytest = None  # type: ignore[assignment]
+
+DISPOSITION_ENV_VAR = "ENACT_PYTEST_DISPOSITION_FILE"
+EXPECTED_CI_DESELECT_MARKERS: tuple[str, ...] = ("requires_vendor_credentials",)
 
 
 def _tryfirst(fn):
@@ -113,8 +126,112 @@ def is_xdist_controller(config) -> bool:
     return bool(getattr(option, "numprocesses", None))
 
 
+def _item_fails_markexpr(item, markexpr: str) -> bool:
+    """Return True if `item` does not satisfy pytest's `-m <markexpr>` expression."""
+    try:
+        from _pytest.mark.expression import Expression
+        from _pytest.mark.structures import MarkMatcher
+    except ImportError:
+        stripped = markexpr.strip()
+        if stripped.startswith("not "):
+            token = stripped[4:].strip()
+            get_marker = getattr(item, "get_closest_marker", None)
+            if token.isidentifier() and callable(get_marker):
+                return get_marker(token) is not None
+        return False
+    try:
+        expr = Expression.compile(markexpr)
+        matcher = MarkMatcher.from_markers(item.iter_markers())
+        return not expr.evaluate(matcher)
+    except Exception:
+        return False
+
+
+def classify_deselected_item(item, config) -> str | None:
+    """Return an expected CI exclusion reason for a deselected item, or None (fail closed).
+
+    If `-k` keyword filtering is active, always return None so an unmatched `-k` filter
+    never masquerades as an expected CI marker exclusion.
+    """
+    option = getattr(config, "option", None)
+    if getattr(option, "keyword", None):
+        return None
+    get_marker = getattr(item, "get_closest_marker", None)
+    if callable(get_marker):
+        for marker_name in EXPECTED_CI_DESELECT_MARKERS:
+            if get_marker(marker_name) is not None:
+                return f"marker:{marker_name}"
+    markexpr = (getattr(option, "markexpr", None) or "").strip()
+    if markexpr and _item_fails_markexpr(item, markexpr):
+        return f"markexpr:{markexpr}"
+    return None
+
+
+def build_collection_disposition(
+    *,
+    collected_nodeids: Iterable[str],
+    selected_nodeids: Iterable[str],
+    deselected_reasons: dict[str, str | None],
+    testsfailed: int = 0,
+    group: str = "",
+) -> dict[str, object]:
+    """Compute structured per-group collection/deselection disposition evidence."""
+    seen = set(collected_nodeids)
+    selected_list = list(selected_nodeids)
+    seen.update(selected_list)
+    seen.update(deselected_reasons.keys())
+
+    collected = len(seen)
+    selected = len(selected_list)
+    deselected = len(deselected_reasons)
+    reasons_counter = Counter(r for r in deselected_reasons.values() if r is not None)
+    expected_deselected = sum(reasons_counter.values())
+    silently_dropped = max(0, collected - selected - deselected)
+    unexplained_deselected = (deselected - expected_deselected) + silently_dropped
+
+    if testsfailed > 0:
+        disposition = "collection_error"
+    elif selected > 0:
+        disposition = "execute"
+    elif collected == 0:
+        disposition = "empty_collection"
+    elif (
+        deselected == collected
+        and expected_deselected == deselected
+        and unexplained_deselected == 0
+        and bool(reasons_counter)
+    ):
+        disposition = "expected_all_deselected"
+    else:
+        disposition = "unexplained_deselection"
+
+    return {
+        "schema": 1,
+        "group": group,
+        "disposition": disposition,
+        "collected": collected,
+        "selected": selected,
+        "deselected": deselected,
+        "expected_deselected": expected_deselected,
+        "unexplained_deselected": unexplained_deselected,
+        "reasons": dict(sorted(reasons_counter.items())),
+        "testsfailed": int(testsfailed),
+    }
+
+
+def _write_disposition(path_str: str, payload: dict[str, object]) -> None:
+    if not path_str:
+        return
+    path = Path(path_str)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
 def pytest_configure(config) -> None:
     config._enact_empty_operand_seen = set()
+    config._enact_deselected_reasons = {}
 
 
 @_tryfirst
@@ -127,19 +244,27 @@ def pytest_collection_modifyitems(session, config, items) -> None:
 def pytest_deselected(items) -> None:
     if not items:
         return
-    seen = getattr(items[0].config, "_enact_empty_operand_seen", None)
+    config = items[0].config
+    seen = getattr(config, "_enact_empty_operand_seen", None)
     if seen is not None:
         seen.update(item.nodeid for item in items)
+    reasons = getattr(config, "_enact_deselected_reasons", None)
+    if reasons is not None:
+        for item in items:
+            if item.nodeid not in reasons:
+                reasons[item.nodeid] = classify_deselected_item(item, config)
 
 
 def pytest_collection_finish(session) -> None:
-    if getattr(session, "testsfailed", 0) > 0:
+    testsfailed = getattr(session, "testsfailed", 0)
+    if testsfailed > 0:
         return
     config = session.config
     if is_xdist_controller(config):
         return
     seen = set(getattr(config, "_enact_empty_operand_seen", ()))
-    seen.update(item.nodeid for item in session.items)
+    selected_nodeids = [item.nodeid for item in session.items]
+    seen.update(selected_nodeids)
     empty = find_empty_operands(
         args=config.args,
         collected_nodeids=seen,
@@ -153,3 +278,13 @@ def pytest_collection_finish(session) -> None:
             f"collected 0 tests (e.g. @parameterized_class or renamed class); "
             f"fall back to whole-file selection: {listed}"
         )
+    disposition_file = os.environ.get(DISPOSITION_ENV_VAR, "")
+    if disposition_file:
+        payload = build_collection_disposition(
+            collected_nodeids=seen,
+            selected_nodeids=selected_nodeids,
+            deselected_reasons=dict(getattr(config, "_enact_deselected_reasons", {})),
+            testsfailed=testsfailed,
+            group=os.environ.get("ENACT_PYTEST_GROUP", ""),
+        )
+        _write_disposition(disposition_file, payload)

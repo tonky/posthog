@@ -13,28 +13,45 @@ Proves:
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import types
 import unittest
+from collections.abc import Sequence
 from pathlib import Path
 
+SCRIPTS = Path(__file__).resolve().parents[1]
 PLUGINS = Path(__file__).resolve().parents[2] / "pytest_plugins"
+sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(PLUGINS))
 
 import pytest_empty_operand_guard as guard  # noqa: E402
+import run_sharded_pytest as rsp  # noqa: E402
 
 
 class _FakeUsageError(Exception):
     pass
 
 
+class _FakeMarker:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+
 class _FakeItem:
-    def __init__(self, nodeid: str, config) -> None:
+    def __init__(self, nodeid: str, config, markers: Sequence[str] = ()) -> None:
         self.nodeid = nodeid
         self.config = config
+        self._markers = {name: _FakeMarker(name) for name in markers}
+
+    def get_closest_marker(self, name: str):
+        return self._markers.get(name)
+
+    def iter_markers(self):
+        return iter(self._markers.values())
 
 
 class _FakePluginManager:
@@ -55,12 +72,18 @@ class _FakeConfig:
         plugins: set[str] | None = None,
         numprocesses: int | str | None = None,
         workerinput: dict | None = None,
+        markexpr: str = "",
+        keyword: str = "",
     ) -> None:
         self.args = args
         self.rootpath = rootpath
         self.invocation_params = types.SimpleNamespace(dir=invocation_dir)
         self.pluginmanager = _FakePluginManager(plugins)
-        self.option = types.SimpleNamespace(numprocesses=numprocesses)
+        self.option = types.SimpleNamespace(
+            numprocesses=numprocesses,
+            markexpr=markexpr,
+            keyword=keyword,
+        )
         if workerinput is not None:
             self.workerinput = workerinput
 
@@ -212,6 +235,131 @@ class EmptyOperandGuardContractTest(unittest.TestCase):
         finally:
             guard.pytest = orig_pytest
 
+    def test_collection_disposition_records_expected_vendor_exclusion_mixed_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            disp_file = Path(tmp) / "disp.json"
+            prev_disp = os.environ.get(guard.DISPOSITION_ENV_VAR)
+            prev_group = os.environ.get("ENACT_PYTEST_GROUP")
+            os.environ[guard.DISPOSITION_ENV_VAR] = str(disp_file)
+            os.environ["ENACT_PYTEST_GROUP"] = "batch_exports_temporal"
+            try:
+                # 1. All-excluded vendor-credential group (49/49 deselected).
+                cfg_all = _FakeConfig(
+                    args=["backend/tests/temporal/destinations/snowflake/test_workflow.py"],
+                    rootpath=Path("/repo"),
+                    invocation_dir=Path("/repo/products/batch_exports"),
+                )
+                vendor_items = [
+                    _FakeItem(
+                        f"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_workflow.py::test_v_{i}",
+                        cfg_all,
+                        markers=("requires_vendor_credentials",),
+                    )
+                    for i in range(49)
+                ]
+                guard.pytest_configure(cfg_all)
+                guard.pytest_collection_modifyitems(None, cfg_all, vendor_items)
+                guard.pytest_deselected(vendor_items)
+                guard.pytest_collection_finish(_FakeSession(cfg_all, []))
+                payload = json.loads(disp_file.read_text(encoding="utf-8"))
+                self.assertEqual(payload["disposition"], "expected_all_deselected")
+                self.assertEqual(payload["collected"], 49)
+                self.assertEqual(payload["selected"], 0)
+                self.assertEqual(payload["deselected"], 49)
+                self.assertEqual(payload["expected_deselected"], 49)
+                self.assertEqual(payload["unexplained_deselected"], 0)
+                self.assertEqual(payload["reasons"], {"marker:requires_vendor_credentials": 49})
+
+                # 2. Mixed group (9 eligible + 101 deselected).
+                cfg_mixed = _FakeConfig(
+                    args=["backend/tests/temporal/test_mixed.py"],
+                    rootpath=Path("/repo"),
+                    invocation_dir=Path("/repo/products/batch_exports"),
+                )
+                eligible = [
+                    _FakeItem(f"products/batch_exports/backend/tests/temporal/test_mixed.py::test_ok_{i}", cfg_mixed)
+                    for i in range(9)
+                ]
+                excluded = [
+                    _FakeItem(
+                        f"products/batch_exports/backend/tests/temporal/test_mixed.py::test_vendor_{i}",
+                        cfg_mixed,
+                        markers=("requires_vendor_credentials",),
+                    )
+                    for i in range(101)
+                ]
+                guard.pytest_configure(cfg_mixed)
+                guard.pytest_collection_modifyitems(None, cfg_mixed, [*eligible, *excluded])
+                guard.pytest_deselected(excluded)
+                guard.pytest_collection_finish(_FakeSession(cfg_mixed, eligible))
+                mixed = json.loads(disp_file.read_text(encoding="utf-8"))
+                self.assertEqual(mixed["disposition"], "execute")
+                self.assertEqual(mixed["collected"], 110)
+                self.assertEqual(mixed["selected"], 9)
+                self.assertEqual(mixed["deselected"], 101)
+
+                # 3. Truly empty collection (0 collected, 0 deselected) -> empty_collection (fail closed).
+                cfg_empty = _FakeConfig(
+                    args=["backend/tests/test_empty.py"],
+                    rootpath=Path("/repo"),
+                    invocation_dir=Path("/repo/products/batch_exports"),
+                )
+                guard.pytest_configure(cfg_empty)
+                guard.pytest_collection_modifyitems(None, cfg_empty, [])
+                guard.pytest_collection_finish(_FakeSession(cfg_empty, []))
+                empty = json.loads(disp_file.read_text(encoding="utf-8"))
+                self.assertEqual(empty["disposition"], "empty_collection")
+                self.assertEqual(empty["collected"], 0)
+
+                # 4. Keyword `-k` deselection (even on vendor-marked items) -> unexplained_deselection (fail closed).
+                cfg_kw = _FakeConfig(
+                    args=["backend/tests/temporal/destinations/snowflake/test_workflow.py"],
+                    rootpath=Path("/repo"),
+                    invocation_dir=Path("/repo/products/batch_exports"),
+                    keyword="nonexistent_name",
+                )
+                kw_item = _FakeItem(
+                    "products/batch_exports/backend/tests/temporal/destinations/snowflake/test_workflow.py::test_v",
+                    cfg_kw,
+                    markers=("requires_vendor_credentials",),
+                )
+                guard.pytest_configure(cfg_kw)
+                guard.pytest_collection_modifyitems(None, cfg_kw, [kw_item])
+                guard.pytest_deselected([kw_item])
+                guard.pytest_collection_finish(_FakeSession(cfg_kw, []))
+                kw_disp = json.loads(disp_file.read_text(encoding="utf-8"))
+                self.assertEqual(kw_disp["disposition"], "unexplained_deselection")
+                self.assertEqual(kw_disp["unexplained_deselected"], 1)
+
+                # 5. Active `-m "not async_migrations"` deselecting all marked items -> expected_all_deselected.
+                cfg_m = _FakeConfig(
+                    args=["backend/tests/test_async.py"],
+                    rootpath=Path("/repo"),
+                    invocation_dir=Path("/repo/products/warehouse_sources"),
+                    markexpr="not async_migrations",
+                )
+                am_item = _FakeItem(
+                    "products/warehouse_sources/backend/tests/test_async.py::test_m",
+                    cfg_m,
+                    markers=("async_migrations",),
+                )
+                guard.pytest_configure(cfg_m)
+                guard.pytest_collection_modifyitems(None, cfg_m, [am_item])
+                guard.pytest_deselected([am_item])
+                guard.pytest_collection_finish(_FakeSession(cfg_m, []))
+                m_disp = json.loads(disp_file.read_text(encoding="utf-8"))
+                self.assertEqual(m_disp["disposition"], "expected_all_deselected")
+                self.assertEqual(m_disp["reasons"], {"markexpr:not async_migrations": 1})
+            finally:
+                if prev_disp is None:
+                    os.environ.pop(guard.DISPOSITION_ENV_VAR, None)
+                else:
+                    os.environ[guard.DISPOSITION_ENV_VAR] = prev_disp
+                if prev_group is None:
+                    os.environ.pop("ENACT_PYTEST_GROUP", None)
+                else:
+                    os.environ["ENACT_PYTEST_GROUP"] = prev_group
+
 
 @unittest.skipUnless(importlib.util.find_spec("pytest"), "needs pytest")
 class EmptyOperandGuardPytestIntegrationTest(unittest.TestCase):
@@ -271,6 +419,109 @@ class EmptyOperandGuardPytestIntegrationTest(unittest.TestCase):
             self.assertEqual(0, deselected.returncode, deselected.stdout + deselected.stderr)
             file_level = self._run_pytest(root, "test_two.py")
             self.assertEqual(0, file_level.returncode, file_level.stdout + file_level.stderr)
+
+    def test_real_pytest_paired_vendor_credentials_contract_through_runner(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pytest.ini").write_text(
+                "[pytest]\nmarkers =\n"
+                "    requires_vendor_credentials: talks to real cloud vendor; deselected in CI\n"
+                "    async_migrations: async migration test\n",
+                encoding="utf-8",
+            )
+            # Mirrors upstream `posthog/conftest.py::_gate_vendor_credential_tests`.
+            (root / "conftest.py").write_text(
+                "import os\n\n"
+                "def pytest_collection_modifyitems(config, items):\n"
+                "    if os.environ.get('CI') != 'true':\n"
+                "        return\n"
+                "    gated = [i for i in items if i.get_closest_marker('requires_vendor_credentials') is not None]\n"
+                "    if not gated:\n"
+                "        return\n"
+                "    deselected = {id(i) for i in gated}\n"
+                "    config.hook.pytest_deselected(items=gated)\n"
+                "    items[:] = [i for i in items if id(i) not in deselected]\n",
+                encoding="utf-8",
+            )
+            (root / "test_snowflake_vendor.py").write_text(
+                "import pytest\n\n"
+                "pytestmark = [pytest.mark.requires_vendor_credentials('SNOWFLAKE_ACCOUNT')]\n\n"
+                "def test_sf_one():\n    assert True\n\n"
+                "def test_sf_two():\n    assert True\n\n"
+                "def test_sf_three():\n    assert True\n",
+                encoding="utf-8",
+            )
+            (root / "test_mixed_temporal.py").write_text(
+                "import pytest\n\n"
+                "def test_eligible_one():\n    assert True\n\n"
+                "def test_eligible_two():\n    assert True\n\n"
+                "@pytest.mark.requires_vendor_credentials('AWS_BUCKET')\n"
+                "def test_vendor_excluded():\n    assert False\n",
+                encoding="utf-8",
+            )
+            (root / "test_failing_mixed.py").write_text(
+                "import pytest\n\n"
+                "def test_eligible_fails():\n    assert False\n\n"
+                "@pytest.mark.requires_vendor_credentials('AWS_BUCKET')\n"
+                "def test_vendor_excluded():\n    assert True\n",
+                encoding="utf-8",
+            )
+            (root / "test_empty_file.py").write_text("# intentionally has no test_* functions\n", encoding="utf-8")
+            (root / "test_async_only.py").write_text(
+                "import pytest\n\n"
+                "@pytest.mark.async_migrations\n"
+                "def test_async_one():\n    assert True\n",
+                encoding="utf-8",
+            )
+
+            def real_pytest_runner(cmd: list[str], cwd: Path, env: dict[str, str]) -> int:
+                # Extract the pytest arguments after `pytest` in build_pytest_command output.
+                pytest_idx = cmd.index("pytest")
+                pytest_args = [a for a in cmd[pytest_idx + 1 :] if a != "--reuse-db"]
+                res = subprocess.run(
+                    [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *pytest_args],
+                    cwd=cwd,
+                    env={
+                        **os.environ,
+                        **env,
+                        "CI": "true",
+                        "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+                        "PYTHONPATH": str(PLUGINS),
+                    },
+                    capture_output=True,
+                    text=True,
+                )
+                return res.returncode
+
+            def run_group(group: str, *args: str) -> int:
+                return rsp.execute_planned_runs(
+                    [rsp.PlannedRun(group, ".", args)],
+                    root=root,
+                    base_env={},
+                    plugins=["-p", "pytest_empty_operand_guard"],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=real_pytest_runner,
+                )
+
+            # 1. All-excluded vendor-credential group -> exit 0 (expected CI exclusion).
+            self.assertEqual(0, run_group("batch_exports_temporal", "test_snowflake_vendor.py"))
+
+            # 2. Mixed group -> executes eligible tests; passes when eligible pass, fails when eligible fail.
+            self.assertEqual(0, run_group("batch_exports_temporal", "test_mixed_temporal.py", "test_snowflake_vendor.py"))
+            self.assertEqual(1, run_group("batch_exports_temporal", "test_failing_mixed.py", "test_snowflake_vendor.py"))
+
+            # 3. Truly empty selector -> fails closed with exit 5.
+            self.assertEqual(5, run_group("batch_exports", "test_empty_file.py"))
+
+            # 4. Non-marker `-k` deselection -> fails closed with exit 5.
+            self.assertEqual(5, run_group("batch_exports", "-k", "does_not_match_anything", "test_snowflake_vendor.py"))
+
+            # 5. Active `-m "not async_migrations"` all-deselected -> exit 0 (expected CI exclusion).
+            self.assertEqual(0, run_group("warehouse_sources", "-m", "not async_migrations", "test_async_only.py"))
 
 
 if __name__ == "__main__":
