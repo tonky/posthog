@@ -524,6 +524,8 @@ If automatic creation failed with a permissions error, the fix depends on how yo
         return integration.access_token
 
     def _get_api_key_closing_connection(self, config: StripeSourceConfig, team_id: int) -> str:
+        if config.auth_method.selection == "api_key":
+            return self._get_api_key(config, team_id)
         # Runs in a long-lived executor thread outside Django's request cycle, so close the
         # connection an OAuth lookup opens instead of leaving it idle on that thread.
         close_old_connections()

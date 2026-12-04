@@ -74,10 +74,10 @@ seed_snapshot_from_artifact() {
     _seed_artifact_key "$TEMPLATE_KEY" "$SNAPSHOT_DIR"
 }
 
-# Canonical JSON of every `pg-template key` input with the enve store-root prefix
-# normalized out of resolved `sys.executable` (Opus 617).
-# Two sibling keys whose `template_seed_inputs_json` match identically differ ONLY by
-# the host's enve store root (`/cache/repo/enve-store/...` vs `~/.local/share/enve/store/...`).
+# Versioned (v2) portable compatibility manifest for cross-host and cross-architecture
+# (`aarch64` <-> `x86_64`) sibling seeding of `arch_independent: true` pg_dump templates.
+# Captures portable `platform.python_version()`, Postgres/sqlx versions, migration digest,
+# relevant env vars, and schema/lock file digests while omitting arch-specific Nix store paths.
 template_seed_inputs_json() {
     local server_version sqlx_ver mig_sha
     server_version=$(pg -d postgres -c 'SHOW server_version_num') || return 1
@@ -88,17 +88,7 @@ template_seed_inputs_json() {
     TEMPLATE_SEED_MIGRATIONS_SHA256="$mig_sha" \
     TEMPLATE_SEED_BOOTSTRAP_TEST="${TEMPLATE_BOOTSTRAP_TEST:-}" \
     python3 - <<'PY'
-import hashlib, json, os, pathlib, re, sys
-
-exe = str(pathlib.Path(sys.executable).resolve())
-store_rel = exe
-store_dir = os.environ.get("ENVE_STORE_DIR", "").rstrip("/")
-if store_dir and exe.startswith(store_dir + "/"):
-    store_rel = exe[len(store_dir) + 1 :]
-else:
-    m = re.search(r"/(?:enve-store|enve/store)/([a-z0-9]{32}-.+)$", exe)
-    if m:
-        store_rel = m.group(1)
+import hashlib, json, os, pathlib, platform
 
 schema_files = [
     "enve.cue",
@@ -116,10 +106,13 @@ for rel in schema_files:
     p = pathlib.Path(rel)
     file_hashes[rel] = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
 
+# Omit arch-specific Nix store paths (`python_store_rel`) and compiler build banners
+# (`sys.version`) so `arch_independent: true` pg_dump snapshots produced on ARM64
+# (`mac1`) are safely accepted by X64 (`ibp8`/`l7`/hosted) consumers whenever the
+# Python minor/patch version, Postgres/sqlx versions, locks, migrations, and env match.
 payload = {
-    "version": 1,
-    "python_version": sys.version,
-    "python_store_rel": store_rel,
+    "version": 2,
+    "python_version": platform.python_version(),
     "server_version": os.environ["TEMPLATE_SEED_SERVER_VERSION"].strip(),
     "sqlx_version": os.environ["TEMPLATE_SEED_SQLX_VERSION"].strip(),
     "bootstrap_test": os.environ["TEMPLATE_SEED_BOOTSTRAP_TEST"],
@@ -134,11 +127,11 @@ print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
 PY
 }
 
-# On exact-key miss (e.g. hosted x64 consumer whose ENVE_STORE_DIR differs from the self-hosted
-# producer), seed ONLY a verified sibling key from `.enact/state/pg-templates/v3/*` whose
-# `seed-inputs.json` matches the consumer's `template_seed_inputs_json` identically after
-# normalizing the enve store-root prefix. Fails closed when `seed-inputs.json` is absent or
-# differs in any field (Postgres/Python/sqlx version, uv.lock/enve.lock, migrations, or env).
+# On exact-key miss (e.g. hosted x64 consumer reusing an ARM64 `mac1` producer's
+# `arch_independent: true` pg_dump artifact), seed ONLY a verified sibling key from
+# `.enact/state/pg-templates/v3/*` whose v2 `seed-inputs.json` matches the consumer's
+# `template_seed_inputs_json` identically. Fails closed when `seed-inputs.json` is absent
+# or differs in any field (Postgres/Python/sqlx version, uv.lock/enve.lock, migrations, or env).
 seed_base_snapshots_from_artifact() {
     local artifact_root=".enact/state/pg-templates/v3"
     [ -d "$artifact_root" ] || return 1

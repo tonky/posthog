@@ -211,6 +211,8 @@ pipeline: components: {
 	"nodejs_cdp": _nodejsArea & {
 		name:       "nodejs_cdp"
 		title:      "PostHog Node.js CDP & AI observability"
+		// Pin to self-hosted dedicated fleet (NVMe + fast multi-core) so RecipientsManager < 2000ms holds without relaxing the assertion.
+		worker:     "mac1"
 		depends_on: ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/{cdp,ai-observability}/**",

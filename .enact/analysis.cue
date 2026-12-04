@@ -84,7 +84,7 @@ pipeline: analysis: {
 			inputs:  ["packages/quill/package.json", "packages/quill/packages/*/package.json"]
 		},
 		{
-			outputs: ["frontend/dist", "frontend/dist/**", "frontend/.cache", "frontend/.cache/**", "frontend/tmp", "frontend/tmp/**", "staticfiles", "staticfiles/**"]
+			outputs: ["frontend/.cache", "frontend/.cache/**", "frontend/tmp", "frontend/tmp/**", "staticfiles", "staticfiles/**"]
 			inputs:  ["frontend/package.json", "frontend/build.mjs", "frontend/tsconfig.json"]
 		},
 		{
