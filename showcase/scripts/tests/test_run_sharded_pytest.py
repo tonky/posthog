@@ -302,6 +302,191 @@ class ShardExecutionAndExitCodesTest(unittest.TestCase):
         self.assertIsNone(res)
         self.assertEqual(calls, [])
 
+    def test_execute_planned_runs_exit5_disposition_contract(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+
+            def _run_with_disposition(
+                runs: list[rsp.PlannedRun],
+                outcomes: dict[str, tuple[int, dict[str, object] | None]],
+            ) -> tuple[int, str, str]:
+                def fake_run(_cmd, _cwd, env):
+                    group = env["ENACT_PYTEST_GROUP"]
+                    rc, payload = outcomes[group]
+                    if payload is not None:
+                        Path(env["ENACT_PYTEST_DISPOSITION_FILE"]).write_text(
+                            json.dumps(payload), encoding="utf-8"
+                        )
+                    return rc
+
+                stdout, stderr = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                    rc = rsp.execute_planned_runs(
+                        runs,
+                        root=root,
+                        base_env={},
+                        plugins=["-p", "pytest_empty_operand_guard"],
+                        left_out=[],
+                        reuse_db_arg=[],
+                        services_active=False,
+                        tz_ld_preload="",
+                        product_endpoint="",
+                        run_cmd_fn=fake_run,
+                    )
+                return rc, stdout.getvalue(), stderr.getvalue()
+
+            # 1. All-excluded vendor-credential groups (#91 batch_exports 31/31 + batch_exports_temporal 33/33)
+            #    return 0 with explicit expected-exclusion log lines.
+            rc, out, err = _run_with_disposition(
+                [
+                    rsp.PlannedRun("batch_exports", "products/batch_exports", ("backend/tests/api/test_sf.py",)),
+                    rsp.PlannedRun("batch_exports_temporal", "products/batch_exports", ("backend/tests/temporal/test_sf.py",)),
+                ],
+                {
+                    "batch_exports": (
+                        5,
+                        {
+                            "schema": 1,
+                            "group": "batch_exports",
+                            "disposition": "expected_all_deselected",
+                            "collected": 31,
+                            "selected": 0,
+                            "deselected": 31,
+                            "expected_deselected": 31,
+                            "unexplained_deselected": 0,
+                            "reasons": {"marker:requires_vendor_credentials": 31},
+                            "testsfailed": 0,
+                        },
+                    ),
+                    "batch_exports_temporal": (
+                        5,
+                        {
+                            "schema": 1,
+                            "group": "batch_exports_temporal",
+                            "disposition": "expected_all_deselected",
+                            "collected": 33,
+                            "selected": 0,
+                            "deselected": 33,
+                            "expected_deselected": 33,
+                            "unexplained_deselected": 0,
+                            "reasons": {"marker:requires_vendor_credentials": 33},
+                            "testsfailed": 0,
+                        },
+                    ),
+                },
+            )
+            self.assertEqual(rc, 0)
+            self.assertEqual(err, "")
+            self.assertIn(
+                "expected CI exclusion (collected=31, selected=0, deselected=31, reasons=marker:requires_vendor_credentials=31)",
+                out,
+            )
+            self.assertIn(
+                "expected CI exclusion (collected=33, selected=0, deselected=33, reasons=marker:requires_vendor_credentials=33)",
+                out,
+            )
+
+            # 2. Mixed group (#90 shard 5/16: 9 eligible + 101 deselected) preserves normal pass/fail.
+            mixed_payload = {
+                "schema": 1,
+                "group": "batch_exports_temporal",
+                "disposition": "execute",
+                "collected": 110,
+                "selected": 9,
+                "deselected": 101,
+                "expected_deselected": 101,
+                "unexplained_deselected": 0,
+                "reasons": {"marker:requires_vendor_credentials": 101},
+                "testsfailed": 0,
+            }
+            rc_pass, _, _ = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports_temporal", "products/batch_exports", ("backend/tests/temporal/test_m.py",))],
+                {"batch_exports_temporal": (0, mixed_payload)},
+            )
+            self.assertEqual(rc_pass, 0)
+            rc_fail, _, _ = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports_temporal", "products/batch_exports", ("backend/tests/temporal/test_m.py",))],
+                {"batch_exports_temporal": (1, mixed_payload)},
+            )
+            self.assertEqual(rc_fail, 1)
+
+            # 3. Truly empty selector (collected=0, deselected=0) fails closed with exit 5.
+            rc_empty, _, err_empty = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports", "products/batch_exports", ("backend/tests/test_empty.py",))],
+                {
+                    "batch_exports": (
+                        5,
+                        {
+                            "schema": 1,
+                            "group": "batch_exports",
+                            "disposition": "empty_collection",
+                            "collected": 0,
+                            "selected": 0,
+                            "deselected": 0,
+                            "expected_deselected": 0,
+                            "unexplained_deselected": 0,
+                            "reasons": {},
+                            "testsfailed": 0,
+                        },
+                    )
+                },
+            )
+            self.assertEqual(rc_empty, 5)
+            self.assertIn("collected no tests", err_empty)
+            self.assertIn("disposition=empty_collection", err_empty)
+
+            # 4. Unexplained deselection (e.g. non-marker filter) fails closed with exit 5.
+            rc_unexp, _, err_unexp = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports", "products/batch_exports", ("backend/tests/test_k.py",))],
+                {
+                    "batch_exports": (
+                        5,
+                        {
+                            "schema": 1,
+                            "group": "batch_exports",
+                            "disposition": "unexplained_deselection",
+                            "collected": 10,
+                            "selected": 0,
+                            "deselected": 10,
+                            "expected_deselected": 0,
+                            "unexplained_deselected": 10,
+                            "reasons": {},
+                            "testsfailed": 0,
+                        },
+                    )
+                },
+            )
+            self.assertEqual(rc_unexp, 5)
+            self.assertIn("unexplained=10", err_unexp)
+
+            # 5. Missing disposition file or group mismatch fails closed with exit 5.
+            rc_missing, _, _ = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports", "products/batch_exports", ("backend/tests/test_x.py",))],
+                {"batch_exports": (5, None)},
+            )
+            self.assertEqual(rc_missing, 5)
+            rc_mismatch, _, _ = _run_with_disposition(
+                [rsp.PlannedRun("batch_exports", "products/batch_exports", ("backend/tests/test_x.py",))],
+                {
+                    "batch_exports": (
+                        5,
+                        {
+                            "schema": 1,
+                            "group": "other_group",
+                            "disposition": "expected_all_deselected",
+                            "collected": 5,
+                            "selected": 0,
+                            "deselected": 5,
+                            "expected_deselected": 5,
+                            "unexplained_deselected": 0,
+                            "reasons": {"marker:requires_vendor_credentials": 5},
+                            "testsfailed": 0,
+                        },
+                    )
+                },
+            )
+            self.assertEqual(rc_mismatch, 5)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -146,6 +146,106 @@ class PlannedRun:
     args: tuple[str, ...]
 
 
+@dataclasses.dataclass(frozen=True)
+class CollectionDisposition:
+    """Validated per-group collection/deselection evidence for pytest exit code 5."""
+
+    accepted: bool
+    disposition: str
+    collected: int = 0
+    selected: int = 0
+    deselected: int = 0
+    expected_deselected: int = 0
+    unexplained_deselected: int = 0
+    reasons: dict[str, int] = dataclasses.field(default_factory=dict)
+    error: str = ""
+
+
+def _non_bool_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def evaluate_empty_collection_disposition(
+    path: Path,
+    *,
+    expected_group: str = "",
+) -> CollectionDisposition:
+    """Fail-closed evaluation of `pytest_empty_operand_guard`'s disposition JSON on exit 5.
+
+    Returns `accepted=True` ONLY when positive evidence proves `collected > 0`,
+    `selected == 0`, `deselected == collected`, `testsfailed == 0`, and every deselected
+    item was accounted for by an expected CI marker filter (e.g. `requires_vendor_credentials`
+    or active `-m` mark expression). Any missing/malformed file, empty collection
+    (`collected == 0`), or unexplained deselection returns `accepted=False` (fail closed).
+    """
+    if not path.is_file():
+        return CollectionDisposition(accepted=False, disposition="missing", error="no disposition file")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return CollectionDisposition(accepted=False, disposition="invalid", error=str(exc))
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        return CollectionDisposition(accepted=False, disposition="invalid", error="unsupported schema")
+
+    recorded_group = data.get("group", "")
+    if expected_group and recorded_group and recorded_group != expected_group:
+        return CollectionDisposition(
+            accepted=False,
+            disposition="group_mismatch",
+            error=f"expected {expected_group!r}, got {recorded_group!r}",
+        )
+
+    disposition = data.get("disposition")
+    collected = _non_bool_int(data.get("collected"))
+    selected = _non_bool_int(data.get("selected"))
+    deselected = _non_bool_int(data.get("deselected"))
+    expected_deselected = _non_bool_int(data.get("expected_deselected"))
+    unexplained_deselected = _non_bool_int(data.get("unexplained_deselected"))
+    testsfailed = _non_bool_int(data.get("testsfailed"))
+    raw_reasons = data.get("reasons")
+
+    if (
+        not isinstance(disposition, str)
+        or None in (collected, selected, deselected, expected_deselected, unexplained_deselected, testsfailed)
+        or not isinstance(raw_reasons, dict)
+    ):
+        return CollectionDisposition(accepted=False, disposition="invalid", error="malformed disposition fields")
+
+    reasons: dict[str, int] = {}
+    for key, val in raw_reasons.items():
+        count = _non_bool_int(val)
+        if not isinstance(key, str) or not key or count is None or count <= 0:
+            return CollectionDisposition(accepted=False, disposition="invalid", error="malformed reasons map")
+        reasons[key] = count
+
+    assert collected is not None and selected is not None and deselected is not None
+    assert expected_deselected is not None and unexplained_deselected is not None and testsfailed is not None
+
+    accepted = (
+        disposition == "expected_all_deselected"
+        and testsfailed == 0
+        and collected > 0
+        and selected == 0
+        and deselected == collected
+        and expected_deselected == deselected
+        and unexplained_deselected == 0
+        and bool(reasons)
+        and sum(reasons.values()) == expected_deselected
+    )
+    return CollectionDisposition(
+        accepted=accepted,
+        disposition=disposition,
+        collected=collected,
+        selected=selected,
+        deselected=deselected,
+        expected_deselected=expected_deselected,
+        unexplained_deselected=unexplained_deselected,
+        reasons=reasons,
+    )
+
+
 class TargetResolutionError(RuntimeError):
     """Raised when no valid targets are supplied to a shard."""
 
@@ -588,59 +688,83 @@ def execute_planned_runs(
 
     runner = run_cmd_fn or _default_run_cmd
     overall = 0
-    for run in runs:
-        if len(runs) > 1:
-            print(f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments", flush=True)
-        run_env = dict(base_env)
-        run_env["ENACT_PYTEST_GROUP"] = run.group
-        if tz_ld_preload:
-            run_env["LD_PRELOAD"] = tz_ld_preload
-        if run.directory != ".":
-            if product_endpoint:
-                run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
-            if run.group == "signals":
-                existing_pp = run_env.get("PYTHONPATH", "")
-                run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+    with tempfile.TemporaryDirectory(prefix="enact-pytest-disp-") as disp_dir:
+        for idx, run in enumerate(runs):
+            if len(runs) > 1:
+                print(f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments", flush=True)
+            disposition_path = Path(disp_dir) / f"group-{idx}.json"
+            run_env = dict(base_env)
+            run_env["ENACT_PYTEST_GROUP"] = run.group
+            run_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(disposition_path)
+            if tz_ld_preload:
+                run_env["LD_PRELOAD"] = tz_ld_preload
+            if run.directory != ".":
+                if product_endpoint:
+                    run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
+                if run.group == "signals":
+                    existing_pp = run_env.get("PYTHONPATH", "")
+                    run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
 
-        cmd = build_pytest_command(
-            run,
-            plugins=plugins,
-            left_out=left_out,
-            reuse_db_arg=reuse_db_arg,
-        )
-        code = runner(cmd, root, run_env)
+            cmd = build_pytest_command(
+                run,
+                plugins=plugins,
+                left_out=left_out,
+                reuse_db_arg=reuse_db_arg,
+            )
+            code = runner(cmd, root, run_env)
 
-        if services_active and len(runs) > 1:
-            ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
-            baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
-            if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:
-                runner(
-                    [
-                        "python3",
-                        str(root / "showcase" / "pytest_plugins" / "pytest_snapshot_worker.py"),
-                        "cleanup-clickhouse",
-                        ch_db,
-                        baseline,
-                    ],
-                    root,
-                    base_env,
-                )
-            else:
-                baseline_exists = "yes" if (baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0) else "no"
-                print(
-                    f"pytest_snapshot_worker: inter-product ClickHouse cleanup skipped in "
-                    f"run_sharded_pytest.sh after [{run.group}]: "
-                    f"CLICKHOUSE_DATABASE={ch_db or '<unset>'} "
-                    f"baseline_exists={baseline_exists} ({baseline or '<unset>'})",
-                    file=sys.stderr,
-                )
+            if services_active and len(runs) > 1:
+                ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
+                baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
+                if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:
+                    runner(
+                        [
+                            "python3",
+                            str(root / "showcase" / "pytest_plugins" / "pytest_snapshot_worker.py"),
+                            "cleanup-clickhouse",
+                            ch_db,
+                            baseline,
+                        ],
+                        root,
+                        base_env,
+                    )
+                else:
+                    baseline_exists = "yes" if (baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0) else "no"
+                    print(
+                        f"pytest_snapshot_worker: inter-product ClickHouse cleanup skipped in "
+                        f"run_sharded_pytest.sh after [{run.group}]: "
+                        f"CLICKHOUSE_DATABASE={ch_db or '<unset>'} "
+                        f"baseline_exists={baseline_exists} ({baseline or '<unset>'})",
+                        file=sys.stderr,
+                    )
 
-        if code == 5:
-            print(f"✗ pytest [{run.group}] in {run.directory} collected no tests from its targets", file=sys.stderr)
-        if code in (2, 3, 4):
-            return code
-        if code != 0:
-            overall = code
+            if code == 5:
+                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=run.group)
+                if disp.accepted:
+                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
+                    print(
+                        f"⊘ pytest [{run.group}] in {run.directory}: expected CI exclusion "
+                        f"(collected={disp.collected}, selected={disp.selected}, "
+                        f"deselected={disp.deselected}, reasons={reasons_summary})",
+                        flush=True,
+                    )
+                    code = 0
+                else:
+                    detail = (
+                        f" (disposition={disp.disposition}, collected={disp.collected}, "
+                        f"selected={disp.selected}, deselected={disp.deselected}, "
+                        f"unexplained={disp.unexplained_deselected})"
+                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
+                        else ""
+                    )
+                    print(
+                        f"✗ pytest [{run.group}] in {run.directory} collected no tests from its targets{detail}",
+                        file=sys.stderr,
+                    )
+            if code in (2, 3, 4):
+                return code
+            if code != 0:
+                overall = code
     return overall
 
 
