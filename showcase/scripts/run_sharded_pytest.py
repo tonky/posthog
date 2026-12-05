@@ -344,6 +344,38 @@ def parse_planned_runs(output: str) -> list[PlannedRun]:
     return runs
 
 
+def resolve_engine_py_recorders_dir(env: Mapping[str, str]) -> str | None:
+    """Resolve the engine-materialized Python recorder directory (for `pytest_footprint.py`).
+
+    Prefers `$ENACT_RECORDERS_DIR/py`, falling back to `Path($ENACT_FOOTPRINT_CORE).parent`.
+    Appended *after* `showcase/pytest_plugins` on `PYTHONPATH` so PostHog-specific plugin
+    adapters (e.g. `pytest_empty_operand_guard.py`) always win while `pytest_footprint`
+    resolves strictly from the single-source engine binary (`124-opus`, `125-sol`).
+    """
+    recorders_dir = env.get("ENACT_RECORDERS_DIR", "").strip()
+    if recorders_dir:
+        candidate = Path(recorders_dir) / "py"
+        if (candidate / "pytest_footprint.py").is_file():
+            return str(candidate)
+    core_path = env.get("ENACT_FOOTPRINT_CORE", "").strip()
+    if core_path:
+        candidate = Path(core_path).parent
+        if (candidate / "pytest_footprint.py").is_file():
+            return str(candidate)
+    return None
+
+
+def build_pythonpath(root: Path, env: Mapping[str, str]) -> str:
+    parts = [str(root / "showcase" / "pytest_plugins")]
+    engine_py_dir = resolve_engine_py_recorders_dir(env)
+    if engine_py_dir and engine_py_dir not in parts:
+        parts.append(engine_py_dir)
+    existing_pp = env.get("PYTHONPATH", "")
+    if existing_pp:
+        parts.append(existing_pp)
+    return ":".join(parts)
+
+
 def build_plugins(env: Mapping[str, str]) -> list[str]:
     plugins = [
         "-p",
@@ -780,9 +812,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     env["PATH"] = f"{root / 'bin'}:{env.get('PATH', '')}"
 
     shard = env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1"
-    plugins_dir = str(root / "showcase" / "pytest_plugins")
-    existing_pp = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = f"{plugins_dir}:{existing_pp}" if existing_pp else plugins_dir
+    env["PYTHONPATH"] = build_pythonpath(root, env)
     env["POSTHOG_REPO_ROOT"] = str(root)
     env.setdefault("ENACT_REPLAY_RESULTS", str(root / ".enact" / "state" / "pytest"))
 

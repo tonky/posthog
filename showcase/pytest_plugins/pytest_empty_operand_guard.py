@@ -31,6 +31,7 @@ import hashlib
 import inspect
 import json
 import os
+import sys
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -254,6 +255,39 @@ def _vendor_gate_policy_digest(fn, ci_active: bool) -> str | None:
     return f"sha256:{hashlib.sha256(raw).hexdigest()}"
 
 
+def _vendor_gate_targets(pm) -> list[object]:
+    """Return candidate modules/plugins holding `_gate_vendor_credential_tests` for
+    registered `pytest_collection_modifyitems` hooks (including defining modules of
+    `from posthog.conftest import *` re-exports) and registered plugins."""
+    targets: list[object] = []
+    seen_ids: set[int] = set()
+
+    def _add(obj: object | None) -> None:
+        if obj is not None and id(obj) not in seen_ids:
+            seen_ids.add(id(obj))
+            targets.append(obj)
+
+    hook = getattr(getattr(pm, "hook", None), "pytest_collection_modifyitems", None)
+    get_hookimpls = getattr(hook, "get_hookimpls", None)
+    if callable(get_hookimpls):
+        for impl in get_hookimpls():
+            fn = getattr(impl, "function", None)
+            mod_name = getattr(fn, "__module__", None)
+            if isinstance(mod_name, str) and mod_name:
+                _add(sys.modules.get(mod_name))
+
+    get_plugins = getattr(pm, "get_plugins", None)
+    if callable(get_plugins):
+        for plugin in get_plugins():
+            _add(plugin)
+            hook_fn = getattr(plugin, "pytest_collection_modifyitems", None)
+            mod_name = getattr(hook_fn, "__module__", None)
+            if isinstance(mod_name, str) and mod_name:
+                _add(sys.modules.get(mod_name))
+
+    return targets
+
+
 def _install_vendor_gate_attestation(config) -> None:
     """Wrap upstream `posthog/conftest.py::_gate_vendor_credential_tests` so it emits
     explicit per-item deselection provenance (`config._enact_attested_deselections`) strictly
@@ -261,15 +295,14 @@ def _install_vendor_gate_attestation(config) -> None:
     registers its deterministic session-level policy digest (`config._enact_active_collection_policies`)
     when `is_ci()` is true. Fails closed if source identity cannot be read."""
     pm = getattr(config, "pluginmanager", None)
-    get_plugins = getattr(pm, "get_plugins", None)
-    if not callable(get_plugins):
+    if pm is None:
         return
     option = getattr(config, "option", None)
     if getattr(option, "keyword", None) or getattr(option, "deselect", None):
         return
-    for plugin in get_plugins():
-        gate_fn = getattr(plugin, "_gate_vendor_credential_tests", None)
-        is_ci_fn = getattr(plugin, "is_ci", None)
+    for target in _vendor_gate_targets(pm):
+        gate_fn = getattr(target, "_gate_vendor_credential_tests", None)
+        is_ci_fn = getattr(target, "is_ci", None)
         if not callable(gate_fn) or not callable(is_ci_fn):
             continue
         orig = getattr(gate_fn, "_enact_orig_gate", gate_fn)
@@ -315,7 +348,7 @@ def _install_vendor_gate_attestation(config) -> None:
                     attested.pop(nodeid, None)
 
         _attested_gate._enact_orig_gate = orig  # type: ignore[attr-defined]
-        setattr(plugin, "_gate_vendor_credential_tests", _attested_gate)
+        setattr(target, "_gate_vendor_credential_tests", _attested_gate)
 
 
 def pytest_configure(config) -> None:

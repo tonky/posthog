@@ -488,5 +488,39 @@ class ShardExecutionAndExitCodesTest(unittest.TestCase):
             self.assertEqual(rc_mismatch, 5)
 
 
+class PythonpathRecorderResolutionTest(unittest.TestCase):
+    def test_overlay_plugins_precede_engine_recorders_dir_for_single_source_footprint(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            overlay_plugins = root / "showcase" / "pytest_plugins"
+            overlay_plugins.mkdir(parents=True)
+            (overlay_plugins / "pytest_empty_operand_guard.py").write_text("# overlay guard\n", encoding="utf-8")
+
+            recorders_py = Path(tmp) / "recorders" / "py"
+            recorders_py.mkdir(parents=True)
+            (recorders_py / "pytest_footprint.py").write_text("# engine recorder\n", encoding="utf-8")
+            (recorders_py / "pytest_empty_operand_guard.py").write_text("# generic engine guard\n", encoding="utf-8")
+
+            pp = rsp.build_pythonpath(
+                root,
+                {
+                    "ENACT_RECORDERS_DIR": str(Path(tmp) / "recorders"),
+                    "PYTHONPATH": "/existing/path",
+                },
+            )
+            self.assertEqual(pp.split(":"), [str(overlay_plugins), str(recorders_py), "/existing/path"])
+
+            # Fallback to ENACT_FOOTPRINT_CORE parent when ENACT_RECORDERS_DIR is unset.
+            core_dir = Path(tmp) / "core_cache" / "python"
+            core_dir.mkdir(parents=True)
+            (core_dir / "enact_footprint.py").write_text("# core\n", encoding="utf-8")
+            (core_dir / "pytest_footprint.py").write_text("# engine recorder\n", encoding="utf-8")
+            pp_core = rsp.build_pythonpath(
+                root,
+                {"ENACT_FOOTPRINT_CORE": str(core_dir / "enact_footprint.py")},
+            )
+            self.assertEqual(pp_core.split(":"), [str(overlay_plugins), str(core_dir)])
+
+
 if __name__ == "__main__":
     unittest.main()
