@@ -938,8 +938,17 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         import types
 
         repo_root = Path(__file__).resolve().parents[5]
-        plugin_path = Path(__file__).resolve().parents[2] / "pytest_plugins" / "pytest_footprint.py"
-        core_path = repo_root / "crates" / "enact-runner" / "recorders" / "python" / "enact_footprint.py"
+        candidates = []
+        if os.environ.get("ENACT_RECORDERS_DIR"):
+            candidates.append(Path(os.environ["ENACT_RECORDERS_DIR"]) / "py" / "pytest_footprint.py")
+        if os.environ.get("ENACT_FOOTPRINT_CORE"):
+            candidates.append(Path(os.environ["ENACT_FOOTPRINT_CORE"]).parent / "pytest_footprint.py")
+        candidates.append(CORE.parent / "pytest_footprint.py")
+        candidates.append(repo_root / "crates" / "enact-runner" / "recorders" / "python" / "pytest_footprint.py")
+        plugin_path = next((p for p in candidates if p.is_file()), None)
+        if plugin_path is None:
+            self.skipTest("engine pytest_footprint.py unavailable without ENACT_RECORDERS_DIR or ENACT_FOOTPRINT_CORE")
+        core_path = plugin_path.parent / "enact_footprint.py"
         old_dir = os.environ.pop("ENACT_FOOTPRINT_DIR", None)
         old_core = os.environ.get("ENACT_FOOTPRINT_CORE")
         stubbed_pytest = False
@@ -978,7 +987,8 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         mod.failed.clear()
         mod.collection_failed.clear()
         mod.collected_modules.clear()
-        mod.deselected.clear()
+        mod.unattested_deselected.clear()
+        mod.attested_deselected.clear()
         mod.skipped.clear()
         mod.session_collection_failed = False
         mod.session_exitstatus = 0
@@ -986,7 +996,7 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         mod.collected.update({"t_pass.py": 2, "t_fail.py": 1, "t_partial.py": 2})
         mod.finished.update({"t_pass.py": 2, "t_fail.py": 1, "t_partial.py": 1})
         mod.failed.add("t_fail.py")
-        mod.deselected.add("t_deselected.py")
+        mod.unattested_deselected.add("t_deselected.py")
         mod.skipped.add("t_mod_skip.py")
         mod.collected_modules.update({"t_empty_clean.py", "t_deselected.py"})
 
@@ -999,7 +1009,7 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
             "t_empty_clean.py",
             "t_unwitnessed.py",
         ]
-        outcomes, skipped_dict = mod._outcomes_and_skipped(targets)
+        outcomes, skipped_dict, _ = mod._outcomes_and_skipped(targets)
         self.assertNotIn("t_pass.py", outcomes)
         self.assertNotIn("t_mod_skip.py", outcomes)
         self.assertNotIn("t_empty_clean.py", outcomes)
@@ -1011,7 +1021,7 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         # Unfinished session (exitstatus is None, e.g. crash before sessionfinish):
         # cleanly collected empty module cannot claim completion.
         mod.session_exitstatus = None
-        outcomes_crash, _ = mod._outcomes_and_skipped(["t_empty_clean.py", "t_mod_skip.py"])
+        outcomes_crash, _, _ = mod._outcomes_and_skipped(["t_empty_clean.py", "t_mod_skip.py"])
         self.assertIn("t_empty_clean.py", outcomes_crash)
         self.assertIn("t_mod_skip.py", outcomes_crash)
 
@@ -1021,7 +1031,8 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         mod.failed.clear()
         mod.collection_failed.clear()
         mod.collected_modules.clear()
-        mod.deselected.clear()
+        mod.unattested_deselected.clear()
+        mod.attested_deselected.clear()
         mod.skipped.clear()
         mod.session_collection_failed = True
         mod.session_exitstatus = 2
@@ -1030,7 +1041,7 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         mod.skipped.add("t_mod_skip.py")
         mod.collected_modules.add("t_empty_clean.py")
 
-        outcomes2, _ = mod._outcomes_and_skipped(
+        outcomes2, _, _ = mod._outcomes_and_skipped(
             ["t_err.py", "t_sibling.py", "t_mod_skip.py", "t_empty_clean.py"]
         )
         self.assertEqual(
@@ -1054,7 +1065,8 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
             mod.failed.clear()
             mod.collection_failed.clear()
             mod.collected_modules.clear()
-            mod.deselected.clear()
+            mod.unattested_deselected.clear()
+            mod.attested_deselected.clear()
             mod.node_filtered.clear()
             mod.skipped.clear()
             mod.session_collection_failed = False
@@ -1064,15 +1076,15 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         reset()
         mod.collected["tests/test_pair.py"] = 2
         mod.finished["tests/test_pair.py"] = 2
-        outcomes, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
+        outcomes, _, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
         self.assertNotIn("tests/test_pair.py", outcomes)
 
         # Row 2: Same file with `-k first` (1 passed, 1 deselected) -> incomplete
         reset()
         mod.collected["tests/test_pair.py"] = 1
         mod.finished["tests/test_pair.py"] = 1
-        mod.deselected.add("tests/test_pair.py")
-        outcomes, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
+        mod.unattested_deselected.add("tests/test_pair.py")
+        outcomes, _, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
         self.assertEqual(outcomes, {"tests/test_pair.py": {"incomplete": {"exit": 1}}})
 
         # Row 3: Explicit `tests/test_pair.py::test_first` (1 passed, no deselection hook) -> incomplete
@@ -1081,7 +1093,7 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         mod.finished["tests/test_pair.py"] = 1
         mod.node_filtered.update(mod._node_only_files(["tests/test_pair.py::test_first"]))
         self.assertIn("tests/test_pair.py", mod.node_filtered)
-        outcomes, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
+        outcomes, _, _ = mod._outcomes_and_skipped(["tests/test_pair.py"])
         self.assertEqual(outcomes, {"tests/test_pair.py": {"incomplete": {"exit": 1}}})
 
         # Whole-file or enclosing-directory operands alongside :: restore whole-file completeness.

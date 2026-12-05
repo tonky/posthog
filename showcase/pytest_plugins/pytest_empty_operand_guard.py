@@ -27,8 +27,11 @@ so real import/syntax tracebacks are never masked.
 
 from __future__ import annotations
 
+import hashlib
+import inspect
 import json
 import os
+import sys
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -229,13 +232,135 @@ def _write_disposition(path_str: str, payload: dict[str, object]) -> None:
     tmp.replace(path)
 
 
+VENDOR_GATE_POLICY_ID = "posthog.conftest._gate_vendor_credential_tests:ci"
+
+
+def _vendor_gate_policy_digest(fn, ci_active: bool) -> str | None:
+    try:
+        source = inspect.getsource(fn)
+    except (OSError, TypeError):
+        return None
+    if not source.strip():
+        return None
+    raw = json.dumps(
+        {
+            "policy": VENDOR_GATE_POLICY_ID,
+            "ci": bool(ci_active),
+            "marker": "requires_vendor_credentials",
+            "source": source,
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8")
+    return f"sha256:{hashlib.sha256(raw).hexdigest()}"
+
+
+def _vendor_gate_targets(pm) -> list[object]:
+    """Return candidate modules/plugins holding `_gate_vendor_credential_tests` for
+    registered `pytest_collection_modifyitems` hooks (including defining modules of
+    `from posthog.conftest import *` re-exports) and registered plugins."""
+    targets: list[object] = []
+    seen_ids: set[int] = set()
+
+    def _add(obj: object | None) -> None:
+        if obj is not None and id(obj) not in seen_ids:
+            seen_ids.add(id(obj))
+            targets.append(obj)
+
+    hook = getattr(getattr(pm, "hook", None), "pytest_collection_modifyitems", None)
+    get_hookimpls = getattr(hook, "get_hookimpls", None)
+    if callable(get_hookimpls):
+        for impl in get_hookimpls():
+            fn = getattr(impl, "function", None)
+            mod_name = getattr(fn, "__module__", None)
+            if isinstance(mod_name, str) and mod_name:
+                _add(sys.modules.get(mod_name))
+
+    get_plugins = getattr(pm, "get_plugins", None)
+    if callable(get_plugins):
+        for plugin in get_plugins():
+            _add(plugin)
+            hook_fn = getattr(plugin, "pytest_collection_modifyitems", None)
+            mod_name = getattr(hook_fn, "__module__", None)
+            if isinstance(mod_name, str) and mod_name:
+                _add(sys.modules.get(mod_name))
+
+    return targets
+
+
+def _install_vendor_gate_attestation(config) -> None:
+    """Wrap upstream `posthog/conftest.py::_gate_vendor_credential_tests` so it emits
+    explicit per-item deselection provenance (`config._enact_attested_deselections`) strictly
+    for the active duration of `_gate_vendor_credential_tests` (`finally`-cleared) and
+    registers its deterministic session-level policy digest (`config._enact_active_collection_policies`)
+    when `is_ci()` is true. Fails closed if source identity cannot be read."""
+    pm = getattr(config, "pluginmanager", None)
+    if pm is None:
+        return
+    option = getattr(config, "option", None)
+    if getattr(option, "keyword", None) or getattr(option, "deselect", None):
+        return
+    for target in _vendor_gate_targets(pm):
+        gate_fn = getattr(target, "_gate_vendor_credential_tests", None)
+        is_ci_fn = getattr(target, "is_ci", None)
+        if not callable(gate_fn) or not callable(is_ci_fn):
+            continue
+        orig = getattr(gate_fn, "_enact_orig_gate", gate_fn)
+        ci_active = bool(is_ci_fn())
+        digest = _vendor_gate_policy_digest(orig, ci_active)
+        if digest is None:
+            continue
+        if ci_active:
+            active = getattr(config, "_enact_active_collection_policies", None)
+            if not isinstance(active, dict):
+                active = {}
+                config._enact_active_collection_policies = active
+            active[VENDOR_GATE_POLICY_ID] = digest
+        if getattr(gate_fn, "_enact_orig_gate", None) is not None:
+            continue
+
+        def _attested_gate(cfg, items, _orig=orig, _is_ci=is_ci_fn):
+            opt = getattr(cfg, "option", None)
+            if not (
+                _is_ci()
+                and not getattr(opt, "keyword", None)
+                and not getattr(opt, "deselect", None)
+            ):
+                return _orig(cfg, items)
+            dig = _vendor_gate_policy_digest(_orig, True)
+            if dig is None:
+                return _orig(cfg, items)
+            attested = getattr(cfg, "_enact_attested_deselections", None)
+            if not isinstance(attested, dict):
+                attested = {}
+                cfg._enact_attested_deselections = attested
+            added = [
+                item.nodeid
+                for item in items
+                if item.get_closest_marker("requires_vendor_credentials") is not None
+            ]
+            for nodeid in added:
+                attested[nodeid] = (VENDOR_GATE_POLICY_ID, dig)
+            try:
+                return _orig(cfg, items)
+            finally:
+                for nodeid in added:
+                    attested.pop(nodeid, None)
+
+        _attested_gate._enact_orig_gate = orig  # type: ignore[attr-defined]
+        setattr(target, "_gate_vendor_credential_tests", _attested_gate)
+
+
 def pytest_configure(config) -> None:
     config._enact_empty_operand_seen = set()
     config._enact_deselected_reasons = {}
+    config._enact_attested_deselections = {}
+    config._enact_active_collection_policies = {}
 
 
 @_tryfirst
 def pytest_collection_modifyitems(session, config, items) -> None:
+    _install_vendor_gate_attestation(config)
     seen = getattr(config, "_enact_empty_operand_seen", None)
     if seen is not None:
         seen.update(item.nodeid for item in items)
