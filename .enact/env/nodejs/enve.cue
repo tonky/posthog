@@ -128,6 +128,7 @@ profiles: dev: schema.#Profile & {
 			lifecycle: postStart:    "redis-cli -p $PORT cluster addslots $(seq 0 16383) >/dev/null && until redis-cli -p $PORT cluster info | rg -q '^cluster_state:ok'; do sleep 0.1; done"
 		}
 		clickhouse: {
+			directory:   "../../.."
 			environment: {AWS_ACCESS_KEY_ID: "", AWS_SECRET_ACCESS_KEY: ""}
 			timeout: "90s"
 			ports: {native: 9000, interserver: 9009, keeper: 9181, raft: 9234}
@@ -140,7 +141,8 @@ profiles: dev: schema.#Profile & {
 		}
 		kafka: command: "cd \"$DATA_DIR\" && exec kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000"
 		seaweedfs: _seaweedfs_base & {
-			port: 19000
+			directory: "../../.."
+			port:      19000
 			ports: {master: 19001, volume: 19002, filer: 8888, s3_grpc: 29000, master_grpc: 29001, volume_grpc: 29002, filer_grpc: 18888}
 			lifecycle: postStart: {run: "bash showcase/scripts/seaweedfs_setup.sh", timeout: "90s"}
 		}
@@ -155,7 +157,8 @@ profiles: dev: schema.#Profile & {
 			timeout: "60s"
 		}
 		maildev: {
-			port: 1080
+			directory: "../../.."
+			port:      1080
 			ports: smtp: 1025
 			command: "node infra/maildev/node_modules/maildev/bin/maildev --ip 127.0.0.1 --web $PORT --smtp $PORT_SMTP --mail-directory \"$DATA_DIR\" --silent"
 			readinessProbe: path: "/healthz"

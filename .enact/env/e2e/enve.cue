@@ -27,8 +27,8 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		// E2E specs (playwright/playwright.config.ts & showcase/playwright.enact.config.ts) run Chromium only.
-		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium"]},
+		// Keep the exact same feature set as root enve.cue so e2e reuses the published playwright-browsers NAR.
+		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium", "webkit"]},
 		pkgs.git,
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries; cc/ld for cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
@@ -130,6 +130,7 @@ profiles: dev: schema.#Profile & {
 			command: "rm -f \"$DATA_DIR/dump.rdb\" && exec redis-server --port $PORT --dir \"$DATA_DIR\" --daemonize no --databases 48 --save '' --appendonly no"
 		}
 		clickhouse: {
+			directory: "../../.."
 			// Its S3 client signs with environment credentials: the job's cache keys would
 			// sign requests the fixture store (anonymous Admin) rejects (test_backups 403).
 			environment: {AWS_ACCESS_KEY_ID: "", AWS_SECRET_ACCESS_KEY: ""}
@@ -146,7 +147,8 @@ profiles: dev: schema.#Profile & {
 		kafka: command: "cd \"$DATA_DIR\" && exec kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000"
 		temporal: {}
 		seaweedfs: _seaweedfs_base & {
-			port: 19000
+			directory: "../../.."
+			port:      19000
 			ports: {master: 19001, volume: 19002, filer: 8888, s3_grpc: 29000, master_grpc: 29001, volume_grpc: 29002, filer_grpc: 18888}
 			lifecycle: postStart: {run: "bash showcase/scripts/seaweedfs_setup.sh", timeout: "90s"}
 		}

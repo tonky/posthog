@@ -7,7 +7,7 @@ import (
 )
 
 // Slim service-free Python (+ Node for jscpd & node:test) execution environment for
-// lint, format, typecheck, audit, migration-check, helper_tests, and service-free pytest jobs.
+// lint, format, typecheck, audit, migration-check, and service-free pytest jobs.
 // Drops all 7 backend services (postgres, clickhouse, redis, kafka/JDK-17, temporal, seaweedfs, azurite),
 // sqlx-cli, pnpm, Rust, Go, Playwright browsers, libclang, and proto/shell linters.
 profiles: dev: schema.#Profile & {

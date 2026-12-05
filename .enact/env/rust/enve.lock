@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "59801123fcb6f2be5b7379a564c9b50fe65d7db0f880282f3d99a9d06fa90455",
-        "inventory_sha256": "c014d571562acbb38d02fe91f320cc53c1175a85ac1d205da45aaddc5157d58d",
+        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
+        "inventory_sha256": "d240dd8e4a1353c6df22201acc3adb3e073b92f0d61320c1ab2f393c0cb01806",
         "profile": null,
         "version": 2
       },
@@ -446,9 +446,6 @@
           ]
         },
         {
-          "hash_name": "b3iaxcvplszpyjsin6dq977myx5ayr3j-rust-1.91.1"
-        },
-        {
           "hash_name": "bg5jzffngczf8r5m9xl8snpny7w36n70-oniguruma-6.9.10-lib",
           "nar_hash": "sha256:0vsaqqm9d69svwlcfl5ax6d1ffiy07xw2gp1kgh097v743i5jcj4",
           "nar_size": 639080,
@@ -483,6 +480,9 @@
           "references": [
             "chqs6xblyhfzkghnf20ay6vygrls2kgg-perl5.42.3-LWP-MediaTypes-6.04"
           ]
+        },
+        {
+          "hash_name": "cry61fcy2f3474yd713v5fjdl1zfkicz-rust-1.91.1"
         },
         {
           "hash_name": "cs6639hb4vvnmc829afcpcprpq7smlvg-util-linux-2.42.3-bin",
@@ -752,6 +752,9 @@
             "bg5jzffngczf8r5m9xl8snpny7w36n70-oniguruma-6.9.10-lib",
             "jwg9h7xv46zgl4lmrgsdpgvy01rda7lv-jq-1.8.2"
           ]
+        },
+        {
+          "hash_name": "k1ny1ilbimmsj4h8rbh2yj5ml9z0hnql-uv-0.13.9"
         },
         {
           "hash_name": "k3x2i3dc9i95qqh43wf2i2byl5fwc80s-openssl-3.5.8-dev",
@@ -1405,6 +1408,40 @@
             139,
             49,
             25
+          ],
+          "uv": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ]
         },
         "graph": {
@@ -1991,7 +2028,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "29786362b9c27ab06888ed0c8b9cfaf52e14d7f475a10b4f577cfa19834c0a4a"
+        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
       },
       "environment": {
         "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -2401,7 +2438,7 @@
             "s5mhqidsrm8aw2982k3mv82ajanirjm8-gnused-4.10",
             "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
           ],
-          "closure": "b3iaxcvplszpyjsin6dq977myx5ayr3j-rust-1.91.1",
+          "closure": "cry61fcy2f3474yd713v5fjdl1zfkicz-rust-1.91.1",
           "version": "1.91.1"
         },
         "util-linux": {
@@ -2418,13 +2455,57 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "2.42.3"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "rp24rai9i94b9lzzfnafh83fhy336vr7-findutils-4.11.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "k1ny1ilbimmsj4h8rbh2yj5ml9z0hnql-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "59801123fcb6f2be5b7379a564c9b50fe65d7db0f880282f3d99a9d06fa90455",
-        "inventory_sha256": "d3426daefbe272e22dcf0c4a5e2b3c68c1791395cb8bdfe49d43011d73f09fe1",
+        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
+        "inventory_sha256": "c93eb3a46f75308072baa2c7cd201570f1481a8cfb84722c8d5be2c1e29be37c",
         "profile": null,
         "version": 2
       },
@@ -2907,6 +2988,9 @@
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
             "yab15aszhzk2904m5skdxc4f7mlbg0iv-protobuf-36.2-proto"
           ]
+        },
+        {
+          "hash_name": "8lg0n0z8r4vnfimhh7qcmn9qq7j21kp0-uv-0.13.9"
         },
         {
           "hash_name": "8pjrp4bbyas10qh57byfxsw7r2vw6fai-perl5.42.3-FCGI-ProcManager-0.28",
@@ -3796,9 +3880,6 @@
           ]
         },
         {
-          "hash_name": "s0s1hnlr5lgr0072y9bknn8xmdy3zx30-rust-1.91.1"
-        },
-        {
           "hash_name": "sm5q5cmv58frx1mcjn9p91hsd4ppy2d2-python3-3.14.7"
         },
         {
@@ -3931,6 +4012,9 @@
             "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
             "yvzskxzbg4lk6zhgnbpcfkz18ph6zgf2-perl5.42.3-Net-HTTP-6.23"
           ]
+        },
+        {
+          "hash_name": "zlz95jf79ppmnapj07y3savxvlz77rz8-rust-1.91.1"
         }
       ],
       "coherence": {
@@ -4004,6 +4088,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "uv": [
             209,
             114,
             217,
@@ -4815,7 +4933,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "29786362b9c27ab06888ed0c8b9cfaf52e14d7f475a10b4f577cfa19834c0a4a"
+        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/f8n589x4ylycnji497pldwhcfhmf3kvz-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8/lib",
@@ -5264,7 +5382,7 @@
             "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15",
             "xs601a79fywk3qwsz74gl66p7hv2p2sm-zlib-1.3.2-dev"
           ],
-          "closure": "s0s1hnlr5lgr0072y9bknn8xmdy3zx30-rust-1.91.1",
+          "closure": "zlz95jf79ppmnapj07y3savxvlz77rz8-rust-1.91.1",
           "version": "1.91.1"
         },
         "util-linux": {
@@ -5281,13 +5399,57 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "2.42.3"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "8lg0n0z8r4vnfimhh7qcmn9qq7j21kp0-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "59801123fcb6f2be5b7379a564c9b50fe65d7db0f880282f3d99a9d06fa90455",
-        "inventory_sha256": "958a3d4655a172ab71e397cd938f6e9b66e4e46142f8b2c08bb3704bb1c0f3e9",
+        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
+        "inventory_sha256": "59de5d57b8f322ffa158bf44424119854d6f51873c136e8a5f6933b28d9eb773",
         "profile": null,
         "version": 2
       },
@@ -5843,6 +6005,9 @@
           ]
         },
         {
+          "hash_name": "brgyjakf1qcj15wq0j54j9mpjmj1v0j0-rust-1.91.1"
+        },
+        {
           "hash_name": "chwiiz63ngbsgr2qi82c4g40vn756ky2-gmp-with-cxx-6.3.0",
           "nar_hash": "sha256:16cknz2iwy72nh8xbzcml7gnksycsgw88psza85pzzwgr70fmkdm",
           "nar_size": 787528,
@@ -5961,9 +6126,6 @@
           "nar_hash": "sha256:02crsn39w9wxan1z3dz9g1zb76l09jb462qzb3q8r8zic4p2k6rg",
           "nar_size": 202272,
           "references": []
-        },
-        {
-          "hash_name": "g892j9yy5drafi6jqyiidhfc0zs344wy-rust-1.91.1"
         },
         {
           "hash_name": "gfkkr23q11kvyz6xxyxz3qbsp1msxdcv-gettext-1.0",
@@ -6329,6 +6491,9 @@
           "nar_hash": "sha256:0fpbm1mh5nz93q58m0gz9ikcslhdc5i6kldr4146x16cq1ss862s",
           "nar_size": 2131536,
           "references": []
+        },
+        {
+          "hash_name": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9"
         },
         {
           "hash_name": "p4r0r8hkjvakg593d7w044rgwykxg0mi-perl5.42.3-HTTP-Negotiate-6.01",
@@ -6867,6 +7032,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "uv": [
             209,
             114,
             217,
@@ -7678,7 +7877,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "29786362b9c27ab06888ed0c8b9cfaf52e14d7f475a10b4f577cfa19834c0a4a"
+        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/adr7l6vazpqqjy2wab0v27pzp17c4sq6-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8/lib",
@@ -8127,7 +8326,7 @@
             "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
             "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
           ],
-          "closure": "g892j9yy5drafi6jqyiidhfc0zs344wy-rust-1.91.1",
+          "closure": "brgyjakf1qcj15wq0j54j9mpjmj1v0j0-rust-1.91.1",
           "version": "1.91.1"
         },
         "util-linux": {
@@ -8144,6 +8343,50 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "2.42.3"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
+            "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ],
+          "closure": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     }

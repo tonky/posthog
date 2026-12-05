@@ -309,13 +309,15 @@ pipeline: components: {
 		]
 		jobs: {
 			fmt: {
-				environment_file: ".enact/env/js/enve.cue"
+				// nodejs is polyglot (typescript+python+rust): RoleLockValidator::job checks component install_technology
+				// (python+node), so use py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
+				environment_file: ".enact/env/py/enve.cue"
 				technology:       "typescript"
 				services:         false
 				tasks: [{command: "pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**"]}]
 			}
 			lint: {
-				environment_file: ".enact/env/js/enve.cue"
+				environment_file: ".enact/env/py/enve.cue"
 				technology:       "typescript"
 				services:         false
 				tasks: [{command: "pnpm exec eslint {relative_changed_files} && pnpm exec oxlint -c .oxlintrc.nodejs.json --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**/*.{ts,tsx,js,mjs,cjs}"]}]

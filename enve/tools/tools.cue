@@ -141,6 +141,11 @@ Rust: schema.#ArchiveBuildSpec & {
 		components=$(grep -E '^(rustc|cargo|rust-std-.*|clippy-preview|rustfmt-preview)$' "$dir/components" | paste -sd, -)
 		bash "$installer" --prefix="$out" --components="$components" --disable-ldconfig --without=rust-docs
 		rm -rf "$out/share/doc" "$out/lib/rustlib/uninstall.sh" "$out/lib/rustlib/install.log"
+		# rustc strips Mach-O outputs (`strip = "debuginfo"`, cargo's default without debuginfo:
+		# release, CARGO_PROFILE_DEV_DEBUG=0) with `rust-objcopy <flag> <file>`. This one (LLVM 21)
+		# leaves the string table 4-byte aligned after an odd indirect symbol table, and macOS 27's
+		# dyld refuses to dlopen such a proc-macro ("mis-aligned LINKEDIT string pool"); Rust 1.98's
+		# LLVM fixed it. Apple's strip keeps the alignment: rustc's strips go to it.
 		if [ "$(uname -s)" = Darwin ]; then
 			tools=$(dirname "$(find "$out/lib/rustlib" -path '*/bin/rust-objcopy' | head -n 1)")
 			mv "$tools/rust-objcopy" "$tools/rust-objcopy-llvm"

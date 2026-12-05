@@ -460,12 +460,11 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"helper_tests": {
-			name:             "helper_tests"
-			title:            "Overlay helpers' tests"
-			description:      "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
-			technology:       "python"
-			environment_file: ".enact/env/py-lite/enve.cue"
-			root:             "."
+			name:        "helper_tests"
+			title:       "Overlay helpers' tests"
+			description: "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
+			technology:  "python"
+			root:        "."
 			depends_on:      ["test_env", "py-root", "pytest_plugins", "pytest_runner", "build_once", "plugin_transpiler", "frontend_harness", "nodejs_harness", "live_harness", "e2e_harness", "github_scripts_harness"]
 			workspace_scope: include: [".github/workflows/ci.yml"]
 			watch_paths: [
@@ -1341,7 +1340,10 @@ pipeline: schema.#Pipeline & {
 			target_scope:     tests: ["common/hogvm/python/**/test_*.py"]
 			jobs: test_typescript: {
 				name:             "Test (TypeScript)"
-				environment_file: ".enact/env/js/enve.cue"
+				technology:       "typescript"
+				// hogvm is polyglot (typescript+python): RoleLockValidator::job checks component install_technology
+				// (python+node), so keep test_typescript on py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
+				environment_file: ".enact/env/py/enve.cue"
 				recorder:         "trace"
 				record_resources: _recordJs
 				recorded_by:      ["enact-node"]

@@ -422,17 +422,18 @@ pipeline: components: {
 		], _liveFlagsRust])
 		jobs: {
 			build: {
-				environment_file: ".enact/env/rust/enve.cue"
-				technology:       "rust"
-				services:         false
-				builds:           true
-				resources:        {cpus: 4, memory_mb: 4096}
+				// mcp_integration is polyglot (typescript+python+rust): RoleLockValidator::job checks component
+				// install_technology (python+node), so keep on root enve.cue until RoleLockValidator uses job tech.
+				technology: "rust"
+				services:   false
+				builds:     true
+				resources:  {cpus: 4, memory_mb: 4096}
 				outputs: {
 					paths: [".enact/state/live-bin/mcp_integration"]
 					key: list.Concat([
 						_liveFlagsRust,
 						[
-							".enact/env/rust/enve.cue", ".enact/env/rust/enve.lock",
+							"enve.cue", "enve.lock",
 							"proto/**", "showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py",
 							"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_footprint.py",
 						],
