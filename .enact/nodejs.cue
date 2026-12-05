@@ -78,9 +78,10 @@ pipeline: components: {
 		], _rustWorkspaceEveryCrate, _djangoMigrations])
 	}
 	"nodejs_base": _nodejsArea & {
-		name:       "nodejs_base"
-		title:      "PostHog Node.js shared core (common, helpers, configs)"
-		depends_on: ["nodejs_env"]
+		name:             "nodejs_base"
+		title:            "PostHog Node.js shared core (common, helpers, configs)"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		depends_on:       ["nodejs_env"]
 		watch_paths: [
 			"nodejs/*",
 			"nodejs/{assets,bin,sql}/**",
@@ -121,9 +122,10 @@ pipeline: components: {
 		}
 	}
 	"nodejs_ingestion_core": _nodejsArea & {
-		name:       "nodejs_ingestion_core"
-		title:      "PostHog Node.js ingestion framework & common steps"
-		depends_on: ["nodejs_base"]
+		name:             "nodejs_ingestion_core"
+		title:            "PostHog Node.js ingestion framework & common steps"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		depends_on:       ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/ingestion/{framework,common}/**",
 			"nodejs/src/ingestion/config.ts",
@@ -145,9 +147,10 @@ pipeline: components: {
 		}
 	}
 	"nodejs_ingestion": _nodejsArea & {
-		name:       "nodejs_ingestion"
-		title:      "PostHog Node.js event ingestion pipelines"
-		depends_on: ["nodejs_ingestion_core"]
+		name:             "nodejs_ingestion"
+		title:            "PostHog Node.js event ingestion pipelines"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		depends_on:       ["nodejs_ingestion_core"]
 		watch_paths: [
 			"nodejs/src/ingestion/*.ts",
 			"nodejs/src/ingestion/{__snapshots__,api,doctor}/**",
@@ -248,9 +251,10 @@ pipeline: components: {
 		}
 	}
 	"nodejs_logs": _nodejsArea & {
-		name:        "nodejs_logs"
-		title:       "PostHog Node.js logs ingestion"
-		depends_on:  ["nodejs_cdp", "nodejs_ingestion_core"]
+		name:             "nodejs_logs"
+		title:            "PostHog Node.js logs ingestion"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		depends_on:       ["nodejs_cdp", "nodejs_ingestion_core"]
 		watch_paths: ["nodejs/src/logs/**", "nodejs/tests/logs/**"]
 		target_scope: {
 			tests:          ["nodejs/{src,tests}/logs/**/*.test.ts"]
@@ -305,11 +309,15 @@ pipeline: components: {
 		]
 		jobs: {
 			fmt: {
-				services: false
+				environment_file: ".enact/env/js/enve.cue"
+				technology:       "typescript"
+				services:         false
 				tasks: [{command: "pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**"]}]
 			}
 			lint: {
-				services: false
+				environment_file: ".enact/env/js/enve.cue"
+				technology:       "typescript"
+				services:         false
 				tasks: [{command: "pnpm exec eslint {relative_changed_files} && pnpm exec oxlint -c .oxlintrc.nodejs.json --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**/*.{ts,tsx,js,mjs,cjs}"]}]
 			}
 			rust_ingestion_e2e: {
@@ -322,8 +330,9 @@ pipeline: components: {
 				tasks: [{command: "../showcase/scripts/run_nodejs_tests.sh --rust-ingestion-e2e {targets}", timeout: "45m"}]
 			}
 			build: {
-				services:  false
-				resources: {cpus: 4, memory_mb: 6144}
+				technology: ["typescript", "rust"]
+				services:   false
+				resources:  {cpus: 4, memory_mb: 6144}
 				tasks: [{
 					name:    "Build Package"
 					dir:     "."

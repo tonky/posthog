@@ -57,3 +57,181 @@ Pnpm: schema.#ArchiveBuildSpec & {
 		ln -s ../lib/pnpm/bin/pnpx.cjs "$out/bin/pnpx"
 		"""
 }
+
+// PostHog pyproject.toml requires uv >= 0.13.4 (locked nixpkgs snapshot ships 0.12.22).
+Uv: schema.#ArchiveBuildSpec & {
+	pname:   "uv"
+	version: "0.13.9"
+	src: {
+		"aarch64-darwin": "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-aarch64-apple-darwin.tar.gz"
+		"aarch64-linux":  "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-aarch64-unknown-linux-musl.tar.gz"
+		"x86_64-linux":   "https://github.com/astral-sh/uv/releases/download/0.13.9/uv-x86_64-unknown-linux-musl.tar.gz"
+	}
+	sha256: {
+		"aarch64-darwin": "5aeca67f2283f75235de40d0bd9c0a5bbc5fce23b6d48b3bf9fa1b2db08382ca"
+		"aarch64-linux":  "37fbb7c5bc66cf99c12aa881949d216181e201dec449772c4329e56487d61179"
+		"x86_64-linux":   "58ccf5f1792b8a5a88d01bc910ea131a8b3db4a319a17ad5fad75e0845a3e271"
+	}
+	buildInputs: [{pname: "findutils"}]
+	installPhase: """
+		set -eu
+		mkdir -p "$out/bin"
+		cp "$(find "$src" -type f -name uv | head -n 1)" "$out/bin/uv"
+		cp "$(find "$src" -type f -name uvx | head -n 1)" "$out/bin/uvx"
+		chmod 0755 "$out/bin/uv" "$out/bin/uvx"
+		"$out/bin/uv" --version
+		"""
+}
+
+// Compose's ClickHouse 26.9.5.2 release binaries (docker-compose.base.yml: 26.9.5.2-posthog).
+ClickHouse: schema.#ArchiveBuildSpec & {
+	pname:   "clickhouse"
+	version: "26.9.5.2"
+	src: {
+		"aarch64-darwin": "https://github.com/ClickHouse/ClickHouse/releases/download/v26.9.5.2-stable/clickhouse-macos-aarch64"
+		"aarch64-linux":  "https://github.com/ClickHouse/ClickHouse/releases/download/v26.9.5.2-stable/clickhouse-common-static-26.9.5.2-arm64.tgz"
+		"x86_64-linux":   "https://github.com/ClickHouse/ClickHouse/releases/download/v26.9.5.2-stable/clickhouse-common-static-26.9.5.2-amd64.tgz"
+	}
+	sha256: {
+		"aarch64-darwin": "3ce96b2f4a946ed8210dd354aafee95d6158edc118c3a4d5cfd598b0f9593ffa"
+		"aarch64-linux":  "fbee6f3e5578c3863850bde127a2e9803757f027af2fbe10449f73d1859925f0"
+		"x86_64-linux":   "873c7a13d4421c89a625abd9ee28f5ef1c6388cfba907269206594a02f8e4ffc"
+	}
+	buildInputs: [{pname: "findutils"}]
+	installPhase: """
+		set -eu
+		mkdir -p "$out/bin"
+		cp "$(find "$src" -type f \\( -path "$src/clickhouse" -o -path '*/usr/bin/clickhouse' \\) | head -n 1)" "$out/bin/clickhouse"
+		chmod 0755 "$out/bin/clickhouse"
+		"$out/bin/clickhouse" --version
+		for tool in server client local; do ln -s clickhouse "$out/bin/clickhouse-$tool"; done
+		"""
+}
+
+// Pinned Rust 1.91.1 release archives (dtolnay/rust-toolchain 1.91.1) with Linux auto-patchelf.
+Rust: schema.#ArchiveBuildSpec & {
+	pname:   "rust"
+	version: "1.91.1"
+	src: {
+		"aarch64-darwin": "https://static.rust-lang.org/dist/rust-1.91.1-aarch64-apple-darwin.tar.xz"
+		"aarch64-linux":  "https://static.rust-lang.org/dist/rust-1.91.1-aarch64-unknown-linux-gnu.tar.xz"
+		"x86_64-linux":   "https://static.rust-lang.org/dist/rust-1.91.1-x86_64-unknown-linux-gnu.tar.xz"
+	}
+	sha256: {
+		"aarch64-darwin": "5c8c9ed5bc7ad5e3910e8599fa7c51aa78709f78397ba9110614036b6f5bc193"
+		"aarch64-linux":  "be340c296bd18ad50a8af4f6c22fc744018f269f94474bdaf705da946803d64a"
+		"x86_64-linux":   "db178028da493a663b2e344a142076fb0f72adea4120043983f488de9cf95214"
+	}
+	buildInputs: [
+		{pname: "findutils"},
+		{pname: "gnugrep"},
+		{pname: "gnused"},
+		{pname: "gawk"},
+		{pname: "coreutils"},
+		{pname: "auto-patchelf", platforms: ["linux"]},
+		{pname: "patchelf", platforms: ["linux"]},
+		{pname: "glibc", platforms: ["linux"]},
+		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib", platforms: ["linux"]},
+		{pname: "zlib", platforms: ["linux"]},
+	]
+	installPhase: """
+		set -eu
+		installer=$(find "$src" -maxdepth 2 -name install.sh | head -n 1)
+		dir=${installer%/install.sh}
+		components=$(grep -E '^(rustc|cargo|rust-std-.*|clippy-preview|rustfmt-preview)$' "$dir/components" | paste -sd, -)
+		bash "$installer" --prefix="$out" --components="$components" --disable-ldconfig --without=rust-docs
+		rm -rf "$out/share/doc" "$out/lib/rustlib/uninstall.sh" "$out/lib/rustlib/install.log"
+		if [ "$(uname -s)" = Darwin ]; then
+			tools=$(dirname "$(find "$out/lib/rustlib" -path '*/bin/rust-objcopy' | head -n 1)")
+			mv "$tools/rust-objcopy" "$tools/rust-objcopy-llvm"
+			cat > "$tools/rust-objcopy" <<'EOF'
+		#!/bin/sh
+		# rustc's Mach-O strips go to Apple's strip (posthog overlay enve.cue), the rest to LLVM's.
+		if [ "$#" -eq 2 ] && [ -f "$2" ]; then
+			case "$1" in
+			--strip-debug) exec /usr/bin/strip -S "$2" ;;
+			--discard-all) exec /usr/bin/strip -x "$2" ;;
+			--strip-all) exec /usr/bin/strip "$2" ;;
+			esac
+		fi
+		exec "$(dirname "$0")/rust-objcopy-llvm" "$@"
+		EOF
+			chmod 0755 "$tools/rust-objcopy"
+			"$tools/rust-objcopy" --version
+		fi
+		if [ "$(uname -s)" = Linux ]; then
+			auto-patchelf --paths "$out" --libs $(printf '%s' "$LIBRARY_PATH" | tr ':' ' ')
+			root=$(cd /nix/store && pwd -P)
+			outreal=$(cd "$out" && pwd -P)
+			shopt -s globstar
+			for elf in "$out"/**; do
+				[ -f "$elf" ] && [ ! -L "$elf" ] || continue
+				interp=$(patchelf --print-interpreter "$elf" 2>/dev/null) || interp=
+				case "$interp" in "$root"/*) patchelf --set-interpreter "/nix/store/${interp#"$root"/}" "$elf" ;; esac
+				rpath=$(patchelf --print-rpath "$elf" 2>/dev/null) || continue
+				fixed=
+				for entry in ${rpath//:/ }; do
+					case "$entry" in
+					"$outreal"/lib | "$out"/lib)
+						rel=$(realpath --relative-to="$(dirname "$elf")" "$out/lib")
+						case "$rel" in .) entry='$ORIGIN' ;; *) entry='$ORIGIN'/$rel ;; esac
+						;;
+					"$root"/*) entry="/nix/store/${entry#"$root"/}" ;;
+					esac
+					case ":$fixed:" in *":$entry:"*) ;; *) fixed=${fixed:+$fixed:}$entry ;; esac
+				done
+				[ "$fixed" = "$rpath" ] || patchelf --set-rpath "$fixed" "$elf"
+			done
+		fi
+		"$out/bin/rustc" --version
+		"$out/bin/cargo" --version
+		"$out/bin/cargo-clippy" --version
+		"$out/bin/rustfmt" --version
+		for bin in "$out"/lib/rustlib/*/bin; do
+			"$bin/rust-objcopy" --version
+			"$bin/rust-lld" -flavor gnu --version
+		done
+		"""
+}
+
+// Pinned cargo-shear 1.1.12 (1.14 flags dev-target-only deps that upstream lint ignores).
+CargoShear: schema.#ArchiveBuildSpec & {
+	pname:   "cargo-shear"
+	version: "1.1.12"
+	src: {
+		"aarch64-darwin": "https://github.com/Boshen/cargo-shear/releases/download/v1.1.12/cargo-shear-aarch64-apple-darwin.tar.gz"
+		"aarch64-linux":  "https://github.com/Boshen/cargo-shear/releases/download/v1.1.12/cargo-shear-aarch64-unknown-linux-musl.tar.gz"
+		"x86_64-linux":   "https://github.com/Boshen/cargo-shear/releases/download/v1.1.12/cargo-shear-x86_64-unknown-linux-musl.tar.gz"
+	}
+	sha256: {
+		"aarch64-darwin": "491e376ad485d49d3ca927900ada2a832af8d75079c29550905be56b72020301"
+		"aarch64-linux":  "aba8fcb4e37d3d04c6d46dcb666698756711e03fd8037ffc400ced226fade50f"
+		"x86_64-linux":   "5acdc881727cf1875288d0c0097229d5a23d9ccdd8fd77042538022caa1eda50"
+	}
+	installPhase: """
+		set -eu
+		mkdir -p "$out/bin"
+		cp "$src/cargo-shear" "$out/bin/cargo-shear"
+		chmod 0755 "$out/bin/cargo-shear"
+		"$out/bin/cargo-shear" --version
+		"""
+}
+
+// amazon/dynamodb-local:3.3.1 on Zulu JDK 21 (dated v3.x archive with multi-platform sqlite4java).
+DynamoDbLocal: schema.#ArchiveBuildSpec & {
+	pname:   "dynamodb-local"
+	version: "3.3.1"
+	src:     "https://d1ni2b6xgvw0s0.cloudfront.net/v3.x/dynamodb_local_2026-07-31.tar.gz"
+	sha256:  "f80bcec477f85f57e2c77f8d54aa6b672a8403fceff0c450560aee1cf6c21163"
+	installPhase: """
+		set -eu
+		mkdir -p "$out/share/dynamodb-local" "$out/bin"
+		cp -R DynamoDBLocal.jar DynamoDBLocal_lib "$out/share/dynamodb-local/"
+		cat > "$out/bin/dynamodb-local" <<'LAUNCHER'
+		#!/bin/sh
+		home="$(cd "$(dirname "$(readlink -f "$0")")/../share/dynamodb-local" && pwd)"
+		exec java -Djava.library.path="$home/DynamoDBLocal_lib" -jar "$home/DynamoDBLocal.jar" "$@"
+		LAUNCHER
+		chmod 0755 "$out/bin/dynamodb-local"
+		"""
+}

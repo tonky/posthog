@@ -900,5 +900,193 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
             self.assertEqual(pg_res, "snapshot_hit")
 
 
+class SeedSnapshotsTests(unittest.TestCase):
+    def _make_fake_repo(self, root: Path) -> Path:
+        repo = root / "repo"
+        (repo / "products").mkdir(parents=True)
+        (repo / "products" / "db_routing.yaml").write_text("app_label: workflows\n", encoding="utf-8")
+        (repo / "infra" / "clickhouse").mkdir(parents=True)
+        (repo / "infra" / "clickhouse" / "config.xml").write_text("<clickhouse/>\n", encoding="utf-8")
+        (repo / "uv.lock").write_text("", encoding="utf-8")
+        return repo
+
+    def _base_fixtures(self, repo: Path):
+        template_key = "a" * 64
+        pg_major = "15"
+        ch_version = "26.9.5.2"
+        pg_key = lmc.compute_pg_key(repo, template_key, pg_major)
+        ch_key = lmc.compute_ch_key(repo, ch_version)
+
+        def prepare_fn():
+            return (
+                template_key,
+                {
+                    "PGHOST": "127.0.0.1",
+                    "PGPORT": "5432",
+                    "PGUSER": "posthog",
+                    "CLICKHOUSE_HTTP_PORT": "8123",
+                    "KAFKA_HOSTS": "127.0.0.1:19092",
+                },
+                "test_posthog_seed",
+                "posthog_seed",
+                "seed_1",
+                ["clickhouse-client", "--port", "9000"],
+            )
+
+        def query_fn(_db: str, sql: str, **_kw) -> str:
+            if "SHOW server_version_num" in sql:
+                return "150013"
+            return ""
+
+        def runner(cmd, **_kw):
+            if "SELECT version()" in cmd:
+                return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_version}\n", stderr="")
+            raise AssertionError(f"unexpected command: {cmd}")
+
+        return template_key, pg_key, ch_key, prepare_fn, query_fn, runner
+
+    def test_seed_snapshots_publishes_clean_pair_and_prunes_stale_keys(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            _, pg_key, ch_key, prepare_fn, query_fn, runner = self._base_fixtures(repo)
+
+            # Pre-populate stale keys and lock files to verify non-accumulating cleanup.
+            stale_pg_key = "b" * 64
+            stale_ch_key = "c" * 64
+            lmc.publish_generation(
+                snap / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                stale_pg_key,
+                "pg15",
+                {"live-postgres.dump": b"STALE_PG", "live-migrations.json": b'{"applied": []}'},
+            )
+            (snap / "live-v1" / f"{stale_pg_key}.migrate.lock").write_text("", encoding="utf-8")
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                stale_ch_key,
+                "ch26.9",
+                {"ddl.json": b"{}", "migrations.json": b"{}", "seed_rows.json": b"{}"},
+            )
+
+            def fake_migrate_pg(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "live-v1",
+                    lmc.PG_FORMAT_PREFIX,
+                    pg_key,
+                    "pg15",
+                    {"live-postgres.dump": b"PGDMP_SEED_OK", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+                )
+                return "cold"
+
+            def fake_migrate_ch(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "ch-v1",
+                    lmc.CH_FORMAT_PREFIX,
+                    ch_key,
+                    "ch26.9",
+                    {
+                        "ddl.json": b'{"statements": []}',
+                        "migrations.json": b'{"applied": [["posthog.clickhouse.migrations", "0001"]]}',
+                        "seed_rows.json": b"{}",
+                    },
+                )
+                return "cold"
+
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                res = lp.seed_snapshots(
+                    repo=repo,
+                    snapshot_root=snap,
+                    runner=runner,
+                    query_fn=query_fn,
+                    migrate_pg_fn=fake_migrate_pg,
+                    migrate_ch_fn=fake_migrate_ch,
+                    prepare_fn=prepare_fn,
+                )
+
+            self.assertEqual(res.pg_key, pg_key)
+            self.assertEqual(res.ch_key, ch_key)
+            self.assertGreater(res.pg_bytes, 0)
+            self.assertGreater(res.ch_bytes, 0)
+            # Only the current exact generation pair exists; stale keys and .lock files are gone.
+            self.assertEqual([p.name for p in (snap / "live-v1").iterdir()], [pg_key])
+            self.assertEqual([p.name for p in (snap / "ch-v1").iterdir()], [ch_key])
+            # Both exact keys and sizes are reported.
+            log = stderr_buf.getvalue()
+            self.assertIn(pg_key, log)
+            self.assertIn(ch_key, log)
+            self.assertIn("MiB", log)
+
+    def test_seed_snapshots_fails_when_ch_missing_and_leaves_target_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            _, pg_key, _ch_key, prepare_fn, query_fn, runner = self._base_fixtures(repo)
+
+            def fake_migrate_pg(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "live-v1",
+                    lmc.PG_FORMAT_PREFIX,
+                    pg_key,
+                    "pg15",
+                    {"live-postgres.dump": b"PGDMP_ONLY", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+                )
+                return "cold"
+
+            def fake_migrate_ch_noop(**_kw) -> str:
+                return "cold"
+
+            with self.assertRaisesRegex(RuntimeError, "missing or unverified live ClickHouse snapshot"):
+                lp.seed_snapshots(
+                    repo=repo,
+                    snapshot_root=snap,
+                    runner=runner,
+                    query_fn=query_fn,
+                    migrate_pg_fn=fake_migrate_pg,
+                    migrate_ch_fn=fake_migrate_ch_noop,
+                    prepare_fn=prepare_fn,
+                )
+            # Target snapshot_root was never mutated, so validated_failure cannot publish PG-only.
+            self.assertFalse((snap / "live-v1").exists())
+            self.assertFalse((snap / "ch-v1").exists())
+
+    def test_seed_snapshots_fails_when_pg_missing_and_leaves_target_untouched(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            _, _pg_key, ch_key, prepare_fn, query_fn, runner = self._base_fixtures(repo)
+
+            def fake_migrate_pg_noop(**_kw) -> str:
+                return "cold"
+
+            def fake_migrate_ch(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "ch-v1",
+                    lmc.CH_FORMAT_PREFIX,
+                    ch_key,
+                    "ch26.9",
+                    {"ddl.json": b"{}", "migrations.json": b"{}", "seed_rows.json": b"{}"},
+                )
+                return "cold"
+
+            with self.assertRaisesRegex(RuntimeError, "missing or unverified live Postgres snapshot"):
+                lp.seed_snapshots(
+                    repo=repo,
+                    snapshot_root=snap,
+                    runner=runner,
+                    query_fn=query_fn,
+                    migrate_pg_fn=fake_migrate_pg_noop,
+                    migrate_ch_fn=fake_migrate_ch,
+                    prepare_fn=prepare_fn,
+                )
+            self.assertFalse((snap / "live-v1").exists())
+            self.assertFalse((snap / "ch-v1").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

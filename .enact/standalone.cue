@@ -12,6 +12,7 @@ _recordCargo: {cpus: 3, memory_mb: 3072}
 _tsVitest: {
 	root:             string
 	technology:       "typescript"
+	environment_file: ".enact/env/js/enve.cue"
 	depends_on:       ["js-root"]
 	resources:        {cpus: 2, memory_mb: 768}
 	test:             "pnpm exec vitest run {relative_targets}"
@@ -23,6 +24,7 @@ _tsVitest: {
 _goModule: {
 	root:             string
 	technology:       "go"
+	environment_file: ".enact/env/go/enve.cue"
 	depends_on:       ["root"]
 	watch_paths:      ["\(root)/**", "showcase/scripts/run_go_tests.sh"]
 	recorder:         "trace"
@@ -35,6 +37,7 @@ _goModule: {
 
 _rustCargoCrate: {
 	technology:       "rust"
+	environment_file: ".enact/env/rust/enve.cue"
 	depends_on:       ["root"]
 	resources:        {cpus: number, memory_mb: int} | *_recordCargo
 	recorder:         string | *"own_linux"
@@ -48,10 +51,11 @@ pipeline: components: {
 		watch_paths: ["showcase/scripts/run_ci_scripts_tests.sh"]
 	}
 	"github_scripts": {
-		name:       "github_scripts"
-		title:      "CI scripts"
-		technology: ["python", "javascript"]
-		root:       "."
+		name:             "github_scripts"
+		title:            "CI scripts"
+		technology:       ["python", "javascript"]
+		environment_file: ".enact/env/py-lite/enve.cue"
+		root:             "."
 		depends_on: ["py-root", "pytest_plugins", "github_scripts_harness"]
 		workspace_scope: include: [
 			".github/workflows", ".github/actions", ".depot/actions", "proto", "rust", "nodejs",
@@ -132,12 +136,13 @@ pipeline: components: {
 				inputs:  ["products/desktop/package.json", "products/desktop/pnpm-lock.yaml", "products/desktop/pnpm-workspace.yaml", "packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml"]
 				outputs: ["products/desktop/node_modules"]
 			}
-			command: "showcase/scripts/build_once.sh desktop-node-modules products/desktop/node_modules/.enact-build-key products/desktop/package.json products/desktop/pnpm-lock.yaml products/desktop/pnpm-workspace.yaml packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml -- bash -c 'SKIP_ELECTRON_REBUILD=1 pnpm --dir products/desktop install --frozen-lockfile && showcase/scripts/exclusive.sh agent-node-modules node products/desktop/scripts/build-agent-workspace.mjs'"
+			command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/desktop-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; showcase/scripts/build_once.sh desktop-node-modules products/desktop/node_modules/.enact-build-key products/desktop/package.json products/desktop/pnpm-lock.yaml products/desktop/pnpm-workspace.yaml packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml -- bash -c 'SKIP_ELECTRON_REBUILD=1 pnpm --dir products/desktop install --frozen-lockfile && showcase/scripts/exclusive.sh agent-node-modules node products/desktop/scripts/build-agent-workspace.mjs'"
 		}
-		name:            "desktop"
-		title:           "PostHog desktop app"
-		technology:      "typescript"
-		root:            "products/desktop"
+		name:             "desktop"
+		title:            "PostHog desktop app"
+		technology:       "typescript"
+		environment_file: ".enact/env/js/enve.cue"
+		root:             "products/desktop"
 		depends_on:      ["root", "build_once"]
 		// Contract tests read backend files they mirror (model costs, task kinds, canvas SDK).
 		workspace_scope: include: ["packages/agent", "products/tasks/backend/models.py", "products/canvas/packages/canvas_builder/manifest.json", "products/canvas/packages/canvas_builder/canvas-sdk.mjs", "products/canvas/backend/sandbox"]
@@ -335,6 +340,7 @@ pipeline: components: {
 	}
 	"query_performance_ai": {
 		name: "query_performance_ai", title: "Query performance AI", technology: "python"
+		environment_file: ".enact/env/py-lite/enve.cue"
 		root: "tools/query-performance-ai", depends_on: ["py-root"]
 		test: {
 			dir:     "."
@@ -416,14 +422,17 @@ pipeline: components: {
 		], _liveFlagsRust])
 		jobs: {
 			build: {
-				services:  false
-				builds:    true
-				resources: {cpus: 4, memory_mb: 4096}
+				environment_file: ".enact/env/rust/enve.cue"
+				technology:       "rust"
+				services:         false
+				builds:           true
+				resources:        {cpus: 4, memory_mb: 4096}
 				outputs: {
 					paths: [".enact/state/live-bin/mcp_integration"]
 					key: list.Concat([
 						_liveFlagsRust,
 						[
+							".enact/env/rust/enve.cue", ".enact/env/rust/enve.lock",
 							"proto/**", "showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py",
 							"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_footprint.py",
 						],
