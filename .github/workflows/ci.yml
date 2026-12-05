@@ -1140,18 +1140,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1855,18 +1855,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1973,7 +1973,7 @@ jobs:
         case "${ENACT_GATE_STAGE_1_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2016,7 +2016,7 @@ jobs:
         case "${ENACT_GATE_STAGE_2_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2051,7 +2051,7 @@ jobs:
         case "${ENACT_GATE_STAGE_3_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2086,7 +2086,7 @@ jobs:
         case "${ENACT_GATE_STAGE_4_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2121,7 +2121,7 @@ jobs:
         case "${ENACT_GATE_STAGE_5_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2156,7 +2156,7 @@ jobs:
         case "${ENACT_GATE_STAGE_6_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2191,7 +2191,7 @@ jobs:
         case "${ENACT_GATE_STAGE_7_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2226,7 +2226,7 @@ jobs:
         case "${ENACT_GATE_STAGE_8_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2261,7 +2261,7 @@ jobs:
         case "${ENACT_GATE_STAGE_9_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2296,7 +2296,7 @@ jobs:
         case "${ENACT_GATE_STAGE_10_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2331,7 +2331,7 @@ jobs:
         case "${ENACT_GATE_STAGE_11_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2366,7 +2366,7 @@ jobs:
         case "${ENACT_GATE_STAGE_12_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2409,7 +2409,7 @@ jobs:
         case "${ENACT_GATE_STAGE_13_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2452,7 +2452,7 @@ jobs:
         case "${ENACT_GATE_STAGE_14_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2495,7 +2495,7 @@ jobs:
         case "${ENACT_GATE_STAGE_15_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2538,7 +2538,7 @@ jobs:
         case "${ENACT_GATE_STAGE_16_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2581,7 +2581,7 @@ jobs:
         case "${ENACT_GATE_STAGE_17_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2624,7 +2624,7 @@ jobs:
         case "${ENACT_GATE_STAGE_18_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2667,7 +2667,7 @@ jobs:
         case "${ENACT_GATE_STAGE_19_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -2710,7 +2710,7 @@ jobs:
         case "${ENACT_GATE_STAGE_20_RESULT:-}" in
           success) ;;
           skipped)
-            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; }; }; }; then
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
               stage_failed=1
               stage_unexpected_skip=true
               fail=1
@@ -3037,6 +3037,9 @@ jobs:
           [ -n "$tested_commit" ] && set -- "$@" --tested-commit-sha "$tested_commit"
           [ -n "$jobs_file" ] && set -- "$@" --jobs-json-file "$jobs_file"
           [ -n "$run_started_at" ] && set -- "$@" --run-started-at "$run_started_at"
+          [ -n "${ENACT_GATE_COLLECTOR_EXPECTED_FILE:-}" ] && set -- "$@" --collector-expected-file "${ENACT_GATE_COLLECTOR_EXPECTED_FILE}"
+          [ -n "${ENACT_GATE_COLLECTOR_INVENTORY_FILE:-}" ] && set -- "$@" --collector-inventory-file "${ENACT_GATE_COLLECTOR_INVENTORY_FILE}"
+          [ -n "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE:-}" ] && set -- "$@" --collector-receipts-file "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE}"
           if ! enact ci gate-verify "$@"; then
             echo "::error::enact-gate: shared scope-policy and artifact verification failed" >&2
             rm -f "${RUNNER_TEMP}/enact-gate-attestation.json"
@@ -4415,18 +4418,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5453,18 +5456,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6245,18 +6248,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6871,18 +6874,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -8801,18 +8804,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
             ;;
         esac
-        tag="enact-bin-b39ed5ba9a9c9ac9"
+        tag="enact-bin-e804164caaed54ec"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

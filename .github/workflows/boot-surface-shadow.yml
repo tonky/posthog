@@ -1,0 +1,103 @@
+name: Boot-Surface Shadow (Advisory)
+
+# Non-blocking parallel shadow measurement (Step 2c: 065-opus / 074-sol / 083-sol / 092-sol).
+# Checks single-product Python eligibility (including rename old+new paths) BEFORE `uv sync`,
+# measures checkout, uv bootstrap, compact head boot-surface dump (~608 KiB gz), and peak RSS
+# without altering required CI selection or gates.
+on:
+  pull_request:
+    branches: ["enact"]
+    paths:
+      - "products/**/*.py"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Force boot-surface dump even if PR is not single-product Python"
+        type: boolean
+        default: true
+
+concurrency:
+  group: boot-surface-shadow-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  boot-surface-shadow:
+    name: Boot-Surface Shadow (non-blocking)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - name: Record step start timestamp
+        id: timing
+        shell: bash
+        run: |
+          NOW_S="$(date +%s)"
+          UPDATED_AT="${{ github.event.pull_request.updated_at || github.event.workflow_run.created_at || '' }}"
+          PR_DELTA_S="-1"
+          if [ -n "$UPDATED_AT" ]; then
+            UPDATED_S="$(date -d "$UPDATED_AT" +%s 2>/dev/null || echo "")"
+            if [ -n "$UPDATED_S" ]; then
+              PR_DELTA_S="$((NOW_S - UPDATED_S))"
+            fi
+          fi
+          echo "job_start_s=$NOW_S" >> "$GITHUB_OUTPUT"
+          echo "pr_updated_delta_s=$PR_DELTA_S" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check single-product Python eligibility (before uv sync)
+        id: elig
+        shell: bash
+        env:
+          BOOT_SURFACE_BASE_REF: ${{ github.event.pull_request.base.sha || '' }}
+          BOOT_SURFACE_SHADOW_FORCE: ${{ inputs.force && '1' || '0' }}
+        run: |
+          NOW_S="$(date +%s)"
+          echo "checkout_s=$((NOW_S - ${{ steps.timing.outputs.job_start_s }}))" >> "$GITHUB_OUTPUT"
+          bash showcase/scripts/boot_surface_shadow.sh --check-only
+          echo "uv_start_s=$(date +%s)" >> "$GITHUB_OUTPUT"
+
+      - name: Provision Python venv (uv)
+        id: uv
+        if: steps.elig.outputs.run_dump == '1'
+        shell: bash
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv sync --frozen --dev --no-install-package pytest-split
+          NOW_S="$(date +%s)"
+          echo "uv_sync_s=$((NOW_S - ${{ steps.elig.outputs.uv_start_s }}))" >> "$GITHUB_OUTPUT"
+
+      - name: Run compact boot-surface shadow dump
+        if: steps.elig.outputs.run_dump == '1'
+        shell: bash
+        env:
+          BOOT_SURFACE_BASE_REF: ${{ github.event.pull_request.base.sha || '' }}
+          BOOT_SURFACE_SHADOW_FORCE: ${{ inputs.force && '1' || '0' }}
+          BOOT_SHADOW_PR_UPDATED_DELTA_S: ${{ steps.timing.outputs.pr_updated_delta_s }}
+          BOOT_SHADOW_CHECKOUT_S: ${{ steps.elig.outputs.checkout_s }}
+          BOOT_SHADOW_UV_SYNC_S: ${{ steps.uv.outputs.uv_sync_s }}
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          bash showcase/scripts/boot_surface_shadow.sh
+
+      - name: Upload compact boot-surface shadow artifact
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot-surface-shadow-${{ github.run_id }}
+          path: |
+            .enact/state/boot-surface-shadow/eligibility.json
+            .enact/state/boot-surface-shadow/report.json
+            .enact/state/boot-surface-shadow/head.compact.meta.json
+            .enact/state/boot-surface-shadow/head.compact.json.gz
+            .enact/state/boot-surface-shadow/dump.stderr.log
+          if-no-files-found: ignore
+          retention-days: 7

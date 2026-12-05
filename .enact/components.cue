@@ -461,6 +461,8 @@ pipeline: schema.#Pipeline & {
 			workspace_scope: include: [".github/workflows/ci.yml"]
 			watch_paths: [
 				"showcase/scripts/tests/**",
+				"showcase/scripts/boot_surface_dump.py", "showcase/scripts/diff_boot_surface.py",
+				"showcase/scripts/boot_surface_shadow.sh", ".github/workflows/boot-surface-shadow.yml",
 				"showcase/scripts/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh",
 				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "posthog/user_scripts/**",
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",

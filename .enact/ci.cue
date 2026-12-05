@@ -177,6 +177,7 @@ pipeline: schema.#Pipeline & {
 		}
 		scheduler: max_matrix_size: 128
 		kept_workflows: [
+			".github/workflows/boot-surface-shadow.yml",
 			".github/workflows/cd-sandbox-base-image.yml",
 			".github/workflows/ci-python.yml", ".github/workflows/ci-security.yaml",
 			".github/workflows/update-ai-costs.yml", ".github/workflows/update-sandbox-agent-version.yml",
@@ -203,18 +204,18 @@ pipeline: schema.#Pipeline & {
 				case "$(uname -m)" in
 				  aarch64|arm64)
 				    P=linux-aarch64
-				    S_enact="f98d0b476012fecc74caf32634a5a2c1112198725da1f68784c005cffd2e619d"
+				    S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
 				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *)
 				    P=linux-x86_64
-				    S_enact="ae77bad3e53d1419f179060dde454c6736770213292b5c0a9f3a611b7297834d"
+				    S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
 				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-				    S_loader="c5597efa8ea623eeba7269c6fbfa806c5610193ccb25675fdf493af6dc17b1da"
+				    S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
 				    ;;
 				esac
-				tag="enact-bin-b39ed5ba9a9c9ac9"
+				tag="enact-bin-e804164caaed54ec"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
