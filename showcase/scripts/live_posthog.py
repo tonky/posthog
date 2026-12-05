@@ -33,6 +33,9 @@ from pathlib import Path
 from typing import Callable, Iterator, Mapping, Sequence
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+import live_migrate_cache as _lmc  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -451,6 +454,13 @@ def migrate_pg(
                 raise RuntimeError(f"template {tpl} remained busy")
             q("postgres", f"DROP DATABASE IF EXISTS {live_db} WITH (FORCE);")
             q("postgres", f"CREATE DATABASE {live_db} TEMPLATE {tpl};")
+            _lmc.touch_verified_generation(
+                snapshot_root / "live-v1",
+                _lmc.PG_FORMAT_PREFIX,
+                key,
+                _lmc.PG_REQUIRED_FILES,
+                expected_runtime_tag=f"pg{pg_major}",
+            )
             print(f"live-pg cluster hit: {tpl}", file=sys.stderr)
             return "cluster_hit"
 
@@ -483,6 +493,7 @@ def migrate_pg(
                     raise RuntimeError(f"template {tpl} remained busy")
                 q("postgres", f"DROP DATABASE IF EXISTS {live_db} WITH (FORCE);")
                 q("postgres", f"CREATE DATABASE {live_db} TEMPLATE {tpl};")
+                _lmc.touch_generation_activity(Path(gen_dir))
                 print(f"live-pg snapshot hit: {gen_dir}", file=sys.stderr)
                 return "snapshot_hit"
             try:
@@ -705,6 +716,9 @@ def migrate_ch(
         if ch_v1_dir.is_dir() and any(ch_v1_dir.iterdir()):
             print(f"live-ch restore miss/failed (see {ch_restore_log})", file=sys.stderr)
 
+    lock_path = snapshot_root / "ch-v1" / f"{ch_key}.migrate.lock"
+    ch_runtime_tag = f"ch{_lmc.parse_ch_major_minor(ch_version)}"
+
     if mode == "exact":
         chk = runner(
             ["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse", "--check"],
@@ -715,12 +729,22 @@ def migrate_ch(
             check=False,
         )
         if chk.returncode == 0:
+            try:
+                with exclusive_file_lock(lock_path):
+                    _lmc.touch_verified_generation(
+                        snapshot_root / "ch-v1",
+                        _lmc.CH_FORMAT_PREFIX,
+                        ch_key,
+                        _lmc.CH_REQUIRED_FILES,
+                        expected_runtime_tag=ch_runtime_tag,
+                    )
+            except OSError as exc:
+                print(f"live-ch activity refresh skipped for {ch_key}: {exc}", file=sys.stderr)
             print(f"live-ch snapshot hit: {ch_key}", file=sys.stderr)
             return "exact_hit"
         print("live-ch snapshot failed migrate_clickhouse --check; rebuilding cold", file=sys.stderr)
         mode = ""
 
-    lock_path = snapshot_root / "ch-v1" / f"{ch_key}.migrate.lock"
     with exclusive_file_lock(lock_path):
         if mode != "base":
             res2 = runner([*restore_common, "--exact-only"], cwd=repo, env=e, capture_output=True, check=False)
@@ -737,6 +761,13 @@ def migrate_ch(
                     check=False,
                 )
                 if chk2.returncode == 0:
+                    _lmc.touch_verified_generation(
+                        snapshot_root / "ch-v1",
+                        _lmc.CH_FORMAT_PREFIX,
+                        ch_key,
+                        _lmc.CH_REQUIRED_FILES,
+                        expected_runtime_tag=ch_runtime_tag,
+                    )
                     print(f"live-ch snapshot hit after lock: {ch_key}", file=sys.stderr)
                     return "locked_hit"
 

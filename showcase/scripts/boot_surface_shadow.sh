@@ -31,6 +31,17 @@ if base_ref:
         ["git", "diff", "--name-status", "-M", f"{base_ref}...HEAD"],
         capture_output=True, text=True, check=False,
     )
+    if res.returncode != 0:
+        # Shallow depth-2 merge checkout fallback if base_ref drifted from HEAD^1 on a re-run.
+        has_second_parent = subprocess.run(
+            ["git", "rev-parse", "--verify", "HEAD^2"],
+            capture_output=True, text=True, check=False,
+        ).returncode == 0
+        if has_second_parent:
+            res = subprocess.run(
+                ["git", "diff", "--name-status", "-M", "HEAD^1", "HEAD"],
+                capture_output=True, text=True, check=False,
+            )
     if res.returncode == 0:
         for line in res.stdout.splitlines():
             if not line.strip():

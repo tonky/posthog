@@ -94,6 +94,21 @@ package schema
 	events?: [...#JobEvent]
 	// Optional technology override for this job (default: inherits component.technology).
 	technology?: #TechnologyMode | [...#TechnologyMode]
+	// Lightweight producer for this job's effective collection identity digest (`sha256:<hex>`)
+	// when its test runner applies configured collection exclusions (e.g. a CI marker gate or
+	// suite-level `-m` expression). Scoped-complete footprints recorded for this suite are
+	// admitted only when the produced digest matches the footprint's `collection_identity`.
+	collection_identity?: #CollectionIdentity
+}
+
+// Lightweight collection identity producer for a job's configured exclusion role.
+#CollectionIdentity: {
+	// Command run from the repository root printing the job's effective collection identity
+	// digest (`sha256:<hex>`) on stdout. Non-zero exit or empty/invalid output fails closed.
+	command: string & !=""
+	// Repository-relative files or directories `command` reads (added to Detect's sparse
+	// checkout cone so the command runs without checking out the job's full workspace).
+	inputs?: [...string]
 }
 
 #JobEvent: "pull_request" | "push" | "workflow_dispatch" | "merge_group" | "schedule"
