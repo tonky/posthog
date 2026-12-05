@@ -523,6 +523,102 @@ class EmptyOperandGuardPytestIntegrationTest(unittest.TestCase):
             # 5. Active `-m "not async_migrations"` all-deselected -> exit 0 (expected CI exclusion).
             self.assertEqual(0, run_group("warehouse_sources", "-m", "not async_migrations", "test_async_only.py"))
 
+    def test_vendor_gate_attestation_binds_ci_only_and_rejects_keyword_filter(self) -> None:
+        from types import SimpleNamespace
+
+        def make_item(nodeid: str, has_vendor: bool):
+            return SimpleNamespace(
+                nodeid=nodeid,
+                get_closest_marker=lambda name: object() if (has_vendor and name == "requires_vendor_credentials") else None,
+            )
+
+        def make_plugin(ci_flag: bool):
+            deselected_seen: list[str] = []
+            attested_during_callback: dict[str, tuple[str, str]] = {}
+
+            def _gate_vendor_credential_tests(config, items):
+                gated = [i for i in items if i.get_closest_marker("requires_vendor_credentials") is not None]
+                if ci_flag and gated:
+                    attested_during_callback.update(getattr(config, "_enact_attested_deselections", {}))
+                    deselected_seen.extend(i.nodeid for i in gated)
+                    ids = {id(i) for i in gated}
+                    items[:] = [i for i in items if id(i) not in ids]
+
+            return SimpleNamespace(
+                _gate_vendor_credential_tests=_gate_vendor_credential_tests,
+                is_ci=lambda: ci_flag,
+                deselected_seen=deselected_seen,
+                attested_during_callback=attested_during_callback,
+            )
+
+        # 1. CI=True without -k -> attests ONLY vendor item during callback, cleared in finally!
+        plugin_ci = make_plugin(True)
+        cfg_ci = SimpleNamespace(
+            option=SimpleNamespace(keyword="", deselect=None),
+            pluginmanager=SimpleNamespace(get_plugins=lambda: [plugin_ci]),
+        )
+        guard.pytest_configure(cfg_ci)
+        items_ci = [make_item("a.py::test_ok", False), make_item("a.py::test_vendor", True)]
+        guard.pytest_collection_modifyitems(None, cfg_ci, items_ci)
+        plugin_ci._gate_vendor_credential_tests(cfg_ci, items_ci)
+        self.assertIn("a.py::test_vendor", plugin_ci.attested_during_callback)
+        self.assertNotIn("a.py::test_ok", plugin_ci.attested_during_callback)
+        self.assertEqual(
+            {},
+            cfg_ci._enact_attested_deselections,
+            "per-item attestation must be cleared in finally so later filters cannot inherit it",
+        )
+        self.assertIn(guard.VENDOR_GATE_POLICY_ID, cfg_ci._enact_active_collection_policies)
+
+        # 2. CI=False -> attests nothing, registers no CI policy.
+        plugin_local = make_plugin(False)
+        cfg_local = SimpleNamespace(
+            option=SimpleNamespace(keyword="", deselect=None),
+            pluginmanager=SimpleNamespace(get_plugins=lambda: [plugin_local]),
+        )
+        guard.pytest_configure(cfg_local)
+        items_local = [make_item("a.py::test_vendor", True)]
+        guard.pytest_collection_modifyitems(None, cfg_local, items_local)
+        plugin_local._gate_vendor_credential_tests(cfg_local, items_local)
+        self.assertEqual({}, plugin_local.attested_during_callback)
+        self.assertEqual({}, cfg_local._enact_attested_deselections)
+        self.assertEqual({}, cfg_local._enact_active_collection_policies)
+
+        # 3. CI=True WITH -k keyword filter -> attests nothing (fail closed).
+        plugin_kw = make_plugin(True)
+        cfg_kw = SimpleNamespace(
+            option=SimpleNamespace(keyword="test_ok", deselect=None),
+            pluginmanager=SimpleNamespace(get_plugins=lambda: [plugin_kw]),
+        )
+        guard.pytest_configure(cfg_kw)
+        items_kw = [make_item("a.py::test_vendor", True)]
+        guard.pytest_collection_modifyitems(None, cfg_kw, items_kw)
+        plugin_kw._gate_vendor_credential_tests(cfg_kw, items_kw)
+        self.assertEqual({}, plugin_kw.attested_during_callback)
+        self.assertEqual({}, cfg_kw._enact_attested_deselections)
+        self.assertEqual({}, cfg_kw._enact_active_collection_policies)
+
+        # 4. Unreadable source (exec'd fn without source file) -> fails closed, no attestation!
+        ns: dict[str, object] = {}
+        exec(
+            "def _gate_vendor_credential_tests(config, items):\n"
+            "    config._seen_during = dict(getattr(config, '_enact_attested_deselections', {}))\n",
+            ns,
+        )
+        plugin_nosrc = SimpleNamespace(
+            _gate_vendor_credential_tests=ns["_gate_vendor_credential_tests"],
+            is_ci=lambda: True,
+        )
+        cfg_nosrc = SimpleNamespace(
+            option=SimpleNamespace(keyword="", deselect=None),
+            pluginmanager=SimpleNamespace(get_plugins=lambda: [plugin_nosrc]),
+        )
+        guard.pytest_configure(cfg_nosrc)
+        guard.pytest_collection_modifyitems(None, cfg_nosrc, [make_item("a.py::test_vendor", True)])
+        plugin_nosrc._gate_vendor_credential_tests(cfg_nosrc, [make_item("a.py::test_vendor", True)])
+        self.assertEqual({}, getattr(cfg_nosrc, "_seen_during", {}))
+        self.assertEqual({}, cfg_nosrc._enact_active_collection_policies)
+
 
 if __name__ == "__main__":
     unittest.main()

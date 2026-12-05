@@ -440,18 +440,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="b174ad136508606f7cbbd66badfc4c78944a494f572db60c837d2710b60a837f"
+            S_enact="558c424415f7e5101ae9deb6c5ad2683800d9ff6245e577410f005bd6bd72763"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="fbb2bdc8042cfc854254e28a395d1fce806899c9b7b38c07f69347cfbe873a67"
+            S_enact="8d882440fb5da6591349246a751193284928bfcd272f0e064ab5a4cd5b2a9f6e"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="3e2893f7d5868c748f4af5c5a244b8def4c781d5935a81d141097b9624dc1bb3"
+            S_loader="963fdeef76de7f57a4977b0dd739e9946fa5d52cf285eb3d45e988aa94ef55d8"
             ;;
         esac
-        tag="enact-bin-e804164caaed54ec"
+        tag="enact-bin-d3c438427156056e"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
