@@ -45,6 +45,9 @@ _MAT_TABLES = ("events", "sharded_events", "person", "groups")
 _DATA_TABLES = ("sharded_events", "person", "groups")
 _SAFE_IDENT_RE = re.compile(r"^[A-Za-z0-9_$]+$")
 _UPSTREAM_INDEX_PREFIXES = ("minmax_", "bloom_filter_", "ngram_bf_lower_", "bloom_filter_lower_")
+_MODIFIERS_MAT_WRITER_NODEID = (
+    "posthog/hogql/test/test_modifiers.py::TestModifiers::test_modifiers_materialization_mode"
+)
 
 def worker_names(worker: str | None) -> list[tuple[str, str]]:
     """This worker's names as SQL prints them, and upstream's: its database bare (before a `.`)
@@ -605,12 +608,26 @@ def pytest_runtest_setup(item):
 
 
 def pytest_runtest_teardown(item):
-    """Clean up materialized columns after `test_compile_hogql_predicate_emits_unqualified_materialized_column`
-    so `mat_$current_url` does not leak into subsequent tests in the same shard."""
-    if item.name == "test_compile_hogql_predicate_emits_unqualified_materialized_column":
+    """Clean up materialized columns after upstream tests that call `materialize(...)` without
+    teardown (`test_compile_hogql_predicate_emits_unqualified_materialized_column` and
+    `posthog/hogql/test/test_modifiers.py::TestModifiers::test_modifiers_materialization_mode`),
+    so leaked `mat_*` columns (e.g. `mat_$current_url`, `mat_$browser`) do not poison subsequent
+    tests in the same shard, and restore `posthog.celery.app` after `test_celery.py` (which
+    constructs bare `Celery()` without `set_as_current=False`)."""
+    nodeid = getattr(item, "nodeid", "")
+    if (
+        item.name == "test_compile_hogql_predicate_emits_unqualified_materialized_column"
+        or nodeid == _MODIFIERS_MAT_WRITER_NODEID
+        or nodeid.endswith(f"/{_MODIFIERS_MAT_WRITER_NODEID}")
+    ):
         from posthog.test.base import cleanup_materialized_columns
 
         cleanup_materialized_columns()
+    if "test_celery.py" in nodeid:
+        from posthog.celery import app as posthog_celery_app
+
+        posthog_celery_app.set_current()
+        posthog_celery_app.set_default()
 
 
 def pytest_sessionfinish(session, exitstatus):
