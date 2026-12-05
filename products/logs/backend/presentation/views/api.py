@@ -1934,6 +1934,7 @@ class LogsViewSet(TeamAndOrgViewSetMixin, PydanticModelMixin, viewsets.ViewSet):
     @extend_schema(request=_LogsImpactRequestSerializer, responses={200: _LogsImpactResponseSerializer})
     @action(detail=False, methods=["POST"], required_scopes=["logs:read"])
     def impact(self, request: Request, *args, **kwargs) -> Response:
+        logger.debug("logs_impact_query_start", team_id=self.team_id)
         tag_queries(product=Product.LOGS, feature=Feature.QUERY)
         query_data = request.data.get("query", {})
         self._require_dict_query(query_data)
