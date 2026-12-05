@@ -185,6 +185,62 @@ def resolve_verified_generation(
     return gen_dir
 
 
+def touch_generation_activity(gen_dir: Path, *, now: float | None = None) -> bool:
+    """Refresh mtime on a verified key directory and its active generation markers.
+
+    Host GC (``gha-cache-gc``) ranks keyed cache families by the newest mtime
+    under each key directory. Updating ``current-v1``, ``manifest``, ``gen_dir``,
+    and ``key_dir`` keeps hot snapshots alive without adding new files (so
+    ``verify_store`` and cache-delta checks remain unchanged).
+    """
+    key_dir = gen_dir.parent
+    times = None if now is None else (now, now)
+    touched = False
+    last_err: OSError | None = None
+    for path in (key_dir / _POINTER_NAME, gen_dir / "manifest", gen_dir, key_dir):
+        if not path.exists():
+            continue
+        try:
+            os.utime(path, times)
+            touched = True
+        except OSError as exc:
+            last_err = exc
+    if not touched and last_err is not None:
+        print(f"snapshot activity refresh skipped for {key_dir.name}: {last_err}", file=sys.stderr)
+    return touched
+
+
+def touch_verified_generation(
+    store_root: Path,
+    format_prefix: str,
+    key: str,
+    required_files: tuple[str, ...],
+    expected_runtime_tag: str | None = None,
+    *,
+    now: float | None = None,
+) -> Path | None:
+    """Verify ``key`` in ``store_root`` and refresh its activity mtime on success.
+
+    Best-effort against ``OSError`` (e.g. concurrent ``gha-cache-gc`` deletion
+    during re-resolve/rehash/utime) so an already-verified restore never fails.
+    """
+    try:
+        gen_dir = resolve_verified_generation(
+            store_root,
+            format_prefix,
+            key,
+            required_files,
+            expected_runtime_tag=expected_runtime_tag,
+        )
+    except OSError as exc:
+        print(f"snapshot activity refresh skipped for {key}: {exc}", file=sys.stderr)
+        return None
+    if gen_dir is None:
+        return None
+    touch_generation_activity(gen_dir, now=now)
+    return gen_dir
+
+
 def publish_generation(
     store_root: Path,
     format_prefix: str,
@@ -906,6 +962,7 @@ def capture_ch_snapshot(
             store_root, CH_FORMAT_PREFIX, key, CH_REQUIRED_FILES, expected_runtime_tag=f"ch{ch_major_minor}"
         )
         if existing is not None:
+            touch_generation_activity(existing)
             return existing
         files = {
             "ddl.json": json.dumps(
@@ -1154,6 +1211,7 @@ def main(argv: list[str] | None = None) -> int:
                 expected_runtime_tag=f"pg{args.pg_major}",
             )
             if existing is not None:
+                touch_generation_activity(existing)
                 print(existing)
                 return 0
             files = {

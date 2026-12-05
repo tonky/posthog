@@ -464,7 +464,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/boot_surface_dump.py", "showcase/scripts/diff_boot_surface.py",
 				"showcase/scripts/boot_surface_shadow.sh", ".github/workflows/boot-surface-shadow.yml",
 				"showcase/scripts/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh",
-				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "posthog/user_scripts/**",
+				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "showcase/scripts/collection_identity.py", "posthog/user_scripts/**",
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
 			test:             "uv run --no-sync python -m unittest {targets}"
@@ -625,6 +625,10 @@ pipeline: schema.#Pipeline & {
 				}
 				test: {
 					needs: ["test_db:template"]
+					collection_identity: {
+						command: "python3 showcase/scripts/collection_identity.py"
+						inputs: ["posthog/conftest.py", "posthog/cloud_utils.py", "showcase/scripts/collection_identity.py"]
+					}
 					tasks: [_pytestRunTask & {
 						command: "showcase/scripts/build_once.sh canvas-builder-deps products/canvas/packages/canvas_builder/node_modules/.enact-build-key products/canvas/packages/canvas_builder/package.json products/canvas/packages/canvas_builder/package-lock.json -- npm ci --ignore-scripts --omit=dev --no-audit --no-fund --prefix products/canvas/packages/canvas_builder && bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 					}]

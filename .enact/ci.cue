@@ -204,18 +204,18 @@ pipeline: schema.#Pipeline & {
 				case "$(uname -m)" in
 				  aarch64|arm64)
 				    P=linux-aarch64
-				    S_enact="38a1494226c489fe678efeb12afc36251e420d1624cf9561fca1f096c615d492"
+				    S_enact="df709445a019e8c873bbc4c96de0d970b556386c5b4e6cc5ccec0ce16c02f434"
 				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *)
 				    P=linux-x86_64
-				    S_enact="a2d4766f822fe003f35f104fee5df2f0a463c243415c6dd7d00d8ee926271f04"
+				    S_enact="f8ddaf7eacbdd4ad5ea0bc69533ac89d812583f04ddd294c72962c38c0cdc9ae"
 				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-				    S_loader="8d2b8488c55e5cad4468b2bc5ad6076f816368ea4b4afe054eff5da3cce35fe3"
+				    S_loader="d613e4d60377a4ba9717d3ba3bf95fad8296fab84754c96aed014fb4856d3374"
 				    ;;
 				esac
-				tag="enact-bin-3c6c40927e357d2c"
+				tag="enact-bin-92ac9a6ab2268b87"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

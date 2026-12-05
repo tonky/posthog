@@ -50,7 +50,10 @@ jobs:
         id: checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          # Depth 2 (3 commits on refs/pull/<N>/merge: merge commit + base & head parents)
+          # avoids PostHog's full-history fetch (~223s in #107) while keeping
+          # `git diff base...HEAD` and `git rev-list --parents -n 1 HEAD` working.
+          fetch-depth: 2
 
       - name: Check single-product Python eligibility (before uv sync)
         id: elig

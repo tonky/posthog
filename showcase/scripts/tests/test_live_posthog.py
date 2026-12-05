@@ -8,11 +8,13 @@ import io
 import json
 import os
 import re
+import shutil
 import socket
 import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -20,6 +22,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 OVERLAY = SCRIPTS.parents[1]
 sys.path.insert(0, str(SCRIPTS))
 
+import live_migrate_cache as lmc  # noqa: E402
 import live_posthog as lp  # noqa: E402
 
 
@@ -489,6 +492,412 @@ class LivePosthogLockAndReadinessTest(unittest.TestCase):
                 merged["targets"]["playwright/e2e/a.spec.ts"]["recorders"],
                 ["live_footprint.py/3", "rust_footprint.py/3"],
             )
+
+
+def _set_tree_mtime(root: Path, ts: float) -> None:
+    """Backdate every file and directory under ``root`` (bottom-up so dirs keep ``ts``)."""
+    for dirpath, dirnames, filenames in os.walk(root, topdown=False):
+        for name in filenames:
+            os.utime(Path(dirpath) / name, (ts, ts))
+        for name in dirnames:
+            os.utime(Path(dirpath) / name, (ts, ts))
+    os.utime(root, (ts, ts))
+
+
+def _newest_mtime_under(root: Path) -> float:
+    """Compute the newest mtime across ``root`` and all descendants (matches gha-cache-gc)."""
+    newest = root.stat().st_mtime
+    for dirpath, dirnames, filenames in os.walk(root):
+        for name in filenames:
+            newest = max(newest, (Path(dirpath) / name).stat().st_mtime)
+        for name in dirnames:
+            newest = max(newest, (Path(dirpath) / name).stat().st_mtime)
+    return newest
+
+
+def _simulate_gha_cache_gc(store_root: Path, keep: int) -> list[str]:
+    """Simulate gha-cache-gc eviction ranking key dirs by newest mtime under each key."""
+    key_dirs = [p for p in store_root.iterdir() if p.is_dir() and lmc._KEY_RE.fullmatch(p.name)]
+    ranked = sorted(key_dirs, key=_newest_mtime_under)
+    evicted: list[str] = []
+    while len(ranked) > keep:
+        victim = ranked.pop(0)
+        shutil.rmtree(victim)
+        evicted.append(victim.name)
+    return evicted
+
+
+class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
+    def test_pg_verified_snapshot_hit_refreshes_mtime_and_survives_gc_pressure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            snap = Path(tmp) / "snapshots"
+            repo.mkdir()
+            store = snap / "live-v1"
+
+            hot_key = "a" * 64
+            unused_key = "b" * 64
+            hot_gen = lmc.publish_generation(
+                store,
+                lmc.PG_FORMAT_PREFIX,
+                hot_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_HOT", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+            )
+            lmc.publish_generation(
+                store,
+                lmc.PG_FORMAT_PREFIX,
+                unused_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_OLD", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+            )
+
+            # Backdate hot_key older than unused_key so without refresh GC would evict hot_key first.
+            t_hot_old = 1_700_000_000.0
+            t_unused = 1_700_000_500.0
+            _set_tree_mtime(store / hot_key, t_hot_old)
+            _set_tree_mtime(store / unused_key, t_unused)
+            self.assertLess(_newest_mtime_under(store / hot_key), _newest_mtime_under(store / unused_key))
+
+            before_entries = {
+                f"{store.as_posix()}/{hot_key}/current-v1",
+                f"{hot_gen.as_posix()}/manifest",
+                f"{hot_gen.as_posix()}/live-postgres.dump",
+                f"{hot_gen.as_posix()}/live-migrations.json",
+            }
+            before_hit = time.time() - 2.0
+
+            def fake_query(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql:
+                    return "0"
+                if "pg_stat_activity" in sql:
+                    return "0"
+                return ""
+
+            def fake_runner(cmd, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{hot_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{hot_gen}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected command on PG snapshot hit: {cmd}")
+
+            result = lp.migrate_pg(
+                repo=repo,
+                snapshot_root=snap,
+                live_db="test_posthog_live_1",
+                template_key="tplkey123",
+                env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                runner=fake_runner,
+                query_fn=fake_query,
+            )
+            self.assertEqual(result, "snapshot_hit")
+            self.assertTrue((store / f"{hot_key}.migrate.lock").is_file())
+            self.assertGreaterEqual(_newest_mtime_under(store / hot_key), before_hit)
+            self.assertAlmostEqual(_newest_mtime_under(store / unused_key), t_unused, delta=1.0)
+
+            # Store stays clean and no spurious non-dot entries are added for cache-delta checks.
+            has_valid, errors = lmc.verify_store(store, lmc.PG_FORMAT_PREFIX, lmc.PG_REQUIRED_FILES)
+            self.assertTrue(has_valid)
+            self.assertEqual(errors, [])
+
+            # Simulated gha-cache-gc pressure evicts unused_key and retains hot_key.
+            evicted = _simulate_gha_cache_gc(store, keep=1)
+            self.assertEqual(evicted, [unused_key])
+            self.assertTrue((store / hot_key).is_dir())
+            self.assertFalse((store / unused_key).exists())
+            self.assertFalse(lmc._has_added_non_dot_entries([store], before_entries))
+
+    def test_ch_verified_exact_and_locked_hits_refresh_mtime_and_survive_gc_pressure(self) -> None:
+        for scenario in ("exact_hit", "locked_hit"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp) / "repo"
+                snap = Path(tmp) / "snapshots"
+                logs = Path(tmp) / "logs"
+                repo.mkdir()
+                store = snap / "ch-v1"
+
+                hot_key = "c" * 64
+                unused_key = "d" * 64
+                ch_files = {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": b'{"applied":[["posthog.clickhouse.migrations","0001"]],"applied_jsonl":"{}"}',
+                    "seed_rows.json": b"{}",
+                }
+                lmc.publish_generation(store, lmc.CH_FORMAT_PREFIX, hot_key, "ch25.3", ch_files)
+                lmc.publish_generation(store, lmc.CH_FORMAT_PREFIX, unused_key, "ch25.3", ch_files)
+
+                t_hot_old = 1_700_000_000.0
+                t_unused = 1_700_000_500.0
+                _set_tree_mtime(store / hot_key, t_hot_old)
+                _set_tree_mtime(store / unused_key, t_unused)
+                before_hit = time.time() - 2.0
+
+                restore_calls = {"n": 0}
+
+                def fake_runner(cmd, **_kw):
+                    if "SELECT version()" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                    if "ch-key" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout=f"{hot_key}\n", stderr="")
+                    if "ch-restore" in cmd:
+                        restore_calls["n"] += 1
+                        if scenario == "exact_hit":
+                            return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                        # locked_hit: initial unlocked attempt misses, locked --exact-only hits.
+                        if "--exact-only" in cmd:
+                            return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                        return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="miss\n")
+                    if "migrate_clickhouse" in cmd and "--check" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                    raise AssertionError(f"unexpected command on CH {scenario}: {cmd}")
+
+                result = lp.migrate_ch(
+                    repo=repo,
+                    snapshot_root=snap,
+                    ch_cmd=["clickhouse-client"],
+                    ch_db="posthog_mcp_1",
+                    live_worker="mcp_1",
+                    logs_dir=logs,
+                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    runner=fake_runner,
+                )
+                self.assertEqual(result, scenario)
+                self.assertTrue((store / f"{hot_key}.migrate.lock").is_file())
+                self.assertGreaterEqual(_newest_mtime_under(store / hot_key), before_hit)
+                self.assertAlmostEqual(_newest_mtime_under(store / unused_key), t_unused, delta=1.0)
+
+                has_valid, errors = lmc.verify_store(store, lmc.CH_FORMAT_PREFIX, lmc.CH_REQUIRED_FILES)
+                self.assertTrue(has_valid)
+                self.assertEqual(errors, [])
+
+                evicted = _simulate_gha_cache_gc(store, keep=1)
+                self.assertEqual(evicted, [unused_key])
+                self.assertTrue((store / hot_key).is_dir())
+                self.assertFalse((store / unused_key).exists())
+
+    def test_corrupt_or_failed_restores_do_not_refresh_mtime_and_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            snap = Path(tmp) / "snapshots"
+            logs = Path(tmp) / "logs"
+            repo.mkdir()
+            t_old = 1_700_000_000.0
+
+            # 1. PG: pg_restore failure must not touch mtime, drops tpl, and fails closed if cold migration fails.
+            pg_store = snap / "live-v1"
+            pg_key = "e" * 64
+            pg_gen = lmc.publish_generation(
+                pg_store,
+                lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_BAD", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+            )
+            _set_tree_mtime(pg_store / pg_key, t_old)
+
+            dropped_tpl: list[str] = []
+
+            def pg_query_fn(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "DROP DATABASE IF EXISTS posthog_live_template_" in sql:
+                    dropped_tpl.append(sql)
+                return ""
+
+            def pg_fail_runner(cmd, check=True, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_gen}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="corrupt dump")
+                if "pg-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "routed-apps" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "migrate" in cmd:
+                    if check:
+                        raise subprocess.CalledProcessError(1, cmd)
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="cold migrate failed")
+                raise AssertionError(f"unexpected PG command: {cmd}")
+
+            with self.assertRaises(subprocess.CalledProcessError):
+                lp.migrate_pg(
+                    repo=repo,
+                    snapshot_root=snap,
+                    live_db="test_posthog_fail",
+                    template_key="tplkey123",
+                    env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                    runner=pg_fail_runner,
+                    query_fn=pg_query_fn,
+                )
+            self.assertGreaterEqual(len(dropped_tpl), 2)
+            self.assertAlmostEqual(_newest_mtime_under(pg_store / pg_key), t_old, delta=1.0)
+
+            # 2. CH: migrate_clickhouse --check failure must not touch mtime and falls through to cold rebuild.
+            ch_store = snap / "ch-v1"
+            ch_key = "f" * 64
+            ch_gen = lmc.publish_generation(
+                ch_store,
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": b'{"applied":[["posthog.clickhouse.migrations","0001"]],"applied_jsonl":"{}"}',
+                    "seed_rows.json": b"{}",
+                },
+            )
+            _set_tree_mtime(ch_store / ch_key, t_old)
+
+            def ch_fail_runner(cmd, check=True, **_kw):
+                if "SELECT version()" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                if "ch-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_key}\n", stderr="")
+                if "ch-restore" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                if "migrate_clickhouse" in cmd and "--check" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="unapplied migrations")
+                if "DROP DATABASE" in " ".join(cmd) or "SYSTEM FLUSH LOGS" in " ".join(cmd):
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "migrate_clickhouse" in cmd:
+                    if check:
+                        raise subprocess.CalledProcessError(1, cmd)
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="cold ch migrate failed")
+                raise AssertionError(f"unexpected CH command: {cmd}")
+
+            with self.assertRaises(subprocess.CalledProcessError):
+                lp.migrate_ch(
+                    repo=repo,
+                    snapshot_root=snap,
+                    ch_cmd=["clickhouse-client"],
+                    ch_db="posthog_mcp_fail",
+                    live_worker="mcp_fail",
+                    logs_dir=logs,
+                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    runner=ch_fail_runner,
+                )
+            self.assertAlmostEqual(_newest_mtime_under(ch_store / ch_key), t_old, delta=1.0)
+
+            # 3. Direct touch_verified_generation refuses corrupt generations without touching mtime.
+            (ch_gen / "ddl.json").write_bytes(b"corrupted")
+            _set_tree_mtime(ch_store / ch_key, t_old)
+            self.assertIsNone(
+                lmc.touch_verified_generation(
+                    ch_store, lmc.CH_FORMAT_PREFIX, ch_key, lmc.CH_REQUIRED_FILES, expected_runtime_tag="ch25.3"
+                )
+            )
+            self.assertAlmostEqual(_newest_mtime_under(ch_store / ch_key), t_old, delta=1.0)
+
+    def test_concurrent_gc_deletion_during_post_restore_refresh_does_not_fail_verified_hit(self) -> None:
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            snap = Path(tmp) / "snapshots"
+            logs = Path(tmp) / "logs"
+            repo.mkdir()
+
+            # 1. CH exact_hit: simulate gha-cache-gc deleting the payload right at sha256_file open
+            #    during post-restore touch_verified_generation (155-sol deletion race).
+            ch_store = snap / "ch-v1"
+            ch_key = "1" * 64
+            lmc.publish_generation(
+                ch_store,
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": b'{"applied":[["posthog.clickhouse.migrations","0001"]],"applied_jsonl":"{}"}',
+                    "seed_rows.json": b"{}",
+                },
+            )
+
+            real_sha256_file = lmc.sha256_file
+            deleted_at_open = {"done": False}
+
+            def racing_sha256_file(path: Path) -> str:
+                if not deleted_at_open["done"]:
+                    deleted_at_open["done"] = True
+                    path.unlink()
+                return real_sha256_file(path)
+
+            def ch_runner(cmd, **_kw):
+                if "SELECT version()" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                if "ch-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_key}\n", stderr="")
+                if "ch-restore" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                if "migrate_clickhouse" in cmd and "--check" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected CH command: {cmd}")
+
+            stderr_buf = io.StringIO()
+            with mock.patch.object(lmc, "sha256_file", side_effect=racing_sha256_file), contextlib.redirect_stderr(
+                stderr_buf
+            ):
+                ch_res = lp.migrate_ch(
+                    repo=repo,
+                    snapshot_root=snap,
+                    ch_cmd=["clickhouse-client"],
+                    ch_db="posthog_mcp_race",
+                    live_worker="mcp_race",
+                    logs_dir=logs,
+                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    runner=ch_runner,
+                )
+            self.assertEqual(ch_res, "exact_hit")
+            self.assertTrue(deleted_at_open["done"])
+            self.assertIn("snapshot activity refresh skipped", stderr_buf.getvalue())
+
+            # 2. PG snapshot_hit: simulate gha-cache-gc deleting the key dir right after pg_restore
+            #    succeeds and before touch_generation_activity runs.
+            pg_store = snap / "live-v1"
+            pg_key = "2" * 64
+            pg_gen = lmc.publish_generation(
+                pg_store,
+                lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_RACE", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+            )
+
+            def pg_query_fn(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                return ""
+
+            def pg_runner(cmd, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_gen}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    shutil.rmtree(pg_store / pg_key)
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected PG command: {cmd}")
+
+            pg_res = lp.migrate_pg(
+                repo=repo,
+                snapshot_root=snap,
+                live_db="test_posthog_race",
+                template_key="tplkey123",
+                env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                runner=pg_runner,
+                query_fn=pg_query_fn,
+            )
+            self.assertEqual(pg_res, "snapshot_hit")
 
 
 if __name__ == "__main__":
