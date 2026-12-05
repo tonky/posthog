@@ -307,9 +307,88 @@ class RuntimeHooksTest(unittest.TestCase):
             self.plugin.pytest_runtest_teardown(SimpleNamespace(name="test_other"))
             self.assertEqual([], calls)
             self.plugin.pytest_runtest_teardown(
-                SimpleNamespace(name="test_compile_hogql_predicate_emits_unqualified_materialized_column")
+                SimpleNamespace(
+                    name="test_modifiers_materialization_mode",
+                    nodeid="posthog/hogql/test/test_other.py::TestOther::test_modifiers_materialization_mode",
+                )
+            )
+            self.assertEqual([], calls)
+            self.plugin.pytest_runtest_teardown(
+                SimpleNamespace(
+                    name="test_other",
+                    nodeid="posthog/hogql/test/test_modifiers.py::TestModifiers::test_other",
+                )
+            )
+            self.assertEqual([], calls)
+            self.plugin.pytest_runtest_teardown(
+                SimpleNamespace(
+                    name="test_compile_hogql_predicate_emits_unqualified_materialized_column",
+                    nodeid="posthog/hogql/test/test_query.py::test_compile_hogql_predicate_emits_unqualified_materialized_column",
+                )
             )
             self.assertEqual(["cleaned"], calls)
+            self.plugin.pytest_runtest_teardown(
+                SimpleNamespace(
+                    name="test_modifiers_materialization_mode",
+                    nodeid="posthog/hogql/test/test_modifiers.py::TestModifiers::test_modifiers_materialization_mode",
+                )
+            )
+            self.assertEqual(["cleaned", "cleaned"], calls)
+
+    @unittest.skipUnless(importlib.util.find_spec("pytest"), "needs pytest")
+    def test_modifiers_materialization_teardown_runs_even_on_writer_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "pytest.ini").write_text("[pytest]\n")
+            stub_dir = root / "posthog" / "test"
+            stub_dir.mkdir(parents=True)
+            (root / "posthog" / "__init__.py").write_text("")
+            (stub_dir / "__init__.py").write_text("")
+            marker = root / "cleanup_calls.log"
+            (stub_dir / "base.py").write_text(
+                f"from pathlib import Path\n"
+                f"def cleanup_materialized_columns():\n"
+                f"    with Path({str(marker)!r}).open('a') as f:\n"
+                f"        f.write('cleaned\\n')\n"
+            )
+            test_dir = root / "posthog" / "hogql" / "test"
+            test_dir.mkdir(parents=True)
+            (test_dir / "test_modifiers.py").write_text(
+                "class TestModifiers:\n"
+                "    def test_modifiers_materialization_mode(self):\n"
+                "        assert False, 'simulated writer failure'\n"
+                "\n"
+                "    def test_other(self):\n"
+                "        assert True\n"
+            )
+            pp_parts = [str(PLUGINS), str(root)]
+            if os.environ.get("PYTHONPATH"):
+                pp_parts.append(os.environ["PYTHONPATH"])
+            env = {
+                **os.environ,
+                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+                "PYTHONPATH": os.pathsep.join(pp_parts),
+            }
+            done = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-p",
+                    "no:cacheprovider",
+                    "-p",
+                    "pytest_snapshot_worker",
+                    "posthog/hogql/test/test_modifiers.py",
+                ],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            # One test fails (simulated writer failure) and one passes; cleanup must still run once.
+            self.assertEqual(1, done.returncode, done.stdout + done.stderr)
+            self.assertEqual(["cleaned"], marker.read_text().splitlines())
 
     def test_sessionfinish_cleans_materialized_columns_only_when_clickhouse_events_exist(self) -> None:
         import json
