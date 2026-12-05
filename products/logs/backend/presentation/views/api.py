@@ -2451,3 +2451,7 @@ class LogsViewSet(TeamAndOrgViewSetMixin, PydanticModelMixin, viewsets.ViewSet):
     def context(self, request: Request, *args, **kwargs) -> Response:
         tracing_access = self.user_access_control.check_access_level_for_resource("tracing", "viewer")
         return logs_context_response(self.team, request, tracing_access=tracing_access)
+
+    @action(detail=False, methods=["GET"], required_scopes=["logs:read"], url_path="shadow_canary_probe")
+    def shadow_canary_probe(self, request: Request, *args, **kwargs) -> Response:
+        return Response({"ok": True}, status=status.HTTP_200_OK)
