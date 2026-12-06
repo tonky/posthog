@@ -3,10 +3,12 @@ package replay
 // Upstream's light repository checks: shellcheck.yml, container-images-ci.yml, ci-agent-skills.yml, ci-duplication.yml.
 pipeline: components: {
 	"shellcheck": {
-		name:       "shellcheck"
-		title:      "Shell scripts & repository path checks"
-		technology: "shell"
-		root:       "."
+		name:             "shellcheck"
+		title:            "Shell scripts & repository path checks"
+		technology:       "shell"
+		// Deliberate root: shellcheck binary is locked in root enve.cue.
+		environment_file: "enve.cue"
+		root:             "."
 		depends_on: ["root"]
 		watch_paths: [
 			"bin/deploy-hobby",
@@ -36,10 +38,12 @@ pipeline: components: {
 		}
 	}
 	"dockerfiles": {
-		name:        "dockerfiles"
-		title:       "Dockerfiles"
-		technology:  "docker"
-		root:        "."
+		name:             "dockerfiles"
+		title:            "Dockerfiles"
+		technology:       "docker"
+		// Deliberate root: hadolint binary is locked in root enve.cue.
+		environment_file: "enve.cue"
+		root:             "."
 		depends_on:  ["root"]
 		watch_paths: [for g in _dockerfiles {g}, "showcase/scripts/hadolint.sh"]
 		resources:   {cpus: 1.0, memory_mb: 512}

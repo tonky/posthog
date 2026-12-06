@@ -1329,6 +1329,193 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
                 )
             self.assertEqual(len(inserts_committed), 1, "INSERT must never be retried after response loss")
 
+    def test_verify_only_pg_and_only_ch_are_independent_with_per_cache_delta_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "snapshots"
+            pg_key = "1" * 64
+            ch_key = "2" * 64
+            pg_gen = lmc.publish_generation(
+                root / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+            )
+            # Corrupt ch-v1: verify --only pg must succeed and ignore ch-v1, while --only ch must fail.
+            bad_ch = root / "ch-v1" / ch_key
+            bad_ch.mkdir(parents=True)
+            (bad_ch / "current-v1").write_text("missing-gen\n", encoding="utf-8")
+
+            out_pg = Path(tmp) / "out_pg.txt"
+            res_pg = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "pg", str(root)],
+                env={**os.environ, "GITHUB_OUTPUT": str(out_pg)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_pg.returncode, 0, res_pg.stderr)
+            self.assertEqual(out_pg.read_text(encoding="utf-8").strip(), "eligible=true")
+
+            out_ch_fail = Path(tmp) / "out_ch_fail.txt"
+            res_ch_fail = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "ch", str(root)],
+                env={**os.environ, "GITHUB_OUTPUT": str(out_ch_fail)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_ch_fail.returncode, 1)
+            self.assertEqual(out_ch_fail.read_text(encoding="utf-8").strip(), "eligible=false")
+
+            # Delta skip for --only pg uses cache_live_pg_migrations.restored.
+            runner_temp = Path(tmp) / "runner_temp"
+            delta_dir = runner_temp / "enact-cache-delta"
+            delta_dir.mkdir(parents=True)
+            (delta_dir / "cache_live_pg_migrations.restored").write_text(
+                "\n".join(
+                    [
+                        f"{(root / 'live-v1').as_posix()}/{pg_key}/current-v1",
+                        f"{pg_gen.as_posix()}/manifest",
+                        f"{pg_gen.as_posix()}/live-postgres.dump",
+                        f"{pg_gen.as_posix()}/live-migrations.json",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            out_pg_skip = Path(tmp) / "out_pg_skip.txt"
+            res_pg_skip = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "pg", str(root)],
+                env={**os.environ, "GITHUB_OUTPUT": str(out_pg_skip), "RUNNER_TEMP": str(runner_temp), "GITHUB_EVENT_NAME": "push"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_pg_skip.returncode, 0, res_pg_skip.stderr)
+            self.assertEqual(out_pg_skip.read_text(encoding="utf-8").strip(), "eligible=false")
+
+            # Now replace ch-v1 with a valid generation and corrupt live-v1: --only ch must succeed.
+            shutil.rmtree(root / "ch-v1")
+            ch_gen = lmc.publish_generation(
+                root / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch26.9",
+                {"ddl.json": b"{}", "migrations.json": b"{}", "seed_rows.json": b"{}"},
+            )
+            (root / "live-v1" / pg_key / "current-v1").write_text("missing-gen\n", encoding="utf-8")
+
+            out_ch_ok = Path(tmp) / "out_ch_ok.txt"
+            res_ch_ok = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "ch", str(root)],
+                env={**os.environ, "GITHUB_OUTPUT": str(out_ch_ok)},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_ch_ok.returncode, 0, res_ch_ok.stderr)
+            self.assertEqual(out_ch_ok.read_text(encoding="utf-8").strip(), "eligible=true")
+
+            # Delta skip for --only ch uses cache_live_ch_migrations.restored.
+            (delta_dir / "cache_live_ch_migrations.restored").write_text(
+                "\n".join(
+                    [
+                        f"{(root / 'ch-v1').as_posix()}/{ch_key}/current-v1",
+                        f"{ch_gen.as_posix()}/manifest",
+                        f"{ch_gen.as_posix()}/ddl.json",
+                        f"{ch_gen.as_posix()}/migrations.json",
+                        f"{ch_gen.as_posix()}/seed_rows.json",
+                    ]
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            out_ch_skip = Path(tmp) / "out_ch_skip.txt"
+            res_ch_skip = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "ch", str(root)],
+                env={**os.environ, "GITHUB_OUTPUT": str(out_ch_skip), "RUNNER_TEMP": str(runner_temp), "GITHUB_EVENT_NAME": "push"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_ch_skip.returncode, 0, res_ch_skip.stderr)
+            self.assertEqual(out_ch_skip.read_text(encoding="utf-8").strip(), "eligible=false")
+
+    def test_ci_cue_pg_and_ch_cache_keys_are_disjoint(self) -> None:
+        import re
+
+        ci_cue = (SCRIPTS.parents[1] / ".enact" / "ci.cue").read_text(encoding="utf-8")
+
+        def extract_cache_key(cache_name: str) -> list[str]:
+            m = re.search(rf'"{re.escape(cache_name)}":\s*\{{.*?key:\s*\[(.*?)\]', ci_cue, re.DOTALL)
+            self.assertIsNotNone(m, f"cache {cache_name!r} key not found in ci.cue")
+            assert m is not None
+            return re.findall(r'"([^"]+)"', m.group(1))
+
+        def glob_to_regex(pat: str) -> re.Pattern[str]:
+            parts = []
+            i = 0
+            while i < len(pat):
+                if pat[i : i + 3] == "**/":
+                    parts.append("(?:.+/)?")
+                    i += 3
+                elif pat[i : i + 2] == "**":
+                    parts.append(".*")
+                    i += 2
+                elif pat[i] == "*":
+                    parts.append("[^/]*")
+                    i += 1
+                else:
+                    parts.append(re.escape(pat[i]))
+                    i += 1
+            return re.compile("^" + "".join(parts) + "$")
+
+        def matches_hash_files(patterns: list[str], rel_path: str) -> bool:
+            matched = False
+            for raw in patterns:
+                neg = raw.startswith("!")
+                pat = raw[1:] if neg else raw
+                if glob_to_regex(pat).match(rel_path):
+                    matched = not neg
+            return matched
+
+        pg_keys = extract_cache_key("live-pg-migrations")
+        ch_keys = extract_cache_key("live-ch-migrations")
+
+        pg_only_files = [
+            "posthog/migrations/0001_initial.py",
+            "ee/migrations/0002_billing.py",
+            "products/cdp/backend/migrations/0001_init.py",
+            "rust/persons_migrations/20250101_init.sql",
+            "products/db_routing.yaml",
+            "showcase/scripts/test_databases.sh",
+        ]
+        for path in pg_only_files:
+            self.assertTrue(matches_hash_files(pg_keys, path), f"PG key must match {path}")
+            self.assertFalse(matches_hash_files(ch_keys, path), f"CH key must NOT match {path}")
+
+        ch_only_files = [
+            "posthog/clickhouse/migrations/0001_initial.py",
+            "ee/clickhouse/migrations/0002_events.py",
+            "products/logs/clickhouse/schema.py",
+            "infra/clickhouse/config.xml",
+        ]
+        for path in ch_only_files:
+            self.assertTrue(matches_hash_files(ch_keys, path), f"CH key must match {path}")
+            self.assertFalse(matches_hash_files(pg_keys, path), f"PG key must NOT match {path}")
+
+        excluded_files = [
+            "enve.cue",
+            "enve.lock",
+            ".enact/env/e2e/enve.cue",
+            ".enact/env/e2e/enve.lock",
+            "showcase/scripts/live_posthog.sh",
+        ]
+        for path in excluded_files:
+            self.assertFalse(matches_hash_files(pg_keys, path), f"PG key must NOT match {path}")
+            self.assertFalse(matches_hash_files(ch_keys, path), f"CH key must NOT match {path}")
+
 
 if __name__ == "__main__":
     unittest.main()

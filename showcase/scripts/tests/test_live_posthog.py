@@ -1087,6 +1087,153 @@ class SeedSnapshotsTests(unittest.TestCase):
             self.assertFalse((snap / "live-v1").exists())
             self.assertFalse((snap / "ch-v1").exists())
 
+    def test_seed_snapshots_only_pg_publishes_pg_and_skips_ch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            _, pg_key, _ch_key, prepare_fn, query_fn, runner = self._base_fixtures(repo)
+
+            existing_ch_key = "d" * 64
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                existing_ch_key,
+                "ch26.9",
+                {"ddl.json": b"{}", "migrations.json": b"{}", "seed_rows.json": b"{}"},
+            )
+
+            def fake_migrate_pg(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "live-v1",
+                    lmc.PG_FORMAT_PREFIX,
+                    pg_key,
+                    "pg15",
+                    {"live-postgres.dump": b"PGDMP_PG_ONLY", "live-migrations.json": b'{"applied": [["posthog", "0001"]]}'},
+                )
+                return "cold"
+
+            def fail_if_ch_called(**_kw) -> str:
+                raise AssertionError("migrate_ch must not be called in --only pg mode")
+
+            res = lp.seed_snapshots(
+                repo=repo,
+                snapshot_root=snap,
+                only="pg",
+                runner=runner,
+                query_fn=query_fn,
+                migrate_pg_fn=fake_migrate_pg,
+                migrate_ch_fn=fail_if_ch_called,
+                prepare_fn=prepare_fn,
+            )
+            self.assertEqual(res.pg_key, pg_key)
+            self.assertGreater(res.pg_bytes, 0)
+            self.assertEqual(res.ch_key, "")
+            self.assertEqual(res.ch_bytes, 0)
+            self.assertEqual([p.name for p in (snap / "live-v1").iterdir()], [pg_key])
+            self.assertEqual([p.name for p in (snap / "ch-v1").iterdir()], [existing_ch_key])
+
+    def test_seed_snapshots_only_ch_publishes_ch_and_skips_pg(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            _, _pg_key, ch_key, prepare_fn, _query_fn, runner = self._base_fixtures(repo)
+
+            existing_pg_key = "e" * 64
+            lmc.publish_generation(
+                snap / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                existing_pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_KEEP", "live-migrations.json": b'{"applied": []}'},
+            )
+
+            def fail_if_pg_called(**_kw) -> str:
+                raise AssertionError("migrate_pg must not be called in --only ch mode")
+
+            def fail_if_pg_queried(*_a, **_kw) -> str:
+                raise AssertionError("pg_query must not be called in --only ch mode")
+
+            def fake_migrate_ch(*, snapshot_root: Path, **_kw) -> str:
+                lmc.publish_generation(
+                    snapshot_root / "ch-v1",
+                    lmc.CH_FORMAT_PREFIX,
+                    ch_key,
+                    "ch26.9",
+                    {"ddl.json": b'{"statements": []}', "migrations.json": b"{}", "seed_rows.json": b"{}"},
+                )
+                return "cold"
+
+            res = lp.seed_snapshots(
+                repo=repo,
+                snapshot_root=snap,
+                only="ch",
+                runner=runner,
+                query_fn=fail_if_pg_queried,
+                migrate_pg_fn=fail_if_pg_called,
+                migrate_ch_fn=fake_migrate_ch,
+                prepare_fn=prepare_fn,
+            )
+            self.assertEqual(res.ch_key, ch_key)
+            self.assertGreater(res.ch_bytes, 0)
+            self.assertEqual(res.pg_key, "")
+            self.assertEqual(res.pg_bytes, 0)
+            self.assertEqual([p.name for p in (snap / "ch-v1").iterdir()], [ch_key])
+            self.assertEqual([p.name for p in (snap / "live-v1").iterdir()], [existing_pg_key])
+
+    def test_prepare_seed_runtime_respects_only_pg_and_only_ch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+
+            # --only ch: no PGPORT required, no test_databases.sh bootstrap invoked.
+            ch_cmds: list[list[str]] = []
+
+            def ch_runner(cmd, **_kw):
+                ch_cmds.append(list(cmd))
+                if cmd[:2] == ["uv", "run"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_KEY\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            tpl_key, live_env, _live_db, _live_ch_db, _worker, ch_cmd = lp._prepare_seed_runtime(
+                repo=repo,
+                snapshot_root=snap,
+                env={"CLICKHOUSE_TCP_PORT": "9000", "CLICKHOUSE_HTTP_PORT": "8123", "REDIS_PORT": "6379"},
+                only="ch",
+                runner=ch_runner,
+            )
+            self.assertEqual(tpl_key, "")
+            self.assertEqual(ch_cmd, ["clickhouse-client", "--port", "9000"])
+            self.assertEqual(live_env["CLICKHOUSE_HTTP_PORT"], "8123")
+            self.assertFalse(any(cmd and cmd[0] == "bash" for cmd in ch_cmds), f"unexpected bash bootstrap: {ch_cmds}")
+
+            # --only pg: no CLICKHOUSE ports required, no clickhouse-client invoked.
+            pg_cmds: list[list[str]] = []
+
+            def pg_runner(cmd, **_kw):
+                pg_cmds.append(list(cmd))
+                if cmd and cmd[0] == "bash":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="TEMPLATE_KEY=tpl_pg_only\n", stderr="")
+                if cmd[:2] == ["uv", "run"]:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_KEY\n", stderr="")
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            tpl_key_pg, _live_env_pg, _live_db_pg, _live_ch_db_pg, _worker_pg, ch_cmd_pg = lp._prepare_seed_runtime(
+                repo=repo,
+                snapshot_root=snap,
+                env={"PGPORT": "5432", "REDIS_PORT": "6379"},
+                only="pg",
+                runner=pg_runner,
+            )
+            self.assertEqual(tpl_key_pg, "tpl_pg_only")
+            self.assertEqual(ch_cmd_pg, [])
+            self.assertFalse(
+                any(cmd and cmd[0] == "clickhouse-client" for cmd in pg_cmds),
+                f"unexpected clickhouse-client call: {pg_cmds}",
+            )
+
     def test_wait_ready_default_interval_and_timeout_budget(self) -> None:
         sleeps: list[float] = []
         stderr = io.StringIO()

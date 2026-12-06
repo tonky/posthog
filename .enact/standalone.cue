@@ -254,10 +254,11 @@ pipeline: components: {
 		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
 		jobs: {
 			build: {
-				services:   false
-				builds:     true
-				technology: ["python", "rust"]
-				resources:  {cpus: 4.0, memory_mb: 8192}
+				environment_file: ".enact/env/rust/enve.cue"
+				services:         false
+				builds:           true
+				technology:       ["python", "rust"]
+				resources:        {cpus: 4.0, memory_mb: 8192}
 				outputs: {
 					paths: ["rust/deltalite/python/dist"]
 					key: [
@@ -282,9 +283,10 @@ pipeline: components: {
 				}]
 			}
 			test: {
-				name:      "Test"
-				needs:     ["build"]
-				resources: {cpus: 2.0, memory_mb: 4096}
+				name:             "Test"
+				environment_file: ".enact/env/py-lite/enve.cue"
+				needs:            ["build"]
+				resources:        {cpus: 2.0, memory_mb: 4096}
 				tasks: [
 					{
 						name:    "Install wheel & test deps"
@@ -410,9 +412,9 @@ pipeline: components: {
 		name:             "mcp_integration"
 		title:            "MCP integration tests"
 		description:      "The MCP server's tools driving a live PostHog API over HTTP"
-		technology:       ["typescript", "python", "rust"]
+		technology:       ["typescript", "python"]
+		environment_file: ".enact/env/py/enve.cue"
 		root:             "services/mcp/tests"
-		cargo: workspace: "rust"
 		arch:             "x86_64"
 		arch_reason:      "Shares warm x86_64 live-migrations/backend-templates caches and consumes x86_64 prebuilt Rust binaries from live_flags_rust:build"
 		depends_on:       ["mcp", "base", "proto", "mcp_integration_harness", "live_flags_rust"]

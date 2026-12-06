@@ -99,11 +99,13 @@ pipeline: components: {
 		}
 	}
 	"personhog_gate": _rustIntegrationSuite & {
-		name:            "personhog_gate"
-		title:           "PersonHog e2e gate"
-		description:     "The personhog stack under the test harness's chaos scenarios"
-		technology:      "rust"
-		root:            "rust/personhog-test-harness"
+		name:             "personhog_gate"
+		title:            "PersonHog e2e gate"
+		description:      "The personhog stack under the test harness's chaos scenarios"
+		technology:       "rust"
+		// Deliberate root: compiles and runs personhog harness via Cargo against postgres, kafka, and etcd.
+		environment_file: "enve.cue"
+		root:             "rust/personhog-test-harness"
 		depends_on:      ["test_env", "proto"]
 		workspace_scope: include: ["rust", "proto"]
 		watch_paths: list.Concat([[
@@ -127,15 +129,16 @@ pipeline: components: {
 			{protocol: schema.#Protocol.Grpc, target: pipeline.services.etcd},
 		]
 	}
-	"flags_integration": _rustIntegrationSuite & {
-		name:            "flags_integration"
-		title:           "Rust /flags integration tests"
-		description:     "Django's flag API and the Rust flags service, evaluated side by side"
-		technology:      ["rust", "python"]
-		root:            "posthog/api/test/rust_integration"
-		arch:            "x86_64"
-		arch_reason:     "Consumes x86_64 prebuilt Rust binaries from live_flags_rust:build and warm x86_64 backend-templates"
-		depends_on:      ["test_env", "proto", "geoip", "test_db", "live_flags_rust"]
+	"flags_integration": {
+		name:             "flags_integration"
+		title:            "Rust /flags integration tests"
+		description:      "Django's flag API and the Rust flags service, evaluated side by side"
+		technology:       "python"
+		environment_file: ".enact/env/py/enve.cue"
+		root:             "posthog/api/test/rust_integration"
+		arch:             "x86_64"
+		arch_reason:      "Consumes x86_64 prebuilt Rust binaries from live_flags_rust:build and warm x86_64 backend-templates"
+		depends_on:       ["test_env", "proto", "geoip", "test_db", "live_flags_rust"]
 		workspace_scope: include: list.Concat([_djangoRustTree, ["products", "rust", "proto", "docker", "infra"]])
 		watch_paths: list.Concat([[
 			"posthog/api/feature_flag.py",
@@ -149,7 +152,9 @@ pipeline: components: {
 			"showcase/scripts/rust_ci_env.sh",
 			"showcase/scripts/rust_footprint.py",
 		], _liveFlagsRust])
-		resources: {cpus: 2, memory_mb: 6144}
+		resources:        {cpus: 2, memory_mb: 6144}
+		recorder:         "own_linux"
+		record_resources: resources
 		jobs: test: {
 			technology: "python"
 			needs:      ["test_db:template", "live_flags_rust:build"]

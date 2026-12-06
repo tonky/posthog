@@ -863,14 +863,14 @@ def migrate_ch(
 
 @dataclasses.dataclass(frozen=True)
 class SeedSnapshotsResult:
-    pg_key: str
-    pg_gen_name: str
-    pg_bytes: int
-    pg_status: str
-    ch_key: str
-    ch_gen_name: str
-    ch_bytes: int
-    ch_status: str
+    pg_key: str = ""
+    pg_gen_name: str = ""
+    pg_bytes: int = 0
+    pg_status: str = ""
+    ch_key: str = ""
+    ch_gen_name: str = ""
+    ch_bytes: int = 0
+    ch_status: str = ""
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -926,14 +926,18 @@ def _prepare_seed_runtime(
     repo: Path,
     snapshot_root: Path,
     env: Mapping[str, str],
+    only: str = "both",
     runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
 ) -> tuple[str, dict[str, str], str, str, str, list[str]]:
     """Bootstrap databases and live environment variables for ``seed-snapshots``."""
+    want_pg = only in ("both", "pg")
+    want_ch = only in ("both", "ch")
     e = dict(env)
     pg_host = e.get("PGHOST", "127.0.0.1")
     pg_port = e.get("PGPORT") or e.get("ENVE_SERVICE_POSTGRES_PORT")
-    if not pg_port:
+    if want_pg and not pg_port:
         raise RuntimeError("PGPORT / ENVE_SERVICE_POSTGRES_PORT is required for seed-snapshots")
+    pg_port = pg_port or "5432"
     pg_user = e.get("PGUSER", "posthog")
     pg_pass = e.get("PGPASSWORD", "posthog")
     e["PGHOST"] = pg_host
@@ -943,10 +947,12 @@ def _prepare_seed_runtime(
 
     ch_tcp_port = e.get("CLICKHOUSE_TCP_PORT") or e.get("ENVE_SERVICE_CLICKHOUSE_PORT_NATIVE")
     ch_http_port = e.get("CLICKHOUSE_HTTP_PORT") or e.get("ENVE_SERVICE_CLICKHOUSE_PORT")
-    if not ch_tcp_port or not ch_http_port:
+    if want_ch and (not ch_tcp_port or not ch_http_port):
         raise RuntimeError("CLICKHOUSE_TCP_PORT and CLICKHOUSE_HTTP_PORT are required for seed-snapshots")
-    e["CLICKHOUSE_TCP_PORT"] = ch_tcp_port
-    e["CLICKHOUSE_HTTP_PORT"] = ch_http_port
+    if ch_tcp_port:
+        e["CLICKHOUSE_TCP_PORT"] = ch_tcp_port
+    if ch_http_port:
+        e["CLICKHOUSE_HTTP_PORT"] = ch_http_port
 
     redis_port = e.get("ENVE_SERVICE_REDIS_PORT") or e.get("REDIS_PORT")
     if not redis_port:
@@ -956,42 +962,45 @@ def _prepare_seed_runtime(
     live_db = f"test_posthog_{live_worker}"
     live_ch_db = f"posthog_{live_worker}"
 
-    # Clone/bootstrap the Django base DB and resolve TEMPLATE_KEY using test_databases.sh.
-    bootstrap_script = (
-        "set -euo pipefail; "
-        'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
-        "source showcase/scripts/test_databases.sh; "
-        'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
-        'with_templates fresh_django_clone "$1"; '
-        'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null; '
-        'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
-        'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
-    )
-    boot_env = dict(e)
-    boot_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(snapshot_root)
-    boot_res = runner(
-        ["bash", "-c", bootstrap_script, "_", live_db],
-        cwd=repo,
-        env=boot_env,
-        capture_output=True,
-        check=True,
-    )
     template_key = ""
-    for line in (boot_res.stdout or "").splitlines():
-        if line.startswith("TEMPLATE_KEY="):
-            template_key = line.split("=", 1)[1].strip()
-    if not template_key:
-        raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
+    if want_pg:
+        # Clone/bootstrap the Django base DB and resolve TEMPLATE_KEY using test_databases.sh.
+        bootstrap_script = (
+            "set -euo pipefail; "
+            'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
+            "source showcase/scripts/test_databases.sh; "
+            'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+            'with_templates fresh_django_clone "$1"; '
+            'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null; '
+            'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
+            'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
+        )
+        boot_env = dict(e)
+        boot_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(snapshot_root)
+        boot_res = runner(
+            ["bash", "-c", bootstrap_script, "_", live_db],
+            cwd=repo,
+            env=boot_env,
+            capture_output=True,
+            check=True,
+        )
+        for line in (boot_res.stdout or "").splitlines():
+            if line.startswith("TEMPLATE_KEY="):
+                template_key = line.split("=", 1)[1].strip()
+        if not template_key:
+            raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
 
     download_mmdb = repo / "bin" / "download-mmdb"
     exclusive_sh = repo / "showcase" / "scripts" / "exclusive.sh"
     if download_mmdb.is_file() and exclusive_sh.is_file():
         runner(["bash", str(exclusive_sh), "geoip", "bin/download-mmdb"], cwd=repo, env=e, check=True)
 
-    ch_cmd = ["clickhouse-client", "--port", ch_tcp_port]
-    runner([*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {live_ch_db} SYNC"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
-    clean_ch_keeper(live_ch_db, env=e, runner=runner)
-    runner([*ch_cmd, "-q", "SYSTEM FLUSH LOGS"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
+    ch_cmd: list[str] = []
+    if want_ch:
+        ch_cmd = ["clickhouse-client", "--port", ch_tcp_port]
+        runner([*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {live_ch_db} SYNC"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
+        clean_ch_keeper(live_ch_db, env=e, runner=runner)
+        runner([*ch_cmd, "-q", "SYSTEM FLUSH LOGS"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
 
     live_redis = f"redis://127.0.0.1:{redis_port}/15"
     runner(["redis-cli", "-u", live_redis, "flushdb"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
@@ -1053,6 +1062,7 @@ def seed_snapshots(
     *,
     repo: Path,
     snapshot_root: Path | None = None,
+    only: str = "both",
     env: Mapping[str, str] | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
     query_fn: Callable[..., str] | None = None,
@@ -1060,18 +1070,24 @@ def seed_snapshots(
     migrate_ch_fn: Callable[..., str] = migrate_ch,
     prepare_fn: Callable[..., tuple[str, dict[str, str], str, str, str, list[str]]] | None = None,
 ) -> SeedSnapshotsResult:
-    """Build, strictly verify BOTH PG and CH live snapshots, and publish a clean generation pair.
+    """Build, strictly verify, and publish clean live migration snapshot(s).
 
-    All work runs in an isolated staging snapshot root so that if either PG or CH fails,
-    ``snapshot_root`` is never left with a partial publication. Only after BOTH exact
-    generations pass integrity verification are ``snapshot_root/live-v1`` and
-    ``snapshot_root/ch-v1`` replaced with the single current exact generation pair
-    (non-accumulating).
+    ``only`` selects which snapshot store(s) to seed: ``"both"`` (default), ``"pg"``,
+    or ``"ch"``. All work runs in an isolated staging snapshot root so that on failure,
+    ``snapshot_root`` is never left with a partial publication. Only after every
+    requested exact generation passes integrity verification are the corresponding
+    target store directory/directories replaced with the single current exact
+    generation (non-accumulating).
     """
+    if only not in ("both", "pg", "ch"):
+        raise ValueError(f"unsupported seed-snapshots --only mode: {only!r}")
+    want_pg = only in ("both", "pg")
+    want_ch = only in ("both", "ch")
+
     base_env = dict(os.environ if env is None else env)
     target_root = (snapshot_root if snapshot_root is not None else resolve_snapshot_root(base_env)).resolve()
     prep = prepare_fn or (
-        lambda: _prepare_seed_runtime(repo=repo, snapshot_root=target_root, env=base_env, runner=runner)
+        lambda: _prepare_seed_runtime(repo=repo, snapshot_root=target_root, env=base_env, only=only, runner=runner)
     )
     template_key, live_env, live_db, live_ch_db, live_worker, ch_cmd = prep()
     q = query_fn or (lambda db, sql, **kw: pg_query(db, sql, env=kw.pop("env", live_env), runner=runner, **kw))
@@ -1079,104 +1095,135 @@ def seed_snapshots(
     stage_root = Path(tempfile.mkdtemp(prefix="enact-live-seed-"))
     try:
         # Copy any restored fallback bases into staging so incremental top-up can reuse them
-        # without mutating target_root before BOTH PG and CH succeed.
-        for sub_name in ("live-v1", "ch-v1"):
+        # without mutating target_root before requested store(s) succeed.
+        staged_subs: list[str] = []
+        if want_pg:
+            staged_subs.append("live-v1")
+        if want_ch:
+            staged_subs.append("ch-v1")
+        for sub_name in staged_subs:
             src_sub = target_root / sub_name
             if src_sub.is_dir():
                 shutil.copytree(src_sub, stage_root / sub_name)
 
-        pg_status = migrate_pg_fn(
-            repo=repo,
-            snapshot_root=stage_root,
-            live_db=live_db,
-            template_key=template_key,
-            env=live_env,
-            runner=runner,
-            query_fn=q,
-        )
-        ch_status = migrate_ch_fn(
-            repo=repo,
-            snapshot_root=stage_root,
-            ch_cmd=ch_cmd,
-            ch_db=live_ch_db,
-            live_worker=live_worker,
-            logs_dir=stage_root / "logs",
-            env=live_env,
-            runner=runner,
-        )
-
-        version_num = int(q("postgres", "SHOW server_version_num").split()[0])
-        pg_major = str(version_num // 10000)
-        ch_version = "".join(
-            runner([*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=live_env, capture_output=True, check=True).stdout.split()
-        )
-        ch_major_minor = _lmc.parse_ch_major_minor(ch_version)
-
-        pg_key = _lmc.compute_pg_key(repo, template_key, pg_major)
-        ch_key = _lmc.compute_ch_key(repo, ch_version)
-
-        pg_stage_gen = _lmc.resolve_verified_generation(
-            stage_root / "live-v1",
-            _lmc.PG_FORMAT_PREFIX,
-            pg_key,
-            _lmc.PG_REQUIRED_FILES,
-            expected_runtime_tag=f"pg{pg_major}",
-        )
-        if pg_stage_gen is None:
-            raise RuntimeError(
-                f"seed-snapshots: missing or unverified live Postgres snapshot for key={pg_key} (pg{pg_major})"
+        pg_status = ""
+        pg_key = ""
+        pg_stage_gen: Path | None = None
+        if want_pg:
+            pg_status = migrate_pg_fn(
+                repo=repo,
+                snapshot_root=stage_root,
+                live_db=live_db,
+                template_key=template_key,
+                env=live_env,
+                runner=runner,
+                query_fn=q,
             )
 
-        ch_stage_gen = _lmc.resolve_verified_generation(
-            stage_root / "ch-v1",
-            _lmc.CH_FORMAT_PREFIX,
-            ch_key,
-            _lmc.CH_REQUIRED_FILES,
-            expected_runtime_tag=f"ch{ch_major_minor}",
-        )
-        if ch_stage_gen is None:
-            raise RuntimeError(
-                f"seed-snapshots: missing or unverified live ClickHouse snapshot for key={ch_key} (ch{ch_major_minor})"
+        ch_status = ""
+        ch_key = ""
+        ch_stage_gen: Path | None = None
+        if want_ch:
+            ch_status = migrate_ch_fn(
+                repo=repo,
+                snapshot_root=stage_root,
+                ch_cmd=ch_cmd,
+                ch_db=live_ch_db,
+                live_worker=live_worker,
+                logs_dir=stage_root / "logs",
+                env=live_env,
+                runner=runner,
             )
 
-        pg_final_gen = _copy_single_verified_generation(pg_stage_gen, target_root / "live-v1", pg_key)
-        ch_final_gen = _copy_single_verified_generation(ch_stage_gen, target_root / "ch-v1", ch_key)
+        if want_pg:
+            version_num = int(q("postgres", "SHOW server_version_num").split()[0])
+            pg_major = str(version_num // 10000)
+            pg_key = _lmc.compute_pg_key(repo, template_key, pg_major)
+            pg_stage_gen = _lmc.resolve_verified_generation(
+                stage_root / "live-v1",
+                _lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                _lmc.PG_REQUIRED_FILES,
+                expected_runtime_tag=f"pg{pg_major}",
+            )
+            if pg_stage_gen is None:
+                raise RuntimeError(
+                    f"seed-snapshots: missing or unverified live Postgres snapshot for key={pg_key} (pg{pg_major})"
+                )
 
-        live_ok, live_errs = _lmc.verify_store(
-            target_root / "live-v1", _lmc.PG_FORMAT_PREFIX, _lmc.PG_REQUIRED_FILES
-        )
-        ch_ok, ch_errs = _lmc.verify_store(
-            target_root / "ch-v1",
-            _lmc.CH_FORMAT_PREFIX,
-            _lmc.CH_REQUIRED_FILES,
-            retired_prefixes=_lmc._RETIRED_CH_FORMAT_PREFIXES,
-        )
+        if want_ch:
+            ch_version = "".join(
+                runner([*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=live_env, capture_output=True, check=True).stdout.split()
+            )
+            ch_major_minor = _lmc.parse_ch_major_minor(ch_version)
+            ch_key = _lmc.compute_ch_key(repo, ch_version)
+            ch_stage_gen = _lmc.resolve_verified_generation(
+                stage_root / "ch-v1",
+                _lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                _lmc.CH_REQUIRED_FILES,
+                expected_runtime_tag=f"ch{ch_major_minor}",
+            )
+            if ch_stage_gen is None:
+                raise RuntimeError(
+                    f"seed-snapshots: missing or unverified live ClickHouse snapshot for key={ch_key} (ch{ch_major_minor})"
+                )
+
+        pg_gen_name = ""
+        pg_bytes = 0
+        live_ok = True
+        live_errs: list[str] = []
+        if want_pg and pg_stage_gen is not None:
+            pg_final_gen = _copy_single_verified_generation(pg_stage_gen, target_root / "live-v1", pg_key)
+            live_ok, live_errs = _lmc.verify_store(
+                target_root / "live-v1", _lmc.PG_FORMAT_PREFIX, _lmc.PG_REQUIRED_FILES
+            )
+            pg_gen_name = pg_final_gen.name
+            pg_bytes = _dir_size_bytes(target_root / "live-v1" / pg_key)
+
+        ch_gen_name = ""
+        ch_bytes = 0
+        ch_ok = True
+        ch_errs: list[str] = []
+        if want_ch and ch_stage_gen is not None:
+            ch_final_gen = _copy_single_verified_generation(ch_stage_gen, target_root / "ch-v1", ch_key)
+            ch_ok, ch_errs = _lmc.verify_store(
+                target_root / "ch-v1",
+                _lmc.CH_FORMAT_PREFIX,
+                _lmc.CH_REQUIRED_FILES,
+                retired_prefixes=_lmc._RETIRED_CH_FORMAT_PREFIXES,
+            )
+            ch_gen_name = ch_final_gen.name
+            ch_bytes = _dir_size_bytes(target_root / "ch-v1" / ch_key)
+
         if not (live_ok and ch_ok) or live_errs or ch_errs:
             raise RuntimeError(
                 f"seed-snapshots: final store verification failed "
                 f"(live_ok={live_ok}, ch_ok={ch_ok}, errors={live_errs + ch_errs})"
             )
 
-        pg_bytes = _dir_size_bytes(target_root / "live-v1" / pg_key)
-        ch_bytes = _dir_size_bytes(target_root / "ch-v1" / ch_key)
         result = SeedSnapshotsResult(
             pg_key=pg_key,
-            pg_gen_name=pg_final_gen.name,
+            pg_gen_name=pg_gen_name,
             pg_bytes=pg_bytes,
             pg_status=pg_status,
             ch_key=ch_key,
-            ch_gen_name=ch_final_gen.name,
+            ch_gen_name=ch_gen_name,
             ch_bytes=ch_bytes,
             ch_status=ch_status,
         )
-        print(
-            f"live-migrations seed-snapshots verified BOTH snapshots in {target_root}:\n"
-            f"  pg: key={result.pg_key} gen={result.pg_gen_name} status={result.pg_status} "
-            f"size={result.pg_bytes}B ({result.pg_bytes / (1024 * 1024):.2f} MiB)\n"
-            f"  ch: key={result.ch_key} gen={result.ch_gen_name} status={result.ch_status} "
-            f"size={result.ch_bytes}B ({result.ch_bytes / (1024 * 1024):.2f} MiB)",
-            file=sys.stderr,
-        )
+        lines = [f"live-migrations seed-snapshots ({only}) verified in {target_root}:"]
+        if want_pg:
+            lines.append(
+                f"  pg: key={result.pg_key} gen={result.pg_gen_name} status={result.pg_status} "
+                f"size={result.pg_bytes}B ({result.pg_bytes / (1024 * 1024):.2f} MiB)"
+            )
+        if want_ch:
+            lines.append(
+                f"  ch: key={result.ch_key} gen={result.ch_gen_name} status={result.ch_status} "
+                f"size={result.ch_bytes}B ({result.ch_bytes / (1024 * 1024):.2f} MiB)"
+            )
+        print("\n".join(lines), file=sys.stderr)
         return result
     finally:
         shutil.rmtree(stage_root, ignore_errors=True)
@@ -1279,6 +1326,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_seed = sub.add_parser("seed-snapshots")
     p_seed.add_argument("--repo", default=".")
     p_seed.add_argument("--snapshot-root", default=None)
+    p_seed.add_argument("--only", choices=("both", "pg", "ch"), default="both")
 
     args = parser.parse_args(list(argv) if argv is not None else None)
 
@@ -1367,6 +1415,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         seed_snapshots(
             repo=Path(args.repo).resolve(),
             snapshot_root=Path(args.snapshot_root) if args.snapshot_root else None,
+            only=args.only,
         )
         return 0
 
