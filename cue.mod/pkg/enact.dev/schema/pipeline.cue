@@ -351,6 +351,23 @@ package schema
 	// Default showcase/integration branch head in the remote cache that `auto_pull` and
 	// `enact reach store pull` consult alongside the current and default branches.
 	branch?: string
+	// Dedicated ephemeral PR-only remote cache bucket (isolated from the protected primary
+	// bucket) for same-repo PR result reuse and local dev read-only pre-push reuse.
+	pr?: #PrRemoteCache
+}
+
+// Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
+#PrRemoteCache: {
+	secrets: {
+		bucket:                  string | *"R2_PR_BUCKET"
+		endpoint?:               string
+		access_key_id:           string | *"R2_PR_ACCESS_KEY_ID"
+		secret_access_key:       string | *"R2_PR_SECRET_ACCESS_KEY"
+		read_access_key_id?:     string
+		read_secret_access_key?: string
+	}
+	public_url?: string
+	ttl_days?:   int & >=1 & <=90 | *14
 }
 
 // enact and enve built from the repository's own sources: one CI job builds them into `bin/`

@@ -335,6 +335,14 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/posthog"
 			branch:     "enact"
+			pr: {
+				secrets: {
+					bucket:            "R2_PR_BUCKET"
+					access_key_id:     "R2_PR_ACCESS_KEY_ID"
+					secret_access_key: "R2_PR_SECRET_ACCESS_KEY"
+				}
+				ttl_days: 14
+			}
 		}
 		binaries: {
 			dest:   "job_local"
@@ -342,10 +350,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="bdeb7895853d127dbb2d930595e2bce7891c9539e3cd5ed9fcdc3cdb01b0dc08"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="5eb6ee7f762f3c6f8bf9c2f00b528920d335b39fb93bce3d192b64ad322a5b94"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="81a564edef02879fbfce7ee39a29ca717d315038ac570fd22e16088c7cf03fb7" ;;
 				esac
-				tag="enact-bin-3fa0d741a3e674ed"
+				tag="enact-bin-c24c082ee8d7b81c"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
