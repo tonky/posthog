@@ -923,7 +923,6 @@ jobs:
       recording_reach_artifact: ${{ steps.upload-recording-reach.outcome == 'success' && steps.pr-reach-seed.outputs.artifact || '' }}
       recording_reach_ready: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.upload-recording-reach.outcome == 'success' }}
       shard_manifest_artifact_id: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
-      stage_cargo: ${{ steps.diff.outputs.stage_cargo }}
       stage_work: ${{ steps.diff.outputs.stage_work }}
     steps:
     - name: Probe Runner Caches
@@ -948,10 +947,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1668,10 +1667,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2080,10 +2079,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2254,106 +2253,6 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
-      - name: Restore Rust target & cargo cache [cli/target]
-        id: rust_l1_cache_cli_target
-        if: ${{ (hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',cli/target,') && steps.runner_caches.outputs.host == '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-${{ hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') }}-${{ github.sha }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            cli/target
-          restore-keys: |-
-            ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-${{ hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') }}-
-            ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-
-      - name: Restore Rust target & cargo cache [cli/target] from the Host Cache
-        if: ${{ (hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',cli/target,') && steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        run: |-
-          base="$ENACT_HOST_CACHE/repo/cargo-target"
-          src="$base/$ENACT_RUST_HOST_KEY"
-          seeded=""
-          if [ ! -d "$src" ] && [ -n "${ENACT_RUST_HOST_PREFIX:-}" ]; then
-            for cand in "$base/$ENACT_RUST_HOST_PREFIX"*; do
-              [ -d "$cand" ] || continue
-              case "$cand" in *.new.*|*.old.*) continue ;; esac
-              if [ -z "$seeded" ] || [ "$cand" -nt "$seeded" ]; then
-                seeded="$cand"
-              fi
-            done
-            if [ -n "$seeded" ]; then
-              src="$seeded"
-            fi
-          fi
-          if [ -d "$src" ]; then
-            mkdir -p "$ENACT_RUST_TARGET"
-            cp -a --reflink=auto "$src/." "$ENACT_RUST_TARGET/"
-            touch "$src"
-            if [ -n "$seeded" ]; then
-              echo "Seeded $ENACT_RUST_TARGET from host cache ($(basename "$src"))"
-            else
-              echo "Restored $ENACT_RUST_TARGET from the host cache"
-            fi
-          else
-            echo "No host-cached $ENACT_RUST_TARGET yet"
-          fi
-        env:
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-          ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-
-          ENACT_RUST_TARGET: cli/target
-      - name: Restore Rust target & cargo cache [rust/target]
-        id: rust_l1_cache_rust_target
-        if: ${{ (hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',rust/target,') && steps.runner_caches.outputs.host == '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-${{ github.sha }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            rust/target
-          restore-keys: |-
-            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-
-            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}-
-      - name: Restore Rust target & cargo cache [rust/target] from the Host Cache
-        if: ${{ (hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',rust/target,') && steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        run: |-
-          base="$ENACT_HOST_CACHE/repo/cargo-target"
-          src="$base/$ENACT_RUST_HOST_KEY"
-          seeded=""
-          if [ ! -d "$src" ] && [ -n "${ENACT_RUST_HOST_PREFIX:-}" ]; then
-            for cand in "$base/$ENACT_RUST_HOST_PREFIX"*; do
-              [ -d "$cand" ] || continue
-              case "$cand" in *.new.*|*.old.*) continue ;; esac
-              if [ -z "$seeded" ] || [ "$cand" -nt "$seeded" ]; then
-                seeded="$cand"
-              fi
-            done
-            if [ -n "$seeded" ]; then
-              src="$seeded"
-            fi
-          fi
-          if [ -d "$src" ]; then
-            mkdir -p "$ENACT_RUST_TARGET"
-            cp -a --reflink=auto "$src/." "$ENACT_RUST_TARGET/"
-            touch "$src"
-            if [ -n "$seeded" ]; then
-              echo "Seeded $ENACT_RUST_TARGET from host cache ($(basename "$src"))"
-            else
-              echo "Restored $ENACT_RUST_TARGET from the host cache"
-            fi
-          else
-            echo "No host-cached $ENACT_RUST_TARGET yet"
-          fi
-        env:
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-          ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-
-          ENACT_RUST_TARGET: rust/target
     - name: Record Restored Package Caches
       if: ${{ ((steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
       continue-on-error: true
@@ -2515,43 +2414,6 @@ jobs:
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-    - name: Prune Rust caches before saving
-      id: prune_cargo
-      if: ${{ ((success() || !cancelled() && steps.runner_caches.outputs.host != '') && env.ENACT_SAVE_EVENT == 'true' && fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact cache prune-cargo --pipeline .enact
-    - name: Check Rust target & cargo cache [cli/target] size limit (<= 1.5 GiB)
-      id: rust_l1_cache_cli_target_size_guard
-      if: ${{ (env.ENACT_SAVE_EVENT == 'true' && hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',cli/target,') && steps.runner_caches.outputs.host == '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: |-
-        total_kb=$(du -sk "$ENACT_RUST_TARGET" 2>/dev/null | awk '{print $1}')
-        total_kb="${total_kb:-0}"
-        if [ "$total_kb" -le 1572864 ]; then
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "::warning::Skipping GitHub cache save for $ENACT_RUST_TARGET (${total_kb} KiB > 1572864 KiB / 1.5 GiB limit)"
-          echo "ok=false" >> "$GITHUB_OUTPUT"
-        fi
-      env:
-        ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-        ENACT_RUST_TARGET: cli/target
-    - name: Check Rust target & cargo cache [rust/target] size limit (<= 1.5 GiB)
-      id: rust_l1_cache_rust_target_size_guard
-      if: ${{ (env.ENACT_SAVE_EVENT == 'true' && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',rust/target,') && steps.runner_caches.outputs.host == '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: |-
-        total_kb=$(du -sk "$ENACT_RUST_TARGET" 2>/dev/null | awk '{print $1}')
-        total_kb="${total_kb:-0}"
-        if [ "$total_kb" -le 1572864 ]; then
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-        else
-          echo "::warning::Skipping GitHub cache save for $ENACT_RUST_TARGET (${total_kb} KiB > 1572864 KiB / 1.5 GiB limit)"
-          echo "ok=false" >> "$GITHUB_OUTPUT"
-        fi
-      env:
-        ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-        ENACT_RUST_TARGET: rust/target
     - parallel:
       - name: Save Node dependency cache
         if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.node_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -2563,78 +2425,6 @@ jobs:
             .enact/state/pnpm-store
             .enact/state/pnpm-cache
             node_modules/.cache
-      - name: Save Rust target & cargo cache [cli/target]
-        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',cli/target,') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_cli_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_cli_target.outputs.cache-matched-key, format('{0}-rust-cli_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock'), fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache, hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.rust_l1_cache_cli_target.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.rust_l1_cache_cli_target.outputs.cache-primary-key }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            cli/target
-      - name: Save Rust target & cargo cache [cli/target] to the Host Cache
-        if: ${{ (!cancelled() && env.ENACT_SAVE_EVENT == 'true' && hashFiles('cli/Cargo.lock', 'cli/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',cli/target,') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        run: |-
-          [ -d "$ENACT_RUST_TARGET" ] || exit 0
-          has_fp=0
-          for fp in "$ENACT_RUST_TARGET"/*/.fingerprint "$ENACT_RUST_TARGET"/*/*/.fingerprint; do
-            if [ -d "$fp" ]; then
-              has_fp=1
-              break
-            fi
-          done
-          [ "$has_fp" = 1 ] || exit 0
-          dst="$ENACT_HOST_CACHE/repo/cargo-target/$ENACT_RUST_HOST_KEY"
-          tmp="$dst.new.$$"
-          mkdir -p "$(dirname "$dst")"
-          rm -rf "$tmp"
-          cp -a --reflink=auto "$ENACT_RUST_TARGET/." "$tmp/"
-          if [ -d "$dst" ]; then mv "$dst" "$dst.old.$$"; fi
-          mv "$tmp" "$dst"
-          rm -rf "$dst.old.$$"
-          echo "Saved $ENACT_RUST_TARGET to the host cache ($(du -sh "$dst" | cut -f1))"
-        env:
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-          ENACT_RUST_TARGET: cli/target
-      - name: Save Rust target & cargo cache [rust/target]
-        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',rust/target,') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_rust_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_rust_target.outputs.cache-matched-key, format('{0}-rust-rust_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock'), fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache, hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.rust_l1_cache_rust_target.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.rust_l1_cache_rust_target.outputs.cache-primary-key }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            rust/target
-      - name: Save Rust target & cargo cache [rust/target] to the Host Cache
-        if: ${{ (!cancelled() && env.ENACT_SAVE_EVENT == 'true' && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && contains(format(',{0},', fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_targets), ',rust/target,') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        run: |-
-          [ -d "$ENACT_RUST_TARGET" ] || exit 0
-          has_fp=0
-          for fp in "$ENACT_RUST_TARGET"/*/.fingerprint "$ENACT_RUST_TARGET"/*/*/.fingerprint; do
-            if [ -d "$fp" ]; then
-              has_fp=1
-              break
-            fi
-          done
-          [ "$has_fp" = 1 ] || exit 0
-          dst="$ENACT_HOST_CACHE/repo/cargo-target/$ENACT_RUST_HOST_KEY"
-          tmp="$dst.new.$$"
-          mkdir -p "$(dirname "$dst")"
-          rm -rf "$tmp"
-          cp -a --reflink=auto "$ENACT_RUST_TARGET/." "$tmp/"
-          if [ -d "$dst" ]; then mv "$dst" "$dst.old.$$"; fi
-          mv "$tmp" "$dst"
-          rm -rf "$dst.old.$$"
-          echo "Saved $ENACT_RUST_TARGET to the host cache ($(du -sh "$dst" | cut -f1))"
-        env:
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ fromJson(needs.detect.outputs.stage_cargo)['preflight'].cargo_cache }}
-          ENACT_RUST_TARGET: rust/target
     - name: Upload Telemetry [telemetry-stage-preflight]
       if: always()
       continue-on-error: true
@@ -2695,10 +2485,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2976,10 +2766,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3283,10 +3073,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3878,10 +3668,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
         esac
-        tag="enact-bin-6da1dfa9459f1c80"
+        tag="enact-bin-5b8f65b8dc653954"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

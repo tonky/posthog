@@ -105,6 +105,11 @@ package schema
 	collection_identity?: #CollectionIdentity
 	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
 	pr_pass_reuse?: bool
+	// Whether this job restores, prunes, and saves its component's Cargo target cache
+	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
+	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
+	// non-compiling wrapper script out, or `true` to force provisioning.
+	cargo_target_cache?: bool
 }
 
 // Lightweight collection identity producer for a job's configured exclusion role.
