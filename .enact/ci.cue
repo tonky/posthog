@@ -206,7 +206,7 @@ pipeline: schema.#Pipeline & {
 			seed: {
 				worker:   "github"
 				install:  ["python"]
-				services: ["postgres", "redis"]
+				services: ["postgres", "clickhouse", "redis"]
 				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
 			}
 			used_by: {
@@ -237,7 +237,7 @@ pipeline: schema.#Pipeline & {
 			seed: {
 				worker:   "github"
 				install:  ["python"]
-				services: ["clickhouse", "redis"]
+				services: ["postgres", "clickhouse", "redis"]
 				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
 			}
 			used_by: {
@@ -303,6 +303,7 @@ pipeline: schema.#Pipeline & {
 
 	ci: {
 		gate:             true
+		plan_artifact:    true
 		soft_placement:   {fallback_seconds: 15}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
@@ -335,17 +336,25 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/posthog"
 			branch:     "enact"
+			pr: {
+				secrets: {
+					bucket:            "R2_PR_BUCKET"
+					access_key_id:     "R2_PR_ACCESS_KEY_ID"
+					secret_access_key: "R2_PR_SECRET_ACCESS_KEY"
+				}
+				ttl_days: 14
+			}
 		}
 		binaries: {
 			dest:   "job_local"
-			inputs: [".enact/ci.cue"]
+			inputs: []
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
 				esac
-				tag="enact-bin-3fa0d741a3e674ed"
+				tag="enact-bin-5b8f65b8dc653954"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

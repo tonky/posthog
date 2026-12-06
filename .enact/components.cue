@@ -481,7 +481,13 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "showcase/scripts/collection_identity.py", "posthog/user_scripts/**",
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
-			test:             "uv run --no-sync python -m unittest {targets}"
+			jobs: test: {
+				name:          "Test"
+				test_suite:    true
+				services:      false
+				pr_pass_reuse: true
+				tasks: [{command: "uv run --no-sync python -m unittest {targets}"}]
+			}
 			recorder:         "trace"
 			record_resources: _recordPy
 			target_scope: {
@@ -564,7 +570,8 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					name: "Test"
+					name:          "Test"
+					pr_pass_reuse: true
 					// Nightly peaks per shard: 1.8-3.8 GB (a 10.9 GB shard was the warehouse-URL hook's
 					// absence: test_groups_revenue_analytics' s3() reads retried at upstream's bucket).
 					// >= 2 CPUs prevent 7-service shard starvation on c1m7g.
@@ -640,6 +647,7 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/py-lite/enve.cue"
 					direct:           true
 					services:         false
+					pr_pass_reuse:    true
 					resources:        {cpus: 2.0, memory_mb: 11264}
 					tasks: [{
 						command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
@@ -649,7 +657,8 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					needs: ["test_db:template"]
+					pr_pass_reuse: true
+					needs:         ["test_db:template"]
 					collection_identity: {
 						command: "python3 showcase/scripts/collection_identity.py"
 						inputs: ["posthog/conftest.py", "posthog/cloud_utils.py", "showcase/scripts/collection_identity.py"]
@@ -831,11 +840,12 @@ pipeline: schema.#Pipeline & {
 			]
 		}
 		"product_structure": {
-			name:             "product_structure"
-			title:            "Product structure and isolation"
-			technology:       "python"
-			environment_file: ".enact/env/py-lite/enve.cue"
-			root:             "."
+			name:                  "product_structure"
+			title:                 "Product structure and isolation"
+			technology:            "python"
+			environment_file:      ".enact/env/py-lite/enve.cue"
+			root:                  "."
+			boot_surface_observer: true
 			depends_on: ["py-root"]
 			// Matches hoglint.toml [discovery].first_party plus policy/ledger files so isolated-level
 			// and TEMPORAL wiring checks see the complete Python tree without sparse-cone gaps.
@@ -1000,6 +1010,7 @@ pipeline: schema.#Pipeline & {
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
+					pr_pass_reuse:    true
 					// Peaks at 10.97 GiB (13,419 MB calibrated); run on 16 GiB GitHub-hosted (13,926 MB usable) with 13.5 GiB envelope.
 					worker:    "github"
 					resources: {cpus: 2.0, memory_mb: 13824}
@@ -1329,6 +1340,10 @@ pipeline: schema.#Pipeline & {
 				build: {
 					environment_file: ".enact/env/rust/enve.cue"
 					technology:       "rust"
+					worker:           "standard"
+					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Compiles Rust release binaries on persistent self-hosted x86_64 (ibp8) with warm host Cargo target cache instead of 54m cold ephemeral hosted compiles"
 					shards:           1
 					services:         false
 					resources:        {cpus: 4, memory_mb: 8192}
@@ -1544,6 +1559,7 @@ pipeline: schema.#Pipeline & {
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
+					pr_pass_reuse:    true
 					resources: {cpus: 2.0, memory_mb: 4096}
 					needs:     _mcpUiAppsNeeds
 					tasks: [{command: "pnpm exec tsx scripts/copy-instructions.ts && pnpm typecheck"}]
@@ -1572,9 +1588,10 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 				build: {
-					services:  false
-					needs:     _mcpUiAppsNeeds
-					resources: {cpus: 2.0, memory_mb: 8192}
+					services:      false
+					pr_pass_reuse: true
+					needs:         _mcpUiAppsNeeds
+					resources:     {cpus: 2.0, memory_mb: 8192}
 					tasks: [{command: "../../showcase/scripts/check_mcp_ui_apps.sh", filter: include: _mcpUiAppsFiles}]
 				}
 			}

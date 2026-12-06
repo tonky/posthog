@@ -103,6 +103,13 @@ package schema
 	// suite-level `-m` expression). Scoped-complete footprints recorded for this suite are
 	// admitted only when the produced digest matches the footprint's `collection_identity`.
 	collection_identity?: #CollectionIdentity
+	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
+	pr_pass_reuse?: bool
+	// Whether this job restores, prunes, and saves its component's Cargo target cache
+	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
+	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
+	// non-compiling wrapper script out, or `true` to force provisioning.
+	cargo_target_cache?: bool
 }
 
 // Lightweight collection identity producer for a job's configured exclusion role.
@@ -351,6 +358,23 @@ package schema
 	// Default showcase/integration branch head in the remote cache that `auto_pull` and
 	// `enact reach store pull` consult alongside the current and default branches.
 	branch?: string
+	// Dedicated ephemeral PR-only remote cache bucket (isolated from the protected primary
+	// bucket) for same-repo PR result reuse and local dev read-only pre-push reuse.
+	pr?: #PrRemoteCache
+}
+
+// Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
+#PrRemoteCache: {
+	secrets: {
+		bucket:                  string | *"R2_PR_BUCKET"
+		endpoint?:               string
+		access_key_id:           string | *"R2_PR_ACCESS_KEY_ID"
+		secret_access_key:       string | *"R2_PR_SECRET_ACCESS_KEY"
+		read_access_key_id?:     string
+		read_secret_access_key?: string
+	}
+	public_url?: string
+	ttl_days?:   int & >=1 & <=90 | *14
 }
 
 // enact and enve built from the repository's own sources: one CI job builds them into `bin/`
@@ -361,8 +385,9 @@ package schema
 	// The command putting `enact` and `enve` in place, run in bash from the
 	// repository root; it fails when no build matches the checkout.
 	fetch: string
-	// What the command reads (its sparse checkout).
-	inputs: [string, ...string]
+	// What the command reads (its sparse checkout). Empty with `dest: "job_local"` enables
+	// checkoutless gate and pre-checkout `enact ci checkout`.
+	inputs: [...string]
 	// Environment variables the command reads, each from the forge secret it names.
 	secrets?: [string]: string
 	// The fetch step's time limit, in minutes.
