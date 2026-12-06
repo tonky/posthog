@@ -285,6 +285,9 @@ pipeline: schema.#Pipeline & {
 		// Piece 1 boot-shadow recording for Python jobs (authority stays "off" until v11 footprints are promoted).
 		ENACT_FOOTPRINT_BOOT_SHADOW:          "1"
 		ENACT_FOOTPRINT_REGISTRATION_MODULES: "posthog.api.rest_router"
+		// Explicit allowlist of clean, deterministic PostHog suites admitted to PR-attempt pass reuse
+		// (default mode stays shadow until verified on a follow-up product-leaf PR).
+		ENACT_PR_PASS_REUSE_SUITES: "helper_tests:test,frontend:typecheck,products:typecheck,desktop:test,desktop:typecheck,mcp:build,mcp:typecheck,base:test,products:test,nodejs_base:test,nodejs_ingestion:test,nodejs_ingestion_core:test"
 	}
 	workspace_scope: {
 		include: [
@@ -321,7 +324,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh", "showcase/scripts/fetch_enact_bins.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -1329,6 +1332,10 @@ pipeline: schema.#Pipeline & {
 				build: {
 					environment_file: ".enact/env/rust/enve.cue"
 					technology:       "rust"
+					worker:           "standard"
+					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Compiles Rust release binaries on persistent self-hosted x86_64 (ibp8) with warm host Cargo target cache instead of 54m cold ephemeral hosted compiles"
 					shards:           1
 					services:         false
 					resources:        {cpus: 4, memory_mb: 8192}

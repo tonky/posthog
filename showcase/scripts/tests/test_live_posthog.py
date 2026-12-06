@@ -1188,11 +1188,14 @@ class SeedSnapshotsTests(unittest.TestCase):
             repo = self._make_fake_repo(root)
             snap = root / "snapshots"
 
-            # --only ch: no PGPORT required, no test_databases.sh bootstrap invoked.
+            # --only ch: requires PGPORT and bootstraps live_db via with_templates (for CH migration 0026),
+            # without cloning the persons DB.
             ch_cmds: list[list[str]] = []
 
             def ch_runner(cmd, **_kw):
                 ch_cmds.append(list(cmd))
+                if cmd and cmd[0] == "bash":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="TEMPLATE_KEY=tpl_ch_only\n", stderr="")
                 if cmd[:2] == ["uv", "run"]:
                     return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_KEY\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -1200,14 +1203,17 @@ class SeedSnapshotsTests(unittest.TestCase):
             tpl_key, live_env, _live_db, _live_ch_db, _worker, ch_cmd = lp._prepare_seed_runtime(
                 repo=repo,
                 snapshot_root=snap,
-                env={"CLICKHOUSE_TCP_PORT": "9000", "CLICKHOUSE_HTTP_PORT": "8123", "REDIS_PORT": "6379"},
+                env={"PGPORT": "5432", "CLICKHOUSE_TCP_PORT": "9000", "CLICKHOUSE_HTTP_PORT": "8123", "REDIS_PORT": "6379"},
                 only="ch",
                 runner=ch_runner,
             )
-            self.assertEqual(tpl_key, "")
+            self.assertEqual(tpl_key, "tpl_ch_only")
             self.assertEqual(ch_cmd, ["clickhouse-client", "--port", "9000"])
             self.assertEqual(live_env["CLICKHOUSE_HTTP_PORT"], "8123")
-            self.assertFalse(any(cmd and cmd[0] == "bash" for cmd in ch_cmds), f"unexpected bash bootstrap: {ch_cmds}")
+            bash_cmds = [cmd for cmd in ch_cmds if cmd and cmd[0] == "bash"]
+            self.assertEqual(len(bash_cmds), 1, f"expected one bash bootstrap for --only ch: {ch_cmds}")
+            self.assertIn("with_templates fresh_django_clone", bash_cmds[0][2])
+            self.assertNotIn("TEMPLATE_PERSONS_DB", bash_cmds[0][2])
 
             # --only pg: no CLICKHOUSE ports required, no clickhouse-client invoked.
             pg_cmds: list[list[str]] = []

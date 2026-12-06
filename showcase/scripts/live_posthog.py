@@ -935,9 +935,8 @@ def _prepare_seed_runtime(
     e = dict(env)
     pg_host = e.get("PGHOST", "127.0.0.1")
     pg_port = e.get("PGPORT") or e.get("ENVE_SERVICE_POSTGRES_PORT")
-    if want_pg and not pg_port:
+    if not pg_port:
         raise RuntimeError("PGPORT / ENVE_SERVICE_POSTGRES_PORT is required for seed-snapshots")
-    pg_port = pg_port or "5432"
     pg_user = e.get("PGUSER", "posthog")
     pg_pass = e.get("PGPASSWORD", "posthog")
     e["PGHOST"] = pg_host
@@ -963,32 +962,38 @@ def _prepare_seed_runtime(
     live_ch_db = f"posthog_{live_worker}"
 
     template_key = ""
-    if want_pg:
-        # Clone/bootstrap the Django base DB and resolve TEMPLATE_KEY using test_databases.sh.
-        bootstrap_script = (
-            "set -euo pipefail; "
-            'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
-            "source showcase/scripts/test_databases.sh; "
-            'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
-            'with_templates fresh_django_clone "$1"; '
-            'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null; '
-            'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
-            'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
-        )
-        boot_env = dict(e)
-        boot_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(snapshot_root)
-        boot_res = runner(
-            ["bash", "-c", bootstrap_script, "_", live_db],
-            cwd=repo,
-            env=boot_env,
-            capture_output=True,
-            check=True,
-        )
-        for line in (boot_res.stdout or "").splitlines():
-            if line.startswith("TEMPLATE_KEY="):
-                template_key = line.split("=", 1)[1].strip()
-        if not template_key:
-            raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
+    # Always bootstrap the Django base DB (`live_db`) via test_databases.sh:
+    # `--only pg` migrates it directly, and `--only ch` runs `manage.py migrate_clickhouse`
+    # whose migration 0026 (`materialize_session_and_window_id`) queries Postgres via Django ORM.
+    persons_clone = (
+        'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null; '
+        'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
+        if want_pg
+        else ""
+    )
+    bootstrap_script = (
+        "set -euo pipefail; "
+        'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
+        "source showcase/scripts/test_databases.sh; "
+        'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+        'with_templates fresh_django_clone "$1"; '
+        f"{persons_clone}"
+        'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
+    )
+    boot_env = dict(e)
+    boot_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(snapshot_root)
+    boot_res = runner(
+        ["bash", "-c", bootstrap_script, "_", live_db],
+        cwd=repo,
+        env=boot_env,
+        capture_output=True,
+        check=True,
+    )
+    for line in (boot_res.stdout or "").splitlines():
+        if line.startswith("TEMPLATE_KEY="):
+            template_key = line.split("=", 1)[1].strip()
+    if want_pg and not template_key:
+        raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
 
     download_mmdb = repo / "bin" / "download-mmdb"
     exclusive_sh = repo / "showcase" / "scripts" / "exclusive.sh"
