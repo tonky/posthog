@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "0ca26bbc22dc539f6ad8099446719fdea97e243585ef8897d365372dc9711629",
-        "inventory_sha256": "1ae944c159e6f521cb58d0007db4612eafc1ba41ff48dbad28fb0961cfb3bd89",
+        "environment_sha256": "7e6f8dd24a55db816dfffe91f463e7e604e196ac6f128e48f8a25b4e1c5dc6f8",
+        "inventory_sha256": "939e0cd02fd47697b0f318c0db72008f8f61da6577723a29051a819ea7ea15ee",
         "profile": null,
         "version": 2
       },
@@ -1081,6 +1081,17 @@
           "nar_size": 212424,
           "references": [
             "imwjr83lb0xlhz4ssq96kj8qbqk6qivs-nghttp2-1.70.0-lib"
+          ]
+        },
+        {
+          "hash_name": "isqxa82c7f65sbhi51npr0547yz87bh5-go-1.26.8",
+          "nar_hash": "sha256:00hzpqpl9d9rjy7hlgm6mgagvzxi5vckr0gh9ap33d1f7532bq6i",
+          "nar_size": 223477872,
+          "references": [
+            "138qz64mxhacm6jhlxxfibr3bjzfyk20-iana-etc-20251215",
+            "c1jd49qp0wc5a9nzm2k6m7lw127z8v8x-mailcap-2.1.54",
+            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
+            "rhri8qncla0wkx4wpl10a48lxai3ng5b-tzdata-2026d"
           ]
         },
         {
@@ -2531,6 +2542,34 @@
             },
             {
               "constraint": {
+                "attr": "go_1_26",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-darwin",
+                "version": "1.26"
+              },
+              "package": {
+                "attr_path": "go_1_26",
+                "name": "go",
+                "origin": {
+                  "Channel": {
+                    "build": 347112020,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "out": "/nix/store/isqxa82c7f65sbhi51npr0547yz87bh5-go-1.26.8"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/isqxa82c7f65sbhi51npr0547yz87bh5-go-1.26.8"
+                ],
+                "version": "1.26.8"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -2898,7 +2937,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "afce7f31c666e279f833c91bda64c2d04f5ac73174764614a8241e5d55d3ceff"
+        "projectSha256": "87395a9750cbc5c31aab414976fbb1409613cdb9dedd08a55818f6d190378cbd"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -3217,6 +3256,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "4.10"
+        },
+        "go": {
+          "closure": "isqxa82c7f65sbhi51npr0547yz87bh5-go-1.26.8",
+          "outputs": [
+            "isqxa82c7f65sbhi51npr0547yz87bh5-go-1.26.8"
+          ],
+          "source": {
+            "attr": "go_1_26",
+            "build": 347112020,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.26.8"
         },
         "jq": {
           "closure": "wm7v59a2lhj1w2k8jz53spcs1iizm9lv-jq-1.8.2-bin",
@@ -3539,8 +3593,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "0ca26bbc22dc539f6ad8099446719fdea97e243585ef8897d365372dc9711629",
-        "inventory_sha256": "aa67bf18203c3b9d740a1df3d885389753d5575976a82c9196d2b0e06c2c76e8",
+        "environment_sha256": "7e6f8dd24a55db816dfffe91f463e7e604e196ac6f128e48f8a25b4e1c5dc6f8",
+        "inventory_sha256": "ff3430c39089b54f9d7a3f5635c35447a237639864fa7ee9739a416f223ea707",
         "profile": null,
         "version": 2
       },
@@ -3762,6 +3816,18 @@
           "nar_size": 237928,
           "references": [
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "3677bfwiaibp0fs0dxijmn8bsmkx31vx-go-1.26.8",
+          "nar_hash": "sha256:1yh3x3sa28m1y700wqh0gd1xbpzrnndgbwjwl30vfywp9izhzpym",
+          "nar_size": 222565000,
+          "references": [
+            "5g0149dc72bz1rdxjc10qnr4vdh9yp1x-tzdata-2026d",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
+            "n9ggd62fbgfy5f936vfisxgcdic3v9z1-iana-etc-20251215",
+            "xpzpw9ik1hwrb2dvsybgi5pwb3xmf5rl-mailcap-2.1.54"
           ]
         },
         {
@@ -6689,6 +6755,34 @@
             },
             {
               "constraint": {
+                "attr": "go_1_26",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": "1.26"
+              },
+              "package": {
+                "attr_path": "go_1_26",
+                "name": "go",
+                "origin": {
+                  "Channel": {
+                    "build": 347112024,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "out": "/nix/store/3677bfwiaibp0fs0dxijmn8bsmkx31vx-go-1.26.8"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/3677bfwiaibp0fs0dxijmn8bsmkx31vx-go-1.26.8"
+                ],
+                "version": "1.26.8"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -7033,7 +7127,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "afce7f31c666e279f833c91bda64c2d04f5ac73174764614a8241e5d55d3ceff"
+        "projectSha256": "87395a9750cbc5c31aab414976fbb1409613cdb9dedd08a55818f6d190378cbd"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -7384,6 +7478,21 @@
           },
           "version": "4.10"
         },
+        "go": {
+          "closure": "3677bfwiaibp0fs0dxijmn8bsmkx31vx-go-1.26.8",
+          "outputs": [
+            "3677bfwiaibp0fs0dxijmn8bsmkx31vx-go-1.26.8"
+          ],
+          "source": {
+            "attr": "go_1_26",
+            "build": 347112024,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.26.8"
+        },
         "jq": {
           "closure": "kr5py0dcqc9f3l9148qd1axh0z77lld3-jq-1.8.2-bin",
           "outputs": [
@@ -7689,8 +7798,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "0ca26bbc22dc539f6ad8099446719fdea97e243585ef8897d365372dc9711629",
-        "inventory_sha256": "d69127ac6953d27819446113d25e56543447b503a79ad79f3b044a8f14c5ca84",
+        "environment_sha256": "7e6f8dd24a55db816dfffe91f463e7e604e196ac6f128e48f8a25b4e1c5dc6f8",
+        "inventory_sha256": "94ca82de9e29c542126f2866a3baba68ccf9b77d10a2790cf5e2caadc2e5ccd2",
         "profile": null,
         "version": 2
       },
@@ -8957,6 +9066,18 @@
           "references": [
             "4xkrh8kds5cakycv5f182dx2h8bd7prl-ada-4.0.0",
             "ip6pmgxkzbihw13fcc84bi1vd1b8chhg-ada-4.0.0-dev"
+          ]
+        },
+        {
+          "hash_name": "iqq9yz2yrcrzsn52h3vkkz72i92h1zds-go-1.26.8",
+          "nar_hash": "sha256:1xvxg5pfkwmbff13bbh47ywk07n4hkpdbyq71m7f51kk17pvw7pl",
+          "nar_size": 227437008,
+          "references": [
+            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
+            "3ppjkfrmkr0s0c74hs4ddmld3c9cqkzr-iana-etc-20251215",
+            "9j086va2zn7ifgdc3h3jlqbi2c23j1x5-mailcap-2.1.54",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "n8fqcpnr5ni28l3i9svqa70wz46798v9-tzdata-2026d"
           ]
         },
         {
@@ -10839,6 +10960,34 @@
             },
             {
               "constraint": {
+                "attr": "go_1_26",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": "1.26"
+              },
+              "package": {
+                "attr_path": "go_1_26",
+                "name": "go",
+                "origin": {
+                  "Channel": {
+                    "build": 347112023,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "out": "/nix/store/iqq9yz2yrcrzsn52h3vkkz72i92h1zds-go-1.26.8"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/iqq9yz2yrcrzsn52h3vkkz72i92h1zds-go-1.26.8"
+                ],
+                "version": "1.26.8"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -11183,7 +11332,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "afce7f31c666e279f833c91bda64c2d04f5ac73174764614a8241e5d55d3ceff"
+        "projectSha256": "87395a9750cbc5c31aab414976fbb1409613cdb9dedd08a55818f6d190378cbd"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -11533,6 +11682,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "4.10"
+        },
+        "go": {
+          "closure": "iqq9yz2yrcrzsn52h3vkkz72i92h1zds-go-1.26.8",
+          "outputs": [
+            "iqq9yz2yrcrzsn52h3vkkz72i92h1zds-go-1.26.8"
+          ],
+          "source": {
+            "attr": "go_1_26",
+            "build": 347112023,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.26.8"
         },
         "jq": {
           "closure": "m3y7hqmy20nd1ps6qy8410a326255bf0-jq-1.8.2-bin",

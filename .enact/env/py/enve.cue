@@ -14,7 +14,7 @@ _seaweedfs_base: {
 }
 
 // Slim Python + backend DB execution environment for Django/pytest/Dagster/warehouse_sources CI jobs.
-// Drops Rust, Go, Playwright browsers, libclang, JDK/DynamoDB, etcd, VictoriaMetrics, pgbouncer, and proto/shell linters.
+// Drops Rust, Playwright browsers, libclang, JDK/DynamoDB, etcd, VictoriaMetrics, pgbouncer, and proto/shell linters.
 profiles: dev: schema.#Profile & {
 	name: "posthog-ci-py"
 	tools: [
@@ -27,6 +27,8 @@ profiles: dev: schema.#Profile & {
 		// Azurite already brings a Node runtime, so Node + Pnpm add only ~16 store paths.
 		tools.Node,
 		tools.Pnpm,
+		// base:test runs `go build` in posthog/api/test/test_event_definition_golang.py.
+		pkgs.go & {version: "1.26"},
 		pkgs.git,
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and cc/ld for run_sharded_pytest.py's Linux tzdir-shim + cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
