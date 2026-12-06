@@ -164,6 +164,8 @@ import "time"
 		install?: [...("python" | "node" | "go")]
 		// Declared service names to boot via `enve run --locked --wait=10m --no-deps --with-services=<csv>`
 		services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
+		// Declared cache IDs to restore read-only before running `seed.command`
+		restore_caches?: [...string & =~"[^[:space:]]"]
 	}
 }
 

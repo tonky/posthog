@@ -428,16 +428,85 @@ def _pg_dump(db: str, dump_file: str, env: Mapping[str, str], runner=_run) -> No
     runner(cmd, env=env, check=True)
 
 
-def _fresh_django_clone_via_templates(repo: Path, live_db: str, env: Mapping[str, str], runner=_run) -> None:
-    """Fallback to test_databases.sh + template_lock.sh (`with_templates fresh_django_clone`)."""
+def _compute_template_key(
+    repo: Path,
+    env: Mapping[str, str],
+    runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
+) -> str:
+    """Compute ``TEMPLATE_KEY`` via ``test_databases.sh`` ``current_template_key`` without cloning templates."""
     script = (
         "set -euo pipefail; "
         'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
         "source showcase/scripts/test_databases.sh; "
         'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
-        'with_templates fresh_django_clone "$1"'
+        'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
     )
-    runner(["bash", "-c", script, "_", live_db], cwd=repo, env=env, check=True)
+    res = runner(["bash", "-c", script], cwd=repo, env=env, capture_output=True, check=True)
+    for line in (res.stdout or "").splitlines():
+        if line.startswith("TEMPLATE_KEY="):
+            key = line.split("=", 1)[1].strip()
+            if key:
+                return key
+    raise RuntimeError("failed to resolve TEMPLATE_KEY from test_databases.sh current_template_key")
+
+
+def _fresh_django_clone_via_templates(
+    repo: Path,
+    live_db: str,
+    env: Mapping[str, str],
+    runner=_run,
+    *,
+    clone_persons: bool = True,
+    template_key: str = "",
+    pg_major: str = "",
+) -> None:
+    """Verified cold fallback via ``test_databases.sh`` + ``template_lock.sh`` (``with_templates``).
+
+    When a restored ``backend-templates/v3/<template_key>`` archive is present on disk, verifies
+    both dumps (``postgres.dump``, ``persons.dump``), exact manifest, runtime-major, and routing
+    checks before cloning; falls back to cold build cleanly if missing, corrupt, or mismatched.
+    """
+    clone_env = dict(env)
+    tpl_root = resolve_snapshot_root(clone_env)
+    clone_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(tpl_root)
+    fallback_tmp: tempfile.TemporaryDirectory[str] | None = None
+    try:
+        if template_key and pg_major:
+            v3_pointer = tpl_root / "v3" / template_key / "current-v3"
+            if v3_pointer.exists():
+                verified_v3 = _lmc.verify_v3_template_generation(tpl_root / "v3", template_key, pg_major)
+                if verified_v3 is None:
+                    print(
+                        f"backend-templates/v3 archive for {template_key} (pg{pg_major}) is corrupt or mismatched; "
+                        "falling back to cold template build",
+                        file=sys.stderr,
+                    )
+                    fallback_tmp = tempfile.TemporaryDirectory(prefix="enact-v3-cold-")
+                    clone_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = fallback_tmp.name
+
+        if clone_persons:
+            clone_body = (
+                "_enact_live_clone() { "
+                'fresh_django_clone "$1" || return 1; '
+                'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null || return 1; '
+                'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
+                "}; "
+                'with_templates _enact_live_clone "$1"'
+            )
+        else:
+            clone_body = 'with_templates fresh_django_clone "$1"'
+
+        script = (
+            "set -euo pipefail; "
+            'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
+            "source showcase/scripts/test_databases.sh; "
+            'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+            f"{clone_body}"
+        )
+        runner(["bash", "-c", script, "_", live_db], cwd=repo, env=clone_env, check=True)
+    finally:
+        if fallback_tmp is not None:
+            fallback_tmp.cleanup()
 
 
 def migrate_pg(
@@ -457,11 +526,15 @@ def migrate_pg(
     """
     e = dict(os.environ if env is None else env)
     q = query_fn or (lambda db, sql, **kw: pg_query(db, sql, env=kw.pop("env", e), runner=runner, **kw))
-    clone_fallback = fresh_clone_fn or (lambda r, d, ev: _fresh_django_clone_via_templates(r, d, ev, runner=runner))
     cache_script = str(repo / "showcase" / "scripts" / "live_migrate_cache.py")
 
     version_num = int(q("postgres", "SHOW server_version_num").split()[0])
     pg_major = str(version_num // 10000)
+    clone_fallback = fresh_clone_fn or (
+        lambda r, d, ev: _fresh_django_clone_via_templates(
+            r, d, ev, runner=runner, clone_persons=True, template_key=template_key, pg_major=pg_major
+        )
+    )
 
     key = runner(
         [sys.executable, cache_script, "pg-key", "--repo", ".", "--template-key", template_key, "--pg-major", pg_major],
@@ -566,9 +639,9 @@ def migrate_pg(
                     f"live-pg incremental top-up failed from {base_dir}; falling back to template clone",
                     file=sys.stderr,
                 )
-                clone_fallback(repo, live_db, e)
 
         if not migrated:
+            clone_fallback(repo, live_db, e)
             apps = runner(
                 [sys.executable, cache_script, "routed-apps", "--repo", "."],
                 cwd=repo,
@@ -665,6 +738,13 @@ def clean_ch_keeper(
         )
 
 
+def _default_ch_pg_independent(repo: Path, snapshot_root: Path, ch_version: str) -> tuple[bool, list[str]]:
+    base_dir = _lmc.select_ch_base(snapshot_root / "ch-v1", repo, ch_version)
+    if base_dir is None:
+        return False, ["unknown_base"]
+    return _lmc.pending_ch_migrations_pg_independent(repo, base_dir)
+
+
 def migrate_ch(
     *,
     repo: Path,
@@ -675,6 +755,8 @@ def migrate_ch(
     logs_dir: Path,
     env: Mapping[str, str] | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
+    ensure_pg_ready_fn: Callable[[], None] | None = None,
+    ch_pg_independent_fn: Callable[[Path, Path, str], tuple[bool, list[str]]] | None = None,
 ) -> str:
     """Run ClickHouse live migrations with snapshot caching under an O_CLOEXEC lock.
 
@@ -684,6 +766,15 @@ def migrate_ch(
     cache_script = str(repo / "showcase" / "scripts" / "live_migrate_cache.py")
     logs_dir.mkdir(parents=True, exist_ok=True)
     ch_restore_log = logs_dir / "ch-restore.log"
+    pg_bootstrapped = False
+
+    def _ensure_pg() -> None:
+        nonlocal pg_bootstrapped
+        if not pg_bootstrapped and ensure_pg_ready_fn is not None:
+            ensure_pg_ready_fn()
+            pg_bootstrapped = True
+
+    pg_indep_check = ch_pg_independent_fn or _default_ch_pg_independent
 
     ch_version = "".join(
         runner([*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=e, capture_output=True, check=True).stdout.split()
@@ -798,6 +889,7 @@ def migrate_ch(
                     return "locked_hit"
 
         def _cold_rebuild() -> None:
+            _ensure_pg()
             runner([*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {ch_db} SYNC"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
             clean_ch_keeper(ch_db, env=e, runner=runner)
             runner([*ch_cmd, "-q", "SYSTEM FLUSH LOGS"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
@@ -805,6 +897,13 @@ def migrate_ch(
 
         result_tag = "cold"
         if mode == "base":
+            pg_independent, reasons = pg_indep_check(repo, snapshot_root, ch_version)
+            if not pg_independent:
+                print(
+                    f"live-ch pending migrations require PG bootstrap ({'; '.join(reasons)}); restoring PG template",
+                    file=sys.stderr,
+                )
+                _ensure_pg()
             print("live-ch incremental top-up from subset base", file=sys.stderr)
             inc = runner(["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse"], cwd=repo, env=e, check=False)
             if inc.returncode == 0:
@@ -961,39 +1060,16 @@ def _prepare_seed_runtime(
     live_db = f"test_posthog_{live_worker}"
     live_ch_db = f"posthog_{live_worker}"
 
+    # Lazy runtime setup: compute TEMPLATE_KEY via `current_template_key` (<1s) without
+    # eagerly calling `with_templates fresh_django_clone`. Verified template restore /
+    # cold build is deferred to the cold fallback path in `migrate_pg` / `migrate_ch`.
     template_key = ""
-    # Always bootstrap the Django base DB (`live_db`) via test_databases.sh:
-    # `--only pg` migrates it directly, and `--only ch` runs `manage.py migrate_clickhouse`
-    # whose migration 0026 (`materialize_session_and_window_id`) queries Postgres via Django ORM.
-    persons_clone = (
-        'pg -d postgres -c "DROP DATABASE IF EXISTS ${1}_persons WITH (FORCE);" >/dev/null; '
-        'clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"; '
-        if want_pg
-        else ""
-    )
-    bootstrap_script = (
-        "set -euo pipefail; "
-        'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
-        "source showcase/scripts/test_databases.sh; "
-        'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
-        'with_templates fresh_django_clone "$1"; '
-        f"{persons_clone}"
-        'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
-    )
     boot_env = dict(e)
     boot_env["ENACT_TEMPLATE_SNAPSHOT_DIR"] = str(snapshot_root)
-    boot_res = runner(
-        ["bash", "-c", bootstrap_script, "_", live_db],
-        cwd=repo,
-        env=boot_env,
-        capture_output=True,
-        check=True,
-    )
-    for line in (boot_res.stdout or "").splitlines():
-        if line.startswith("TEMPLATE_KEY="):
-            template_key = line.split("=", 1)[1].strip()
-    if want_pg and not template_key:
-        raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
+    if want_pg:
+        template_key = _compute_template_key(repo, boot_env, runner=runner)
+        if not template_key:
+            raise RuntimeError("seed-snapshots: failed to resolve TEMPLATE_KEY from test_databases.sh")
 
     download_mmdb = repo / "bin" / "download-mmdb"
     exclusive_sh = repo / "showcase" / "scripts" / "exclusive.sh"
@@ -1039,6 +1115,7 @@ def _prepare_seed_runtime(
     pg_url = f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}"
     live_env.update(
         {
+            "ENACT_TEMPLATE_SNAPSHOT_DIR": str(snapshot_root),
             "DATABASE_URL": f"{pg_url}/{live_db}",
             "PERSONS_DB_WRITER_URL": f"{pg_url}/{live_db}_persons",
             "POSTHOG_PERSONS_DB_NAME": f"{live_db}_persons",
@@ -1097,7 +1174,16 @@ def seed_snapshots(
     template_key, live_env, live_db, live_ch_db, live_worker, ch_cmd = prep()
     q = query_fn or (lambda db, sql, **kw: pg_query(db, sql, env=kw.pop("env", live_env), runner=runner, **kw))
 
+    requested_stores: list[str] = []
+    if want_pg:
+        requested_stores.append("pg")
+    if want_ch:
+        requested_stores.append("ch")
+    for store_label in requested_stores:
+        _lmc.write_seed_attempt(target_root, store_label, "in_progress")
+
     stage_root = Path(tempfile.mkdtemp(prefix="enact-live-seed-"))
+    pg_bootstrapped = False
     try:
         # Copy any restored fallback bases into staging so incremental top-up can reuse them
         # without mutating target_root before requested store(s) succeed.
@@ -1113,6 +1199,7 @@ def seed_snapshots(
 
         pg_status = ""
         pg_key = ""
+        pg_major = ""
         pg_stage_gen: Path | None = None
         if want_pg:
             pg_status = migrate_pg_fn(
@@ -1127,18 +1214,40 @@ def seed_snapshots(
 
         ch_status = ""
         ch_key = ""
+        ch_major_minor = ""
         ch_stage_gen: Path | None = None
         if want_ch:
-            ch_status = migrate_ch_fn(
-                repo=repo,
-                snapshot_root=stage_root,
-                ch_cmd=ch_cmd,
-                ch_db=live_ch_db,
-                live_worker=live_worker,
-                logs_dir=stage_root / "logs",
-                env=live_env,
-                runner=runner,
-            )
+            def _lazy_ensure_pg_for_ch() -> None:
+                nonlocal pg_bootstrapped, template_key
+                if want_pg or pg_bootstrapped:
+                    return
+                tpl_key = template_key or _compute_template_key(repo, live_env, runner=runner)
+                template_key = tpl_key
+                ver_num = int(q("postgres", "SHOW server_version_num").split()[0])
+                _fresh_django_clone_via_templates(
+                    repo,
+                    live_db,
+                    live_env,
+                    runner=runner,
+                    clone_persons=False,
+                    template_key=tpl_key,
+                    pg_major=str(ver_num // 10000),
+                )
+                pg_bootstrapped = True
+
+            ch_kwargs: dict = {
+                "repo": repo,
+                "snapshot_root": stage_root,
+                "ch_cmd": ch_cmd,
+                "ch_db": live_ch_db,
+                "live_worker": live_worker,
+                "logs_dir": stage_root / "logs",
+                "env": live_env,
+                "runner": runner,
+            }
+            if migrate_ch_fn is migrate_ch:
+                ch_kwargs["ensure_pg_ready_fn"] = _lazy_ensure_pg_for_ch
+            ch_status = migrate_ch_fn(**ch_kwargs)
 
         if want_pg:
             version_num = int(q("postgres", "SHOW server_version_num").split()[0])
@@ -1207,6 +1316,11 @@ def seed_snapshots(
                 f"(live_ok={live_ok}, ch_ok={ch_ok}, errors={live_errs + ch_errs})"
             )
 
+        if want_pg:
+            _lmc.write_seed_attempt(target_root, "pg", "ok", key=pg_key, runtime_tag=f"pg{pg_major}")
+        if want_ch:
+            _lmc.write_seed_attempt(target_root, "ch", "ok", key=ch_key, runtime_tag=f"ch{ch_major_minor}")
+
         result = SeedSnapshotsResult(
             pg_key=pg_key,
             pg_gen_name=pg_gen_name,
@@ -1230,7 +1344,33 @@ def seed_snapshots(
             )
         print("\n".join(lines), file=sys.stderr)
         return result
+    except Exception as exc:
+        for store_label in requested_stores:
+            try:
+                _lmc.write_seed_attempt(target_root, store_label, "failed", error=str(exc))
+            except OSError:
+                pass
+        raise
     finally:
+        if want_pg or pg_bootstrapped:
+            scratch_pg_dbs = [live_db, f"{live_db}_persons"] if want_pg else [live_db]
+            for db_name in scratch_pg_dbs:
+                try:
+                    q("postgres", f"DROP DATABASE IF EXISTS {db_name} WITH (FORCE);")
+                except Exception as exc:
+                    print(f"seed-snapshots: scratch PG cleanup skipped for {db_name}: {exc}", file=sys.stderr)
+        if want_ch and ch_cmd:
+            try:
+                runner(
+                    [*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {live_ch_db} SYNC"],
+                    cwd=repo,
+                    env=live_env,
+                    stdout=subprocess.DEVNULL,
+                    check=False,
+                )
+                clean_ch_keeper(live_ch_db, env=live_env, runner=runner)
+            except Exception as exc:
+                print(f"seed-snapshots: scratch CH cleanup skipped for {live_ch_db}: {exc}", file=sys.stderr)
         shutil.rmtree(stage_root, ignore_errors=True)
 
 

@@ -201,8 +201,10 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
             store = Path(work) / "snapshots"
             _seed_repo(root)
 
-            # Two CH candidates: older 1-migration subset and stale 3-migration one referencing a deleted migration.
+            # Two CH candidates: older 1-migration subset with matching witnesses and stale 2-migration one referencing a deleted migration.
             old_key = "1" * 64
+            ch_non_mig = lmc.compute_ch_non_migration_hash(root, "25.3.2")
+            ch_applied_1 = [["posthog.clickhouse.migrations", "0001_initial"]]
             lmc.publish_generation(
                 store / "ch-v1",
                 lmc.CH_FORMAT_PREFIX,
@@ -211,7 +213,12 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
                 {
                     "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
                     "migrations.json": json.dumps(
-                        {"applied": [["posthog.clickhouse.migrations", "0001_initial"]], "applied_jsonl": "{}"}
+                        {
+                            "applied": ch_applied_1,
+                            "applied_hashes": lmc.build_ch_applied_hashes(root, ch_applied_1),
+                            "non_migration_hash": ch_non_mig,
+                            "applied_jsonl": "{}",
+                        }
                     ).encode(),
                     "seed_rows.json": b"{}",
                 },
@@ -230,6 +237,8 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
                                 ["posthog.clickhouse.migrations", "0001_initial"],
                                 ["posthog.clickhouse.migrations", "0999_deleted"],
                             ],
+                            "applied_hashes": lmc.build_ch_applied_hashes(root, ch_applied_1),
+                            "non_migration_hash": ch_non_mig,
                             "applied_jsonl": "{}",
                         }
                     ).encode(),
@@ -241,9 +250,11 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
             assert best_ch is not None
             self.assertEqual(best_ch.parent.name, old_key)
 
-            # PG candidates: verify same template_key & subset check.
+            # PG candidates: verify same template_key, witnesses, & subset check.
             pg_key_ok = lmc.compute_pg_key(root, "tpl_a", "15")
             pg_key_stale = "3" * 64
+            pg_non_mig = lmc.compute_pg_non_migration_hash(root, "15")
+            pg_applied_ok = [["posthog", "0001_initial"], ["visual_review", "0001_initial"]]
             lmc.publish_generation(
                 store / "live-v1",
                 lmc.PG_FORMAT_PREFIX,
@@ -255,7 +266,9 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
                         {
                             "template_key": "tpl_a",
                             "routed_apps": ["stamphog", "visual_review"],
-                            "applied": [["posthog", "0001_initial"], ["visual_review", "0001_initial"]],
+                            "applied": pg_applied_ok,
+                            "applied_hashes": lmc.build_pg_applied_hashes(root, pg_applied_ok),
+                            "non_migration_hash": pg_non_mig,
                         }
                     ).encode(),
                 },
@@ -272,6 +285,8 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
                             "template_key": "tpl_a",
                             "routed_apps": ["stamphog", "visual_review"],
                             "applied": [["posthog", "0999_deleted"]],
+                            "applied_hashes": {},
+                            "non_migration_hash": pg_non_mig,
                         }
                     ).encode(),
                 },
@@ -280,6 +295,226 @@ class KeysAndSubsetSelectionTest(unittest.TestCase):
             self.assertIsNotNone(best_pg)
             assert best_pg is not None
             self.assertEqual(best_pg.parent.name, pg_key_ok)
+
+    def test_pg_and_ch_incremental_witnesses_admit_append_only_and_reject_modified_or_legacy(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work) / "repo"
+            store = Path(work) / "snapshots"
+            _seed_repo(root)
+
+            # Publish PG base with valid witnesses.
+            pg_applied = [["posthog", "0001_initial"], ["visual_review", "0001_initial"]]
+            pg_key = "1" * 64
+            lmc.publish_generation(
+                store / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                "pg15",
+                {
+                    "live-postgres.dump": b"PGDMP",
+                    "live-migrations.json": json.dumps(
+                        {
+                            "template_key": "tpl_old",
+                            "routed_apps": ["stamphog", "visual_review"],
+                            "applied": pg_applied,
+                            "applied_hashes": lmc.build_pg_applied_hashes(root, pg_applied),
+                            "non_migration_hash": lmc.compute_pg_non_migration_hash(root, "15"),
+                        }
+                    ).encode(),
+                },
+            )
+            # Legacy PG snapshot without witnesses must be rejected.
+            legacy_pg_key = "2" * 64
+            lmc.publish_generation(
+                store / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                legacy_pg_key,
+                "pg15",
+                {
+                    "live-postgres.dump": b"PGDMP_LEGACY",
+                    "live-migrations.json": json.dumps(
+                        {
+                            "template_key": "tpl_new",
+                            "routed_apps": ["stamphog", "visual_review"],
+                            "applied": pg_applied,
+                        }
+                    ).encode(),
+                },
+            )
+
+            # Append-only PG migration -> base with matching witnesses is admitted even with new template_key.
+            (root / "posthog/migrations/0002_append.py").write_text("operations = []\n", encoding="utf-8")
+            selected = lmc.select_pg_base(store / "live-v1", root, "tpl_new", "15")
+            self.assertIsNotNone(selected)
+            assert selected is not None
+            self.assertEqual(selected.parent.name, pg_key)
+
+            # Editing bytes of an already-applied PG migration while keeping its ID -> rejected!
+            mig1 = root / "posthog/migrations/0001_initial.py"
+            orig_mig1 = mig1.read_text(encoding="utf-8")
+            mig1.write_text("# modified bytes same id\n", encoding="utf-8")
+            self.assertIsNone(lmc.select_pg_base(store / "live-v1", root, "tpl_new", "15"))
+            mig1.write_text(orig_mig1, encoding="utf-8")
+            self.assertIsNotNone(lmc.select_pg_base(store / "live-v1", root, "tpl_new", "15"))
+
+            # Editing a non-migration PG input -> rejected!
+            cfg = root / "posthog/product_db_config.py"
+            cfg.write_text("# changed routing config\n", encoding="utf-8")
+            self.assertIsNone(lmc.select_pg_base(store / "live-v1", root, "tpl_new", "15"))
+
+            # Publish CH base with valid witnesses + a legacy CH base without witnesses.
+            ch_applied = [["posthog.clickhouse.migrations", "0001_initial"]]
+            ch_key = "3" * 64
+            lmc.publish_generation(
+                store / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": json.dumps(
+                        {
+                            "applied": ch_applied,
+                            "applied_hashes": lmc.build_ch_applied_hashes(root, ch_applied),
+                            "non_migration_hash": lmc.compute_ch_non_migration_hash(root, "25.3.1"),
+                            "applied_jsonl": "{}",
+                        }
+                    ).encode(),
+                    "seed_rows.json": b"{}",
+                },
+            )
+            legacy_ch_key = "4" * 64
+            lmc.publish_generation(
+                store / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                legacy_ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": json.dumps({"applied": ch_applied, "applied_jsonl": "{}"}).encode(),
+                    "seed_rows.json": b"{}",
+                },
+            )
+            # Append-only CH migration -> admitted.
+            (root / "posthog/clickhouse/migrations/0003_append.py").write_text(
+                "from posthog.clickhouse.client.migration_tools import run_sql_with_exceptions\n"
+                "operations = [run_sql_with_exceptions('ALTER TABLE events ADD COLUMN x String')]\n",
+                encoding="utf-8",
+            )
+            selected_ch = lmc.select_ch_base(store / "ch-v1", root, "25.3.1")
+            self.assertIsNotNone(selected_ch)
+            assert selected_ch is not None
+            self.assertEqual(selected_ch.parent.name, ch_key)
+
+            # Editing bytes of an already-applied CH migration while keeping its ID -> rejected!
+            ch1 = root / "posthog/clickhouse/migrations/0001_initial.py"
+            orig_ch1 = ch1.read_text(encoding="utf-8")
+            ch1.write_text("# modified bytes same id\n", encoding="utf-8")
+            self.assertIsNone(lmc.select_ch_base(store / "ch-v1", root, "25.3.1"))
+            ch1.write_text(orig_ch1, encoding="utf-8")
+            self.assertIsNotNone(lmc.select_ch_base(store / "ch-v1", root, "25.3.1"))
+
+            # Editing CH non-migration input (config.xml) -> rejected!
+            (root / "infra/clickhouse/config.xml").write_text("<clickhouse><changed/></clickhouse>\n", encoding="utf-8")
+            self.assertIsNone(lmc.select_ch_base(store / "ch-v1", root, "25.3.1"))
+
+    def test_ch_migration_pg_independence_static_classifier(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work) / "repo"
+            store = Path(work) / "snapshots"
+            _seed_repo(root)
+
+            # Replace 0002_events with pure DDL and publish base with only 0001_initial applied.
+            (root / "posthog/clickhouse/migrations/0002_events.py").write_text(
+                "from posthog.clickhouse.client.migration_tools import run_sql_with_exceptions\n"
+                "operations = [run_sql_with_exceptions('ALTER TABLE events ADD COLUMN a Int64')]\n",
+                encoding="utf-8",
+            )
+            (root / "ee/clickhouse/migrations/0001_ee.py").write_text(
+                "from infi.clickhouse_orm import migrations\n"
+                "operations = [migrations.RunSQL('SELECT 1')]\n",
+                encoding="utf-8",
+            )
+            base_gen = lmc.publish_generation(
+                store / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                "5" * 64,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": json.dumps(
+                        {
+                            "applied": [["posthog.clickhouse.migrations", "0001_initial"]],
+                            "applied_hashes": lmc.build_ch_applied_hashes(
+                                root, [["posthog.clickhouse.migrations", "0001_initial"]]
+                            ),
+                            "non_migration_hash": lmc.compute_ch_non_migration_hash(root, "25.3.1"),
+                            "applied_jsonl": "{}",
+                        }
+                    ).encode(),
+                    "seed_rows.json": b"{}",
+                },
+            )
+            ok, reasons = lmc.pending_ch_migrations_pg_independent(root, base_gen)
+            self.assertTrue(ok, reasons)
+            self.assertEqual(reasons, [])
+
+            # Add a pending RunPython migration -> must fail closed as PG-dependent!
+            py_mig = root / "posthog/clickhouse/migrations/0026_materialize.py"
+            py_mig.write_text(
+                "from infi.clickhouse_orm import migrations\n"
+                "def fn(db): pass\n"
+                "operations = [migrations.RunPython(fn)]\n",
+                encoding="utf-8",
+            )
+            ok2, reasons2 = lmc.pending_ch_migrations_pg_independent(root, base_gen)
+            self.assertFalse(ok2)
+            self.assertTrue(any("0026_materialize" in r for r in reasons2), reasons2)
+            py_mig.unlink()
+
+            # Add a pending migration importing django.db or unknown op -> fail closed!
+            bad_import = root / "posthog/clickhouse/migrations/0027_pg_read.py"
+            bad_import.write_text(
+                "from django.db import connection\n"
+                "from posthog.clickhouse.client.migration_tools import run_sql_with_exceptions\n"
+                "operations = [run_sql_with_exceptions('SELECT 1')]\n",
+                encoding="utf-8",
+            )
+            ok3, reasons3 = lmc.pending_ch_migrations_pg_independent(root, base_gen)
+            self.assertFalse(ok3)
+            self.assertTrue(any("disallowed_import" in r for r in reasons3), reasons3)
+            bad_import.unlink()
+
+            unknown_op = root / "posthog/clickhouse/migrations/0028_unknown.py"
+            unknown_op.write_text("operations = [custom_helper('SELECT 1')]\n", encoding="utf-8")
+            ok4, reasons4 = lmc.pending_ch_migrations_pg_independent(root, base_gen)
+            self.assertFalse(ok4)
+            self.assertTrue(any("unknown_operation:custom_helper" in r for r in reasons4), reasons4)
+
+    def test_verify_v3_template_generation_validates_dumps_manifest_and_major(self) -> None:
+        with tempfile.TemporaryDirectory() as work:
+            v3 = Path(work) / "v3"
+            tpl_key = "a" * 64
+            gen = v3 / tpl_key / "v3.1234abcd"
+            gen.mkdir(parents=True)
+            (v3 / tpl_key / "current-v3").write_text("v3.1234abcd\n", encoding="utf-8")
+            files = {
+                "postgres.dump": b"PGDMP_MAIN",
+                "persons.dump": b"PGDMP_PERSONS",
+                "migrations.json": b'["posthog/migrations/0001_initial.py"]\n',
+            }
+            manifest_lines = [f"enact-test-template-v3:{tpl_key} pg17"]
+            for name, data in files.items():
+                (gen / name).write_bytes(data)
+                manifest_lines.append(f"{lmc.sha256_bytes(data)}  {name}")
+            (gen / "manifest").write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+
+            self.assertEqual(lmc.verify_v3_template_generation(v3, tpl_key, "17"), gen)
+            # Wrong Postgres major -> rejected.
+            self.assertIsNone(lmc.verify_v3_template_generation(v3, tpl_key, "15"))
+            # Tampered persons.dump -> rejected.
+            (gen / "persons.dump").write_bytes(b"TAMPERED")
+            self.assertIsNone(lmc.verify_v3_template_generation(v3, tpl_key, "17"))
 
 
 class SnapshotVerificationAndHttpRoundtripTest(unittest.TestCase):
@@ -1511,10 +1746,16 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
             ".enact/env/e2e/enve.cue",
             ".enact/env/e2e/enve.lock",
             "showcase/scripts/live_posthog.sh",
+            "showcase/scripts/live_posthog.py",
+            "showcase/scripts/snapshot_root.sh",
+            "showcase/scripts/template_lock.sh",
         ]
         for path in excluded_files:
             self.assertFalse(matches_hash_files(pg_keys, path), f"PG key must NOT match {path}")
             self.assertFalse(matches_hash_files(ch_keys, path), f"CH key must NOT match {path}")
+        # live_migrate_cache.py defines snapshot capture/restore format and stays keyed in both.
+        self.assertTrue(matches_hash_files(pg_keys, "showcase/scripts/live_migrate_cache.py"))
+        self.assertTrue(matches_hash_files(ch_keys, "showcase/scripts/live_migrate_cache.py"))
 
 
 if __name__ == "__main__":
