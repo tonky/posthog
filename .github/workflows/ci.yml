@@ -801,6 +801,7 @@ jobs:
           posthog/cloud_utils.py
           showcase/scripts/collection_identity.py
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -1142,37 +1143,11 @@ jobs:
           posthog/cloud_utils.py
           showcase/scripts/collection_identity.py
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -1472,7 +1447,7 @@ jobs:
         if [ "${ENACT_PR_REACH_SEED_READY:-}" = true ] && [ -s "$RUNNER_TEMP/enact-recording-reach/map.bin" ]; then
           REC_REACH_ARGS=(--recording-reach-file "$RUNNER_TEMP/enact-recording-reach/map.bin")
         fi
-        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" "${REC_REACH_ARGS[@]}" "$@" --format json) || {
+        MATRIX=$(enact ci matrix --pipeline .enact --workflow ci --github-output "$GITHUB_OUTPUT" --reach-hand-off "$RUNNER_TEMP/enact-reach" --selection-record .enact/state/selection.json --shard-manifest "$RUNNER_TEMP/enact-shard-manifest" --carried-passes-out .enact/state/carried_passes.json "${REC_REACH_ARGS[@]}" "$@" --format json) || {
           status=$?
           if [ "$status" -ge 128 ]; then
             echo "::error::enact ci matrix terminated by signal/OOM (exit $status)" >&2
@@ -1719,6 +1694,9 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
+        ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
+        ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
+        ENACT_GATE_WORKFLOW_CLOSURE_SHA256: ${{ env.ENACT_WORKFLOW_SHA256 || '' }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
         ENACT_INPUT_FILES: ${{ inputs.files }}
         ENACT_INPUT_FORCE_WARM_SUITES: ${{ inputs.force_warm_suites }}
@@ -1730,10 +1708,15 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_PASS_REUSE: ${{ env.ENACT_PR_PASS_REUSE || 'shadow' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_PR_REACH_SEED_READY: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'every' || (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'auto' || 'off' }}
-        ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GH_TOKEN: ${{ github.token }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha || steps.control_restore.outputs.head_sha }}
@@ -1834,37 +1817,11 @@ jobs:
         sparse-checkout: |-
           .enact
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -3023,6 +2980,21 @@ jobs:
           fi
           repo_id_val="${ENACT_GATE_REPOSITORY_ID:-${GITHUB_REPOSITORY_ID:-}}"
           head_repo_id_val="${ENACT_GATE_HEAD_REPOSITORY_ID:-}"
+          workflow_closure_sha="${ENACT_GATE_WORKFLOW_CLOSURE_SHA256:-${ENACT_WORKFLOW_SHA256:-}}"
+          binary_digest="${ENACT_GATE_BINARY_DIGEST:-}"
+          if [ -z "$binary_digest" ]; then
+            enact_bin_path=$(command -v enact 2>/dev/null || true)
+            if [ -n "$enact_bin_path" ] && [ -r "$enact_bin_path" ]; then
+              if command -v sha256sum >/dev/null 2>&1; then
+                bin_hex=$(sha256sum "$enact_bin_path" | awk '{print $1}')
+              elif command -v shasum >/dev/null 2>&1; then
+                bin_hex=$(shasum -a 256 "$enact_bin_path" | awk '{print $1}')
+              else
+                bin_hex=""
+              fi
+              [ -n "$bin_hex" ] && binary_digest="sha256:${bin_hex}"
+            fi
+          fi
           set -- \
             --repo "${GITHUB_REPOSITORY}" \
             --run-id "${GITHUB_RUN_ID}" \
@@ -3045,6 +3017,10 @@ jobs:
           [ -n "$tested_commit" ] && set -- "$@" --tested-commit-sha "$tested_commit"
           [ -n "$jobs_file" ] && set -- "$@" --jobs-json-file "$jobs_file"
           [ -n "$run_started_at" ] && set -- "$@" --run-started-at "$run_started_at"
+          [ -n "${ENACT_PR_NUMBER:-}" ] && set -- "$@" --pr-number "${ENACT_PR_NUMBER}"
+          [ -n "$workflow_closure_sha" ] && set -- "$@" --current-workflow-closure-sha256 "$workflow_closure_sha"
+          [ -n "$binary_digest" ] && set -- "$@" --current-binary-digest "$binary_digest"
+          [ -n "${ENACT_GATE_CARRIED_PASSES_FILE:-}" ] && [ -f "${ENACT_GATE_CARRIED_PASSES_FILE}" ] && set -- "$@" --carried-passes-file "${ENACT_GATE_CARRIED_PASSES_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_EXPECTED_FILE:-}" ] && set -- "$@" --collector-expected-file "${ENACT_GATE_COLLECTOR_EXPECTED_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_INVENTORY_FILE:-}" ] && set -- "$@" --collector-inventory-file "${ENACT_GATE_COLLECTOR_INVENTORY_FILE}"
           [ -n "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE:-}" ] && set -- "$@" --collector-receipts-file "${ENACT_GATE_COLLECTOR_RECEIPTS_FILE}"
@@ -3094,6 +3070,8 @@ jobs:
         ENACT_GATE_STAGE_8_RESULT: ${{ needs.build-outputs-e2e_build--build.result }}
         ENACT_GATE_STAGE_9_RESULT: ${{ needs.build-outputs-frontend--build.result }}
         ENACT_GATE_TESTED_COMMIT_SHA: ${{ github.sha }}
+        ENACT_GATE_WORKFLOW_CLOSURE_SHA256: ${{ env.ENACT_WORKFLOW_SHA256 || '' }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         GH_TOKEN: ${{ github.token }}
     - name: Upload Gate Attestation
       uses: actions/upload-artifact@v7
@@ -3795,6 +3773,7 @@ jobs:
           .github/scripts/flatten-parallel-steps-for-actionlint.awk
           showcase/scripts/actionlint.sh
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -4417,37 +4396,11 @@ jobs:
           .github/scripts/flatten-parallel-steps-for-actionlint.awk
           showcase/scripts/actionlint.sh
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -4542,6 +4495,10 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
         ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
@@ -4698,6 +4655,10 @@ jobs:
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\"enve.cue\"]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -4742,12 +4703,13 @@ jobs:
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_CACHE_WRITE: read_only
+        ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
+        ENACT_GATE_WORKFLOW_CLOSURE_SHA256: ${{ env.ENACT_WORKFLOW_SHA256 || '' }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
         ENACT_INPUT_FILES: ${{ inputs.files }}
         ENACT_INPUT_UPDATED: ${{ inputs.updated }}
@@ -4756,10 +4718,17 @@ jobs:
         ENACT_PIN_HISTORY_SHA256: ${{ inputs.pin_history_sha256 }}
         ENACT_PIN_REACH_AGE_SHA256: ${{ inputs.pin_reach_age_sha256 }}
         ENACT_PIN_REACH_MAP_SHA256: ${{ inputs.pin_reach_map_sha256 }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_PR_RECEIPTS_OUT: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
+        ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
+        ENACT_PR_RECEIPT_SCOPE: stage-preflight
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
         ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
-        ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     - name: Diagnose Cgroup OOM on Failure
@@ -4956,6 +4925,15 @@ jobs:
           .enact/state/e2e/shard-*/failed/**
           .enact/state/e2e/shard-*/run/test-results/**
           playwright/test-results/**
+        retention-days: "1"
+    - name: Upload PR Result Receipts
+      if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-pr-receipts-a${{ github.run_attempt }}-stage-preflight
+        path: ${{ runner.temp }}/enact-pr-receipts-stage-preflight.json
         retention-days: "1"
   seed-frontend-typecheck:
     name: "Seed caches: Frontend typecheck"
@@ -5219,6 +5197,7 @@ jobs:
           frontend/src
           packages/quill
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -5421,37 +5400,11 @@ jobs:
           frontend/src
           packages/quill
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -5539,6 +5492,10 @@ jobs:
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -5944,6 +5901,7 @@ jobs:
           products/knowledge_writer/merge_check
           packages/agent/agent-shadow
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -6179,37 +6137,11 @@ jobs:
           products/knowledge_writer/merge_check
           packages/agent/agent-shadow
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -6295,6 +6227,10 @@ jobs:
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/py-lite/enve.cue\"]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/py-lite/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -6633,6 +6569,7 @@ jobs:
           .github
           bin
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -6772,37 +6709,11 @@ jobs:
           .github
           bin
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -7977,6 +7888,7 @@ jobs:
           tools/herdr-devbox-plugin
           products/tasks/services/egress-proxy
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -8697,37 +8609,11 @@ jobs:
           tools/herdr-devbox-plugin
           products/tasks/services/egress-proxy
           .enact/ci.cue
+          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
-        esac
-        tag="enact-bin-3fa0d741a3e674ed"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
+        bash showcase/scripts/fetch_enact_bins.sh
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -8823,6 +8709,10 @@ jobs:
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache

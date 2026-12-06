@@ -17,20 +17,28 @@ class TestEnactPromotePin(unittest.TestCase):
         ci_yml_bytes = (REPO_ROOT / ".github/workflows/ci.yml").read_bytes()
         ci_yml_text = ci_yml_bytes.decode("utf-8")
 
-        cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+)"', ci_cue_text)
+        fetch_script = REPO_ROOT / "showcase/scripts/fetch_enact_bins.sh"
+        delegated = "showcase/scripts/fetch_enact_bins.sh" in ci_cue_text and fetch_script.is_file()
+        pin_source = fetch_script.read_text(encoding="utf-8") if delegated else ci_cue_text
+        pin_label = "showcase/scripts/fetch_enact_bins.sh" if delegated else ".enact/ci.cue"
+
+        cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+)"', pin_source)
         x86_block_m = re.search(
-            r'P=linux-x86_64[;\s]+S_enact="([0-9a-f]{64})"', ci_cue_text
+            r'P=linux-x86_64[;\s]+S_enact="([0-9a-f]{64})"', pin_source
         )
         arm_block_m = re.search(
-            r'P=linux-aarch64[;\s]+S_enact="([0-9a-f]{64})"', ci_cue_text
+            r'P=linux-aarch64[;\s]+S_enact="([0-9a-f]{64})"', pin_source
         )
-        self.assertIsNotNone(cue_tag_m, ".enact/ci.cue missing binary tag")
-        self.assertIsNotNone(x86_block_m, ".enact/ci.cue missing x86_64 S_enact sha256")
-        self.assertIsNotNone(arm_block_m, ".enact/ci.cue missing aarch64 S_enact sha256")
+        self.assertIsNotNone(cue_tag_m, f"{pin_label} missing binary tag")
+        self.assertIsNotNone(x86_block_m, f"{pin_label} missing x86_64 S_enact sha256")
+        self.assertIsNotNone(arm_block_m, f"{pin_label} missing aarch64 S_enact sha256")
         assert cue_tag_m and x86_block_m and arm_block_m
-        self.assertIn(cue_tag_m.group(1), ci_yml_text)
-        self.assertIn(x86_block_m.group(1), ci_yml_text)
-        self.assertIn(arm_block_m.group(1), ci_yml_text)
+        if delegated:
+            self.assertIn("bash showcase/scripts/fetch_enact_bins.sh", ci_yml_text)
+        else:
+            self.assertIn(cue_tag_m.group(1), ci_yml_text)
+            self.assertIn(x86_block_m.group(1), ci_yml_text)
+            self.assertIn(arm_block_m.group(1), ci_yml_text)
 
         promote_path = REPO_ROOT / ".github/workflows/enact-promote.yml"
         if promote_path.exists():
