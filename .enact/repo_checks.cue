@@ -49,10 +49,11 @@ pipeline: components: {
 		}
 	}
 	"agent_skills": {
-		name:            "agent_skills"
-		title:           "Agent skills"
-		technology:      "python"
-		root:            "."
+		name:             "agent_skills"
+		title:            "Agent skills"
+		technology:       "python"
+		environment_file: ".enact/env/py-lite/enve.cue"
+		root:             "."
 		depends_on:      ["py-root"]
 		workspace_scope: include: ["products", "services/mcp/schema", "nodejs/src/ingestion/pipelines/ai/costs/providers/llm-costs.json"]
 		watch_paths: [
@@ -67,10 +68,11 @@ pipeline: components: {
 		lint:      "uv run --no-sync python -m products.posthog_ai.scripts.build_skills --lint"
 	}
 	"duplication": {
-		name:       "duplication"
-		title:      "Duplication lint"
-		technology: "shell"
-		root:       "."
+		name:             "duplication"
+		title:            "Duplication lint"
+		technology:       "shell"
+		environment_file: ".enact/env/py-lite/enve.cue"
+		root:             "."
 		depends_on: ["root"]
 		workspace_scope: include: [
 			"bin", "common", "docs", "ee", "frontend", "livestream", "nodejs", "packages",

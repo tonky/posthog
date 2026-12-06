@@ -77,8 +77,9 @@ pipeline: components: {
 		], _storybookConfig])
 		jobs: {
 			build: {
-				name:      "Build"
-				services:  false
+				name:             "Build"
+				environment_file: ".enact/env/js/enve.cue"
+				services:         false
 				needs:     ["quill:build"]
 				resources: {cpus: 4.0, memory_mb: 12288}
 				outputs: {

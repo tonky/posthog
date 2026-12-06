@@ -234,25 +234,28 @@ _pytestRunTask: {
 }
 
 _djangoSuite: {
-	kind:       "service"
-	domain:     "analytics"
-	technology: "python"
-	root:       "."
+	kind:             "service"
+	domain:           "analytics"
+	technology:       "python"
+	environment_file: string | *".enact/env/py/enve.cue"
+	root:             "."
 	_pyExclude: [...string] | *[]
 	jobs: {
 		fmt: {
-			direct:    true
-			services:  false
-			resources: {cpus: 1.0, memory_mb: 1024}
+			environment_file: ".enact/env/py-lite/enve.cue"
+			direct:           true
+			services:         false
+			resources:        {cpus: 1.0, memory_mb: 1024}
 			tasks: [{
 				command: "uv run --no-sync ruff format --check {changed_files}"
 				filter:  {include: ["**/*.py"], exclude: _pyExclude}
 			}]
 		}
 		lint: {
-			direct:    true
-			services:  false
-			resources: {cpus: 1.0, memory_mb: 1024}
+			environment_file: ".enact/env/py-lite/enve.cue"
+			direct:           true
+			services:         false
+			resources:        {cpus: 1.0, memory_mb: 1024}
 			tasks: [{
 				command: "uv run --no-sync ruff check {changed_files}"
 				filter:  {include: ["**/*.py"], exclude: _pyExclude}
@@ -339,6 +342,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"py-root": _harness & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
+			environment_file: ".enact/env/py-lite/enve.cue"
 			workspace_scope: include: _py_cone
 			watch_paths: ["pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py"]
 		}
@@ -364,13 +368,14 @@ pipeline: schema.#Pipeline & {
 			]
 		}
 		"test_db": {
-			name:            "test_db"
-			title:           "Shared test database template"
-			description:     "Builds and publishes the migrated Django & persons Postgres template once per schema key"
-			technology:      "python"
-			root:            "."
-			depends_on:      ["py-root", "test_env"]
-			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
+			name:             "test_db"
+			title:            "Shared test database template"
+			description:      "Builds and publishes the migrated Django & persons Postgres template once per schema key"
+			technology:       "python"
+			environment_file: ".enact/env/py/enve.cue"
+			root:             "."
+			depends_on:       ["py-root", "test_env"]
+			workspace_scope:  {include_dependencies: false, include: _python_monolith_include}
 			jobs: template: {
 				name:      "Template"
 				builds:    true
@@ -381,6 +386,8 @@ pipeline: schema.#Pipeline & {
 					key: [
 						"enve.cue",
 						"enve.lock",
+						".enact/env/py/enve.cue",
+						".enact/env/py/enve.lock",
 						"uv.lock",
 						"products/db_routing.yaml",
 						"posthog/product_db_config.py",
@@ -418,13 +425,14 @@ pipeline: schema.#Pipeline & {
 			watch_paths: ["showcase/scripts/run_nodejs_tests.sh"]
 		}
 		"plugin_transpiler": {
-			name:            "plugin_transpiler"
-			title:           "PostHog Plugin Transpiler"
-			description:     "Babel and Rollup transpiler bundling HogQL and CDP site-app code"
-			kind:            "library"
-			domain:          "analytics"
-			technology:      "typescript"
-			root:            "common/plugin_transpiler"
+			name:             "plugin_transpiler"
+			title:            "PostHog Plugin Transpiler"
+			description:      "Babel and Rollup transpiler bundling HogQL and CDP site-app code"
+			kind:             "library"
+			domain:           "analytics"
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "common/plugin_transpiler"
 			depends_on:      ["root", "build_once"]
 			workspace_scope: include: ["common/esbuilder", "bin"]
 			watch_paths:     ["common/plugin_transpiler/**", "showcase/scripts/build_plugin_transpiler.sh"]
@@ -452,11 +460,11 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"helper_tests": {
-			name:            "helper_tests"
-			title:           "Overlay helpers' tests"
-			description:     "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
-			technology:      "python"
-			root:            "."
+			name:        "helper_tests"
+			title:       "Overlay helpers' tests"
+			description: "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
+			technology:  "python"
+			root:        "."
 			depends_on:      ["test_env", "py-root", "pytest_plugins", "pytest_runner", "build_once", "plugin_transpiler", "frontend_harness", "nodejs_harness", "live_harness", "e2e_harness", "github_scripts_harness"]
 			workspace_scope: include: [".github/workflows/ci.yml"]
 			watch_paths: [
@@ -514,9 +522,10 @@ pipeline: schema.#Pipeline & {
 			shards:     8
 			jobs: {
 				audit: {
-					name:     "Audit"
-					direct:   true
-					services: false
+					name:             "Audit"
+					environment_file: ".enact/env/py-lite/enve.cue"
+					direct:           true
+					services:         false
 					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
 					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
 					resources: {cpus: 4.0, memory_mb: 10240}
@@ -526,9 +535,10 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				migrate: {
-					name:      "Migrate"
-					services:  false
-					resources: {cpus: 1.0, memory_mb: 2048}
+					name:             "Migrate"
+					environment_file: ".enact/env/py-lite/enve.cue"
+					services:         false
+					resources:        {cpus: 1.0, memory_mb: 2048}
 					tasks: [{
 						name:    "Check Migrations"
 						command: "uv run --no-sync python manage.py makemigrations --check --dry-run"
@@ -613,9 +623,10 @@ pipeline: schema.#Pipeline & {
 			]
 			jobs: {
 				typecheck: {
-					direct:    true
-					services:  false
-					resources: {cpus: 2.0, memory_mb: 11264}
+					environment_file: ".enact/env/py-lite/enve.cue"
+					direct:           true
+					services:         false
+					resources:        {cpus: 2.0, memory_mb: 11264}
 					tasks: [{
 						command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
 						env: MYPY_NUM_WORKERS: "2"
@@ -707,10 +718,11 @@ pipeline: schema.#Pipeline & {
 			uses: _backendServices
 		}
 		"warehouse_sources": _djangoSuite & {
-			name:            "warehouse_sources"
-			title:           "Warehouse source vendors"
-			description:     "Service-free warehouse source vendor plugins under products/warehouse_sources/sources/ (matches upstream ci-python.yml warehouse-sources)"
-			depends_on:      ["base", "products", "py-root"]
+			name:             "warehouse_sources"
+			title:            "Warehouse source vendors"
+			description:      "Service-free warehouse source vendor plugins under products/warehouse_sources/sources/ (matches upstream ci-python.yml warehouse-sources)"
+			environment_file: ".enact/env/py-lite/enve.cue"
+			depends_on:       ["base", "products", "py-root"]
 			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
 			tags:            ["backend", "python", "warehouse_sources"]
 			watch_paths:     ["products/warehouse_sources/sources/**"]
@@ -756,9 +768,10 @@ pipeline: schema.#Pipeline & {
 			watch_paths:     ["posthog/dags/**", "products/*/dags/**", "dagster_cloud.yaml", ".dagster_home/**"]
 			jobs: {
 				typecheck: {
-					direct:    true
-					services:  false
-					resources: {cpus: 2.0, memory_mb: 4096}
+					environment_file: ".enact/env/py-lite/enve.cue"
+					direct:           true
+					services:         false
+					resources:        {cpus: 2.0, memory_mb: 4096}
 					tasks: [{
 						command: "uv run --no-sync ty check {changed_files} && uv run --no-sync mypy {changed_files}"
 						filter:  include: ["posthog/dags/**/*.py", "posthog/dags/**/*.pyi"]
@@ -804,10 +817,11 @@ pipeline: schema.#Pipeline & {
 			]
 		}
 		"product_structure": {
-			name:       "product_structure"
-			title:      "Product structure and isolation"
-			technology: "python"
-			root:       "."
+			name:             "product_structure"
+			title:            "Product structure and isolation"
+			technology:       "python"
+			environment_file: ".enact/env/py-lite/enve.cue"
+			root:             "."
 			depends_on: ["py-root"]
 			// Matches hoglint.toml [discovery].first_party plus policy/ledger files so isolated-level
 			// and TEMPORAL wiring checks see the complete Python tree without sparse-cone gaps.
@@ -936,20 +950,23 @@ pipeline: schema.#Pipeline & {
 			scoping: domain_roots: ["frontend/src", "products", "common", "packages"]
 			jobs: {
 				fmt: {
-					direct:    true
-					services:  false
-					resources: {cpus: 1.0, memory_mb: 1024}
+					environment_file: ".enact/env/js/enve.cue"
+					direct:           true
+					services:         false
+					resources:        {cpus: 1.0, memory_mb: 1024}
 					tasks: [{command: "pnpm exec oxfmt --check --no-error-on-unmatched-pattern {changed_files}"}]
 				}
 				lint: {
-					direct:    true
-					services:  false
-					resources: {cpus: 1.0, memory_mb: 1024}
+					environment_file: ".enact/env/js/enve.cue"
+					direct:           true
+					services:         false
+					resources:        {cpus: 1.0, memory_mb: 1024}
 					tasks: [{command: "pnpm exec oxlint --no-error-on-unmatched-pattern {changed_files} --quiet"}]
 				}
 				build: {
-					services:  false
-					builds:    true
+					environment_file: ".enact/env/js/enve.cue"
+					services:         false
+					builds:           true
 					// Pin 261 MiB frontend:build artifact upload to GitHub-hosted runner (avoid home uplink on ibp8).
 					worker:    "github"
 					resources: {cpus: 4.0, memory_mb: 10240}
@@ -1078,13 +1095,14 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"quill": {
-			name:        "quill"
-			title:       "PostHog Quill UI & Design System"
-			description: "Reusable UI primitives, buttons, badges, and chart components"
-			kind:        "library"
-			domain:      "web"
-			technology:  "typescript"
-			root:        "packages/quill"
+			name:             "quill"
+			title:            "PostHog Quill UI & Design System"
+			description:      "Reusable UI primitives, buttons, badges, and chart components"
+			kind:             "library"
+			domain:           "web"
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "packages/quill"
 			depends_on:  ["js-root", "build_once"]
 			tags:        ["design-system", "frontend", "tokens"]
 			watch_paths: ["packages/quill/**", "showcase/scripts/build_quill.sh"]
@@ -1111,14 +1129,15 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"agent": {
-			name:        "agent"
-			title:       "PostHog Agent Runtime & SDKs"
-			description: "PostHog agent runtime and the packages it bundles"
-			kind:        "library"
-			domain:      "ai"
-			technology:  "typescript"
-			root:        "packages/agent"
-			depends_on:  ["root", "build_once", "vitest_marker"]
+			name:             "agent"
+			title:            "PostHog Agent Runtime & SDKs"
+			description:      "PostHog agent runtime and the packages it bundles"
+			kind:             "library"
+			domain:           "ai"
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "packages/agent"
+			depends_on:       ["root", "build_once", "vitest_marker"]
 			jobs: {
 				build: {
 					services:  false
@@ -1126,7 +1145,7 @@ pipeline: schema.#Pipeline & {
 					resources: {cpus: 2.0, memory_mb: 4096}
 					tasks: [{
 						lock:    "agent-node-modules"
-						command: "pnpm install --frozen-lockfile && pnpm run build"
+						command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$(cd ../.. && pwd)/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; pnpm install --frozen-lockfile && pnpm run build"
 					}]
 				}
 				test: {
@@ -1145,7 +1164,7 @@ pipeline: schema.#Pipeline & {
 								inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
 								outputs: ["packages/agent/node_modules"]
 							}
-							command: "showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
+							command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
 						},
 						{
 							name:      "Run Tests"
@@ -1178,16 +1197,25 @@ pipeline: schema.#Pipeline & {
 				"products/mcp_analytics/shared/ai_labs.json",
 				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 			], _djangoMigrations])
-			fmt: "cargo fmt --check"
 			jobs: {
+				fmt: {
+					environment_file: ".enact/env/rust/enve.cue"
+					technology:       "rust"
+					direct:           true
+					services:         false
+					resources:        {cpus: 1.0, memory_mb: 1024}
+					tasks: [{command: "cargo fmt --check"}]
+				}
 				test_build: {
-					name:        "Test Build"
-					builds:      true
-					services:    false
-					worker:      "mac1"
-					arch:        "aarch64"
-					arch_reason: "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
-					resources:   {cpus: 6, memory_mb: 11264}
+					name:             "Test Build"
+					environment_file: ".enact/env/rust/enve.cue"
+					technology:       "rust"
+					builds:           true
+					services:         false
+					worker:           "mac1"
+					arch:             "aarch64"
+					arch_reason:      "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
+					resources:        {cpus: 6, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
@@ -1198,6 +1226,8 @@ pipeline: schema.#Pipeline & {
 						key: [
 							"enve.cue",
 							"enve.lock",
+							".enact/env/rust/enve.cue",
+							".enact/env/rust/enve.lock",
 							"rust/**",
 							"proto/**",
 							"packages/personhog-proto/**",
@@ -1218,9 +1248,11 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				lint: {
-					direct:    true
-					services:  false
-					resources: {cpus: 2.0, memory_mb: 6000}
+					environment_file: ".enact/env/rust/enve.cue"
+					technology:       "rust"
+					direct:           true
+					services:         false
+					resources:        {cpus: 2.0, memory_mb: 6000}
 					target_scope: {
 						select_in_job: true
 						tests:         _rustCrates
@@ -1272,9 +1304,11 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				build: {
-					shards:    1
-					services:  false
-					resources: {cpus: 4, memory_mb: 8192}
+					environment_file: ".enact/env/rust/enve.cue"
+					technology:       "rust"
+					shards:           1
+					services:         false
+					resources:        {cpus: 4, memory_mb: 8192}
 					tasks: [{command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
 					target_scope: {
 						select_in_job: true
@@ -1306,6 +1340,10 @@ pipeline: schema.#Pipeline & {
 			target_scope:     tests: ["common/hogvm/python/**/test_*.py"]
 			jobs: test_typescript: {
 				name:             "Test (TypeScript)"
+				technology:       "typescript"
+				// hogvm is polyglot (typescript+python): RoleLockValidator::job checks component install_technology
+				// (python+node), so keep test_typescript on py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
+				environment_file: ".enact/env/py/enve.cue"
 				recorder:         "trace"
 				record_resources: _recordJs
 				recorded_by:      ["enact-node"]
@@ -1370,13 +1408,14 @@ pipeline: schema.#Pipeline & {
 			lint:            "./showcase/scripts/actionlint.sh"
 		}
 		"mcp": {
-			name:       "mcp"
-			title:      "PostHog MCP AI Server & Toolchain"
-			kind:       "service"
-			domain:     "ai"
-			uses:       [{protocol: schema.#Protocol.Http, target: "base", title: "Executes MCP tool calls against PostHog API"}]
-			technology: "typescript"
-			root:       "services/mcp"
+			name:             "mcp"
+			title:            "PostHog MCP AI Server & Toolchain"
+			kind:             "service"
+			domain:           "ai"
+			uses:             [{protocol: schema.#Protocol.Http, target: "base", title: "Executes MCP tool calls against PostHog API"}]
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "services/mcp"
 			depends_on: ["js-root", "quill", "vitest_marker"]
 			workspace_scope: include: [
 				".config", "cli/lib", "common/mosaic", "services/mcp", "packages/llm-normalizer",
@@ -1584,6 +1623,7 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
+					environment_file: ".enact/env/e2e/enve.cue"
 					recorder:         "own"
 					recorded_by:      ["live_footprint.py"]
 					shards:           4
@@ -1635,10 +1675,11 @@ pipeline: schema.#Pipeline & {
 			uses: _liveServices
 		}
 		"tooling": {
-			name:            "tooling"
-			title:           "PostHog Developer Tooling & Hogli Framework"
-			technology:      "python"
-			root:            "tools/hogli-commands"
+			name:             "tooling"
+			title:            "PostHog Developer Tooling & Hogli Framework"
+			technology:       "python"
+			environment_file: ".enact/env/py-lite/enve.cue"
+			root:             "tools/hogli-commands"
 			depends_on:      ["py-root", "geoip"]
 			// The repository files hogli's tests read or probe (their reach footprints): ci-preflight's
 			// API ratchet, triggers and workspace lockfiles; test_runner's detection of each

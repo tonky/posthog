@@ -27,6 +27,606 @@ env:
   UV_CACHE_DIR: /tmp/.cache/uv
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
+  warm-cache-backend-templates:
+    name: Warm Cache [Backend database templates]
+    permissions:
+      actions: write
+      contents: read
+    needs:
+    - warm-hosted-caches
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    concurrency:
+      group: warm-cache-backend-templates
+      cancel-in-progress: false
+    steps:
+    - name: Select Warm Target
+      id: warm_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[].filename' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        needed=false
+        if [ "$full_warm" = "1" ] || [ -z "${ENACT_WARM_PATTERNS:-}" ]; then
+          needed=true
+        else
+          set -f
+          while IFS= read -r f || [ -n "$f" ]; do
+            [ -n "$f" ] || continue
+            while IFS= read -r pat || [ -n "$pat" ]; do
+              [ -n "$pat" ] || continue
+              case "$f" in
+                $pat) needed=true; break ;;
+              esac
+            done <<ENACT_PAT_EOF
+        $ENACT_WARM_PATTERNS
+        ENACT_PAT_EOF
+            [ "$needed" = "true" ] && break
+          done < "$files_tmp"
+        fi
+        echo "needed=$needed" >> "$GITHUB_OUTPUT"
+        echo "Custom warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_PATTERNS: |-
+          enve.cue
+          enve.lock
+          .enact/env/py/enve.cue
+          .enact/env/py/enve.lock
+          uv.lock
+          products/db_routing.yaml
+          posthog/product_db_config.py
+          posthog/product_db_router.py
+          showcase/scripts/test_databases.sh
+          showcase/scripts/template_inputs.py
+          showcase/scripts/snapshot_root.sh
+          showcase/scripts/template_lock.sh
+          showcase/scripts/build_test_db_template.sh
+          showcase/scripts/template_publications.py
+          rust/persons_migrations/*
+          posthog/migrations/*
+          posthog/*/migrations/*
+          ee/migrations/*
+          ee/*/migrations/*
+          products/migrations/*
+          products/*/migrations/*
+          posthog/management/commands/setup_test_environment.py
+        GH_TOKEN: ${{ github.token }}
+    - name: Probe Runner Caches
+      id: runner_caches
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        show-progress: "false"
+        submodules: "false"
+    - name: Restore Cache [Backend database templates]
+      id: cache_backend_templates
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.cue', 'enve.lock', '.enact/env/py/enve.cue', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        path: ~/.cache/enact/snapshots/v3
+        restore-keys: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-
+    - name: Fetch enact & enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64)
+            P=linux-aarch64
+            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
+            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
+          *)
+            P=linux-x86_64
+            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
+            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
+            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
+            ;;
+        esac
+        tag="enact-bin-b50d0407929771ad"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        verify_bins() {
+          local d="$1"
+          printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
+        }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          (
+            flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
+              _enact_fetch_rc=0
+              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
+              mv -f "$cdir/enact.tmp"             "$cdir/enact"
+              mv -f "$cdir/enve.tmp"              "$cdir/enve"
+              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
+              verify_bins "$cdir"
+              touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      run: enact ci setup-runner
+    - name: Pull Dependencies via enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_DIRS: "[\".\",\"common/hogvm\",\"nodejs\",\"posthog/api/test/rust_integration\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/mcp/tests\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_JOB_SERVICES: postgres,clickhouse,redis
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      run: enact ci check-store
+    - name: Restore Python build & venv cache
+      id: python_l1_cache
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        path: |-
+          /tmp/.cache/uv
+          /tmp/.cache/pip
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+    - name: Install Python Dependencies
+      id: python_install
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      run: enact ci deps install python --manager uv
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
+        ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        UV_HTTP_RETRIES: "5"
+        UV_HTTP_TIMEOUT: "120"
+    - name: Seed Cache [Backend database templates]
+      id: seed_cache_backend_templates
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- bash showcase/scripts/build_test_db_template.sh
+    - name: Verify Cache publication [Backend database templates]
+      id: cache_backend_templates_publication
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'"
+      continue-on-error: true
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+            exit 1
+          fi
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+            exit 1
+          fi
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX python3 showcase/scripts/template_publications.py "$HOME/.cache/enact/snapshots/v3"
+    - name: Save Cache [Backend database templates]
+      if: (!cancelled() && steps.cache_backend_templates_publication.outputs.eligible == 'true' && steps.cache_backend_templates_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.cache_backend_templates.outputs.cache-primary-key }}
+        path: ~/.cache/enact/snapshots/v3
+  warm-cache-live-migrations:
+    name: Warm Cache [Live Postgres and ClickHouse migration snapshots]
+    permissions:
+      actions: write
+      contents: read
+    needs:
+    - warm-hosted-caches
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    concurrency:
+      group: warm-cache-live-migrations
+      cancel-in-progress: false
+    steps:
+    - name: Select Warm Target
+      id: warm_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[].filename' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        needed=false
+        if [ "$full_warm" = "1" ] || [ -z "${ENACT_WARM_PATTERNS:-}" ]; then
+          needed=true
+        else
+          set -f
+          while IFS= read -r f || [ -n "$f" ]; do
+            [ -n "$f" ] || continue
+            while IFS= read -r pat || [ -n "$pat" ]; do
+              [ -n "$pat" ] || continue
+              case "$f" in
+                $pat) needed=true; break ;;
+              esac
+            done <<ENACT_PAT_EOF
+        $ENACT_WARM_PATTERNS
+        ENACT_PAT_EOF
+            [ "$needed" = "true" ] && break
+          done < "$files_tmp"
+        fi
+        echo "needed=$needed" >> "$GITHUB_OUTPUT"
+        echo "Custom warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_PATTERNS: |-
+          enve.cue
+          enve.lock
+          .enact/env/e2e/enve.cue
+          .enact/env/e2e/enve.lock
+          .enact/env/py/enve.cue
+          .enact/env/py/enve.lock
+          uv.lock
+          products/db_routing.yaml
+          posthog/product_db_config.py
+          posthog/product_db_router.py
+          infra/clickhouse/config.xml
+          showcase/scripts/live_posthog.py
+          showcase/scripts/live_posthog.sh
+          showcase/scripts/live_migrate_cache.py
+          showcase/scripts/snapshot_root.sh
+          showcase/scripts/test_databases.sh
+          showcase/scripts/template_inputs.py
+          showcase/scripts/template_lock.sh
+          rust/persons_migrations/*
+          posthog/migrations/*
+          posthog/*/migrations/*
+          ee/migrations/*
+          ee/*/migrations/*
+          products/migrations/*
+          products/*/migrations/*
+          posthog/clickhouse/migrations/*
+          ee/clickhouse/migrations/*
+          products/*/clickhouse/*
+        GH_TOKEN: ${{ github.token }}
+    - name: Probe Runner Caches
+      id: runner_caches
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        show-progress: "false"
+        submodules: "false"
+    - name: Restore Cache [Live Postgres and ClickHouse migration snapshots]
+      id: cache_live_migrations
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: live-migrations-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.cue', 'enve.lock', '.enact/env/e2e/enve.cue', '.enact/env/e2e/enve.lock', '.enact/env/py/enve.cue', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'infra/clickhouse/config.xml', 'showcase/scripts/live_posthog.py', 'showcase/scripts/live_posthog.sh', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/template_lock.sh', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/clickhouse/migrations/**', 'ee/clickhouse/migrations/**', 'products/*/clickhouse/**') }}
+        path: |-
+          ~/.cache/enact/snapshots/live-v1
+          ~/.cache/enact/snapshots/ch-v1
+        restore-keys: live-migrations-1-${{ runner.os }}-${{ runner.arch }}-
+    - name: Fetch enact & enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64)
+            P=linux-aarch64
+            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
+            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
+            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
+            ;;
+          *)
+            P=linux-x86_64
+            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
+            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
+            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
+            ;;
+        esac
+        tag="enact-bin-b50d0407929771ad"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        verify_bins() {
+          local d="$1"
+          printf '%s  %s
+        %s  %s
+        %s  %s
+        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
+        }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          (
+            flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
+              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
+              _enact_fetch_rc=0
+              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
+              mv -f "$cdir/enact.tmp"             "$cdir/enact"
+              mv -f "$cdir/enve.tmp"              "$cdir/enve"
+              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
+              verify_bins "$cdir"
+              touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
+          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
+          _enact_fetch_rc=0
+          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
+          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
+          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
+          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      run: enact ci setup-runner
+    - name: Pull Dependencies via enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_DIRS: "[\".\",\"common/hogvm\",\"nodejs\",\"posthog/api/test/rust_integration\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/mcp/tests\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_JOB_SERVICES: postgres,clickhouse,redis
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      run: enact ci check-store
+    - name: Restore Python build & venv cache
+      id: python_l1_cache
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        path: |-
+          /tmp/.cache/uv
+          /tmp/.cache/pip
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+    - name: Install Python Dependencies
+      id: python_install
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      run: enact ci deps install python --manager uv
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
+        ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        UV_HTTP_RETRIES: "5"
+        UV_HTTP_TIMEOUT: "120"
+    - name: Seed Cache [Live Postgres and ClickHouse migration snapshots]
+      id: seed_cache_live_migrations
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- python3 showcase/scripts/live_posthog.py seed-snapshots
+    - name: Verify Cache publication [Live Postgres and ClickHouse migration snapshots]
+      id: cache_live_migrations_publication
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_migrations.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_migrations.outputs.cache-hit != 'true'"
+      continue-on-error: true
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+            exit 1
+          fi
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+            exit 1
+          fi
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX python3 showcase/scripts/live_migrate_cache.py verify "$HOME/.cache/enact/snapshots"
+    - name: Save Cache [Live Postgres and ClickHouse migration snapshots]
+      if: (!cancelled() && steps.cache_live_migrations_publication.outputs.eligible == 'true' && steps.cache_live_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_migrations.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.cache_live_migrations.outputs.cache-primary-key }}
+        path: |-
+          ~/.cache/enact/snapshots/live-v1
+          ~/.cache/enact/snapshots/ch-v1
   warm-hosted-caches:
     name: Warm Hosted L1 Caches
     permissions:
@@ -1616,18 +2216,18 @@ jobs:
         case "$(uname -m)" in
           aarch64|arm64)
             P=linux-aarch64
-            S_enact="df709445a019e8c873bbc4c96de0d970b556386c5b4e6cc5ccec0ce16c02f434"
+            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
             S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
             S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
             ;;
           *)
             P=linux-x86_64
-            S_enact="f8ddaf7eacbdd4ad5ea0bc69533ac89d812583f04ddd294c72962c38c0cdc9ae"
+            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
             S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="d613e4d60377a4ba9717d3ba3bf95fad8296fab84754c96aed014fb4856d3374"
+            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
             ;;
         esac
-        tag="enact-bin-92ac9a6ab2268b87"
+        tag="enact-bin-b50d0407929771ad"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1767,10 +2367,10 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\".\",\"bin/hobby-installer\",\"cli\",\"clickhouse-udfs\",\"common/hogvm\",\"funnel-udf\",\"livestream\",\"nodejs\",\"packages/agent\",\"packages/quill\",\"posthog/api/test/rust_integration\",\"products/desktop\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/agent-proxy\",\"services/mcp\",\"services/mcp/tests\",\"services/oauth-proxy\",\"tools/openapi-codegen\",\"tools/phrocs\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\".\",\"common/hogvm\",\"nodejs\",\"posthog/api/test/rust_integration\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/mcp/tests\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
@@ -1786,7 +2386,7 @@ jobs:
       if: ${{ steps.warm_select.outputs.python == 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps install python --manager uv
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"

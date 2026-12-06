@@ -418,8 +418,10 @@ isolation_flag=()
 if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n "${ENACT_SERVICES_ACTIVE:-}" ]; then
     isolation_flag=(--isolation=host)
 fi
+env_flag=()
+[ -z "${ENACT_ENVIRONMENT_FILE:-}" ] || env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
 NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
-    enve run --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services=postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev \
+    enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services=postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev \
     -- bash showcase/scripts/run_nodejs_tests.sh "$@" 3>&1 4>&2 >"$log" 2>&1 || status=$?
 if [ "$status" -ne 0 ]; then
     echo "[$shard] failed ($status); complete instance $instance service log: $log" >&2

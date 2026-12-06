@@ -84,6 +84,41 @@ pipeline: schema.#Pipeline & {
 	}
 
 	caches: {
+		"desktop-pnpm-store": {
+			name:    "Desktop & Agent nested pnpm store"
+			paths:   [".enact/state/desktop-pnpm-store"]
+			version: "1"
+			scope:   "shared"
+			key: [
+				".enact/env/js/enve.lock",
+				"products/desktop/package.json",
+				"products/desktop/pnpm-lock.yaml",
+				"products/desktop/pnpm-workspace.yaml",
+				"packages/agent/package.json",
+				"packages/agent/pnpm-lock.yaml",
+				"packages/agent/pnpm-workspace.yaml",
+			]
+			used_by: {
+				components: ["desktop"]
+				jobs:       [J.typecheck, J.test]
+			}
+		}
+		"agent-pnpm-store": {
+			name:    "Agent nested pnpm store"
+			paths:   [".enact/state/agent-pnpm-store"]
+			version: "1"
+			scope:   "shared"
+			key: [
+				".enact/env/js/enve.lock",
+				"packages/agent/package.json",
+				"packages/agent/pnpm-lock.yaml",
+				"packages/agent/pnpm-workspace.yaml",
+			]
+			used_by: {
+				components: ["agent"]
+				jobs:       [J.build, J.test]
+			}
+		}
 		"hogvm-native": {
 			name:         "Standalone HogVM native target"
 			paths:        ["rust/common/hogvm/node/target"]
@@ -91,7 +126,7 @@ pipeline: schema.#Pipeline & {
 			key:          [_hogvmNativeKey]
 			restore_keys: [_hogvmNativeKey]
 			used_by: {
-				components: list.Concat([_nodejsSuites, ["e2e"]])
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
 			}
 		}
@@ -102,7 +137,7 @@ pipeline: schema.#Pipeline & {
 			key:          [_replayAnonymizerKey]
 			restore_keys: [_replayAnonymizerKey]
 			used_by: {
-				components: list.Concat([_nodejsSuites, ["e2e"]])
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
 			}
 		}
@@ -126,14 +161,46 @@ pipeline: schema.#Pipeline & {
 			paths:   ["~/.cache/enact/snapshots/live-v1", "~/.cache/enact/snapshots/ch-v1"]
 			version: "1"
 			scope:   "shared"
+			key: [
+				"enve.cue",
+				"enve.lock",
+				".enact/env/e2e/enve.cue",
+				".enact/env/e2e/enve.lock",
+				".enact/env/py/enve.cue",
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"products/db_routing.yaml",
+				"posthog/product_db_config.py",
+				"posthog/product_db_router.py",
+				"infra/clickhouse/config.xml",
+				"showcase/scripts/live_posthog.py",
+				"showcase/scripts/live_posthog.sh",
+				"showcase/scripts/live_migrate_cache.py",
+				"showcase/scripts/snapshot_root.sh",
+				"showcase/scripts/test_databases.sh",
+				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/template_lock.sh",
+				"rust/persons_migrations/**",
+				"posthog/**/migrations/**",
+				"ee/**/migrations/**",
+				"products/**/migrations/**",
+				"posthog/clickhouse/migrations/**",
+				"ee/clickhouse/migrations/**",
+				"products/*/clickhouse/**",
+			]
+			seed: {
+				worker:   "github"
+				install:  ["python"]
+				services: ["postgres", "clickhouse", "redis"]
+				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots"
+			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
 				jobs:       [J.test]
 			}
 		}
 		"backend-templates": {
-			name:             "Backend database templates"
-			arch_independent: true
+			name: "Backend database templates"
 			save: {
 				when:    "validated_failure"
 				command: "python3 showcase/scripts/template_publications.py \"$HOME/.cache/enact/snapshots/v3\""
@@ -141,13 +208,40 @@ pipeline: schema.#Pipeline & {
 			paths:   ["~/.cache/enact/snapshots/v3"]
 			version: "4"
 			scope:   "shared"
+			key: [
+				"enve.cue",
+				"enve.lock",
+				".enact/env/py/enve.cue",
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"products/db_routing.yaml",
+				"posthog/product_db_config.py",
+				"posthog/product_db_router.py",
+				"showcase/scripts/test_databases.sh",
+				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/snapshot_root.sh",
+				"showcase/scripts/template_lock.sh",
+				"showcase/scripts/build_test_db_template.sh",
+				"showcase/scripts/template_publications.py",
+				"rust/persons_migrations/**",
+				"posthog/**/migrations/**",
+				"ee/**/migrations/**",
+				"products/**/migrations/**",
+				"posthog/management/commands/setup_test_environment.py",
+			]
+			seed: {
+				worker:   "github"
+				install:  ["python"]
+				services: ["postgres", "clickhouse", "redis"]
+				command:  "bash showcase/scripts/build_test_db_template.sh"
+			}
 			used_by: {
 				components: list.Concat([
 					["base", "products", "dagster"],
 					_nodejsSuites,
 					["rust_services", "flags_integration", "e2e", "mcp_integration"],
 				])
-				jobs: [J.test, J.audit, J.rust_ingestion_e2e]
+				jobs: [J.test, J.rust_ingestion_e2e]
 			}
 		}
 	}
@@ -204,18 +298,18 @@ pipeline: schema.#Pipeline & {
 				case "$(uname -m)" in
 				  aarch64|arm64)
 				    P=linux-aarch64
-				    S_enact="df709445a019e8c873bbc4c96de0d970b556386c5b4e6cc5ccec0ce16c02f434"
+				    S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
 				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
 				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
 				    ;;
 				  *)
 				    P=linux-x86_64
-				    S_enact="f8ddaf7eacbdd4ad5ea0bc69533ac89d812583f04ddd294c72962c38c0cdc9ae"
+				    S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
 				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-				    S_loader="d613e4d60377a4ba9717d3ba3bf95fad8296fab84754c96aed014fb4856d3374"
+				    S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
 				    ;;
 				esac
-				tag="enact-bin-92ac9a6ab2268b87"
+				tag="enact-bin-b50d0407929771ad"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
