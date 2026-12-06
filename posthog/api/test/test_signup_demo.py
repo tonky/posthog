@@ -21,6 +21,11 @@ class TestDemoSignupAPI(APIBaseTest):
         # Do not set up any test data
         pass
 
+    @patch(
+        "products.demo.backend.facade.api.MatrixManager.run_on_team",
+        autospec=True,
+        side_effect=lambda self, team, user: self._prepare_master_team(),
+    )
     def test_demo_signup(self, *args):
         assert not User.objects.exists()
         assert not Organization.objects.exists()

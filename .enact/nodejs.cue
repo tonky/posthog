@@ -185,8 +185,10 @@ pipeline: components: {
 		}
 	}
 	"nodejs_replay": _nodejsArea & {
-		name:       "nodejs_replay"
-		title:      "PostHog Node.js session replay"
+		name:             "nodejs_replay"
+		title:            "PostHog Node.js session replay"
+		// Deliberate root: compiles rust/replay-anonymizer-node via Cargo alongside _nodejsServices.
+		environment_file: "enve.cue"
 		cargo: workspace: "rust"
 		depends_on: ["nodejs_ingestion_core"]
 		watch_paths: [
@@ -212,10 +214,12 @@ pipeline: components: {
 		}
 	}
 	"nodejs_cdp": _nodejsArea & {
-		name:       "nodejs_cdp"
-		title:      "PostHog Node.js CDP & AI observability"
+		name:             "nodejs_cdp"
+		title:            "PostHog Node.js CDP & AI observability"
+		// Deliberate root: compiles hogvm/replay native Rust addons alongside _nodejsServices.
+		environment_file: "enve.cue"
 		// Pin to self-hosted dedicated fleet (NVMe + fast multi-core) so RecipientsManager < 2000ms holds without relaxing the assertion.
-		worker:     "mac1"
+		worker:           "mac1"
 		depends_on: ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/{cdp,ai-observability}/**",
@@ -262,8 +266,10 @@ pipeline: components: {
 		}
 	}
 	"nodejs_servers": _nodejsArea & {
-		name:        "nodejs_servers"
-		title:       "PostHog Node.js servers & ingestion e2e"
+		name:             "nodejs_servers"
+		title:            "PostHog Node.js servers & ingestion e2e"
+		// Deliberate root: compiles rust/common/hogvm/node via Cargo alongside _nodejsServices.
+		environment_file: "enve.cue"
 		cargo: workspace: "rust"
 		depends_on:  ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay"]
 		watch_paths: [
@@ -293,13 +299,34 @@ pipeline: components: {
 			}]
 		}
 	}
+	"nodejs_lint": {
+		name:             "nodejs_lint"
+		title:            "PostHog Node.js format & lint"
+		technology:       "typescript"
+		environment_file: ".enact/env/js/enve.cue"
+		root:             "nodejs"
+		depends_on:       ["js-root"]
+		workspace_scope: include: ["nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches"]
+		jobs: {
+			fmt: {
+				services: false
+				tasks: [{command: "pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**"]}]
+			}
+			lint: {
+				services: false
+				tasks: [{command: "pnpm exec eslint {relative_changed_files} && pnpm exec oxlint -c .oxlintrc.nodejs.json --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**/*.{ts,tsx,js,mjs,cjs}"]}]
+			}
+		}
+	}
 	"nodejs": {
-		name:            "nodejs"
-		title:           "PostHog Node.js Ingestion & Plugin Server"
-		technology:      ["typescript", "python", "rust"]
-		root:            "nodejs"
+		name:             "nodejs"
+		title:            "PostHog Node.js Ingestion & Plugin Server"
+		technology:       ["typescript", "python", "rust"]
+		// Deliberate root: build and rust_ingestion_e2e compile Rust crates (hogvm/node, ingestion-consumer) with Node and _nodejsServices.
+		environment_file: "enve.cue"
+		root:             "nodejs"
 		cargo: workspace: "rust"
-		depends_on:      ["nodejs_servers", "proto", "test_db"]
+		depends_on:       ["nodejs_servers", "proto", "test_db"]
 		workspace_scope: include: list.Concat([_nodejsCone, [".github/workflows/update-ai-costs.yml"]])
 		watch_paths: [
 			"rust/ingestion-consumer/**",
@@ -308,20 +335,6 @@ pipeline: components: {
 			"showcase/scripts/rust_ci_env.sh",
 		]
 		jobs: {
-			fmt: {
-				// nodejs is polyglot (typescript+python+rust): RoleLockValidator::job checks component install_technology
-				// (python+node), so use py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
-				environment_file: ".enact/env/py/enve.cue"
-				technology:       "typescript"
-				services:         false
-				tasks: [{command: "pnpm exec prettier --check --ignore-unknown --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**"]}]
-			}
-			lint: {
-				environment_file: ".enact/env/py/enve.cue"
-				technology:       "typescript"
-				services:         false
-				tasks: [{command: "pnpm exec eslint {relative_changed_files} && pnpm exec oxlint -c .oxlintrc.nodejs.json --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**/*.{ts,tsx,js,mjs,cjs}"]}]
-			}
 			rust_ingestion_e2e: {
 				shards:           1
 				target_scope:     tests: ["nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts"]

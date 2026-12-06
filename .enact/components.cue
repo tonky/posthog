@@ -281,7 +281,11 @@ _rustTestScopeRules: [
 pipeline: schema.#Pipeline & {
 	name:        "posthog-platform"
 	description: "PostHog Analytics Platform: Accelerated CI/CD Pipeline (enact + enve)"
-	env: {}
+	env: {
+		// Piece 1 boot-shadow recording for Python jobs (authority stays "off" until v11 footprints are promoted).
+		ENACT_FOOTPRINT_BOOT_SHADOW:          "1"
+		ENACT_FOOTPRINT_REGISTRATION_MODULES: "posthog.api.rest_router"
+	}
 	workspace_scope: {
 		include: [
 			"enve.cue", "enve.lock", "enve/tools", ".enact", "cue.mod", "showcase", "patches",
@@ -460,11 +464,13 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"helper_tests": {
-			name:        "helper_tests"
-			title:       "Overlay helpers' tests"
-			description: "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
-			technology:  "python"
-			root:        "."
+			name:             "helper_tests"
+			title:            "Overlay helpers' tests"
+			description:      "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
+			technology:       "python"
+			// Deliberate root: contract tests exercise the full runner toolset.
+			environment_file: "enve.cue"
+			root:             "."
 			depends_on:      ["test_env", "py-root", "pytest_plugins", "pytest_runner", "build_once", "plugin_transpiler", "frontend_harness", "nodejs_harness", "live_harness", "e2e_harness", "github_scripts_harness"]
 			workspace_scope: include: [".github/workflows/ci.yml"]
 			watch_paths: [
@@ -858,10 +864,11 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"openapi_types": {
-			name:            "openapi_types"
-			title:           "Generated OpenAPI types"
-			technology:      ["python", "typescript"]
-			root:            "tools/openapi-codegen"
+			name:             "openapi_types"
+			title:            "Generated OpenAPI types"
+			technology:       ["python", "typescript"]
+			environment_file: ".enact/env/py/enve.cue"
+			root:             "tools/openapi-codegen"
 			depends_on:      ["base", "products", "js-root"]
 			workspace_scope: {include_dependencies: false, include: list.Concat([_py_cone, ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "tools/openapi-codegen", "frontend/package.json", "frontend/bin", "frontend/src/generated", "frontend/src/lib/api-orval-mutator.ts", "frontend/src/lib/agentScopes.generated.ts", "services/mcp/package.json", "services/mcp/definitions", "services/mcp/scripts", "services/mcp/src", "packages/quill/package.json", "packages/llm-normalizer/package.json"]])}
 			watch_paths: [
@@ -991,7 +998,8 @@ pipeline: schema.#Pipeline & {
 					tasks: [{command: _frontendBuild, timeout: "20m", env: GOMEMLIMIT: "6GiB"}]
 				}
 				typecheck: {
-					direct:    true
+					environment_file: ".enact/env/js/enve.cue"
+					direct:           true
 					// Peaks at 10.97 GiB (13,419 MB calibrated); run on 16 GiB GitHub-hosted (13,926 MB usable) with 13.5 GiB envelope.
 					worker:    "github"
 					resources: {cpus: 2.0, memory_mb: 13824}
@@ -1273,6 +1281,8 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
+					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					worker:           "mac1"
 					soft_placement:   false
@@ -1301,6 +1311,8 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
+					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					worker:           "mac1"
 					soft_placement:   false
@@ -1341,6 +1353,7 @@ pipeline: schema.#Pipeline & {
 			kind:             "library"
 			domain:           "analytics"
 			technology:       ["typescript", "python"]
+			environment_file: ".enact/env/py/enve.cue"
 			root:             "common/hogvm"
 			depends_on:       ["py-root", "js-root", "build_once"]
 			workspace_scope:  include: ["common/hogvm", "posthog", "bin"]
@@ -1382,12 +1395,14 @@ pipeline: schema.#Pipeline & {
 			}]
 		}
 		"proto": {
-			name:            "proto"
-			title:           "PostHog Protocol Buffers & Schema Definitions"
-			kind:            "library"
-			domain:          "ingestion"
-			technology:      ["protobuf", "typescript"]
-			root:            "proto"
+			name:             "proto"
+			title:            "PostHog Protocol Buffers & Schema Definitions"
+			kind:             "library"
+			domain:           "ingestion"
+			technology:       ["protobuf", "typescript"]
+			// Deliberate root: needs buf + uv + pnpm for proto lint, breaking check, and codegen drift.
+			environment_file: "enve.cue"
+			root:             "proto"
 			depends_on:      ["root"]
 			workspace_scope: include: ["bin", "nodejs", "packages/personhog-proto", "pyproject.toml", "uv.lock", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]
 			watch_paths:     ["proto/**", "packages/personhog-proto/**", "bin/generate_personhog_proto.sh"]
@@ -1405,10 +1420,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"workflows": {
-			name:       "workflows"
-			title:      "GitHub Actions Workflows & Actionlint"
-			technology: "yaml"
-			root:       "."
+			name:             "workflows"
+			title:            "GitHub Actions Workflows & Actionlint"
+			technology:       "yaml"
+			// Deliberate root: actionlint and shellcheck binaries are locked in root enve.cue.
+			environment_file: "enve.cue"
+			root:             "."
 			depends_on: ["root"]
 			watch_paths: [
 				".github/*", ".github/{actions,workflows,pr-deploy}/**",
@@ -1525,7 +1542,8 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				typecheck: {
-					direct:    true
+					environment_file: ".enact/env/js/enve.cue"
+					direct:           true
 					resources: {cpus: 2.0, memory_mb: 4096}
 					needs:     _mcpUiAppsNeeds
 					tasks: [{command: "pnpm exec tsx scripts/copy-instructions.ts && pnpm typecheck"}]
@@ -1582,15 +1600,68 @@ pipeline: schema.#Pipeline & {
 			depends_on:  ["live_harness", "build_once"]
 			watch_paths: ["showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
 		}
+		"e2e_build": {
+			name:             "e2e_build"
+			title:            "PostHog E2E Native & Rust Service Binaries"
+			technology:       ["typescript", "rust"]
+			// Deliberate root: builds Node native addons (pnpm/turbo) and Rust live services (cargo) together.
+			environment_file: "enve.cue"
+			root:             "."
+			cargo: workspace: "rust"
+			depends_on:       ["js-root", "proto", "plugin_transpiler", "build_once"]
+			workspace_scope: include: [
+				"nodejs", "rust", "proto", "common", "bin",
+				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json", "patches", "showcase/scripts",
+			]
+			watch_paths: list.Concat([
+				_liveCaptureRust, _liveIngestionNode,
+				[
+					"proto/**", "common/plugin_transpiler/**",
+					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh",
+					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
+					"showcase/scripts/rust_footprint.py",
+				],
+			])
+			jobs: build: {
+				services:   false
+				builds:     true
+				technology: ["typescript", "rust"]
+				resources:  {cpus: 4, memory_mb: 4096}
+				needs:      ["plugin_transpiler:build"]
+				outputs: {
+					paths: [
+						"nodejs/dist", "nodejs/dist/.enact-build-key",
+						"common/replay-headless/dist",
+						"rust/replay-anonymizer-node/dist", "rust/replay-anonymizer-node/index.node",
+						"rust/common/hogvm/node/index.node",
+						".enact/state/live-bin/e2e",
+					]
+					key: list.Concat([
+						_liveCaptureRust, _liveIngestionNode, _buildOnceKey,
+						[
+							"proto/**", "common/plugin_transpiler/**",
+							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh",
+							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
+							"showcase/scripts/rust_footprint.py",
+						],
+					])
+				}
+				tasks: [{
+					name:    "Build E2E native & Rust services"
+					command: "rm -f nodejs/dist/.enact-build-key && bash -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e capture personhog-replica personhog-router'"
+					timeout: "30m"
+				}]
+			}
+		}
 		"e2e": {
 			name:             "e2e"
 			title:            "PostHog Playwright End-to-End Suite"
 			kind:             "verification"
 			domain:           "verification"
-			technology:       ["typescript", "python", "rust"]
+			technology:       ["typescript", "python"]
+			environment_file: ".enact/env/e2e/enve.cue"
 			root:             "."
-			cargo: workspace: "rust"
-			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "test_db"]
+			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "e2e_build", "test_db"]
 			workspace_scope: include: list.Concat([_djangoTree, [
 				"playwright", "frontend", "packages", "services/mcp/src/ui-apps", "tools/openapi-codegen",
 				"nodejs", "rust", "proto", "docker", "infra",
@@ -1603,38 +1674,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/rust_footprint.py",
 			], _liveCaptureRust, _liveIngestionNode])
 			jobs: {
-				build: {
-					services:   false
-					builds:     true
-					technology: ["typescript", "rust"]
-					resources:  {cpus: 4, memory_mb: 4096}
-					needs:      ["plugin_transpiler:build"]
-					outputs: {
-						paths: [
-							"nodejs/dist", "nodejs/dist/.enact-build-key",
-							"common/replay-headless/dist",
-							"rust/replay-anonymizer-node/dist", "rust/replay-anonymizer-node/index.node",
-							"rust/common/hogvm/node/index.node",
-							".enact/state/live-bin/e2e",
-						]
-						key: list.Concat([
-							_liveCaptureRust, _liveIngestionNode, _buildOnceKey,
-							[
-								"proto/**", "common/plugin_transpiler/**",
-								"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh",
-								"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
-								"showcase/scripts/rust_footprint.py",
-							],
-						])
-					}
-					tasks: [{
-						name:    "Build E2E native & Rust services"
-						command: "rm -f nodejs/dist/.enact-build-key && bash -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e capture personhog-replica personhog-router'"
-						timeout: "30m"
-					}]
-				}
 				test: {
-					environment_file: ".enact/env/e2e/enve.cue"
 					recorder:         "own"
 					recorded_by:      ["live_footprint.py"]
 					shards:           4
@@ -1642,7 +1682,7 @@ pipeline: schema.#Pipeline & {
 					resources:        {cpus: 4, memory_mb: 10240}
 					worker:           "github"
 					record_resources: resources
-					needs:            ["frontend:build", "plugin_transpiler:build", "build", "test_db:template"]
+					needs:            ["frontend:build", "plugin_transpiler:build", "e2e_build:build", "test_db:template"]
 					tasks: [
 						{name: "Build", command: _frontendBuild + " && showcase/scripts/build_e2e.sh", timeout: "30m"},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},

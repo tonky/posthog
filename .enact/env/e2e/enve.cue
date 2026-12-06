@@ -27,8 +27,8 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		// Keep the exact same feature set as root enve.cue so e2e reuses the published playwright-browsers NAR.
-		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium", "webkit"]},
+		// Chromium-only Playwright browsers (playwright/playwright.config.ts runs chromium only).
+		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium"]},
 		pkgs.git,
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries; cc/ld for cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},

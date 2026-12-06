@@ -47,22 +47,22 @@ _testStage: {
 }
 
 _hogvmNativeInputs: [
-	"enve.lock", "enve.cue", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
 	"rust/common/.cargo/config*", "rust/common/hogvm/.cargo/config*", "rust/common/hogvm/node/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/common/hogvm/Cargo.toml", "rust/common/hogvm/build.rs",
 	"rust/common/hogvm/src/**", "rust/common/hogvm/node/Cargo.toml", "rust/common/hogvm/node/Cargo.lock",
 	"rust/common/hogvm/node/build.rs", "rust/common/hogvm/node/src/**", "rust/common/hogvm/node/package.json",
-	"rust/common/hogvm/node/turbo.json", "turbo.json", ".enact/*.cue", "showcase/scripts/run_nodejs_tests.sh",
+	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/run_nodejs_tests.sh",
 	"showcase/scripts/build_hogvm.sh", "showcase/scripts/rust_ci_env.sh",
 ]
 _hogvmNativeKey: "hogvm-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _hogvmNativeInputs {"'\(file)'"}], ", ") + ") }}"
 
 _replayAnonymizerInputs: [
-	"enve.lock", "enve.cue", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/replay-anonymizer/Cargo.toml", "rust/replay-anonymizer/src/**",
 	"rust/replay-anonymizer-node/Cargo.toml", "rust/replay-anonymizer-node/src/**",
 	"rust/replay-anonymizer-node/package.json", "rust/replay-anonymizer-node/tsconfig.json",
-	"rust/replay-anonymizer-node/turbo.json", "turbo.json", ".enact/*.cue", "showcase/scripts/build_e2e.sh",
+	"rust/replay-anonymizer-node/turbo.json", "turbo.json", "showcase/scripts/build_e2e.sh",
 	"showcase/scripts/run_nodejs_tests.sh", "showcase/scripts/rust_ci_env.sh",
 ]
 _replayAnonymizerKey: "replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _replayAnonymizerInputs {"'\(file)'"}], ", ") + ") }}"
@@ -148,7 +148,7 @@ pipeline: schema.#Pipeline & {
 			key:          [_hogvmNativeKey]
 			restore_keys: [_hogvmNativeKey]
 			used_by: {
-				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e"]
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
 			}
 		}
@@ -159,7 +159,7 @@ pipeline: schema.#Pipeline & {
 			key:          [_replayAnonymizerKey]
 			restore_keys: [_replayAnonymizerKey]
 			used_by: {
-				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e"]
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
 			}
 		}
@@ -174,29 +174,22 @@ pipeline: schema.#Pipeline & {
 		//     relative and capped at 64 MiB/file). Because `~/.cache/enact/snapshots` stays
 		//     untouched on self-hosted jobs, `save.command` reports `eligible=false` and skips
 		//     redundant `actions/cache/save` uploads.
-		"live-migrations": {
-			name: "Live Postgres and ClickHouse migration snapshots"
+		"live-pg-migrations": {
+			name: "Live Postgres migration snapshots"
 			save: {
 				when:    "validated_failure"
-				command: "python3 showcase/scripts/live_migrate_cache.py verify \"$HOME/.cache/enact/snapshots\""
+				command: "python3 showcase/scripts/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
 			}
-			paths:   ["~/.cache/enact/snapshots/live-v1", "~/.cache/enact/snapshots/ch-v1"]
+			paths:   ["~/.cache/enact/snapshots/live-v1"]
 			version: "1"
 			scope:   "shared"
 			key: [
-				"enve.cue",
-				"enve.lock",
-				".enact/env/e2e/enve.cue",
-				".enact/env/e2e/enve.lock",
-				".enact/env/py/enve.cue",
 				".enact/env/py/enve.lock",
 				"uv.lock",
 				"products/db_routing.yaml",
 				"posthog/product_db_config.py",
 				"posthog/product_db_router.py",
-				"infra/clickhouse/config.xml",
 				"showcase/scripts/live_posthog.py",
-				"showcase/scripts/live_posthog.sh",
 				"showcase/scripts/live_migrate_cache.py",
 				"showcase/scripts/snapshot_root.sh",
 				"showcase/scripts/test_databases.sh",
@@ -204,8 +197,39 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/template_lock.sh",
 				"rust/persons_migrations/**",
 				"posthog/**/migrations/**",
+				"!posthog/clickhouse/migrations/**",
 				"ee/**/migrations/**",
+				"!ee/clickhouse/migrations/**",
 				"products/**/migrations/**",
+				"!products/*/clickhouse/**",
+			]
+			seed: {
+				worker:   "github"
+				install:  ["python"]
+				services: ["postgres", "redis"]
+				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
+			}
+			used_by: {
+				components: ["e2e", "mcp_integration"]
+				jobs:       [J.test]
+			}
+		}
+		"live-ch-migrations": {
+			name: "Live ClickHouse migration snapshots"
+			save: {
+				when:    "validated_failure"
+				command: "python3 showcase/scripts/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
+			}
+			paths:   ["~/.cache/enact/snapshots/ch-v1"]
+			version: "1"
+			scope:   "shared"
+			key: [
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"infra/clickhouse/config.xml",
+				"showcase/scripts/live_posthog.py",
+				"showcase/scripts/live_migrate_cache.py",
+				"showcase/scripts/snapshot_root.sh",
 				"posthog/clickhouse/migrations/**",
 				"ee/clickhouse/migrations/**",
 				"products/*/clickhouse/**",
@@ -213,8 +237,8 @@ pipeline: schema.#Pipeline & {
 			seed: {
 				worker:   "github"
 				install:  ["python"]
-				services: ["postgres", "clickhouse", "redis"]
-				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots"
+				services: ["clickhouse", "redis"]
+				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
 			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
@@ -318,10 +342,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="ebde3b05dec3e442fbf39a447a641dc80832ac5bbd43098f35c4dedc93f7bbc5"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="5f5ccdde44d549e6c57837a0017a2d483afc95a9633d10303899b55c7f36ec8f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f66dd0ed8e9211824e27b7ab2757ea10f413d43ee47ab7edfa32b2f2c3c34657" ;;
 				esac
-				tag="enact-bin-4eba548fba240dfd"
+				tag="enact-bin-3fa0d741a3e674ed"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

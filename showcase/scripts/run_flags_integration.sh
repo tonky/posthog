@@ -151,7 +151,7 @@ showcase/scripts/exclusive.sh geoip bin/download-mmdb
 prebuilt_dir=""
 if [ -n "${ENACT_FLAGS_PREBUILT_DIR:-}" ]; then
     prebuilt_dir="$ENACT_FLAGS_PREBUILT_DIR"
-elif [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+elif [ "${GITHUB_ACTIONS:-}" = "true" ] || ! command -v cargo >/dev/null 2>&1; then
     prebuilt_dir=".enact/state/live-bin/live_flags_rust"
 fi
 prebuilt_footprint=""

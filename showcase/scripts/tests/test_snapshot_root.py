@@ -300,10 +300,12 @@ PY
         for ns in ("v3", "live-v1", "ch-v1"):
             self.assertIn(f'"~/.cache/enact/snapshots/{ns}"', ci_cue)
         self.assertIn(r'template_publications.py \"$HOME/.cache/enact/snapshots/v3\"', ci_cue)
-        self.assertIn(r'live_migrate_cache.py verify \"$HOME/.cache/enact/snapshots\"', ci_cue)
+        self.assertIn(r'live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\"', ci_cue)
+        self.assertIn(r'live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\"', ci_cue)
         ci_matrix = (OVERLAY / ".github/workflows/ci-matrix.yml").read_text(encoding="utf-8")
         self.assertIn('template_publications.py "$HOME/.cache/enact/snapshots/v3"', ci_matrix)
-        self.assertIn('live_migrate_cache.py verify "$HOME/.cache/enact/snapshots"', ci_matrix)
+        self.assertIn('live_migrate_cache.py verify --only pg "$HOME/.cache/enact/snapshots"', ci_matrix)
+        self.assertIn('live_migrate_cache.py verify --only ch "$HOME/.cache/enact/snapshots"', ci_matrix)
         for ns in ("v3", "live-v1", "ch-v1"):
             self.assertIn(f"~/.cache/enact/snapshots/{ns}", ci_matrix)
 

@@ -1224,6 +1224,7 @@ def _build_parser() -> argparse.ArgumentParser:
             p.add_argument("--exact-only", action="store_true")
 
     p = sub.add_parser("verify")
+    p.add_argument("--only", choices=("both", "pg", "ch"), default="both")
     p.add_argument("snapshot_root", type=Path)
     return parser
 
@@ -1343,22 +1344,42 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "verify":
         raw_root = args.snapshot_root
         root = raw_root.resolve()
-        live_ok, live_errs = verify_store(root / "live-v1", PG_FORMAT_PREFIX, PG_REQUIRED_FILES)
-        ch_ok, ch_errs = verify_store(
-            root / "ch-v1",
-            CH_FORMAT_PREFIX,
-            CH_REQUIRED_FILES,
-            retired_prefixes=_RETIRED_CH_FORMAT_PREFIXES,
+        only = args.only
+        want_pg = only in ("both", "pg")
+        want_ch = only in ("both", "ch")
+        live_ok, live_errs = (
+            verify_store(root / "live-v1", PG_FORMAT_PREFIX, PG_REQUIRED_FILES) if want_pg else (False, [])
+        )
+        ch_ok, ch_errs = (
+            verify_store(
+                root / "ch-v1",
+                CH_FORMAT_PREFIX,
+                CH_REQUIRED_FILES,
+                retired_prefixes=_RETIRED_CH_FORMAT_PREFIXES,
+            )
+            if want_ch
+            else (False, [])
         )
         errors = live_errs + ch_errs
-        eligible = (not errors) and (live_ok or ch_ok)
+        if only == "pg":
+            eligible = (not errors) and live_ok
+            delta_roots = [raw_root / "live-v1"]
+            restored_name = "cache_live_pg_migrations.restored"
+        elif only == "ch":
+            eligible = (not errors) and ch_ok
+            delta_roots = [raw_root / "ch-v1"]
+            restored_name = "cache_live_ch_migrations.restored"
+        else:
+            eligible = (not errors) and (live_ok or ch_ok)
+            delta_roots = [raw_root / "live-v1", raw_root / "ch-v1"]
+            restored_name = "cache_live_migrations.restored"
         if eligible and os.environ.get("GITHUB_EVENT_NAME") != "schedule":
             runner_temp = os.environ.get("RUNNER_TEMP")
             if runner_temp:
-                restored_file = Path(runner_temp) / "enact-cache-delta" / "cache_live_migrations.restored"
+                restored_file = Path(runner_temp) / "enact-cache-delta" / restored_name
                 if restored_file.is_file():
                     before = {line.strip() for line in restored_file.read_text(encoding="utf-8").splitlines() if line.strip()}
-                    if before and not _has_added_non_dot_entries([raw_root / "live-v1", raw_root / "ch-v1"], before):
+                    if before and not _has_added_non_dot_entries(delta_roots, before):
                         eligible = False
         github_output = os.environ.get("GITHUB_OUTPUT")
         if github_output:
