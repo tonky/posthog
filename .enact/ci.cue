@@ -303,6 +303,7 @@ pipeline: schema.#Pipeline & {
 
 	ci: {
 		gate:             true
+		plan_artifact:    true
 		soft_placement:   {fallback_seconds: 15}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
@@ -346,8 +347,37 @@ pipeline: schema.#Pipeline & {
 		}
 		binaries: {
 			dest:   "job_local"
-			inputs: [".enact/ci.cue", "showcase/scripts/fetch_enact_bins.sh"]
-			fetch:  "bash showcase/scripts/fetch_enact_bins.sh"
+			inputs: []
+			fetch: """
+				set -euo pipefail
+				case "$(uname -m)" in
+				  aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+				esac
+				tag="enact-bin-6da1dfa9459f1c80"
+				base="https://github.com/tonky/posthog/releases/download/$tag"
+				dest="${ENACT_BINARIES_DIR:?}/$P"
+				mkdir -p "$dest"
+				bins=(enact enve enact-ebpf-loader)
+				verify_bins() { printf '%s  %s\\n%s  %s\\n%s  %s\\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+				dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+				if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+				  cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+				  mkdir -p "$cdir"
+				  ( flock -x 9
+				    if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+				      rm -f "$cdir/.complete"
+				      dl "$cdir" .tmp
+				      for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+				      verify_bins "$cdir" && touch "$cdir/.complete"
+				    fi
+				  ) 9>"$cdir/.lock"
+				  cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+				else
+				  dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+				fi
+				verify_bins "$dest"
+				"""
 		}
 		allow_broad: branch_prefixes: ["mirror-broad/"]
 		budget: {enforce: false, untraced_tests: 10, wall_minutes: 30}

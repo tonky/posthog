@@ -321,7 +321,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh", "showcase/scripts/fetch_enact_bins.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]

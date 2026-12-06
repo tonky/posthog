@@ -162,7 +162,34 @@ jobs:
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
-        bash showcase/scripts/fetch_enact_bins.sh
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+        esac
+        tag="enact-bin-6da1dfa9459f1c80"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -387,7 +414,34 @@ jobs:
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
-        bash showcase/scripts/fetch_enact_bins.sh
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+        esac
+        tag="enact-bin-6da1dfa9459f1c80"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -543,7 +597,34 @@ jobs:
       if: ${{ steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
-        bash showcase/scripts/fetch_enact_bins.sh
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+        esac
+        tag="enact-bin-6da1dfa9459f1c80"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -762,7 +843,34 @@ jobs:
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
-        bash showcase/scripts/fetch_enact_bins.sh
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+        esac
+        tag="enact-bin-6da1dfa9459f1c80"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
@@ -1705,8 +1813,6 @@ jobs:
           showcase/scripts/actionlint.sh
           tools/herdr-devbox-plugin
           products/tasks/services/egress-proxy
-          .enact/ci.cue
-          showcase/scripts/fetch_enact_bins.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
@@ -2424,13 +2530,38 @@ jobs:
           showcase/scripts/actionlint.sh
           tools/herdr-devbox-plugin
           products/tasks/services/egress-proxy
-          .enact/ci.cue
-          showcase/scripts/fetch_enact_bins.sh
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
-        bash showcase/scripts/fetch_enact_bins.sh
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="2b0cd7a6977c71e53cc2bf10b87b8517e69cad966cafab793dd9d2216f038894"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="2276124c6b6d5599c9d949a28e49d8958afa7ebc90976a33e95cf3ea71b5cce7"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="18120e6047322a358d03533ea494018345d19abe9e21935893e9909f549985cb" ;;
+        esac
+        tag="enact-bin-6da1dfa9459f1c80"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds

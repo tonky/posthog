@@ -380,8 +380,9 @@ package schema
 	// The command putting `enact` and `enve` in place, run in bash from the
 	// repository root; it fails when no build matches the checkout.
 	fetch: string
-	// What the command reads (its sparse checkout).
-	inputs: [string, ...string]
+	// What the command reads (its sparse checkout). Empty with `dest: "job_local"` enables
+	// checkoutless gate and pre-checkout `enact ci checkout`.
+	inputs: [...string]
 	// Environment variables the command reads, each from the forge secret it names.
 	secrets?: [string]: string
 	// The fetch step's time limit, in minutes.
