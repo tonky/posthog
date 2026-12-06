@@ -103,6 +103,8 @@ package schema
 	// suite-level `-m` expression). Scoped-complete footprints recorded for this suite are
 	// admitted only when the produced digest matches the footprint's `collection_identity`.
 	collection_identity?: #CollectionIdentity
+	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
+	pr_pass_reuse?: bool
 }
 
 // Lightweight collection identity producer for a job's configured exclusion role.

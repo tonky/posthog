@@ -160,8 +160,9 @@ pipeline: components: {
 			// once), the tests 7.8 GB over 2,860 CPU-s, which on 2 cores ran past the 600 s default
 			// step limit; under the 1 GB default the resource watcher killed typecheck at 3.5 GB.
 			typecheck: {
-				name:      "Typecheck"
-				resources: {cpus: 4.0, memory_mb: 9216}
+				name:          "Typecheck"
+				pr_pass_reuse: true
+				resources:     {cpus: 4.0, memory_mb: 9216}
 				tasks: [
 					_install,
 					{
@@ -173,9 +174,10 @@ pipeline: components: {
 				]
 			}
 			test: {
-				name:      "Test"
-				shards:    1
-				resources: {cpus: 4.0, memory_mb: 8192}
+				name:          "Test"
+				pr_pass_reuse: true
+				shards:        1
+				resources:     {cpus: 4.0, memory_mb: 8192}
 				tasks: [
 					_install,
 					{

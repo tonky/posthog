@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 case "$(uname -m)" in
-  aarch64|arm64) P=linux-aarch64; S_enact="023c7b0c4274beb29d8c05e4ac986e9d21cab4b651a12d5ad734782311476e88"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-  *) P=linux-x86_64; S_enact="e9cde06cd9783a862a4443b05fb2081dae38d4a664ffd1a9f9b48680d998b462"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="15dedcd2963efd514b87626b5ff2fb2c6d03659891b395df911db35688596f30" ;;
+  aarch64|arm64) P=linux-aarch64; S_enact="7ec5ecbdf2b403a51791737046828543cef886a620d5ebf042b2c6b4f4e3499b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+  *) P=linux-x86_64; S_enact="241294178bac72766ce5a660cd29a024afa5839ceb71117a06167b18ead355ed"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="db5389f3f7c54a3000ecc9d0d1dc62c42a78d2c5c073200168385c275dd2b13c" ;;
 esac
-tag="enact-bin-4fd084e65d2ffeb1"
+tag="enact-bin-efe77d3a5b3b208c"
 base="https://github.com/tonky/posthog/releases/download/$tag"
 dest="${ENACT_BINARIES_DIR:?}/$P"
 mkdir -p "$dest"

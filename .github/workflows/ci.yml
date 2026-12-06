@@ -92,7 +92,6 @@ env:
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_FOOTPRINT_BOOT_SHADOW: "1"
   ENACT_FOOTPRINT_REGISTRATION_MODULES: posthog.api.rest_router
-  ENACT_PR_PASS_REUSE_SUITES: helper_tests:test,frontend:typecheck,products:typecheck,desktop:test,desktop:typecheck,mcp:build,mcp:typecheck,base:test,products:test,nodejs_base:test,nodejs_ingestion:test,nodejs_ingestion_core:test
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
