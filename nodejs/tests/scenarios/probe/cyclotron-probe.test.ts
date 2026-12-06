@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto'
 import { Client } from 'pg'
 
 import { defaultConfig } from '~/common/config/config'
@@ -13,6 +14,7 @@ const SCHEMA = scratchSchema(defaultConfig.CYCLOTRON_NODE_DATABASE_URL!, `scenar
 const PROBE_URL = SCHEMA.url
 const OURS = 9999101
 const THEIRS = 9999102
+const ADMIN_DB_TIMEOUT_MS = 30_000
 
 type Job = { team: number; queue: string; status: string; scheduledInS?: number }
 
@@ -236,11 +238,11 @@ describe('cyclotron probe', () => {
 
     it("counts the other client backends of the writer's own database by state and by what an active one waits on", async () => {
         const LOCK = 9999103
-        const database = `scenario_activity_${process.pid}`
+        const database = `scenario_activity_${process.pid}_${randomUUID().replaceAll('-', '').slice(0, 16)}`
         const adminUrl = defaultConfig.CYCLOTRON_NODE_DATABASE_URL!
         const isolated = new URL(adminUrl)
         isolated.pathname = `/${database}`
-        await withPostgres((client) => client.query(`CREATE DATABASE ${database}`), adminUrl)
+        await withPostgres((client) => client.query(`CREATE DATABASE ${database}`), adminUrl, ADMIN_DB_TIMEOUT_MS)
         const [holder, waiter, idle] = [0, 1, 2].map(() => new Client({ connectionString: isolated.toString() }))
         const elsewhere = new Client({ connectionString: PROBE_URL })
         const clients = [holder, waiter, idle, elsewhere]
@@ -286,7 +288,11 @@ describe('cyclotron probe', () => {
             await waited
         } finally {
             await Promise.all(clients.map((client) => client.end().catch(() => undefined)))
-            await withPostgres((client) => client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`), adminUrl)
+            await withPostgres(
+                (client) => client.query(`DROP DATABASE IF EXISTS ${database} WITH (FORCE)`),
+                adminUrl,
+                ADMIN_DB_TIMEOUT_MS
+            )
         }
     })
 })
