@@ -12,7 +12,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from hermetic import helper_env
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hermetic import helper_env  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 

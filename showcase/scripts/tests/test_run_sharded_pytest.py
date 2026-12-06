@@ -917,5 +917,272 @@ class TargetMsBridgeTest(unittest.TestCase):
             self.assertEqual(marker_lines, [])
 
 
+class EarlyGroupFailureAnnotationTest(unittest.TestCase):
+    def _load_timings_plugin(self):
+        plugin_path = PLUGINS / "pytest_timings.py"
+        spec = importlib.util.spec_from_file_location("pytest_timings_early_ann_test", plugin_path)
+        assert spec is not None and spec.loader is not None
+        recorder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(recorder)
+        return recorder
+
+    def test_transient_failure_followed_by_passing_retry_emits_zero_annotations(self) -> None:
+        recorder = self._load_timings_plugin()
+
+        def make_report(nodeid: str, when: str, outcome: str, duration: float, longreprtext: str = ""):
+            return types.SimpleNamespace(
+                nodeid=nodeid,
+                when=when,
+                outcome=outcome,
+                duration=duration,
+                longreprtext=longreprtext,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results = root / ".enact" / "state" / "pytest"
+            results.mkdir(parents=True)
+            runs = [
+                rsp.PlannedRun(
+                    group="user_access",
+                    directory="products/user_access",
+                    args=("backend/tests/test_flaky.py",),
+                )
+            ]
+
+            def retry_pass_runner(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                with mock.patch.dict(os.environ, env, clear=False):
+                    session = types.SimpleNamespace(items=[1])
+                    recorder.pytest_sessionstart(session)
+                    recorder.pytest_collection_finish(session)
+                    node = "backend/tests/test_flaky.py::test_intermittent"
+                    # Attempt 1 fails as rerun, Attempt 2 passes -> final group exit 0.
+                    recorder.pytest_runtest_logreport(make_report(node, "setup", "passed", 0.05))
+                    recorder.pytest_runtest_logreport(
+                        make_report(node, "call", "rerun", 1.2, "E   AssertionError: transient flake")
+                    )
+                    recorder.pytest_runtest_logreport(make_report(node, "teardown", "passed", 0.01))
+                    recorder.pytest_runtest_logreport(make_report(node, "setup", "passed", 0.05))
+                    recorder.pytest_runtest_logreport(make_report(node, "call", "passed", 0.3))
+                    recorder.pytest_runtest_logreport(make_report(node, "teardown", "passed", 0.01))
+                    recorder.pytest_sessionfinish(session, 0)
+                return 0
+
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={
+                        "GITHUB_ACTIONS": "true",
+                        "ENACT_COMPONENT": "products",
+                        "ENACT_JOB": "test",
+                        "ENACT_SHARD_INDEX": "4",
+                        "ENACT_SHARD_TOTAL": "16",
+                        "ENACT_REPLAY_RESULTS": str(results),
+                    },
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=retry_pass_runner,
+                )
+            self.assertEqual(rc, 0)
+            self.assertNotIn("::error", stdout.getvalue())
+            self.assertNotIn("::error", stderr.getvalue())
+            self.assertEqual(stderr.getvalue(), "")
+
+    def test_final_group_failure_emits_bounded_escaped_gha_annotation_immediately(self) -> None:
+        recorder = self._load_timings_plugin()
+
+        def make_report(nodeid: str, when: str, outcome: str, duration: float, longreprtext: str = ""):
+            return types.SimpleNamespace(
+                nodeid=nodeid,
+                when=when,
+                outcome=outcome,
+                duration=duration,
+                longreprtext=longreprtext,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results = root / ".enact" / "state" / "pytest"
+            results.mkdir(parents=True)
+            runs = [
+                rsp.PlannedRun(
+                    group="batch_exports",
+                    directory="products/batch_exports",
+                    args=("backend/tests/test_fail.py",),
+                ),
+                rsp.PlannedRun(
+                    group="signals",
+                    directory="products/signals",
+                    args=("backend/tests/test_ok.py",),
+                ),
+            ]
+
+            stdout, stderr = io.StringIO(), io.StringIO()
+            observed_before_second_group: list[str] = []
+
+            def fake_runner(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                grp = env["ENACT_PYTEST_GROUP"]
+                if grp == "batch_exports":
+                    with mock.patch.dict(os.environ, env, clear=False):
+                        session = types.SimpleNamespace(items=[1, 2])
+                        recorder.pytest_sessionstart(session)
+                        recorder.pytest_collection_finish(session)
+                        # Transient flake that passed on retry must NOT be listed as failed.
+                        flaky = "backend/tests/test_fail.py::test_recovered"
+                        recorder.pytest_runtest_logreport(make_report(flaky, "call", "rerun", 0.5, "E   flake"))
+                        recorder.pytest_runtest_logreport(make_report(flaky, "call", "passed", 0.2))
+                        # Final failure after exhausting retries with %, \r, \n, ANSI, and > 1 KB payload.
+                        failed = "backend/tests/test_fail.py::TestExport::test_exhausted"
+                        recorder.pytest_runtest_logreport(make_report(failed, "call", "rerun", 0.5, "E   attempt 1"))
+                        long_msg = (
+                            "\x1b[31mE   AssertionError: 100% mismatch\r\n"
+                            "E   detail=" + ("x" * 1500) + "\x1b[0m"
+                        )
+                        recorder.pytest_runtest_logreport(make_report(failed, "call", "failed", 0.8, long_msg))
+                        recorder.pytest_sessionfinish(session, 1)
+                    return 1
+                # When the second group begins, the first group's annotation must ALREADY be emitted.
+                observed_before_second_group.extend(
+                    line for line in stdout.getvalue().splitlines() if line.startswith("::error ")
+                )
+                return 0
+
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={
+                        "GITHUB_ACTIONS": "true",
+                        "ENACT_COMPONENT": "products",
+                        "ENACT_JOB": "test",
+                        "ENACT_SHARD_INDEX": "7",
+                        "ENACT_SHARD_TOTAL": "16",
+                        "ENACT_REPLAY_RESULTS": str(results),
+                    },
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=fake_runner,
+                )
+
+            self.assertEqual(rc, 1)
+            self.assertEqual(len(observed_before_second_group), 1)
+            ann_lines = [line for line in stdout.getvalue().splitlines() if line.startswith("::error ")]
+            self.assertEqual(len(ann_lines), 1)
+            ann = ann_lines[0]
+            self.assertEqual(ann, observed_before_second_group[0])
+
+            # Check GHA command structure, property escaping, data escaping, and <= 1 KB bound.
+            header, message = ann.split("::", 2)[1:]
+            self.assertEqual(header, "error title=products%3Atest shard 7/16 [batch_exports] failed")
+            self.assertLessEqual(len(message.encode("utf-8")), rsp.EARLY_FAILURE_MESSAGE_MAX_BYTES)
+            self.assertNotIn("\n", message)
+            self.assertNotIn("\r", message)
+            self.assertNotIn("\x1b", message)
+            self.assertIn("suite=products:test shard=7/16 group=batch_exports exit=1", message)
+            self.assertIn(
+                "products/batch_exports/backend/tests/test_fail.py::TestExport::test_exhausted (call, attempts=2)",
+                message,
+            )
+            self.assertNotIn("test_recovered", message)
+            self.assertIn("100%25 mismatch", message)
+            self.assertIn("%0A", message)
+            self.assertTrue(message.endswith("..."))
+
+            # When GITHUB_ACTIONS is unset or "false", emit clear stderr line and NO `::error`.
+            for gha_env in ({}, {"GITHUB_ACTIONS": "false"}):
+                out_local, err_local = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out_local), contextlib.redirect_stderr(err_local):
+                    rc_local = rsp.execute_planned_runs(
+                        [runs[0]],
+                        root=root,
+                        base_env={
+                            **gha_env,
+                            "ENACT_COMPONENT": "products",
+                            "ENACT_JOB": "test",
+                            "ENACT_SHARD_INDEX": "7",
+                            "ENACT_REPLAY_RESULTS": str(results),
+                        },
+                        plugins=[],
+                        left_out=[],
+                        reuse_db_arg=[],
+                        services_active=False,
+                        tz_ld_preload="",
+                        product_endpoint="",
+                        run_cmd_fn=lambda _cmd, _cwd, _env: 1,
+                    )
+                self.assertEqual(rc_local, 1)
+                self.assertNotIn("::error", out_local.getvalue())
+                self.assertNotIn("::error", err_local.getvalue())
+                self.assertIn("early failure [products:test shard 7 [batch_exports] failed]", err_local.getvalue())
+
+    def test_mass_failures_capped_at_annotation_limit(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runs = [
+                rsp.PlannedRun(group=f"grp_{i}", directory=f"products/grp_{i}", args=(f"backend/test_{i}.py",))
+                for i in range(6)
+            ]
+            ran: list[str] = []
+
+            def all_fail(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                ran.append(env["ENACT_PYTEST_GROUP"])
+                return 1
+
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={
+                        "GITHUB_ACTIONS": "true",
+                        "ENACT_COMPONENT": "products",
+                        "ENACT_JOB": "test",
+                        "ENACT_SHARD_INDEX": "2",
+                    },
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=all_fail,
+                )
+
+            # Scheduling and exit code are unchanged: all 6 groups ran and overall exit code is 1.
+            self.assertEqual(rc, 1)
+            self.assertEqual(ran, [f"grp_{i}" for i in range(6)])
+            ann_lines = [line for line in stdout.getvalue().splitlines() if line.startswith("::error ")]
+            self.assertEqual(len(ann_lines), rsp.EARLY_FAILURE_ANNOTATION_LIMIT)
+            self.assertEqual(len(ann_lines), 3)
+            self.assertIn("[grp_0]", ann_lines[0])
+            self.assertIn("[grp_1]", ann_lines[1])
+            self.assertIn("[grp_2]", ann_lines[2])
+
+    def test_truncation_never_splits_gha_escape_or_utf8_sequence(self) -> None:
+        # String full of newlines and '%' that would break naive byte slicing.
+        raw = "header\n" + ("100%\r\n" * 400)
+        escaped = rsp._truncate_utf8_escaped(raw, escape_fn=rsp.escape_gha_data, max_bytes=128)
+        self.assertLessEqual(len(escaped.encode("utf-8")), 128)
+        self.assertTrue(escaped.endswith("..."))
+        # Every '%' in escaped must be followed by a valid two-char hex escape (25, 0A, 0D).
+        idx = 0
+        while True:
+            pos = escaped.find("%", idx)
+            if pos == -1:
+                break
+            self.assertIn(escaped[pos : pos + 3], ("%25", "%0A", "%0D"))
+            idx = pos + 3
+
+
 if __name__ == "__main__":
     unittest.main()

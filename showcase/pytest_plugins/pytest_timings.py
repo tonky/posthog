@@ -21,6 +21,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import time
@@ -65,6 +66,29 @@ def pytest_sessionstart(session):
 def pytest_collection_finish(session):
     _report["collection_seconds"] = time.perf_counter() - _report.pop("collection_started", _loaded)
     _report["collected"] = len(session.items)
+
+
+_MAX_FAILURE_EXCERPT_CHARS = 512
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def _extract_failure_excerpt(report) -> str:
+    text = getattr(report, "longreprtext", None)
+    if not isinstance(text, str) or not text.strip():
+        raw = getattr(report, "longrepr", None)
+        text = str(raw) if raw is not None else ""
+    text = _ANSI_ESCAPE_RE.sub("", text).replace("\x00", "").strip()
+    if not text:
+        return ""
+    lines = [line.rstrip() for line in text.splitlines() if line.strip()]
+    if not lines:
+        return ""
+    e_lines = [line for line in lines if line.lstrip().startswith("E ")]
+    chosen = e_lines if e_lines else lines[-6:]
+    snippet = "\n".join(chosen)
+    if len(snippet) > _MAX_FAILURE_EXCERPT_CHARS:
+        snippet = snippet[: _MAX_FAILURE_EXCERPT_CHARS - 3].rstrip() + "..."
+    return snippet
 
 
 def pytest_runtest_logreport(report):
@@ -112,6 +136,10 @@ def pytest_runtest_logreport(report):
         entry["had_wasxfail"] = True
     if outcome != sticky_outcome:
         entry["final_outcome"] = outcome
+    if outcome == "failed":
+        excerpt = _extract_failure_excerpt(report)
+        if excerpt:
+            entry["error"] = excerpt
     test[report.when] = entry
 
 

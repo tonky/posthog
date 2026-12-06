@@ -1233,7 +1233,13 @@ class MemoizedFootprintTest(unittest.TestCase):
                     mock.patch.object(live_fp.filecmp, "cmp", side_effect=counting_cmp),
                     mock.patch.dict(
                         os.environ,
-                        {"ENACT_FOOTPRINT_DIR": str(out1), "LIVE_JOB": "run_e2e_tests.sh", "ENACT_SHARD_INDEX": "1"},
+                        {
+                            **helper_env(),
+                            "ENACT_FOOTPRINT_DIR": str(out1),
+                            "LIVE_JOB": "run_e2e_tests.sh",
+                            "ENACT_SHARD_INDEX": "1",
+                        },
+                        clear=True,
                     ),
                     contextlib.redirect_stderr(stderr1),
                 ):
@@ -1252,7 +1258,13 @@ class MemoizedFootprintTest(unittest.TestCase):
                 with (
                     mock.patch.dict(
                         os.environ,
-                        {"ENACT_FOOTPRINT_DIR": str(out2), "LIVE_JOB": "run_e2e_tests.sh", "ENACT_SHARD_INDEX": "1"},
+                        {
+                            **helper_env(),
+                            "ENACT_FOOTPRINT_DIR": str(out2),
+                            "LIVE_JOB": "run_e2e_tests.sh",
+                            "ENACT_SHARD_INDEX": "1",
+                        },
+                        clear=True,
                     ),
                     contextlib.redirect_stderr(io.StringIO()),
                 ):

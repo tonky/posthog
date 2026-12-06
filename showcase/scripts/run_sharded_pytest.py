@@ -19,6 +19,7 @@ import glob
 import json
 import os
 import platform
+import re
 import resource
 import shlex
 import shutil
@@ -680,6 +681,215 @@ def clamp_stack_rlimit(
 
 
 TARGET_TIMING_PREFIX = "__ENACT_TARGET_MS__\t"
+EARLY_FAILURE_ANNOTATION_LIMIT = 3
+EARLY_FAILURE_MESSAGE_MAX_BYTES = 1024
+EARLY_FAILURE_MAX_NODEIDS = 5
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def _strip_control_sequences(value: str) -> str:
+    return _ANSI_ESCAPE_RE.sub("", value).replace("\x00", "")
+
+
+def escape_gha_data(value: str) -> str:
+    """Escape a GitHub Actions workflow-command message body."""
+    cleaned = _strip_control_sequences(value)
+    return cleaned.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def escape_gha_property(value: str) -> str:
+    """Escape a GitHub Actions workflow-command property value (e.g. `title=...`)."""
+    return escape_gha_data(value).replace(":", "%3A").replace(",", "%2C")
+
+
+def _truncate_utf8_escaped(
+    raw: str,
+    *,
+    escape_fn: Callable[[str], str],
+    max_bytes: int,
+) -> str:
+    """Escape `raw` with `escape_fn` and bound the result to `<= max_bytes` UTF-8 bytes without splitting escapes."""
+    cleaned = _strip_control_sequences(raw)
+    escaped = escape_fn(cleaned)
+    if len(escaped.encode("utf-8")) <= max_bytes:
+        return escaped
+    suffix = "..."
+    if max_bytes <= len(suffix):
+        return ""
+    lo, hi = 0, len(cleaned)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        candidate = escape_fn(cleaned[:mid].rstrip() + suffix)
+        if len(candidate.encode("utf-8")) <= max_bytes:
+            lo = mid
+        else:
+            hi = mid - 1
+    return escape_fn(cleaned[:lo].rstrip() + suffix)
+
+
+def _normalize_repo_nodeid(nodeid: str, directory: str) -> str:
+    if "::" in nodeid:
+        raw_file, rest = nodeid.split("::", 1)
+        repo_file = _normalize_repo_test_file(raw_file, directory)
+        return f"{repo_file}::{rest}" if repo_file else nodeid
+    return _normalize_repo_test_file(nodeid, directory) or nodeid
+
+
+@dataclasses.dataclass(frozen=True)
+class FailedTestSummary:
+    nodeid: str
+    phases: tuple[str, ...]
+    attempts: int = 1
+    error: str = ""
+
+
+def extract_final_failed_tests(
+    report: Mapping[str, object],
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+) -> list[FailedTestSummary]:
+    """Extract tests whose final outcome in `timings-*.json` is failed/error (excluding passing retries)."""
+    if report.get("schema") != 1:
+        return []
+    if expected_run_id is not None and report.get("run_id") != expected_run_id:
+        return []
+    tests = report.get("tests")
+    if not isinstance(tests, Mapping) or not tests:
+        return []
+
+    failed: list[FailedTestSummary] = []
+    phase_order = ("setup", "call", "teardown")
+    for nodeid in sorted(k for k in tests if isinstance(k, str)):
+        phases = tests[nodeid]
+        if not isinstance(phases, Mapping):
+            continue
+        ordered_keys = [p for p in phase_order if p in phases] + sorted(
+            k for k in phases if isinstance(k, str) and k not in phase_order
+        )
+        failed_phases: list[str] = []
+        max_attempts = 1
+        first_error = ""
+        for phase_name in ordered_keys:
+            phase_data = phases.get(phase_name)
+            if not isinstance(phase_data, Mapping):
+                continue
+            final_outcome = phase_data.get("final_outcome", phase_data.get("outcome"))
+            if final_outcome not in ("failed", "error"):
+                continue
+            failed_phases.append(phase_name)
+            attempts = phase_data.get("attempts", 1)
+            if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts > max_attempts:
+                max_attempts = attempts
+            err = phase_data.get("error")
+            if not first_error and isinstance(err, str) and err.strip():
+                first_error = err.strip()
+        if failed_phases:
+            failed.append(
+                FailedTestSummary(
+                    nodeid=_normalize_repo_nodeid(nodeid, directory),
+                    phases=tuple(failed_phases),
+                    attempts=max_attempts,
+                    error=first_error,
+                )
+            )
+    return failed
+
+
+def format_early_group_failure(
+    run: PlannedRun,
+    *,
+    exit_code: int,
+    env: Mapping[str, str],
+    failed_tests: Sequence[FailedTestSummary] = (),
+    detail: str = "",
+) -> tuple[str, str]:
+    """Build `(title, raw_message)` for an immediate final-group-failure summary."""
+    component = env.get("ENACT_COMPONENT", "").strip()
+    job = env.get("ENACT_JOB", "").strip()
+    if component and job:
+        suite = f"{component}:{job}"
+    else:
+        suite = component or job or "pytest"
+    shard_idx = (env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1").strip()
+    shard_total = env.get("ENACT_SHARD_TOTAL", "").strip()
+    shard_label = f"{shard_idx}/{shard_total}" if shard_total else shard_idx
+
+    title = f"{suite} shard {shard_label} [{run.group}] failed"
+    parts = [f"suite={suite}", f"shard={shard_label}", f"group={run.group}", f"exit={exit_code}"]
+    if failed_tests:
+        shown: list[str] = []
+        for ft in failed_tests[:EARLY_FAILURE_MAX_NODEIDS]:
+            meta = "/".join(ft.phases)
+            if ft.attempts > 1:
+                meta = f"{meta}, attempts={ft.attempts}"
+            shown.append(f"{ft.nodeid} ({meta})" if meta else ft.nodeid)
+        if len(failed_tests) > EARLY_FAILURE_MAX_NODEIDS:
+            shown.append(f"(+{len(failed_tests) - EARLY_FAILURE_MAX_NODEIDS} more)")
+        parts.append("failed=" + ", ".join(shown))
+    else:
+        operands = [
+            _normalize_repo_nodeid(arg, run.directory)
+            for arg in run.args
+            if arg and not arg.startswith("-")
+        ]
+        if operands:
+            shown_targets = operands[:EARLY_FAILURE_MAX_NODEIDS]
+            if len(operands) > EARLY_FAILURE_MAX_NODEIDS:
+                shown_targets.append(f"(+{len(operands) - EARLY_FAILURE_MAX_NODEIDS} more)")
+            parts.append("targets=" + ", ".join(shown_targets))
+
+    lines = [" ".join(parts)]
+    if detail.strip():
+        lines.append(detail.strip())
+    else:
+        excerpts = [ft.error for ft in failed_tests if ft.error][:2]
+        lines.extend(excerpts)
+    return title, "\n".join(lines)
+
+
+def emit_early_group_failure(
+    run: PlannedRun,
+    *,
+    exit_code: int,
+    env: Mapping[str, str],
+    timings_path: Path | None = None,
+    expected_run_id: str | None = None,
+    detail: str = "",
+    max_bytes: int = EARLY_FAILURE_MESSAGE_MAX_BYTES,
+    stdout_write_fn: Callable[[str], None] | None = None,
+    stderr_write_fn: Callable[[str], None] | None = None,
+) -> str:
+    """Immediately emit a bounded GHA `::error` annotation (or stderr line) for a final group failure."""
+    failed_tests: list[FailedTestSummary] = []
+    if timings_path is not None:
+        try:
+            report = json.loads(timings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            report = None
+        if isinstance(report, Mapping):
+            failed_tests = extract_final_failed_tests(report, run.directory, expected_run_id=expected_run_id)
+
+    title, raw_message = format_early_group_failure(
+        run,
+        exit_code=exit_code,
+        env=env,
+        failed_tests=failed_tests,
+        detail=detail,
+    )
+    if env.get("GITHUB_ACTIONS") == "true":
+        escaped_title = escape_gha_property(title)
+        escaped_message = _truncate_utf8_escaped(raw_message, escape_fn=escape_gha_data, max_bytes=max_bytes)
+        line = f"::error title={escaped_title}::{escaped_message}"
+        writer = stdout_write_fn or (lambda s: print(s, flush=True))
+        writer(line)
+        return line
+
+    bounded_plain = _truncate_utf8_escaped(raw_message, escape_fn=lambda s: s, max_bytes=max_bytes)
+    line = f"✗ early failure [{title}]: {bounded_plain}"
+    writer = stderr_write_fn or (lambda s: print(s, file=sys.stderr, flush=True))
+    writer(line)
+    return line
 
 
 def _normalize_repo_test_file(raw_file: str, directory: str) -> str:
@@ -836,6 +1046,7 @@ def execute_planned_runs(
     tz_ld_preload: str,
     product_endpoint: str,
     run_cmd_fn: Callable[[list[str], Path, Mapping[str, str]], int] | None = None,
+    early_failure_annotation_limit: int = EARLY_FAILURE_ANNOTATION_LIMIT,
 ) -> int:
     """Execute planned pytest runs sequentially and propagate exit codes cleanly."""
 
@@ -844,6 +1055,7 @@ def execute_planned_runs(
 
     runner = run_cmd_fn or _default_run_cmd
     overall = 0
+    emitted_early_failures = 0
     with tempfile.TemporaryDirectory(prefix="enact-pytest-disp-") as disp_dir:
         for idx, run in enumerate(runs):
             if len(runs) > 1:
@@ -913,6 +1125,7 @@ def execute_planned_runs(
                         file=sys.stderr,
                     )
 
+            failure_detail = ""
             if code == 5:
                 disp = evaluate_empty_collection_disposition(disposition_path, expected_group=run.group)
                 if disp.accepted:
@@ -932,10 +1145,21 @@ def execute_planned_runs(
                         if disp.disposition not in ("missing", "invalid", "group_mismatch")
                         else ""
                     )
+                    failure_detail = f"collected no tests from its targets{detail}"
                     print(
-                        f"✗ pytest [{run.group}] in {run.directory} collected no tests from its targets{detail}",
+                        f"✗ pytest [{run.group}] in {run.directory} {failure_detail}",
                         file=sys.stderr,
                     )
+            if code != 0 and emitted_early_failures < early_failure_annotation_limit:
+                emit_early_group_failure(
+                    run,
+                    exit_code=code,
+                    env=run_env,
+                    timings_path=timings_path,
+                    expected_run_id=timings_run_id,
+                    detail=failure_detail,
+                )
+                emitted_early_failures += 1
             if code in (2, 3, 4):
                 return code
             if code != 0:
