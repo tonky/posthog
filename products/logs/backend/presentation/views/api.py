@@ -1,3 +1,4 @@
+# Canary Commit 2: leaf comment edit to measure PR-cache shadow pass reuse
 import re
 import json
 import base64
