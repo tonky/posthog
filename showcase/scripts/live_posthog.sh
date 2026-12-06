@@ -40,6 +40,7 @@ fi
 live_free_port() { python3 "$_LIVE_POSTHOG_PY" free-port; }
 
 live_pids=()
+live_pid_names=()
 live_stop() {
     local status=$? pid log
     for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
@@ -177,14 +178,19 @@ live_prebuilt_footprint=""
 # shellcheck source=showcase/scripts/live_stage_rust.sh
 source "$(dirname "${BASH_SOURCE[0]}")/live_stage_rust.sh"
 live_build_rust() { # <package...>
-    local stage_dir="$PWD/.enact/state/live-bin/${ENACT_COMPONENT:-}" all_staged=1 package
-    if [ -n "${ENACT_COMPONENT:-}" ] && [ -s "$stage_dir/built-from.json" ]; then
+    local stage_dir="" all_staged=1 package
+    if [ -n "${ENACT_LIVE_RUST_BIN_DIR:-}" ]; then
+        stage_dir="$ENACT_LIVE_RUST_BIN_DIR"
+    elif [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+        [ -z "${ENACT_COMPONENT:-}" ] || stage_dir="$PWD/.enact/state/live-bin/${ENACT_COMPONENT}"
+    fi
+    if [ -n "$stage_dir" ] && [ -s "$stage_dir/built-from.json" ]; then
         for package in "$@"; do
             [ -x "$stage_dir/$package" ] || { all_staged=0; break; }
         done
         if [ "$all_staged" -eq 1 ]; then
-            live_bin="$stage_dir"
-            live_prebuilt_footprint="$stage_dir/built-from.json"
+            live_bin="$(cd "$stage_dir" && pwd -P)"
+            live_prebuilt_footprint="$live_bin/built-from.json"
             echo "live_build_rust: using pre-built Rust binaries from $stage_dir" >&2
             return 0
         fi
@@ -237,20 +243,34 @@ live_rust_footprint() { # <dir>
 }
 
 # Waits until <url> answers or <port> accepts, failing when <pid> exits first.
+# [tries] is in 2-second units for backwards compatibility (default 60 -> 120s timeout),
+# polled every 0.25s.
 live_wait_ready() { # <name> <pid> <port> <url|-> [tries]
+    local timeout_s=$(( ${5:-60} * 2 ))
     python3 "$_LIVE_POSTHOG_PY" wait-ready \
-        --name "$1" --pid "$2" --port "$3" --url "$4" --tries "${5:-60}"
+        --name "$1" --pid "$2" --port "$3" --url "$4" --timeout "$timeout_s" --interval 0.25
+}
+
+# Starts <command...> in the background, logging to <name>.log, without waiting.
+# Sets LIVE_LAST_PID so callers can launch multiple independent services concurrently
+# and then call live_wait_ready on each.
+live_start_async() { # <name> <command...>
+    local name="$1"
+    shift
+    (cd "${LIVE_CWD:-.}" && exec "$@") >"$live_logs/$name.log" 2>&1 &
+    LIVE_LAST_PID=$!
+    live_pids+=("$LIVE_LAST_PID")
+    live_pid_names+=("$name")
 }
 
 # Starts <command...> in the background, logging to <name>.log, and waits for it on <port>
-# (or <url>); a port of 0 doesn't wait. LIVE_TRIES overrides the 60 tries 2 s apart, LIVE_CWD
-# the directory it runs in.
+# (or <url>); a port of 0 doesn't wait. LIVE_TRIES overrides the 60 tries (120 s timeout),
+# LIVE_CWD the directory it runs in.
 live_start() { # <name> <port> <url|-> <command...>
     local name="$1" port="$2" url="$3"
     shift 3
-    (cd "${LIVE_CWD:-.}" && exec "$@") >"$live_logs/$name.log" 2>&1 &
-    live_pids+=($!)
-    [ "$port" = 0 ] || live_wait_ready "$name" "$!" "$port" "$url" "${LIVE_TRIES:-60}"
+    live_start_async "$name" "$@"
+    [ "$port" = 0 ] || live_wait_ready "$name" "$LIVE_LAST_PID" "$port" "$url" "${LIVE_TRIES:-60}"
 }
 
 # compose's personhog-replica and personhog-router: person reads go through them (no ORM
@@ -297,16 +317,26 @@ live_set_target() { # <target>
 }
 
 # Stops the processes started since live_pids held <count>, SIGTERM first (a recording process
-# writes its record as it exits), and forgets them.
+# writes its record as it exits), logs per-service shutdown timing, and forgets them.
 live_stop_from() { # <count>
-    local pid _
-    for pid in "${live_pids[@]:$1}"; do kill "$pid" 2>/dev/null || true; done
-    for pid in "${live_pids[@]:$1}"; do
+    local mark="$1" idx pid name t0 elapsed outcome _
+    t0=$SECONDS
+    for pid in "${live_pids[@]:$mark}"; do kill "$pid" 2>/dev/null || true; done
+    for (( idx = mark; idx < ${#live_pids[@]}; idx++ )); do
+        pid="${live_pids[$idx]}"
+        name="${live_pid_names[$idx]:-pid-$pid}"
+        outcome="exit"
         for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
-        kill -KILL "$pid" 2>/dev/null || true
+        if kill -0 "$pid" 2>/dev/null; then
+            outcome="KILL"
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
         wait "$pid" 2>/dev/null || true
+        elapsed=$(( SECONDS - t0 ))
+        echo "live_stop_from: service=$name pid=$pid elapsed=${elapsed}s outcome=$outcome" >&2
     done
-    live_pids=("${live_pids[@]:0:$1}")
+    live_pids=("${live_pids[@]:0:$mark}")
+    live_pid_names=("${live_pid_names[@]:0:$mark}")
 }
 
 # What the app cached in Redis (Django's caches, the query cache, posthog's own keys), not
@@ -343,9 +373,12 @@ live_each_spec() { # <start> <run> <spec...>
         live_set_target '<shared>'
         each_results+=("$each_spec=$each_status")
     done
+    echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] stopping app processes" >&2
     live_stop_from "$each_mark"
+    echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] writing footprint map" >&2
     ENACT_FOOTPRINT_DIR="$live_recording/maps" LIVE_JOB="${0##*/}" \
         uv run --no-sync python showcase/scripts/live_footprint.py write "$live_recording" "${each_results[@]}"
+    echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] footprint map written" >&2
     each_status=0
     live_rust_footprint "$live_recording/maps" || each_status=1
     rm -rf "$live_recording"

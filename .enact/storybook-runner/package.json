@@ -1,0 +1,16 @@
+{
+  "name": "posthog-storybook-runner",
+  "private": true,
+  "dependencies": {
+    "@jest/globals": "30.0.5",
+    "@jest/test-sequencer": "30.0.5",
+    "@playwright/test": "1.60.0",
+    "@storybook/csf": "0.1.13",
+    "@storybook/test-runner": "0.26.0",
+    "http-server": "14.1.1",
+    "jest-image-snapshot": "6.5.2",
+    "jest-junit": "16.0.0",
+    "storybook": "10.6.1",
+    "wait-on": "9.5.1"
+  }
+}

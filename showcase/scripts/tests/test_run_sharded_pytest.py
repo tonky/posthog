@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+PLUGINS = Path(__file__).resolve().parents[2] / "pytest_plugins"
 sys.path.insert(0, str(SCRIPTS))
 
 import run_sharded_pytest as rsp  # noqa: E402
@@ -520,6 +525,396 @@ class PythonpathRecorderResolutionTest(unittest.TestCase):
                 {"ENACT_FOOTPRINT_CORE": str(core_dir / "enact_footprint.py")},
             )
             self.assertEqual(pp_core.split(":"), [str(overlay_plugins), str(core_dir)])
+
+
+class TargetMsBridgeTest(unittest.TestCase):
+    def test_clean_passing_files_emit_exact_enact_target_ms_lines(self) -> None:
+        report = {
+            "schema": 1,
+            "shard": 4,
+            "exit_code": 0,
+            "tests": {
+                "backend/tests/test_accept.py::TestAccept::test_one": {
+                    "setup": {"seconds": 0.25, "outcome": "passed"},
+                    "call": {"seconds": 1.20, "outcome": "passed"},
+                    "teardown": {"seconds": 0.05, "outcome": "passed"},
+                },
+                "backend/tests/test_accept.py::TestAccept::test_two": {
+                    "setup": {"seconds": 0.10, "outcome": "passed"},
+                    "call": {"seconds": 0.40, "outcome": "passed"},
+                    "teardown": {"seconds": 0.00, "outcome": "passed"},
+                },
+                "backend/tests/test_fast.py::test_quick": {
+                    "setup": {"seconds": 0.0001, "outcome": "passed"},
+                    "call": {"seconds": 0.0002, "outcome": "passed"},
+                    "teardown": {"seconds": 0.0, "outcome": "passed"},
+                },
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "timings-shard-4-warehouse_suggestions.json"
+            original = json.dumps(report, sort_keys=True) + "\n"
+            path.write_text(original, encoding="utf-8")
+
+            emitted: list[str] = []
+            count = rsp.emit_clean_target_ms(path, "products/warehouse_suggestions", write_fn=emitted.append)
+            self.assertEqual(count, 2)
+            self.assertEqual(
+                emitted,
+                [
+                    "__ENACT_TARGET_MS__\tproducts/warehouse_suggestions/backend/tests/test_accept.py\t2000",
+                    "__ENACT_TARGET_MS__\tproducts/warehouse_suggestions/backend/tests/test_fast.py\t1",
+                ],
+            )
+            # Every emitted line conforms strictly to enact-runner's parse_prefixed_timing_line contract.
+            for line in emitted:
+                self.assertTrue(line.startswith("__ENACT_TARGET_MS__\t"))
+                target, ms_str = line[len("__ENACT_TARGET_MS__\t") :].rsplit("\t", 1)
+                self.assertFalse(target.startswith("./"))
+                self.assertGreater(int(ms_str), 0)
+            # Timings artifact is strictly read-only.
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+    def test_dirty_skipped_xfailed_errored_and_partial_fail_files_emit_nothing(self) -> None:
+        report = {
+            "schema": 1,
+            "shard": 1,
+            "exit_code": 0,
+            "tests": {
+                # Clean passing file (must be emitted)
+                "posthog/api/test_clean.py::test_ok": {
+                    "setup": {"seconds": 0.1, "outcome": "passed"},
+                    "call": {"seconds": 0.9, "outcome": "passed"},
+                    "teardown": {"seconds": 0.0, "outcome": "passed"},
+                },
+                # Skipped after timed fixture setup (050-sol control)
+                "posthog/api/test_skipped.py::test_skips_after_timed_setup": {
+                    "setup": {"seconds": 0.02, "outcome": "skipped"},
+                    "teardown": {"seconds": 0.001, "outcome": "passed"},
+                },
+                # Xfailed (pytest reports outcome="skipped" on call)
+                "posthog/api/test_xfailed.py::test_expected_fail": {
+                    "setup": {"seconds": 0.01, "outcome": "passed"},
+                    "call": {"seconds": 0.50, "outcome": "skipped"},
+                    "teardown": {"seconds": 0.01, "outcome": "passed"},
+                },
+                # Failed test
+                "posthog/api/test_failed.py::test_boom": {
+                    "setup": {"seconds": 0.05, "outcome": "passed"},
+                    "call": {"seconds": 1.25, "outcome": "failed"},
+                    "teardown": {"seconds": 0.01, "outcome": "passed"},
+                },
+                # Setup error
+                "posthog/api/test_errored.py::test_err": {
+                    "setup": {"seconds": 0.30, "outcome": "failed"},
+                    "teardown": {"seconds": 0.01, "outcome": "passed"},
+                },
+                # Partial-fail file (one passing node, one failing node)
+                "posthog/api/test_partial.py::test_pass": {
+                    "setup": {"seconds": 0.05, "outcome": "passed"},
+                    "call": {"seconds": 0.45, "outcome": "passed"},
+                    "teardown": {"seconds": 0.01, "outcome": "passed"},
+                },
+                "posthog/api/test_partial.py::test_fail": {
+                    "setup": {"seconds": 0.05, "outcome": "passed"},
+                    "call": {"seconds": 0.45, "outcome": "failed"},
+                    "teardown": {"seconds": 0.01, "outcome": "passed"},
+                },
+                # Rerun node
+                "posthog/api/test_rerun.py::test_flaky": {
+                    "setup": {"seconds": 0.05, "outcome": "passed"},
+                    "call": {"seconds": 0.80, "outcome": "rerun"},
+                },
+            },
+        }
+        self.assertEqual(
+            rsp.extract_clean_target_ms(report, "."),
+            [("posthog/api/test_clean.py", 1000)],
+        )
+        # Non-zero exit_code in report emits nothing.
+        self.assertEqual(rsp.extract_clean_target_ms({**report, "exit_code": 1}, "."), [])
+
+    def test_execute_planned_runs_bridges_timings_without_altering_exit_codes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results = root / ".enact" / "state" / "pytest"
+            results.mkdir(parents=True)
+
+            runs = [
+                rsp.PlannedRun(group="exports", directory="products/exports", args=("backend/tests/test_a.py",)),
+                rsp.PlannedRun(group="signals", directory="products/signals", args=("backend/tests/test_b.py",)),
+                rsp.PlannedRun(group="missing", directory="products/missing", args=("backend/tests/test_c.py",)),
+            ]
+
+            def fake_runner(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                grp = env["ENACT_PYTEST_GROUP"]
+                if grp == "exports":
+                    (results / "timings-shard-2-exports.json").write_text(
+                        json.dumps(
+                            {
+                                "schema": 1,
+                                "shard": 2,
+                                "run_id": env["ENACT_TIMINGS_RUN_ID"],
+                                "exit_code": 0,
+                                "tests": {
+                                    "backend/tests/test_a.py::test_ok": {
+                                        "setup": {"seconds": 0.2, "outcome": "passed"},
+                                        "call": {"seconds": 1.3, "outcome": "passed"},
+                                        "teardown": {"seconds": 0.0, "outcome": "passed"},
+                                    }
+                                },
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    return 0
+                if grp == "signals":
+                    # Non-zero exit must NOT emit timing markers even if timings file exists.
+                    (results / "timings-shard-2-signals.json").write_text(
+                        json.dumps(
+                            {
+                                "schema": 1,
+                                "shard": 2,
+                                "run_id": env["ENACT_TIMINGS_RUN_ID"],
+                                "exit_code": 0,
+                                "tests": {
+                                    "backend/tests/test_b.py::test_ok": {
+                                        "call": {"seconds": 2.0, "outcome": "passed"},
+                                    }
+                                },
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    return 1
+                # Missing timings file on exit 0 must not crash or alter exit code.
+                return 0
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={"ENACT_SHARD_INDEX": "2", "ENACT_REPLAY_RESULTS": str(results)},
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=fake_runner,
+                )
+            self.assertEqual(rc, 1)
+            marker_lines = [line for line in buf.getvalue().splitlines() if line.startswith("__ENACT_TARGET_MS__\t")]
+            self.assertEqual(
+                marker_lines,
+                ["__ENACT_TARGET_MS__\tproducts/exports/backend/tests/test_a.py\t1500"],
+            )
+
+    def test_recorder_to_bridge_e2e_excludes_retried_and_wasxfail_preserves_clean(self) -> None:
+        """End-to-end recorder -> bridge test using the real pytest_timings.py hooks (217-sol)."""
+        plugin_path = PLUGINS / "pytest_timings.py"
+        spec = importlib.util.spec_from_file_location("pytest_timings_e2e_test", plugin_path)
+        assert spec is not None and spec.loader is not None
+        recorder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(recorder)
+
+        def make_report(
+            nodeid: str,
+            when: str,
+            outcome: str,
+            duration: float,
+            *,
+            wasxfail: str | None = None,
+        ) -> types.SimpleNamespace:
+            ns = types.SimpleNamespace(nodeid=nodeid, when=when, outcome=outcome, duration=duration)
+            if wasxfail is not None:
+                ns.wasxfail = wasxfail
+            return ns
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results = root / ".enact" / "state" / "pytest"
+            results.mkdir(parents=True)
+
+            runs = [
+                rsp.PlannedRun(
+                    group="user_access",
+                    directory="products/user_access",
+                    args=(
+                        "backend/tests/test_clean_pbt.py",
+                        "backend/tests/test_user_access_control_pbt.py",
+                        "backend/tests/test_xpass.py",
+                        "backend/tests/test_xpass_empty.py",
+                    ),
+                ),
+            ]
+
+            def real_hook_runner(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                with mock.patch.dict(os.environ, env, clear=False):
+                    session = types.SimpleNamespace(items=[1, 2, 3, 4])
+                    recorder.pytest_sessionstart(session)
+                    recorder.pytest_collection_finish(session)
+
+                    # 1. Clean file: passes on first attempt -> must emit exact 1050ms marker.
+                    clean_node = "backend/tests/test_clean_pbt.py::TestClean::test_ok"
+                    recorder.pytest_runtest_logreport(make_report(clean_node, "setup", "passed", 0.15))
+                    recorder.pytest_runtest_logreport(make_report(clean_node, "call", "passed", 0.85))
+                    recorder.pytest_runtest_logreport(make_report(clean_node, "teardown", "passed", 0.05))
+
+                    # 2. Retried file (exact 217-sol repro): call: rerun 31s followed by clean 0.1/0.2/0.1s retry.
+                    retried_node = (
+                        "backend/tests/test_user_access_control_pbt.py"
+                        "::TestUserAccessControlProperties::test_access_level_for_resource_matches_oracle"
+                    )
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "setup", "passed", 0.10))
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "call", "rerun", 31.0))
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "teardown", "passed", 0.05))
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "setup", "passed", 0.10))
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "call", "passed", 0.20))
+                    recorder.pytest_runtest_logreport(make_report(retried_node, "teardown", "passed", 0.10))
+
+                    # 3. Non-strict XPASS (outcome="passed" with wasxfail set) -> must be excluded.
+                    xpass_node = "backend/tests/test_xpass.py::test_unexpected_pass"
+                    recorder.pytest_runtest_logreport(make_report(xpass_node, "setup", "passed", 0.05))
+                    recorder.pytest_runtest_logreport(
+                        make_report(xpass_node, "call", "passed", 0.35, wasxfail="flaky upstream")
+                    )
+                    recorder.pytest_runtest_logreport(make_report(xpass_node, "teardown", "passed", 0.01))
+
+                    # 4. Non-strict XPASS with empty-string wasxfail="" -> must also be excluded.
+                    xpass_empty = "backend/tests/test_xpass_empty.py::test_xpass_no_reason"
+                    recorder.pytest_runtest_logreport(make_report(xpass_empty, "setup", "passed", 0.05))
+                    recorder.pytest_runtest_logreport(
+                        make_report(xpass_empty, "call", "passed", 0.25, wasxfail="")
+                    )
+                    recorder.pytest_runtest_logreport(make_report(xpass_empty, "teardown", "passed", 0.01))
+
+                    recorder.pytest_sessionfinish(session, 0)
+                return 0
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={"ENACT_SHARD_INDEX": "16", "ENACT_REPLAY_RESULTS": str(results)},
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=real_hook_runner,
+                )
+
+            # Exit code and verdict semantics are unchanged.
+            self.assertEqual(rc, 0)
+
+            # Only the clean file emits its exact target-ms marker; retried and wasxfail files emit nothing.
+            marker_lines = [line for line in buf.getvalue().splitlines() if line.startswith("__ENACT_TARGET_MS__\t")]
+            self.assertEqual(
+                marker_lines,
+                ["__ENACT_TARGET_MS__\tproducts/user_access/backend/tests/test_clean_pbt.py\t1050"],
+            )
+
+            # Verify sticky rerun/wasxfail metadata and run_id were persisted in timings JSON.
+            timings_file = results / "timings-shard-16-user_access.json"
+            persisted = json.loads(timings_file.read_text(encoding="utf-8"))
+            self.assertTrue(persisted.get("run_id"))
+            retried_call = persisted["tests"][
+                "backend/tests/test_user_access_control_pbt.py"
+                "::TestUserAccessControlProperties::test_access_level_for_resource_matches_oracle"
+            ]["call"]
+            self.assertEqual(retried_call["outcome"], "rerun")
+            self.assertTrue(retried_call["had_rerun"])
+            self.assertTrue(retried_call["had_non_passing"])
+            self.assertEqual(retried_call["attempts"], 2)
+            self.assertEqual(retried_call["final_outcome"], "passed")
+
+            xpass_call = persisted["tests"]["backend/tests/test_xpass.py::test_unexpected_pass"]["call"]
+            self.assertTrue(xpass_call["had_wasxfail"])
+            xpass_empty_call = persisted["tests"]["backend/tests/test_xpass_empty.py::test_xpass_no_reason"]["call"]
+            self.assertTrue(xpass_empty_call["had_wasxfail"])
+
+    def test_execute_planned_runs_rejects_stale_and_mismatched_run_id_timings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            results = root / ".enact" / "state" / "pytest"
+            results.mkdir(parents=True)
+
+            # Pre-seed a stale timings file from an earlier process.
+            stale_path = results / "timings-shard-3-stale_grp.json"
+            stale_path.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "shard": 3,
+                        "run_id": "old-run-id",
+                        "exit_code": 0,
+                        "tests": {
+                            "backend/tests/test_stale.py::test_old": {
+                                "setup": {"seconds": 0.1, "outcome": "passed"},
+                                "call": {"seconds": 0.4, "outcome": "passed"},
+                                "teardown": {"seconds": 0.0, "outcome": "passed"},
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            runs = [
+                rsp.PlannedRun(group="stale_grp", directory="products/stale", args=("backend/tests/test_stale.py",)),
+                rsp.PlannedRun(group="wrong_id", directory="products/wrong", args=("backend/tests/test_wrong.py",)),
+            ]
+
+            def fake_runner(_cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+                grp = env["ENACT_PYTEST_GROUP"]
+                if grp == "stale_grp":
+                    # Pre-run cleanup must have already unlinked the stale file.
+                    self.assertFalse(stale_path.exists())
+                    return 0
+                if grp == "wrong_id":
+                    # Write a report with a different run_id -> bridge must refuse it.
+                    (results / "timings-shard-3-wrong_id.json").write_text(
+                        json.dumps(
+                            {
+                                "schema": 1,
+                                "shard": 3,
+                                "run_id": "mismatched-run-id",
+                                "exit_code": 0,
+                                "tests": {
+                                    "backend/tests/test_wrong.py::test_ok": {
+                                        "setup": {"seconds": 0.1, "outcome": "passed"},
+                                        "call": {"seconds": 0.9, "outcome": "passed"},
+                                        "teardown": {"seconds": 0.0, "outcome": "passed"},
+                                    }
+                                },
+                            }
+                        ),
+                        encoding="utf-8",
+                    )
+                    return 0
+                return 0
+
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                rc = rsp.execute_planned_runs(
+                    runs,
+                    root=root,
+                    base_env={"ENACT_SHARD_INDEX": "3", "ENACT_REPLAY_RESULTS": str(results)},
+                    plugins=[],
+                    left_out=[],
+                    reuse_db_arg=[],
+                    services_active=False,
+                    tz_ld_preload="",
+                    product_endpoint="",
+                    run_cmd_fn=fake_runner,
+                )
+            self.assertEqual(rc, 0)
+            marker_lines = [line for line in buf.getvalue().splitlines() if line.startswith("__ENACT_TARGET_MS__\t")]
+            self.assertEqual(marker_lines, [])
 
 
 if __name__ == "__main__":

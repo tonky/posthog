@@ -3,9 +3,15 @@ package replay
 import "list"
 
 _storybookTestJob: {
-	needs:     ["build", "quill:build"]
-	resources: *{cpus: 2.0, memory_mb: 4096} | _
-	_args:     string | *""
+	environment_file: ".enact/env/storybook/enve.cue"
+	// Phase 2 slim runner: storybook:test / storybook:webkit --use-built only execute the
+	// standalone `.enact/storybook-runner` (~678 pkgs, ~132 MB gzip) warmed by
+	// `storybook-runner-deps`, skipping the 1.357 GB root `node_l1_cache` and 104-workspace install.
+	technology: "shell"
+	services:   false
+	needs:      ["build", "quill:build"]
+	resources:        *{cpus: 2.0, memory_mb: 4096} | _
+	_args:            string | *""
 	tasks: [
 		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} @{targets_file}", timeout: "45m"},
 	]
@@ -18,10 +24,13 @@ pipeline: components: {
 		technology: "typescript"
 		depends_on: ["js-root", "build_once"]
 		watch_paths: [
+			".enact/storybook-runner/**",
 			"common/storybook/.storybook-enact/**",
+			"common/storybook/.storybook-enact-runner/**",
 			"common/storybook/.storybook/enact-loads.ts",
 			"common/storybook/.storybook/plugins/vite-enact-chunks-plugin.ts",
 			"showcase/scripts/run_storybook_tests.sh",
+			"showcase/scripts/setup_storybook_runner.sh",
 			"showcase/scripts/storybook_footprint.mjs",
 		]
 	}

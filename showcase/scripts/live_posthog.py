@@ -19,6 +19,7 @@ import contextlib
 import dataclasses
 import fcntl
 import json
+import math
 import os
 import re
 import shutil
@@ -207,9 +208,9 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
 _NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 
 
-def _default_http_probe(url: str) -> bool:
+def _default_http_probe(url: str, timeout: float = 2.0) -> bool:
     try:
-        with _NO_REDIRECT_OPENER.open(url, timeout=2.0):
+        with _NO_REDIRECT_OPENER.open(url, timeout=timeout):
             return True
     except urllib.error.HTTPError:
         # Matches `curl -s -o /dev/null <url>` (without -f or -L): any HTTP response (incl. 3xx) means ready.
@@ -218,9 +219,9 @@ def _default_http_probe(url: str) -> bool:
         return False
 
 
-def _default_tcp_probe(port: int) -> bool:
+def _default_tcp_probe(port: int, timeout: float = 1.0) -> bool:
     try:
-        with socket.create_connection(("127.0.0.1", port), timeout=1.0):
+        with socket.create_connection(("127.0.0.1", port), timeout=timeout):
             return True
     except OSError:
         return False
@@ -231,24 +232,49 @@ def wait_ready(
     pid: int,
     port: int,
     url: str,
-    tries: int = 60,
-    interval: float = 2.0,
+    tries: int = 480,
+    interval: float = 0.25,
     *,
+    timeout: float | None = None,
     pid_alive_fn: Callable[[int], bool] = _default_pid_alive,
     http_probe_fn: Callable[[str], bool] = _default_http_probe,
     tcp_probe_fn: Callable[[int], bool] = _default_tcp_probe,
     sleep_fn: Callable[[float], None] = time.sleep,
+    monotonic_fn: Callable[[], float] = time.monotonic,
 ) -> bool:
     """Wait until <url> answers or <port> accepts, failing immediately if <pid> exits."""
-    for _ in range(max(1, tries)):
+    budget = float(timeout) if timeout is not None else float(max(1, tries)) * max(interval, 0.0)
+    max_attempts = max(1, math.ceil(budget / interval)) if interval > 0 else max(1, tries)
+    deadline = monotonic_fn() + budget
+    for attempt in range(max_attempts):
+        if attempt > 0 and monotonic_fn() >= deadline:
+            break
         if not pid_alive_fn(pid):
             print(f"{name} exited unexpectedly", file=sys.stderr)
             return False
-        ready = http_probe_fn(url) if url != "-" else tcp_probe_fn(port)
+        remaining = deadline - monotonic_fn()
+        probe_timeout = min(2.0, max(0.05, remaining))
+        if url != "-":
+            ready = (
+                _default_http_probe(url, timeout=probe_timeout)
+                if http_probe_fn is _default_http_probe
+                else http_probe_fn(url)
+            )
+        else:
+            ready = (
+                _default_tcp_probe(port, timeout=min(1.0, probe_timeout))
+                if tcp_probe_fn is _default_tcp_probe
+                else tcp_probe_fn(port)
+            )
         if ready:
             return True
-        sleep_fn(interval)
-    print(f"{name} is not ready after {int(tries * interval)} s", file=sys.stderr)
+        remaining = deadline - monotonic_fn()
+        if remaining <= 0:
+            break
+        sleep_fn(min(interval, remaining))
+        if monotonic_fn() >= deadline:
+            break
+    print(f"{name} is not ready after {int(round(budget))} s", file=sys.stderr)
     return False
 
 
@@ -1217,8 +1243,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_wait.add_argument("--pid", type=int, required=True)
     p_wait.add_argument("--port", type=int, required=True)
     p_wait.add_argument("--url", required=True)
-    p_wait.add_argument("--tries", type=int, default=60)
-    p_wait.add_argument("--interval", type=float, default=2.0)
+    p_wait.add_argument("--tries", type=int, default=480)
+    p_wait.add_argument("--interval", type=float, default=0.25)
+    p_wait.add_argument("--timeout", type=float, default=None)
 
     p_db_free = sub.add_parser("wait-db-free")
     p_db_free.add_argument("--db", required=True)
@@ -1286,7 +1313,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.cmd == "wait-ready":
-        ok = wait_ready(args.name, args.pid, args.port, args.url, tries=args.tries, interval=args.interval)
+        ok = wait_ready(
+            args.name,
+            args.pid,
+            args.port,
+            args.url,
+            tries=args.tries,
+            interval=args.interval,
+            timeout=args.timeout,
+        )
         return 0 if ok else 1
 
     if args.cmd == "wait-db-free":

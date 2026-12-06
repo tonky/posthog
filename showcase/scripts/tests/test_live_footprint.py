@@ -1111,5 +1111,183 @@ class PytestFootprintOutcomesTest(unittest.TestCase):
         )
 
 
+class MemoizedFootprintTest(unittest.TestCase):
+    def test_memoized_frontend_and_probes_match_unmemoized_with_missing_mismatched_and_compressed_assets(self):
+        import contextlib
+        import filecmp as _filecmp
+        import gzip as _gzip
+        import io
+        from unittest import mock
+
+        lf_spec = importlib.util.spec_from_file_location("live_footprint", SCRIPTS / "live_footprint.py")
+        assert lf_spec is not None and lf_spec.loader is not None
+        live_fp = importlib.util.module_from_spec(lf_spec)
+        lf_spec.loader.exec_module(live_fp)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            rec = Path(tmp) / "rec"
+            out1 = Path(tmp) / "out1"
+            out2 = Path(tmp) / "out2"
+            (root / "products").mkdir(parents=True)
+            (root / "frontend" / "src").mkdir(parents=True)
+            (root / "frontend" / "dist" / ".enact-esbuild-meta").mkdir(parents=True)
+            (root / "staticfiles").mkdir(parents=True)
+            (root / "playwright" / "e2e").mkdir(parents=True)
+
+            # Source files
+            (root / "frontend" / "src" / "app.ts").write_text("export const x = 1;\n", encoding="utf-8")
+            (root / "frontend" / "src" / "worker.ts").write_text("export const w = 1;\n", encoding="utf-8")
+            for name in ("clean.spec.ts", "mismatched.spec.ts", "missing.spec.ts"):
+                (root / "playwright" / "e2e" / name).write_text("// spec\n", encoding="utf-8")
+
+            # Dist & staticfiles fixtures:
+            # 1. Exact matching chunk
+            (root / "frontend" / "dist" / "app-A1B2C3D4.js").write_text("console.log('app');\n", encoding="utf-8")
+            (root / "staticfiles" / "app-A1B2C3D4.js").write_text("console.log('app');\n", encoding="utf-8")
+            # 2. Hashed worker + fixed-name worker copy with identical bytes
+            (root / "frontend" / "dist" / "worker-DEADBEEF.js").write_text("self.postMessage(1);\n", encoding="utf-8")
+            (root / "frontend" / "dist" / "worker.js").write_text("self.postMessage(1);\n", encoding="utf-8")
+            (root / "staticfiles" / "worker.js").write_text("self.postMessage(1);\n", encoding="utf-8")
+            # 3. Compressed gzipped verified dist asset (Level 1 fallback)
+            vendor_bytes = b"/* vendor bundle */\n"
+            (root / "frontend" / "dist" / "vendor-11223344.js").write_bytes(vendor_bytes)
+            with _gzip.open(root / "staticfiles" / "vendor-11223344.js.gz", "wb") as gz:
+                gz.write(vendor_bytes)
+            # 4. Mismatched staticfile vs dist (must fail closed -> partial)
+            (root / "frontend" / "dist" / "stale-99887766.js").write_text("new bytes\n", encoding="utf-8")
+            (root / "staticfiles" / "stale-99887766.js").write_text("old bytes\n", encoding="utf-8")
+            # 5. Unknown/missing staticfile (must fail closed -> partial)
+            (root / "staticfiles" / "ghost-00000000.js").write_text("mystery\n", encoding="utf-8")
+
+            (root / "frontend" / "dist" / ".enact-esbuild-meta" / "app-esbuild-meta.json").write_text(
+                json.dumps(
+                    {
+                        "inputs": {
+                            "src/app.ts": {"imports": []},
+                            "src/worker.ts": {"imports": []},
+                        },
+                        "outputs": {
+                            "dist/app-A1B2C3D4.js": {"inputs": {"src/app.ts": {"bytesInOutput": 10}}},
+                            "dist/worker-DEADBEEF.js": {"inputs": {"src/worker.ts": {"bytesInOutput": 10}}},
+                            "dist/stale-99887766.js": {"inputs": {"src/app.ts": {"bytesInOutput": 10}}},
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "frontend" / "dist" / "stable-chunks-manifest.json").write_text(
+                json.dumps({"imports": {"vendor": "/static/vendor-11223344.js"}}),
+                encoding="utf-8",
+            )
+
+            live_fp.prepare(str(rec))
+            specs = [
+                ("playwright/e2e/clean.spec.ts", ["staticfiles/app-A1B2C3D4.js", "staticfiles/worker.js", "staticfiles/vendor-11223344.js.gz"]),
+                ("playwright/e2e/mismatched.spec.ts", ["staticfiles/app-A1B2C3D4.js", "staticfiles/worker.js", "staticfiles/stale-99887766.js"]),
+                ("playwright/e2e/missing.spec.ts", ["staticfiles/app-A1B2C3D4.js", "staticfiles/worker.js", "staticfiles/ghost-00000000.js"]),
+            ]
+            for idx, (spec_rel, reads) in enumerate(specs, 1):
+                stem = f"p{idx}-py"
+                (rec / "records" / f"{stem}.started").write_text(spec_rel + "\n", encoding="utf-8")
+                (rec / "records" / live_fp.core._record_of(stem)).write_text(
+                    json.dumps(
+                        {
+                            "footprint": {
+                                "reads": reads,
+                                "present": [],
+                                "dirs": [],
+                                "probes": ["nonexistent/dir/a.txt", "nonexistent/dir/b.txt"],
+                                "code": {},
+                                "loaded": [],
+                                "recorders": [live_fp.core.RECORDER],
+                            }
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                node_dir = rec / "node" / str(idx)
+                node_dir.mkdir(parents=True, exist_ok=True)
+                (node_dir / "n1.started").write_text("node\n", encoding="utf-8")
+                (node_dir / "n1.json").write_text(json.dumps({"reads": [spec_rel]}), encoding="utf-8")
+                (rec / "skips" / f"{idx}.jsonl").write_text(
+                    json.dumps({"target": spec_rel, "outcome": "passed", "skipped": False}) + "\n",
+                    encoding="utf-8",
+                )
+
+            old_root = live_fp.ROOT
+            cmp_calls: list[tuple[str, str]] = []
+            real_cmp = _filecmp.cmp
+
+            def counting_cmp(a, b, shallow=True):
+                cmp_calls.append((str(a), str(b)))
+                return real_cmp(a, b, shallow=shallow)
+
+            try:
+                live_fp.ROOT = str(root)
+                results = [f"{spec}=0" for spec, _ in specs]
+
+                # Run 1: count filecmp.cmp calls and capture phase timing stderr
+                stderr1 = io.StringIO()
+                with (
+                    mock.patch.object(live_fp.filecmp, "cmp", side_effect=counting_cmp),
+                    mock.patch.dict(
+                        os.environ,
+                        {"ENACT_FOOTPRINT_DIR": str(out1), "LIVE_JOB": "run_e2e_tests.sh", "ENACT_SHARD_INDEX": "1"},
+                    ),
+                    contextlib.redirect_stderr(stderr1),
+                ):
+                    live_fp.write(str(rec), results)
+
+                # Every unique (a, b) pair compared at most once across all 3 specs!
+                self.assertGreater(len(cmp_calls), 0)
+                self.assertEqual(len(cmp_calls), len(set(cmp_calls)), f"duplicate filecmp.cmp calls: {cmp_calls}")
+                self.assertIn("live_footprint: phases python_records=", stderr1.getvalue())
+                self.assertIn("frontend_manifest=", stderr1.getvalue())
+                self.assertIn("asset_attribution=", stderr1.getvalue())
+                self.assertIn("collapse_probes=", stderr1.getvalue())
+                self.assertIn("json_write=", stderr1.getvalue())
+
+                # Run 2 (no-change rerun): deterministic identical JSON
+                with (
+                    mock.patch.dict(
+                        os.environ,
+                        {"ENACT_FOOTPRINT_DIR": str(out2), "LIVE_JOB": "run_e2e_tests.sh", "ENACT_SHARD_INDEX": "1"},
+                    ),
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
+                    live_fp.write(str(rec), results)
+
+                map1 = json.loads(next(out1.glob("*.json")).read_text(encoding="utf-8"))
+                map2 = json.loads(next(out2.glob("*.json")).read_text(encoding="utf-8"))
+                self.assertEqual(map1, map2)
+
+                # Verify outcomes: clean is complete (no outcome key), mismatched & missing are partial
+                self.assertNotIn("outcome", map1["targets"]["playwright/e2e/clean.spec.ts"])
+                self.assertEqual(map1["targets"]["playwright/e2e/mismatched.spec.ts"].get("outcome"), "partial")
+                self.assertEqual(map1["targets"]["playwright/e2e/missing.spec.ts"].get("outcome"), "partial")
+                # Verify verified compressed dist output mapped cleanly
+                self.assertIn("frontend/dist/vendor-11223344.js", map1["targets"]["playwright/e2e/clean.spec.ts"]["files"])
+                # Verify collapsed probes match fresh unmemoized _collapse_probes
+                self.assertEqual(map1["shared"]["probes"], [[[''], ['nonexistent']]])
+
+                # Cross-check Frontend.static_sources / sources memoized vs fresh unmemoized instances
+                memo_fe = live_fp.Frontend()
+                for asset in (
+                    "app-A1B2C3D4.js",
+                    "worker.js",
+                    "vendor-11223344.js.gz",
+                    "stale-99887766.js",
+                    "ghost-00000000.js",
+                ):
+                    first = memo_fe.static_sources(asset)
+                    second = memo_fe.static_sources(asset)
+                    fresh = live_fp.Frontend().static_sources(asset)
+                    self.assertEqual(first, fresh)
+                    self.assertEqual(second, fresh)
+            finally:
+                live_fp.ROOT = old_root
+
+
 if __name__ == "__main__":
     unittest.main()

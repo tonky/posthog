@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 from pathlib import Path
 from typing import Callable, Mapping, Sequence
 
@@ -678,6 +679,129 @@ def clamp_stack_rlimit(
     return (soft, new_soft)
 
 
+TARGET_TIMING_PREFIX = "__ENACT_TARGET_MS__\t"
+
+
+def _normalize_repo_test_file(raw_file: str, directory: str) -> str:
+    clean = raw_file.strip().lstrip("./")
+    if not clean:
+        return ""
+    dir_clean = directory.strip().strip("/")
+    if not dir_clean or dir_clean == ".":
+        return clean
+    if clean == dir_clean or clean.startswith(f"{dir_clean}/"):
+        return clean
+    return f"{dir_clean}/{clean}"
+
+
+def extract_clean_target_ms(
+    report: Mapping[str, object],
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+) -> list[tuple[str, int]]:
+    """Extract `(repo_relative_file, total_ms)` for strictly clean-passing files from `timings-*.json`.
+
+    Follows enact's clean-only contract (`050-sol`, `053-sol`, `217-sol`):
+    - Requires `schema == 1`, `exit_code == 0`, matching `run_id` (when `expected_run_id` is set),
+      and a mapping of `tests`.
+    - Aggregates `setup + call + teardown` seconds per repo-relative file.
+    - Excludes any file containing a failed, errored, rerun, retried (`attempts != 1`),
+      skipped, xfailed, `wasxfail` (including non-strict XPASS), or call-less node.
+    - Never modifies `report` or synthesizes verdicts for missing/non-passing files.
+    """
+    if report.get("schema") != 1 or report.get("exit_code") != 0:
+        return []
+    if expected_run_id is not None and report.get("run_id") != expected_run_id:
+        return []
+    tests = report.get("tests")
+    if not isinstance(tests, Mapping) or not tests:
+        return []
+
+    file_seconds: dict[str, float] = {}
+    dirty_files: set[str] = set()
+
+    for nodeid, phases in tests.items():
+        if not isinstance(nodeid, str) or "::" not in nodeid:
+            continue
+        raw_file = nodeid.split("::", 1)[0]
+        repo_file = _normalize_repo_test_file(raw_file, directory)
+        if not repo_file or repo_file in dirty_files:
+            continue
+        if not isinstance(phases, Mapping) or not phases:
+            dirty_files.add(repo_file)
+            continue
+
+        call_phase = phases.get("call")
+        if not isinstance(call_phase, Mapping) or call_phase.get("outcome") != "passed":
+            dirty_files.add(repo_file)
+            continue
+
+        node_sec = 0.0
+        node_clean = True
+        for phase_data in phases.values():
+            if not isinstance(phase_data, Mapping) or phase_data.get("outcome") != "passed":
+                node_clean = False
+                break
+            if (
+                phase_data.get("had_rerun")
+                or phase_data.get("had_non_passing")
+                or phase_data.get("had_wasxfail")
+                or phase_data.get("wasxfail") is not None
+            ):
+                node_clean = False
+                break
+            if "final_outcome" in phase_data and phase_data.get("final_outcome") != "passed":
+                node_clean = False
+                break
+            attempts = phase_data.get("attempts", 1)
+            if isinstance(attempts, bool) or attempts != 1:
+                node_clean = False
+                break
+            sec = phase_data.get("seconds")
+            if not isinstance(sec, (int, float)) or isinstance(sec, bool) or not (0.0 <= float(sec) < 1e9):
+                node_clean = False
+                break
+            node_sec += float(sec)
+
+        if not node_clean:
+            dirty_files.add(repo_file)
+            continue
+        file_seconds[repo_file] = file_seconds.get(repo_file, 0.0) + node_sec
+
+    out: list[tuple[str, int]] = []
+    for repo_file in sorted(file_seconds):
+        if repo_file in dirty_files:
+            continue
+        total_sec = file_seconds[repo_file]
+        if total_sec <= 0.0:
+            continue
+        ms = max(1, int(round(total_sec * 1000.0)))
+        out.append((repo_file, ms))
+    return out
+
+
+def emit_clean_target_ms(
+    timings_path: Path,
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+    write_fn: Callable[[str], None] | None = None,
+) -> int:
+    """Read `timings_path` read-only and emit `__ENACT_TARGET_MS__\\t<file>\\t<ms>` lines."""
+    try:
+        report = json.loads(timings_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return 0
+    if not isinstance(report, Mapping):
+        return 0
+    entries = extract_clean_target_ms(report, directory, expected_run_id=expected_run_id)
+    writer = write_fn or (lambda line: print(line, flush=True))
+    for repo_file, ms in entries:
+        writer(f"{TARGET_TIMING_PREFIX}{repo_file}\t{ms}")
+    return len(entries)
+
+
 def build_pytest_command(
     run: PlannedRun,
     *,
@@ -725,9 +849,11 @@ def execute_planned_runs(
             if len(runs) > 1:
                 print(f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments", flush=True)
             disposition_path = Path(disp_dir) / f"group-{idx}.json"
+            timings_run_id = uuid.uuid4().hex
             run_env = dict(base_env)
             run_env["ENACT_PYTEST_GROUP"] = run.group
             run_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(disposition_path)
+            run_env["ENACT_TIMINGS_RUN_ID"] = timings_run_id
             if tz_ld_preload:
                 run_env["LD_PRELOAD"] = tz_ld_preload
             if run.directory != ".":
@@ -737,6 +863,20 @@ def execute_planned_runs(
                     existing_pp = run_env.get("PYTHONPATH", "")
                     run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
 
+            results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
+            timings_path: Path | None = None
+            if results_dir:
+                try:
+                    shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
+                except ValueError:
+                    shard_num = 1
+                timings_name = f"timings-shard-{shard_num}" + (f"-{run.group}" if run.group else "") + ".json"
+                timings_path = Path(results_dir) / timings_name
+                try:
+                    timings_path.unlink()
+                except OSError:
+                    pass
+
             cmd = build_pytest_command(
                 run,
                 plugins=plugins,
@@ -744,6 +884,9 @@ def execute_planned_runs(
                 reuse_db_arg=reuse_db_arg,
             )
             code = runner(cmd, root, run_env)
+
+            if code == 0 and timings_path is not None:
+                emit_clean_target_ms(timings_path, run.directory, expected_run_id=timings_run_id)
 
             if services_active and len(runs) > 1:
                 ch_db = base_env.get("CLICKHOUSE_DATABASE", "")

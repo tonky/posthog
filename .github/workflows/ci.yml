@@ -180,6 +180,31 @@ jobs:
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
+  build-outputs-live_flags_rust--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (live_flags_rust:build)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_live_flags_rust__build != '{"include":[]}' && needs.detect.outputs.builds_live_flags_rust__build != '[]' && needs.detect.outputs.builds_live_flags_rust__build != '' }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.builds_live_flags_rust__build }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
   build-outputs-mcp--ui_apps:
     permissions:
       actions: read
@@ -197,31 +222,6 @@ jobs:
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
       matrix: ${{ needs.detect.outputs.builds_mcp__ui_apps }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-    secrets: inherit
-  build-outputs-mcp_integration--build:
-    permissions:
-      actions: read
-      contents: read
-    name: Build Outputs (mcp_integration:build)
-    needs:
-    - detect
-    if: ${{ needs.detect.outputs.builds_mcp_integration__build != '{"include":[]}' && needs.detect.outputs.builds_mcp_integration__build != '[]' && needs.detect.outputs.builds_mcp_integration__build != '' }}
-    uses: ./.github/workflows/ci-matrix.yml
-    with:
-      control_checkout_sha: ${{ inputs.control_checkout_sha }}
-      control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      matrix: ${{ needs.detect.outputs.builds_mcp_integration__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
@@ -374,8 +374,8 @@ jobs:
       builds_deltalite__build: ${{ steps.diff.outputs.builds_deltalite__build }}
       builds_e2e__build: ${{ steps.diff.outputs.builds_e2e__build }}
       builds_frontend__build: ${{ steps.diff.outputs.builds_frontend__build }}
+      builds_live_flags_rust__build: ${{ steps.diff.outputs.builds_live_flags_rust__build }}
       builds_mcp__ui_apps: ${{ steps.diff.outputs.builds_mcp__ui_apps }}
-      builds_mcp_integration__build: ${{ steps.diff.outputs.builds_mcp_integration__build }}
       builds_plugin_transpiler__build: ${{ steps.diff.outputs.builds_plugin_transpiler__build }}
       builds_quill__build: ${{ steps.diff.outputs.builds_quill__build }}
       builds_rust_services__test_build: ${{ steps.diff.outputs.builds_rust_services__test_build }}
@@ -383,7 +383,8 @@ jobs:
       builds_test_db__template: ${{ steps.diff.outputs.builds_test_db__template }}
       built_deltalite__build: ${{ steps.diff.outputs.built_deltalite__build }}
       built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72: ${{ steps.diff.outputs.built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72 }}
-      built_mcp__ui_apps_mcp_integration__build_quill__build: ${{ steps.diff.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build }}
+      built_live_flags_rust__build_mcp__ui_apps_quill__build: ${{ steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build }}
+      built_live_flags_rust__build_test_db__template: ${{ steps.diff.outputs.built_live_flags_rust__build_test_db__template }}
       built_mcp__ui_apps_quill__build: ${{ steps.diff.outputs.built_mcp__ui_apps_quill__build }}
       built_plugin_transpiler__build_test_db__template: ${{ steps.diff.outputs.built_plugin_transpiler__build_test_db__template }}
       built_quill__build: ${{ steps.diff.outputs.built_quill__build }}
@@ -1144,64 +1145,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -1488,7 +1455,7 @@ jobs:
         ENACT_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
         ENACT_SAME_REPO_PR: "true"
-        ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base-audit\":[\"enact-trace\"],\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_WORKFLOW_ID: .github/workflows/ci.yml
         GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
@@ -1532,14 +1499,14 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_deltalite__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="builds_mcp_integration__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="builds_live_flags_rust__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_mcp_integration__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_live_flags_rust__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="builds_plugin_transpiler__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1642,14 +1609,24 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e__build_frontend__build_plugin_transpiler__build__f71bfb72" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="built_mcp__ui_apps_mcp_integration__build_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="built_live_flags_rust__build_mcp__ui_apps_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_live_flags_rust__build_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_live_flags_rust__build_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="built_mcp__ui_apps_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1824,7 +1801,7 @@ jobs:
     - preflight
     - test
     - build-outputs-deltalite--build
-    - build-outputs-mcp_integration--build
+    - build-outputs-live_flags_rust--build
     - build-outputs-plugin_transpiler--build
     - build-outputs-quill--build
     - build-outputs-rust_services--test_build
@@ -1835,7 +1812,8 @@ jobs:
     - build-outputs-storybook--build
     - test-built-deltalite--build
     - test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72
-    - test-built-mcp--ui_apps-mcp_integration--build-quill--build
+    - test-built-live_flags_rust--build-mcp--ui_apps-quill--build
+    - test-built-live_flags_rust--build-test_db--template
     - test-built-mcp--ui_apps-quill--build
     - test-built-plugin_transpiler--build-test_db--template
     - test-built-quill--build
@@ -1859,64 +1837,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -2048,8 +1992,8 @@ jobs:
           stage_rec=$(jq -cn --arg stage 'build-outputs-deltalite--build' --arg res "${ENACT_GATE_STAGE_2_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" '(.[$k] // []) | length')
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_live_flags_rust__build" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "builds_live_flags_rust__build" '(.[$k] // []) | length')
         stage_failed=0
         stage_unexpected_skip=false
         stage_shards=""
@@ -2069,18 +2013,18 @@ jobs:
             ;;
         esac
         if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "builds_live_flags_rust__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
           if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'build-outputs-mcp_integration--build' matrix has $missing_task_id row(s) missing required task_id" >&2
+            echo "::error::enact-gate: stage 'build-outputs-live_flags_rust--build' matrix has $missing_task_id row(s) missing required task_id" >&2
             fail=1
           fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "builds_mcp_integration__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "builds_live_flags_rust__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'build-outputs-mcp_integration--build' --arg res "${ENACT_GATE_STAGE_3_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'build-outputs-live_flags_rust--build' --arg res "${ENACT_GATE_STAGE_3_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "builds_plugin_transpiler__build" 'if has($k) then "true" else "false" end')
@@ -2449,8 +2393,8 @@ jobs:
           stage_rec=$(jq -cn --arg stage 'test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72' --arg res "${ENACT_GATE_STAGE_13_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
-        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" 'if has($k) then "true" else "false" end')
-        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" '(.[$k] // []) | length')
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" '(.[$k] // []) | length')
         stage_failed=0
         stage_unexpected_skip=false
         stage_shards=""
@@ -2470,26 +2414,69 @@ jobs:
             ;;
         esac
         if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
-          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
           if [ "$missing_task_id" -ne 0 ]; then
-            echo "::error::enact-gate: stage 'test-built-mcp--ui_apps-mcp_integration--build-quill--build' matrix has $missing_task_id row(s) missing required task_id" >&2
+            echo "::error::enact-gate: stage 'test-built-live_flags_rust--build-mcp--ui_apps-quill--build' matrix has $missing_task_id row(s) missing required task_id" >&2
             fail=1
           fi
-          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
           if [ -n "$stage_shards" ]; then
             expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
             packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
             [ -n "$packed_members_stage" ] || packed_members_stage='{}'
             scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
             [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
-            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_mcp_integration__build_quill__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_mcp__ui_apps_quill__build" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
             if [ -n "$stage_recording_shards" ]; then
               expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
             fi
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-mcp--ui_apps-mcp_integration--build-quill--build' --arg res "${ENACT_GATE_STAGE_14_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-live_flags_rust--build-mcp--ui_apps-quill--build' --arg res "${ENACT_GATE_STAGE_14_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_records="${stage_records}${stage_rec}${nl}"
+        fi
+        stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_test_db__template" 'if has($k) then "true" else "false" end')
+        stage_count=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_test_db__template" '(.[$k] // []) | length')
+        stage_failed=0
+        stage_unexpected_skip=false
+        stage_shards=""
+        stage_recording_shards=""
+        case "${ENACT_GATE_STAGE_15_RESULT:-}" in
+          success) ;;
+          skipped)
+            if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
+              stage_failed=1
+              stage_unexpected_skip=true
+              fail=1
+            fi
+            ;;
+          *)
+            stage_failed=1
+            fail=1
+            ;;
+        esac
+        if [ -z "${ENACT_GATE_EXPECTED_SHARDS_OVERRIDE:-}" ] && ! { false; }; then
+          missing_task_id=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_test_db__template" '[(.[$k] // [])[] | select(. == "" or . == "__MISSING_TASK_ID__")] | length')
+          if [ "$missing_task_id" -ne 0 ]; then
+            echo "::error::enact-gate: stage 'test-built-live_flags_rust--build-test_db--template' matrix has $missing_task_id row(s) missing required task_id" >&2
+            fail=1
+          fi
+          stage_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_test_db__template" '(.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__")' | paste -sd ',' -)
+          if [ -n "$stage_shards" ]; then
+            expected_shards="${expected_shards:+$expected_shards,}$stage_shards"
+            packed_members_stage="${ENACT_GATE_PACKED_MEMBERS:-}"
+            [ -n "$packed_members_stage" ] || packed_members_stage='{}'
+            scope_recorders_stage="${ENACT_GATE_SCOPE_RECORDERS:-}"
+            [ -n "$scope_recorders_stage" ] || scope_recorders_stage='{}'
+            stage_recording_shards=$(printf '%s' "$expected_json" | jq -r --arg k "built_live_flags_rust__build_test_db__template" --argjson non_rec "${ENACT_GATE_NON_RECORDING_SCOPES:-[]}" --argjson packed "$packed_members_stage" --argjson rec "$scope_recorders_stage" 'def is_nr($x): (([$non_rec[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1) > (([($rec | keys)[] | select(. as $p | $x == $p or ($x | startswith($p + "-"))) | length] | max) // -1); (.[$k] // [])[] | select(. != "" and . != "__MISSING_TASK_ID__") | select(. as $s | (is_nr($s) or ((($packed[$s] // []) | length) > 0 and ($packed[$s] | all(is_nr(.))))) | not)' | paste -sd ',' -)
+            if [ -n "$stage_recording_shards" ]; then
+              expected_recording_shards="${expected_recording_shards:+$expected_recording_shards,}$stage_recording_shards"
+            fi
+          fi
+        fi
+        if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
+          stage_rec=$(jq -cn --arg stage 'test-built-live_flags_rust--build-test_db--template' --arg res "${ENACT_GATE_STAGE_15_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_mcp__ui_apps_quill__build" 'if has($k) then "true" else "false" end')
@@ -2498,7 +2485,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_15_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_16_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2532,7 +2519,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-mcp--ui_apps-quill--build' --arg res "${ENACT_GATE_STAGE_15_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-mcp--ui_apps-quill--build' --arg res "${ENACT_GATE_STAGE_16_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_plugin_transpiler__build_test_db__template" 'if has($k) then "true" else "false" end')
@@ -2541,7 +2528,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_16_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_17_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2575,7 +2562,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-plugin_transpiler--build-test_db--template' --arg res "${ENACT_GATE_STAGE_16_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-plugin_transpiler--build-test_db--template' --arg res "${ENACT_GATE_STAGE_17_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build" 'if has($k) then "true" else "false" end')
@@ -2584,7 +2571,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_17_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_18_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2618,7 +2605,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-quill--build' --arg res "${ENACT_GATE_STAGE_17_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-quill--build' --arg res "${ENACT_GATE_STAGE_18_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_quill__build_storybook__build" 'if has($k) then "true" else "false" end')
@@ -2627,7 +2614,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_18_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_19_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2661,7 +2648,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-quill--build-storybook--build' --arg res "${ENACT_GATE_STAGE_18_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-quill--build-storybook--build' --arg res "${ENACT_GATE_STAGE_19_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_rust_services__test_build_test_db__template" 'if has($k) then "true" else "false" end')
@@ -2670,7 +2657,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_19_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_20_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2704,7 +2691,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-rust_services--test_build-test_db--template' --arg res "${ENACT_GATE_STAGE_19_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-rust_services--test_build-test_db--template' --arg res "${ENACT_GATE_STAGE_20_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         stage_present=$(printf '%s' "$expected_json" | jq -r --arg k "built_test_db__template" 'if has($k) then "true" else "false" end')
@@ -2713,7 +2700,7 @@ jobs:
         stage_unexpected_skip=false
         stage_shards=""
         stage_recording_shards=""
-        case "${ENACT_GATE_STAGE_20_RESULT:-}" in
+        case "${ENACT_GATE_STAGE_21_RESULT:-}" in
           success) ;;
           skipped)
             if ! { [ "${ENACT_GATE_DETECT_RESULT:-}" = "success" ] && { { [ "$stage_present" = "true" ] && [ "$stage_count" = "0" ]; } || { [ "${ENACT_GATE_EMPTY_PLAN:-}" = "true" ] && [ "$stage_count" = "0" ]; } || [ "${ENACT_GATE_COLLECTOR_DISPATCH:-}" = "skip_all_ineligible" ]; }; }; then
@@ -2747,7 +2734,7 @@ jobs:
           fi
         fi
         if [ "$stage_failed" -ne 0 ] || [ -n "$stage_shards" ]; then
-          stage_rec=$(jq -cn --arg stage 'test-built-test_db--template' --arg res "${ENACT_GATE_STAGE_20_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
+          stage_rec=$(jq -cn --arg stage 'test-built-test_db--template' --arg res "${ENACT_GATE_STAGE_21_RESULT:-<empty>}" --argjson failed "$stage_failed" --argjson unexpected_skip "$stage_unexpected_skip" --arg shards "$stage_shards" --arg rec "$stage_recording_shards" '{stage:$stage,result:$res,failed:($failed==1),unexpected_skip:$unexpected_skip,shards:($shards|split(",")|map(select(length>0))),recording_shards:($rec|split(",")|map(select(length>0)))}')
           stage_records="${stage_records}${stage_rec}${nl}"
         fi
         gh_api_retry() {
@@ -3077,26 +3064,27 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-audit\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e-build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"mcp_integration-build\",\"nodejs-build\",\"nodejs-fmt\",\"nodejs-lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e-build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"live_flags_rust\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"nodejs-build\",\"nodejs-fmt\",\"nodejs-lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base\":\"any_declared\",\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base-audit\":[\"enact-trace\"],\"base-test\":\"any_declared\",\"cli\":[\"enact-trace\"],\"cli-test\":[\"enact-trace\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
         ENACT_GATE_STAGE_11_RESULT: ${{ needs.build-outputs-storybook--build.result }}
         ENACT_GATE_STAGE_12_RESULT: ${{ needs.test-built-deltalite--build.result }}
         ENACT_GATE_STAGE_13_RESULT: ${{ needs.test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72.result }}
-        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-mcp--ui_apps-mcp_integration--build-quill--build.result }}
-        ENACT_GATE_STAGE_15_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
-        ENACT_GATE_STAGE_16_RESULT: ${{ needs.test-built-plugin_transpiler--build-test_db--template.result }}
-        ENACT_GATE_STAGE_17_RESULT: ${{ needs.test-built-quill--build.result }}
-        ENACT_GATE_STAGE_18_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
-        ENACT_GATE_STAGE_19_RESULT: ${{ needs.test-built-rust_services--test_build-test_db--template.result }}
+        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-live_flags_rust--build-mcp--ui_apps-quill--build.result }}
+        ENACT_GATE_STAGE_15_RESULT: ${{ needs.test-built-live_flags_rust--build-test_db--template.result }}
+        ENACT_GATE_STAGE_16_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
+        ENACT_GATE_STAGE_17_RESULT: ${{ needs.test-built-plugin_transpiler--build-test_db--template.result }}
+        ENACT_GATE_STAGE_18_RESULT: ${{ needs.test-built-quill--build.result }}
+        ENACT_GATE_STAGE_19_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
-        ENACT_GATE_STAGE_20_RESULT: ${{ needs.test-built-test_db--template.result }}
+        ENACT_GATE_STAGE_20_RESULT: ${{ needs.test-built-rust_services--test_build-test_db--template.result }}
+        ENACT_GATE_STAGE_21_RESULT: ${{ needs.test-built-test_db--template.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-deltalite--build.result }}
-        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-mcp_integration--build.result }}
+        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-live_flags_rust--build.result }}
         ENACT_GATE_STAGE_4_RESULT: ${{ needs.build-outputs-plugin_transpiler--build.result }}
         ENACT_GATE_STAGE_5_RESULT: ${{ needs.build-outputs-quill--build.result }}
         ENACT_GATE_STAGE_6_RESULT: ${{ needs.build-outputs-rust_services--test_build.result }}
@@ -4440,64 +4428,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -5478,64 +5432,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -6270,64 +6190,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -6533,7 +6419,7 @@ jobs:
     - preflight
     - test
     - build-outputs-deltalite--build
-    - build-outputs-mcp_integration--build
+    - build-outputs-live_flags_rust--build
     - build-outputs-plugin_transpiler--build
     - build-outputs-quill--build
     - build-outputs-rust_services--test_build
@@ -6544,7 +6430,8 @@ jobs:
     - build-outputs-storybook--build
     - test-built-deltalite--build
     - test-built-e2e--build-frontend--build-plugin_transpiler--build--f71bfb72
-    - test-built-mcp--ui_apps-mcp_integration--build-quill--build
+    - test-built-live_flags_rust--build-mcp--ui_apps-quill--build
+    - test-built-live_flags_rust--build-test_db--template
     - test-built-mcp--ui_apps-quill--build
     - test-built-plugin_transpiler--build-test_db--template
     - test-built-quill--build
@@ -6896,64 +6783,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -7129,17 +6982,17 @@ jobs:
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
     secrets: inherit
-  test-built-mcp--ui_apps-mcp_integration--build-quill--build:
+  test-built-live_flags_rust--build-mcp--ui_apps-quill--build:
     permissions:
       actions: read
       contents: read
-    name: Run Tests after mcp:ui_apps, mcp_integration:build
+    name: Run Tests after live_flags_rust:build, mcp:ui_apps
     needs:
     - detect
-    - build-outputs-mcp_integration--build
+    - build-outputs-live_flags_rust--build
     - build-outputs-quill--build
     - build-outputs-mcp--ui_apps
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build != '{"include":[]}' && needs.detect.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build != '[]' && needs.detect.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' && needs.detect.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '[]' && needs.detect.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -7147,7 +7000,34 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      matrix: ${{ needs.detect.outputs.built_mcp__ui_apps_mcp_integration__build_quill__build }}
+      matrix: ${{ needs.detect.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
+      seed_caches: ${{ inputs.seed_caches }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+    secrets: inherit
+  test-built-live_flags_rust--build-test_db--template:
+    permissions:
+      actions: read
+      contents: read
+    name: Run Tests after live_flags_rust:build, test_db:template
+    needs:
+    - detect
+    - build-outputs-live_flags_rust--build
+    - build-outputs-test_db--template
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' && needs.detect.outputs.built_live_flags_rust__build_test_db__template != '[]' && needs.detect.outputs.built_live_flags_rust__build_test_db__template != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      matrix: ${{ needs.detect.outputs.built_live_flags_rust__build_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
@@ -7794,6 +7674,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          showcase/scripts/live_stage_rust.sh
+          showcase/scripts/rust_ci_env.sh
+          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -7898,8 +7781,6 @@ jobs:
           showcase/scripts/build_rust_test_archives.sh
           showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
-          showcase/scripts/rust_footprint.py
-          showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
           nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
@@ -8513,6 +8394,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          showcase/scripts/live_stage_rust.sh
+          showcase/scripts/rust_ci_env.sh
+          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -8617,8 +8501,6 @@ jobs:
           showcase/scripts/build_rust_test_archives.sh
           showcase/scripts/merge_rust_footprints.py
           showcase/scripts/run_rust_tests.sh
-          showcase/scripts/rust_footprint.py
-          showcase/scripts/rust_ci_env.sh
           showcase/scripts/rust_nextest.toml
           nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
           posthog/migrations
@@ -8826,64 +8708,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -8978,7 +8826,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\".\",\"common/hogvm\",\"nodejs\",\"posthog/api/test/rust_integration\",\"proto\",\"rust\",\"rust/deltalite/python\",\"rust/personhog-test-harness\",\"services/mcp/tests\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}

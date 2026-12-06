@@ -143,14 +143,36 @@ fresh_state() {
 # The GeoIP database the flags service resolves (share/ is ignored).
 showcase/scripts/exclusive.sh geoip bin/download-mmdb
 
-# Debug builds, without debug assertions in the workspace's crates: the code's debug_assert!
-# checks panic on data invariants the tests break on purpose (rust_ci_env.sh's
-# rust_no_assertions keeps .cargo/config.toml's rustflags and the shared dependencies).
-profile="$(cd rust && rust_no_assertions)"
-build=(env "${unset_args[@]}" cargo build -p feature-flags -p personhog-replica -p personhog-router
-    --config "$profile")
-(cd rust && "${build[@]}")
-FLAGS_BIN="$(cd rust && cargo metadata --no-deps --format-version 1 | jq -r .target_directory)/debug"
+# Prefer prebuilt Rust binaries staged by live_flags_rust:build (same 3 crates, same
+# rust_no_assertions profile) in CI (where enact verifies the exact content-addressed
+# output key before the job) or when explicitly opted in via ENACT_FLAGS_PREBUILT_DIR.
+# Local runs without those set always rebuild via cargo so stale staged binaries are
+# never silently executed after local Rust edits.
+prebuilt_dir=""
+if [ -n "${ENACT_FLAGS_PREBUILT_DIR:-}" ]; then
+    prebuilt_dir="$ENACT_FLAGS_PREBUILT_DIR"
+elif [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    prebuilt_dir=".enact/state/live-bin/live_flags_rust"
+fi
+prebuilt_footprint=""
+if [ -n "$prebuilt_dir" ] &&
+    [ -s "$prebuilt_dir/built-from.json" ] &&
+    [ -x "$prebuilt_dir/feature-flags" ] &&
+    [ -x "$prebuilt_dir/personhog-replica" ] &&
+    [ -x "$prebuilt_dir/personhog-router" ]; then
+    echo "Reusing prebuilt Rust binaries from $prebuilt_dir" >&2
+    FLAGS_BIN="$(cd "$prebuilt_dir" && pwd -P)"
+    prebuilt_footprint="$FLAGS_BIN/built-from.json"
+else
+    # Debug builds, without debug assertions in the workspace's crates: the code's debug_assert!
+    # checks panic on data invariants the tests break on purpose (rust_ci_env.sh's
+    # rust_no_assertions keeps .cargo/config.toml's rustflags and the shared dependencies).
+    profile="$(cd rust && rust_no_assertions)"
+    build=(env "${unset_args[@]}" cargo build -p feature-flags -p personhog-replica -p personhog-router
+        --config "$profile")
+    (cd rust && "${build[@]}")
+    FLAGS_BIN="$(cd rust && cargo metadata --no-deps --format-version 1 | jq -r .target_directory)/debug"
+fi
 export FLAGS_BIN
 
 tests=("$@")
@@ -186,9 +208,14 @@ for test in "${tests[@]}"; do
 done
 [ "${#plain[@]}" -eq 0 ] || { fresh_state && "$script" --serve "${plain[@]}"; } || status=1
 if [ "$n" -gt 0 ]; then
+    if [ -n "$prebuilt_footprint" ]; then
+        python3 showcase/scripts/live_posthog.py merge-prebuilt-rust-footprint \
+            --built "$prebuilt_footprint" \
+            --out-dir "$ENACT_FOOTPRINT_DIR" \
+            "$traces"/flags_*.json || status=1
     # What the servers were built from: their build's artifacts (a no-op rebuild) and the
     # workspace's dependency graph.
-    if (cd rust && "${build[@]}" --message-format json >"$traces/artifacts.jsonl" &&
+    elif (cd rust && "${build[@]}" --message-format json >"$traces/artifacts.jsonl" &&
         cargo metadata --format-version 1 >"$traces/metadata.json"); then
         python3 showcase/scripts/rust_footprint.py --repo "$root" --artifacts "$traces/artifacts.jsonl" \
             --metadata "$traces/metadata.json" --recorder "rust_footprint.py/3" --out "$ENACT_FOOTPRINT_DIR" \
