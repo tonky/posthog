@@ -12,6 +12,7 @@ import collections
 import contextlib
 import fcntl
 import hashlib
+import http.client
 import json
 import os
 import re
@@ -789,6 +790,86 @@ def order_ddl_statements(rows: list[dict], ch_db: str) -> list[dict]:
     return ordered
 
 
+class CHHttpSession:
+    """Persistent HTTP/1.1 keep-alive session for serial ClickHouse SQL execution."""
+
+    def __init__(
+        self,
+        http_url: str,
+        user: str = "default",
+        password: str = "",
+        timeout: float = 120.0,
+    ) -> None:
+        parsed = urllib.parse.urlparse(http_url.rstrip("/"))
+        self._scheme = parsed.scheme or "http"
+        self._host = parsed.hostname or "127.0.0.1"
+        self._port = parsed.port or (443 if self._scheme == "https" else 80)
+        self._base_path = parsed.path or "/"
+        self._base_query = parsed.query
+        self._user = user
+        self._password = password
+        self._timeout = timeout
+        self._conn: http.client.HTTPConnection | None = None
+
+    def _connect(self) -> http.client.HTTPConnection:
+        if self._conn is None:
+            if self._scheme == "https":
+                self._conn = http.client.HTTPSConnection(self._host, self._port, timeout=self._timeout)
+            else:
+                self._conn = http.client.HTTPConnection(self._host, self._port, timeout=self._timeout)
+        return self._conn
+
+    def close(self) -> None:
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:
+                pass
+            self._conn = None
+
+    def __enter__(self) -> CHHttpSession:
+        return self
+
+    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
+        self.close()
+
+    def query(
+        self,
+        sql: str,
+        database: str | None = None,
+        body: bytes | None = None,
+    ) -> bytes:
+        params = urllib.parse.parse_qsl(self._base_query, keep_blank_values=True)
+        params.append(("query", sql))
+        if database:
+            params.append(("database", database))
+        target = f"{self._base_path}?{urllib.parse.urlencode(params)}"
+        data = body if body is not None else b""
+        headers = {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Connection": "keep-alive",
+        }
+        if self._user:
+            headers["X-ClickHouse-User"] = self._user
+        if self._password:
+            headers["X-ClickHouse-Key"] = self._password
+
+        conn = self._connect()
+        try:
+            conn.request("POST", target, body=data, headers=headers)
+            resp = conn.getresponse()
+            payload = resp.read()
+            if resp.will_close or (resp.getheader("Connection") or "").lower() == "close":
+                self.close()
+            if resp.status >= 400:
+                detail = payload.decode("utf-8", errors="replace").strip()
+                raise RuntimeError(f"ClickHouse HTTP {resp.status} for `{sql[:120]}`: {detail}")
+            return payload
+        except (http.client.HTTPException, OSError):
+            self.close()
+            raise
+
+
 def ch_http_query(
     http_url: str,
     sql: str,
@@ -1039,38 +1120,28 @@ def restore_ch_snapshot(
         ],
         ch_db,
     )
-    ch_http_query(http_url, "SYSTEM FLUSH LOGS", user=user, password=password)
-    ch_http_query(http_url, f"DROP DATABASE IF EXISTS `{ch_db}` SYNC", user=user, password=password)
-    ch_http_query(
-        http_url,
-        instantiate_ddl(ddl_doc["database_ddl"], ch_db, kafka_prefix, kafka_broker, zk_prefix),
-        user=user,
-        password=password,
-    )
-    for stmt in instantiated_statements:
-        ch_http_query(http_url, stmt["ddl"], user=user, password=password, database=ch_db)
+    with CHHttpSession(http_url, user=user, password=password) as ch:
+        ch.query("SYSTEM FLUSH LOGS")
+        ch.query(f"DROP DATABASE IF EXISTS `{ch_db}` SYNC")
+        ch.query(instantiate_ddl(ddl_doc["database_ddl"], ch_db, kafka_prefix, kafka_broker, zk_prefix))
+        for stmt in instantiated_statements:
+            ch.query(stmt["ddl"], database=ch_db)
 
-    applied_jsonl = mig_doc["applied_jsonl"].strip()
-    if applied_jsonl:
-        ch_http_query(
-            http_url,
-            f"INSERT INTO `{ch_db}`.`infi_clickhouse_orm_migrations` FORMAT JSONEachRow",
-            user=user,
-            password=password,
-            database=ch_db,
-            body=(applied_jsonl + "\n").encode("utf-8"),
-        )
-    for table_name, rows_jsonl in sorted(seed_doc.items()):
-        if not rows_jsonl.strip():
-            continue
-        ch_http_query(
-            http_url,
-            f"INSERT INTO `{ch_db}`.`{table_name}` FORMAT JSONEachRow",
-            user=user,
-            password=password,
-            database=ch_db,
-            body=(rows_jsonl.strip() + "\n").encode("utf-8"),
-        )
+        applied_jsonl = mig_doc["applied_jsonl"].strip()
+        if applied_jsonl:
+            ch.query(
+                f"INSERT INTO `{ch_db}`.`infi_clickhouse_orm_migrations` FORMAT JSONEachRow",
+                database=ch_db,
+                body=(applied_jsonl + "\n").encode("utf-8"),
+            )
+        for table_name, rows_jsonl in sorted(seed_doc.items()):
+            if not rows_jsonl.strip():
+                continue
+            ch.query(
+                f"INSERT INTO `{ch_db}`.`{table_name}` FORMAT JSONEachRow",
+                database=ch_db,
+                body=(rows_jsonl.strip() + "\n").encode("utf-8"),
+            )
     return mode
 
 

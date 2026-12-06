@@ -413,7 +413,9 @@ pipeline: components: {
 		technology:       ["typescript", "python", "rust"]
 		root:             "services/mcp/tests"
 		cargo: workspace: "rust"
-		depends_on:       ["mcp", "base", "proto", "mcp_integration_harness"]
+		arch:             "x86_64"
+		arch_reason:      "Shares warm x86_64 live-migrations/backend-templates caches and consumes x86_64 prebuilt Rust binaries from live_flags_rust:build"
+		depends_on:       ["mcp", "base", "proto", "mcp_integration_harness", "live_flags_rust"]
 		workspace_scope:  include: list.Concat([_djangoTree, ["services/mcp", "rust", "proto", "docker", "infra", "frontend/src/queries"]])
 		watch_paths: list.Concat([[
 			"frontend/src/queries/**",
@@ -421,37 +423,12 @@ pipeline: components: {
 			"showcase/scripts/rust_footprint.py",
 		], _liveFlagsRust])
 		jobs: {
-			build: {
-				// mcp_integration is polyglot (typescript+python+rust): RoleLockValidator::job checks component
-				// install_technology (python+node), so keep on root enve.cue until RoleLockValidator uses job tech.
-				technology: "rust"
-				services:   false
-				builds:     true
-				resources:  {cpus: 4, memory_mb: 4096}
-				outputs: {
-					paths: [".enact/state/live-bin/mcp_integration"]
-					key: list.Concat([
-						_liveFlagsRust,
-						[
-							"enve.cue", "enve.lock",
-							"proto/**", "showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py",
-							"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_footprint.py",
-						],
-					])
-				}
-				tasks: [{
-					name:    "Build MCP live Rust services"
-					dir:     "."
-					command: "bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/mcp_integration feature-flags personhog-replica personhog-router'"
-					timeout: "25m"
-				}]
-			}
 			test: {
 				recorder:         "own"
 				recorded_by:      ["live_footprint.py"]
 				resources:        {cpus: 2, memory_mb: 8192}
 				record_resources: resources
-				needs:            list.Concat([_mcpUiAppsNeeds, ["build"]])
+				needs:            list.Concat([_mcpUiAppsNeeds, ["live_flags_rust:build"]])
 				tasks: [
 					{name: "Build UI apps", command: "../../../showcase/scripts/build_mcp_ui_apps.sh"},
 					{name: "Run Tests", command: "../../../showcase/scripts/run_mcp_integration.sh {relative_targets}", timeout: "60m"},

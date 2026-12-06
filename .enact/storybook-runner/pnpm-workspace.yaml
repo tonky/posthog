@@ -1,0 +1,25 @@
+packages:
+  - '.'
+
+overrides:
+  jest: 30.0.5
+  jest-cli: 30.0.5
+  '@jest/core': 30.0.5
+
+patchedDependencies:
+  jest-junit@16.0.0: patches/jest-junit@16.0.0.patch
+
+allowBuilds:
+  '@parcel/watcher': true
+  '@swc/core': true
+  esbuild: true
+
+supportedArchitectures:
+  os:
+    - linux
+    - darwin
+  cpu:
+    - x64
+    - arm64
+  libc:
+    - glibc

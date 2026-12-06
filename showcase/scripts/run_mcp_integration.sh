@@ -52,6 +52,9 @@ fi
 
 live_topics
 live_migrate
+if [ -z "${ENACT_LIVE_RUST_BIN_DIR:-}" ] && [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    ENACT_LIVE_RUST_BIN_DIR="$root/.enact/state/live-bin/live_flags_rust"
+fi
 live_build_rust feature-flags personhog-replica personhog-router
 
 # "Start Rust flags service": it listens on ADDRESS (config.rs).

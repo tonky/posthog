@@ -24,6 +24,10 @@ package schema
 	environment_file?: #EnvironmentFile
 	name?:   string
 	worker?: string
+	// Opt out of fleet-wide `ci.soft_placement` spillover for this job. When `false`
+	// and a worker with `host_id` is pinned, emits a hard-pinned `runs-on` directly
+	// targeting that host without `[enact-prefer=...;wait=...]` spillover.
+	soft_placement?: bool
 	// The CPU architecture its runner must have, or `any`. Unset, CI's plan resolves one:
 	// the fleet's one architecture its `enve.lock` covers, else its outputs group's (a
 	// builder and its consumers share one, chosen by when they finish: CI caches outputs
@@ -238,6 +242,16 @@ package schema
 	control_worker?: string
 	gate?:                bool | *false
 	collector_inventory?: bool | *false
+	boot_surface_confirmation?: {
+		command:               string
+		dumper_schema_version: string
+		fixture_profile:       string
+		authority?:            *"off" | "equality_only"
+		locked_env_file?:      string
+		locked_env_digest?:    string
+		worker?:               string
+		timeout_minutes?:      int & >0
+	}
 	plan_artifact?:       bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig

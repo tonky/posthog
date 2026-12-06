@@ -19,13 +19,18 @@ class TestEnactPromotePin(unittest.TestCase):
 
         cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+)"', ci_cue_text)
         x86_block_m = re.search(
-            r'P=linux-x86_64\s+S_enact="([0-9a-f]{64})"', ci_cue_text
+            r'P=linux-x86_64[;\s]+S_enact="([0-9a-f]{64})"', ci_cue_text
+        )
+        arm_block_m = re.search(
+            r'P=linux-aarch64[;\s]+S_enact="([0-9a-f]{64})"', ci_cue_text
         )
         self.assertIsNotNone(cue_tag_m, ".enact/ci.cue missing binary tag")
         self.assertIsNotNone(x86_block_m, ".enact/ci.cue missing x86_64 S_enact sha256")
-        assert cue_tag_m and x86_block_m
+        self.assertIsNotNone(arm_block_m, ".enact/ci.cue missing aarch64 S_enact sha256")
+        assert cue_tag_m and x86_block_m and arm_block_m
         self.assertIn(cue_tag_m.group(1), ci_yml_text)
         self.assertIn(x86_block_m.group(1), ci_yml_text)
+        self.assertIn(arm_block_m.group(1), ci_yml_text)
 
         promote_path = REPO_ROOT / ".github/workflows/enact-promote.yml"
         if promote_path.exists():

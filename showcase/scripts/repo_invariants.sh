@@ -28,10 +28,55 @@ NUM_WORKERS="${PYTEST_NUM_WORKERS:-$(nproc 2>/dev/null || echo 2)}"
 # measured their load. It runs after them, on its own, as upstream runs the directory (one
 # process, no xdist).
 timed=posthog/test/repo_invariants/test_startup_import_budget.py::test_no_new_heavy_imports_at_setup
+budget_file=posthog/test/repo_invariants/test_startup_import_budget.py
+
+targets=()
+for arg in "$@"; do
+    if [[ "$arg" == @* ]]; then
+        tfile="${arg#@}"
+        while IFS= read -r line || [ -n "$line" ]; do
+            [ -n "$line" ] && targets+=("$line")
+        done <"$tfile"
+    elif [ -n "$arg" ]; then
+        targets+=("$arg")
+    fi
+done
+if [ "${#targets[@]}" -eq 0 ]; then
+    targets=("posthog/test/repo_invariants")
+fi
+
+run_timed=0
+has_dir=0
+for t in "${targets[@]}"; do
+    if [ -d "$t" ]; then
+        has_dir=1
+        run_timed=1
+    elif [ "$t" = "$budget_file" ] || [ "$t" = "$timed" ]; then
+        run_timed=1
+    fi
+done
+
 pytest() {
     # The backend runtime is installed before the run (ci.cue's toolchain.python.install).
     env -u E2E_TESTING python3 showcase/scripts/backend_runtime.py exec uv run --no-sync python -m pytest \
         -p no:cacheprovider -o pythonhashseed=0 ${reuse[@]+"${reuse[@]}"} "$@"
 }
-pytest -n "$NUM_WORKERS" posthog/test/repo_invariants --deselect "$timed"
-pytest "$timed"
+
+if [ "$has_dir" -eq 0 ] && [ "${#targets[@]}" -eq 1 ]; then
+    if [ "$run_timed" -eq 1 ]; then
+        pytest "${targets[@]}" --deselect "$timed"
+        pytest "$timed"
+    else
+        pytest "${targets[@]}"
+    fi
+else
+    if [ "$has_dir" -eq 0 ] && [ "${#targets[@]}" -lt "$NUM_WORKERS" ]; then
+        NUM_WORKERS="${#targets[@]}"
+    fi
+    if [ "$run_timed" -eq 1 ]; then
+        pytest -n "$NUM_WORKERS" "${targets[@]}" --deselect "$timed"
+        pytest "$timed"
+    else
+        pytest -n "$NUM_WORKERS" "${targets[@]}"
+    fi
+fi

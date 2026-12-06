@@ -36,6 +36,7 @@ import json
 import os
 import re
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _canonical_core = os.path.join(
@@ -101,6 +102,7 @@ STYLESHEET_SKIPPED = ("products/desktop/",)
 STATIC_ROOT = "staticfiles/"
 DIST = "frontend/dist/"
 SKIPPED = {"node_modules", "dist", ".turbo", ".cache", "__snapshots__", "__pycache__"}
+_HASHED_STEM_RE = re.compile(r"^(.*)-[A-Z0-9]{8}$")
 
 
 def prepare(directory: str) -> None:
@@ -267,6 +269,10 @@ class Frontend:
         self.manifest_outputs: set[str] = set()  # dist-relative outputs named in stable-chunks-manifest.json
         self.stable_manifest_loaded = False
         self._installed_static_dirs: list[str] | None = None
+        self._cmp_cache: dict[tuple[str, str], bool] = {}
+        self._sources_cache: dict[str, list[str] | None] = {}
+        self._static_sources_cache: dict[str, list[str] | None] = {}
+        self._hashed_outputs: dict[tuple[str, str], list[str]] = {}
         self.held: set[str] = set()
         self.loaded = False
         meta_dir = os.path.join(ROOT, "frontend", "dist", ".enact-esbuild-meta")
@@ -300,6 +306,11 @@ class Frontend:
                 self._add_stable_by_file(data.get("stableByFile"))
         self._load_stable_manifest()
         self.held = set().union(*self.outputs.values()) if self.outputs else set()
+        for output in self.outputs:
+            o_stem, o_ext = os.path.splitext(output)
+            match = _HASHED_STEM_RE.fullmatch(o_stem)
+            if match:
+                self._hashed_outputs.setdefault((match.group(1), o_ext), []).append(output)
         manifest = os.path.join(ROOT, STATIC_ROOT, "staticfiles.json")
         self.unhashed: dict[str, str] = {}
         try:
@@ -450,8 +461,28 @@ class Frontend:
                     else:
                         queue.append(importer)
 
+    def _cmp(self, path_a: str, path_b: str) -> bool:
+        key = (path_a, path_b)
+        cached = self._cmp_cache.get(key)
+        if cached is not None:
+            return cached
+        try:
+            result = filecmp.cmp(path_a, path_b, shallow=False)
+        except OSError:
+            result = False
+        self._cmp_cache[key] = result
+        return result
+
     def sources(self, name: str) -> list[str] | None:
         """The repository files frontend/dist/<name> was made from; None: unknown."""
+        if name in self._sources_cache:
+            cached = self._sources_cache[name]
+            return list(cached) if cached is not None else None
+        result = self._sources_uncached(name)
+        self._sources_cache[name] = result
+        return list(result) if result is not None else None
+
+    def _sources_uncached(self, name: str) -> list[str] | None:
         if name in self.outputs:
             return sorted(self.outputs[name])
         if name in self.stable_to_originals:
@@ -462,14 +493,11 @@ class Frontend:
         # A worker's fixed name (workers.config.mjs' outfileName) beside the hashed output the
         # metafile names: the same bytes, the same sources.
         stem, ext = os.path.splitext(name)
-        hashed = [o for o in self.outputs if re.fullmatch(re.escape(stem) + r"-[A-Z0-9]{8}" + re.escape(ext), o)]
+        hashed = self._hashed_outputs.get((stem, ext), ())
         dist = os.path.join(ROOT, DIST)
         for output in hashed:
-            try:
-                if filecmp.cmp(os.path.join(dist, name), os.path.join(dist, output), shallow=False):
-                    return sorted(self.outputs[output])
-            except OSError:
-                pass
+            if self._cmp(os.path.join(dist, name), os.path.join(dist, output)):
+                return sorted(self.outputs[output])
         if name.endswith(".html"):
             # The pages build.mjs writes from its templates (common/esbuilder's createHtmlPages).
             template = f"frontend/src/{name}"
@@ -518,6 +546,14 @@ class Frontend:
 
     def static_sources(self, name: str) -> list[str] | None:
         """staticfiles/<name>, collected from frontend/dist (STATICFILES_DIRS) or an app."""
+        if name in self._static_sources_cache:
+            cached = self._static_sources_cache[name]
+            return list(cached) if cached is not None else None
+        result = self._static_sources_uncached(name)
+        self._static_sources_cache[name] = result
+        return list(result) if result is not None else None
+
+    def _static_sources_uncached(self, name: str) -> list[str] | None:
         if name == "staticfiles.json":
             return []  # the names' index: each file served counts by its own read
         raw_name = name
@@ -534,10 +570,7 @@ class Frontend:
         ):
             static_path = os.path.join(ROOT, STATIC_ROOT, stripped)
             if os.path.isfile(static_path) and os.path.isfile(dist_path):
-                try:
-                    if not filecmp.cmp(static_path, dist_path, shallow=False):
-                        return None
-                except OSError:
+                if not self._cmp(static_path, dist_path):
                     return None
             exact = self.sources(name)
             if exact is not None:
@@ -608,9 +641,16 @@ def map_built(fp: core.Footprint, frontend: Frontend) -> None:
             fp.reads.update(sources)
 
 
-def _collapse_probes(fp: core.Footprint) -> None:
-    kinds: dict[str, str | None] = {}
-    parents: dict[str, str | None] = {}
+def _collapse_probes(
+    fp: core.Footprint,
+    *,
+    kinds: dict[str, str | None] | None = None,
+    parents: dict[str, str | None] | None = None,
+) -> None:
+    if kinds is None:
+        kinds = {}
+    if parents is None:
+        parents = {}
     collapsed: set[str] = set()
     for probe in fp.probes:
         parent, sep, _ = probe.rpartition("/")
@@ -714,10 +754,19 @@ def entry(fp: core.Footprint, shared: core.Footprint | None = None, *, prepared:
 
 
 def write(directory: str, results: list[str]) -> None:
+    t_start = time.monotonic()
     out_dir = os.environ["ENACT_FOOTPRINT_DIR"]
     core.root = ROOT + os.sep
+    t0 = time.monotonic()
     python = python_records(directory)
+    t_python_records = time.monotonic() - t0
+    t0 = time.monotonic()
     frontend = Frontend()
+    t_frontend = time.monotonic() - t0
+    t_asset_attribution = 0.0
+    t_collapse_probes = 0.0
+    probe_kinds: dict[str, str | None] = {}
+    probe_parents: dict[str, str | None] = {}
     shared = python.pop(core.SHARED, core.Footprint())
     job = os.environ.get("LIVE_JOB", "")
     scripts = JOB_SCRIPTS.get(job, [s for listed in JOB_SCRIPTS.values() for s in listed])
@@ -739,11 +788,17 @@ def write(directory: str, results: list[str]) -> None:
             for p in sorted(os.listdir(products))
             if os.path.isfile(os.path.join(products, p, "manifest.tsx"))
         )
+        t0 = time.monotonic()
         shared.reads.update(frontend.stylesheets())
+        t_asset_attribution += time.monotonic() - t0
+    t0 = time.monotonic()
     map_built(shared, frontend)
+    t_asset_attribution += time.monotonic() - t0
     shared.flush_codes()
     _strip_artifacts(shared)
-    _collapse_probes(shared)
+    t0 = time.monotonic()
+    _collapse_probes(shared, kinds=probe_kinds, parents=probe_parents)
+    t_collapse_probes += time.monotonic() - t0
     wanted = None
     listed = os.environ.get("ENACT_FOOTPRINT_TARGETS")
     if listed:
@@ -771,11 +826,15 @@ def write(directory: str, results: list[str]) -> None:
             skipped = any_skipped
             if all_skipped:
                 fp.opaque.add("all tests in spec were skipped")
+        t0 = time.monotonic()
         map_built(fp, frontend)
+        t_asset_attribution += time.monotonic() - t0
         fp.reads.add(spec)
         fp.flush_codes()
         _strip_artifacts(fp)
-        _collapse_probes(fp)
+        t0 = time.monotonic()
+        _collapse_probes(fp, kinds=probe_kinds, parents=probe_parents)
+        t_collapse_probes += time.monotonic() - t0
         prepared_specs.append((spec, status, fp, skipped))
     for token in python:
         print(f"live_footprint: records for {token!r}, no spec of this run", file=sys.stderr)
@@ -798,6 +857,7 @@ def write(directory: str, results: list[str]) -> None:
     os.makedirs(out_dir, exist_ok=True)
     shard = os.environ.get("ENACT_SHARD_INDEX", "1")
     out = os.path.join(out_dir, f"live-shard{shard}-{os.getpid()}.json")
+    t0 = time.monotonic()
     with open(out, "w") as f:
         json.dump(
             {
@@ -812,11 +872,19 @@ def write(directory: str, results: list[str]) -> None:
         )
     with open(out[: -len(".json")] + ".stats", "w") as f:
         json.dump({"targets": len(targets), "opaque": opaque, "frontend_build": frontend.loaded}, f, indent=1)
+    t_json_write = time.monotonic() - t0
     print(
         f"live_footprint: {len(targets)} spec files "
         f"({sum('incomplete' in target.get('outcome', '') for target in targets.values())} failed, "
         f"{sum(target.get('outcome') == 'partial' for target in targets.values())} partial), "
         f"{os.path.getsize(out) >> 10} KB -> {out}",
+        file=sys.stderr,
+    )
+    print(
+        f"live_footprint: phases python_records={t_python_records:.2f}s "
+        f"frontend_manifest={t_frontend:.2f}s asset_attribution={t_asset_attribution:.2f}s "
+        f"collapse_probes={t_collapse_probes:.2f}s json_write={t_json_write:.2f}s "
+        f"total={time.monotonic() - t_start:.2f}s",
         file=sys.stderr,
     )
     for spec, why in opaque.items():

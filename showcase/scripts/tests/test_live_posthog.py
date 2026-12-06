@@ -1087,6 +1087,89 @@ class SeedSnapshotsTests(unittest.TestCase):
             self.assertFalse((snap / "live-v1").exists())
             self.assertFalse((snap / "ch-v1").exists())
 
+    def test_wait_ready_default_interval_and_timeout_budget(self) -> None:
+        sleeps: list[float] = []
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            ok = lp.wait_ready(
+                "fast-poll",
+                pid=os.getpid(),
+                port=8000,
+                url="http://127.0.0.1:8000",
+                timeout=1.0,
+                pid_alive_fn=lambda _: True,
+                http_probe_fn=lambda _: False,
+                sleep_fn=sleeps.append,
+            )
+        self.assertFalse(ok)
+        self.assertEqual(sleeps, [0.25, 0.25, 0.25, 0.25])
+        self.assertIn("fast-poll is not ready after 1 s", stderr.getvalue())
+
+    def test_wait_ready_enforces_monotonic_deadline_on_slow_probes(self) -> None:
+        now = [0.0]
+        probes = 0
+        sleeps: list[float] = []
+
+        def slow_probe(_: str) -> bool:
+            nonlocal probes
+            probes += 1
+            now[0] += 2.0
+            return False
+
+        def fake_sleep(dt: float) -> None:
+            sleeps.append(dt)
+            now[0] += dt
+
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            ok = lp.wait_ready(
+                "slow-probe-svc",
+                pid=os.getpid(),
+                port=8000,
+                url="http://127.0.0.1:8000",
+                timeout=5.0,
+                interval=0.25,
+                pid_alive_fn=lambda _: True,
+                http_probe_fn=slow_probe,
+                sleep_fn=fake_sleep,
+                monotonic_fn=lambda: now[0],
+            )
+        self.assertFalse(ok)
+        # With 2.0s per probe and 0.25s sleep, 3 probes reach the 5.0s deadline (not 20 probes / 45s).
+        self.assertEqual(probes, 3)
+        self.assertEqual(sleeps, [0.25, 0.25])
+        self.assertLessEqual(now[0], 6.5)
+        self.assertIn("slow-probe-svc is not ready after 5 s", stderr.getvalue())
+
+    def test_e2e_collectstatic_overlap_concurrent_services_and_shutdown_observability(self) -> None:
+        run_e2e = (SCRIPTS / "run_e2e_tests.sh").read_text(encoding="utf-8")
+        live_sh = (SCRIPTS / "live_posthog.sh").read_text(encoding="utf-8")
+
+        # collectstatic uses pre-live_record env, starts after live_migrate_pg, overlaps live_topics/live_migrate_ch,
+        # and is waited on before setup_dev.
+        self.assertIn('collectstatic_env=("${live_run[@]}")', run_e2e)
+        self.assertIn("STATIC_COLLECTION=1", run_e2e)
+        self.assertLess(run_e2e.index("live_migrate_pg"), run_e2e.index("live_start_async collectstatic"))
+        self.assertLess(run_e2e.index("live_start_async collectstatic"), run_e2e.index("live_topics"))
+        self.assertLess(run_e2e.index("live_migrate_ch"), run_e2e.index('wait "$collectstatic_pid"'))
+        self.assertLess(run_e2e.index('wait "$collectstatic_pid"'), run_e2e.index("manage.py setup_dev"))
+
+        # Concurrent startup of capture, capture-ai, ingestion-general, proxy.
+        self.assertIn("e2e_capture_async capture ", run_e2e)
+        self.assertIn("e2e_capture_async capture-ai ", run_e2e)
+        self.assertIn("live_start_async ingestion-general", run_e2e)
+        self.assertIn("live_start_async proxy", run_e2e)
+        self.assertLess(run_e2e.index("live_start_async proxy"), run_e2e.index("live_wait_ready capture "))
+
+        # Guardrail: do NOT shorten temporal-worker graceful shutdown timeout before measuring.
+        self.assertNotIn("--graceful-shutdown-timeout-seconds", run_e2e)
+
+        # Per-service shutdown logging and UTC phase timestamps around teardown & footprint write.
+        self.assertIn("live_stop_from: service=$name pid=$pid elapsed=${elapsed}s outcome=$outcome", live_sh)
+        self.assertIn("stopping app processes", live_sh)
+        self.assertIn("writing footprint map", live_sh)
+        self.assertIn("--interval 0.25", live_sh)
+
 
 if __name__ == "__main__":
     unittest.main()

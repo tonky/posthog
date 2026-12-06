@@ -95,18 +95,29 @@ out="$(pwd)/.enact/state/storybook/${browser}-${shard}-of-${total}"
 rm -rf "$out" && mkdir -p "$out"
 port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
 
-# "Serve Storybook in the background": http-server and wait-on, the package's devDependencies,
-# the server by its bin (pnpm's shim execs node), so its pid is the server's.
-(cd common/storybook && exec node_modules/.bin/http-server dist --port "$port" -a 127.0.0.1 --silent) &
+# "Serve Storybook in the background": http-server and wait-on, either from the full
+# workspace's `common/storybook/node_modules` (local dev) or the standalone slim runner
+# provisioned from `.enact/storybook-runner` (CI `--use-built` shards, skipping the
+# 1.357 GB root `node_l1_cache` and unfiltered 104-workspace `pnpm install`).
+if [ "$use_built" -eq 1 ] && [ ! -d "$root/common/storybook/node_modules/@storybook/test-runner" ]; then
+    bash "$root/showcase/scripts/setup_storybook_runner.sh"
+    runner_bin="$root/.enact/storybook-runner/node_modules/.bin"
+    config_dir=".storybook-enact-runner"
+else
+    runner_bin="$root/common/storybook/node_modules/.bin"
+    config_dir=".storybook-enact"
+fi
+
+(cd common/storybook && exec "$runner_bin/http-server" dist --port "$port" -a 127.0.0.1 --silent) &
 server=$!
 trap 'kill "$server" 2>/dev/null || true; wait 2>/dev/null || true' EXIT
-pnpm --filter=@posthog/storybook exec wait-on "http://127.0.0.1:$port" --timeout 30000
+"$runner_bin/wait-on" "http://127.0.0.1:$port" --timeout 30000
 
 # Recording footprints for enact (ENACT_FOOTPRINT_DIR set): the test-runner logs the URLs each
 # story file's browser requested (.storybook/enact-loads.ts), and storybook_footprint.mjs maps
 # them to the repository files the build made them from (dist/enact-chunks.json). Both come in
-# through enact's config dir (`-c .storybook-enact`: upstream's main.ts and test-runner.ts,
-# wrapped, never patched), which the build and the test-runner load.
+# through enact's config dir (`-c .storybook-enact` / `-c .storybook-enact-runner`: upstream's
+# main.ts and test-runner.ts, wrapped, never patched), which the build and the test-runner load.
 loads=""
 if [ -n "${ENACT_FOOTPRINT_DIR:-}" ]; then
     loads="$out/loads"
@@ -121,8 +132,9 @@ status=0
 OPT_OUT_CAPTURE=1 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=4096 --require $root/.enact/vitest/node_env_preload.cjs" \
     STORYBOOK_SKIP_TAGS="test-skip,test-skip-${browser}" \
     STORYBOOK_SNAPSHOTS_DIR="$out/snapshots" JEST_JUNIT_OUTPUT_DIR="$out" JEST_JUNIT_SUITE_NAME="{filepath}" ENACT_STORYBOOK_LOADS="$loads" \
-    pnpm --filter=@posthog/storybook test:visual:ci:update --browsers "$browser" \
-    --url "http://127.0.0.1:$port" -c .storybook-enact "${args[@]}" || status=$?
+    bash -c 'cd "$1/common/storybook" && shift && exec "$@"' _ "$root" \
+    "$runner_bin/test-storybook" -u --junit --no-index-json --maxWorkers=2 --browsers "$browser" \
+    --url "http://127.0.0.1:$port" -c "$config_dir" "${args[@]}" || status=$?
 if [ -n "$loads" ]; then
     node showcase/scripts/storybook_footprint.mjs common/storybook/dist "$loads" "http://127.0.0.1:$port" \
         --status "$status" --junit "$out/junit.xml" --skip-tags "test-skip,test-skip-${browser}" || status=$((status ? status : 1))

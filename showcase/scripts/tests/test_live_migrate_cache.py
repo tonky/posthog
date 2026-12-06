@@ -1043,7 +1043,7 @@ class ChV2DanglingMvAndKeeperFixTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             repo, snap, bin_dir, logs_dir, calls = Path(work) / "repo", Path(work) / "snapshots", Path(work) / "bin", Path(work) / "logs", Path(work) / "calls.log"
             _seed_repo(repo)
-            for fname in ("live_migrate_cache.py", "live_posthog.sh", "live_posthog.py"):
+            for fname in ("live_migrate_cache.py", "live_posthog.sh", "live_posthog.py", "live_stage_rust.sh"):
                 (repo / "showcase/scripts" / fname).write_text((SCRIPTS / fname).read_text(encoding="utf-8"), encoding="utf-8")
             (snap / "ch-v1" / ("f" * 64)).mkdir(parents=True)
             bin_dir.mkdir()
@@ -1138,6 +1138,196 @@ class LiveClickHouseSnapshotServiceTest(unittest.TestCase):
             self.assertIn("infi_clickhouse_orm_migrations", tables)
             self.assertIn("dst_events_mv", tables)
             self.assertNotIn("dst_dangling_mv", tables)
+
+
+class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
+    def test_ch_restore_reuses_keepalive_socket_preserves_serial_order_and_reconnects(self) -> None:
+        connections = {"opened": 0}
+        executed: list[str] = []
+        drop_once = {"done": False}
+        fail_on_query = {"substr": ""}
+
+        class KeepAliveHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+            def setup(self) -> None:
+                connections["opened"] += 1
+                super().setup()
+
+            def do_POST(self) -> None:
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query)
+                query = params.get("query", [""])[0]
+                length = int(self.headers.get("Content-Length", "0"))
+                if length:
+                    self.rfile.read(length)
+                # Simulate server signaling Connection: close after a completed response
+                # so the next fresh request cleanly opens a new connection.
+                if not drop_once["done"] and "t_base_2" in query:
+                    drop_once["done"] = True
+                    executed.append(query)
+                    self.close_connection = True
+                    self.send_response(200)
+                    self.send_header("Content-Length", "0")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    return
+                if fail_on_query["substr"] and fail_on_query["substr"] in query:
+                    err = b"simulated syntax error"
+                    self.send_response(500)
+                    self.send_header("Content-Length", str(len(err)))
+                    self.send_header("Connection", "keep-alive")
+                    self.end_headers()
+                    self.wfile.write(err)
+                    return
+                executed.append(query)
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), KeepAliveHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+
+        with tempfile.TemporaryDirectory() as work:
+            repo = Path(work) / "repo"
+            snap = Path(work) / "snapshots"
+            _seed_repo(repo)
+            key = lmc.compute_ch_key(repo, "25.3.1")
+            statements = [
+                {"name": "t_base_1", "engine": "MergeTree", "ddl": "CREATE TABLE __ENACT_CH_DB__.t_base_1 (id Int64) ENGINE = MergeTree()"},
+                {"name": "t_base_2", "engine": "MergeTree", "ddl": "CREATE TABLE __ENACT_CH_DB__.t_base_2 (id Int64) ENGINE = MergeTree()"},
+                {"name": "t_base_3", "engine": "MergeTree", "ddl": "CREATE TABLE __ENACT_CH_DB__.t_base_3 (id Int64) ENGINE = MergeTree()"},
+                {"name": "t_dist", "engine": "Distributed", "ddl": "CREATE TABLE __ENACT_CH_DB__.t_dist AS __ENACT_CH_DB__.t_base_1 ENGINE = Distributed('c', '__ENACT_CH_DB__', 't_base_1')"},
+                {"name": "t_dict", "engine": "Dictionary", "ddl": "CREATE DICTIONARY __ENACT_CH_DB__.t_dict (id UInt64) SOURCE(CLICKHOUSE(TABLE 't_base_1'))"},
+                {"name": "t_view", "engine": "View", "ddl": "CREATE VIEW __ENACT_CH_DB__.t_view AS SELECT * FROM __ENACT_CH_DB__.t_dist"},
+            ]
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                key,
+                "ch25.3",
+                {
+                    "ddl.json": json.dumps(
+                        {
+                            "database_ddl": "CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__",
+                            "statements": statements,
+                        }
+                    ).encode("utf-8"),
+                    "migrations.json": json.dumps(
+                        {
+                            "ch_major_minor": "25.3",
+                            "applied": [["posthog.clickhouse.migrations", "0001_initial"]],
+                            "applied_jsonl": '{"package_name":"posthog.clickhouse.migrations","module_name":"0001_initial"}\n',
+                        }
+                    ).encode("utf-8"),
+                    "seed_rows.json": b"{}",
+                },
+            )
+            url = f"http://127.0.0.1:{server.server_address[1]}"
+            mode = lmc.restore_ch_snapshot(
+                snap, repo, key, "25.3.1", url, "posthog_e2e_1", "e2e_1_", "127.0.0.1:19092", "default", ""
+            )
+            self.assertEqual(mode, "exact")
+            # Exact serial order preserved across all 10 statements (3 setup + 6 DDL + 1 migrations insert).
+            self.assertEqual(
+                executed,
+                [
+                    "SYSTEM FLUSH LOGS",
+                    "DROP DATABASE IF EXISTS `posthog_e2e_1` SYNC",
+                    "CREATE DATABASE IF NOT EXISTS posthog_e2e_1",
+                    "CREATE TABLE posthog_e2e_1.t_base_1 (id Int64) ENGINE = MergeTree()",
+                    "CREATE TABLE posthog_e2e_1.t_base_2 (id Int64) ENGINE = MergeTree()",
+                    "CREATE TABLE posthog_e2e_1.t_base_3 (id Int64) ENGINE = MergeTree()",
+                    "CREATE TABLE posthog_e2e_1.t_dist AS posthog_e2e_1.t_base_1 ENGINE = Distributed('c', 'posthog_e2e_1', 't_base_1')",
+                    "CREATE DICTIONARY posthog_e2e_1.t_dict (id UInt64) SOURCE(CLICKHOUSE(TABLE 't_base_1'))",
+                    "CREATE VIEW posthog_e2e_1.t_view AS SELECT * FROM posthog_e2e_1.t_dist",
+                    "INSERT INTO `posthog_e2e_1`.`infi_clickhouse_orm_migrations` FORMAT JSONEachRow",
+                ],
+            )
+            # Only 2 TCP connections opened for 10 requests (1 initial + 1 reconnect after simulated drop).
+            self.assertEqual(connections["opened"], 2)
+
+            # Error propagation: HTTP 500 raises RuntimeError with query context.
+            fail_on_query["substr"] = "t_dist"
+            with self.assertRaisesRegex(RuntimeError, r"ClickHouse HTTP 500.*t_dist.*simulated syntax error"):
+                lmc.restore_ch_snapshot(
+                    snap, repo, key, "25.3.1", url, "posthog_e2e_1", "e2e_1_", "127.0.0.1:19092", "default", ""
+                )
+
+    def test_ch_restore_does_not_retry_insert_on_response_loss_after_commit(self) -> None:
+        inserts_committed: list[str] = []
+
+        class DropAfterInsertHandler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, format: str, *args: object) -> None:
+                return
+
+            def do_POST(self) -> None:
+                parsed = urllib.parse.urlparse(self.path)
+                params = urllib.parse.parse_qs(parsed.query)
+                query = params.get("query", [""])[0]
+                length = int(self.headers.get("Content-Length", "0"))
+                if length:
+                    self.rfile.read(length)
+                if query.startswith("INSERT INTO"):
+                    inserts_committed.append(query)
+                    self.close_connection = True
+                    self.connection.close()
+                    return
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.send_header("Connection", "keep-alive")
+                self.end_headers()
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), DropAfterInsertHandler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(server.shutdown)
+        self.addCleanup(server.server_close)
+
+        with tempfile.TemporaryDirectory() as work:
+            repo = Path(work) / "repo"
+            snap = Path(work) / "snapshots"
+            _seed_repo(repo)
+            key = lmc.compute_ch_key(repo, "25.3.1")
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                key,
+                "ch25.3",
+                {
+                    "ddl.json": json.dumps(
+                        {
+                            "database_ddl": "CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__",
+                            "statements": [
+                                {"name": "t_base_1", "engine": "MergeTree", "ddl": "CREATE TABLE __ENACT_CH_DB__.t_base_1 (id Int64) ENGINE = MergeTree()"},
+                            ],
+                        }
+                    ).encode("utf-8"),
+                    "migrations.json": json.dumps(
+                        {
+                            "ch_major_minor": "25.3",
+                            "applied": [["posthog.clickhouse.migrations", "0001_initial"]],
+                            "applied_jsonl": '{"package_name":"posthog.clickhouse.migrations","module_name":"0001_initial"}\n',
+                        }
+                    ).encode("utf-8"),
+                    "seed_rows.json": b"{}",
+                },
+            )
+            url = f"http://127.0.0.1:{server.server_address[1]}"
+            with self.assertRaises((http.client.HTTPException, OSError)):
+                lmc.restore_ch_snapshot(
+                    snap, repo, key, "25.3.1", url, "posthog_e2e_1", "e2e_1_", "127.0.0.1:19092", "default", ""
+                )
+            self.assertEqual(len(inserts_committed), 1, "INSERT must never be retried after response loss")
 
 
 if __name__ == "__main__":

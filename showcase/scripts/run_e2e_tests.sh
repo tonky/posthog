@@ -90,22 +90,44 @@ live_run+=(E2E_TESTING=1 OPT_OUT_CAPTURE=0 CLOUD_DEPLOYMENT=E2E SITE_URL="$site"
 proxy="http://127.0.0.1:$proxy_port"
 live_run+=(CAPTURE_INTERNAL_URL="$proxy" CAPTURE_AI_INTERNAL_URL="$proxy")
 
-# "Collect static files without compression": Django serves the built bundle from them.
-showcase/scripts/exclusive.sh collectstatic "${live_run[@]}" STATIC_PRECOMPRESS=0 \
-    uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*' >"$live_logs/collectstatic.log"
-# Recording, from here on (collectstatic copies the whole bundle: what a spec's page fetched
-# counts, by WhiteNoise's reads).
+# Snapshot live_run before live_record so collectstatic never runs under footprint recording
+# (collectstatic copies the whole bundle: only what a spec's page fetches should count).
+collectstatic_env=("${live_run[@]}")
 live_record
 if [ -n "$live_recording" ] && [ ${#specs[@]} -eq 0 ]; then
     mapfile -t specs < <(git ls-files ':(glob)playwright/e2e/**/*.spec.ts' ':(glob)products/*/frontend/e2e/**/*.spec.ts')
 fi
 
-# "Apply postgres and clickhouse migrations and setup dev" (the persons database is the
-# template's clone, migrated as upstream's sqlx step migrates its own).
+# Run GeoIP download and Postgres migrations first so $live_db is settled before Django's
+# collectstatic boots (avoiding a DROP DATABASE ... WITH (FORCE) race on Django startup),
+# then overlap collectstatic with Kafka topic creation, ClickHouse migrations, and Rust setup.
+showcase/scripts/exclusive.sh geoip bin/download-mmdb
+live_migrate_pg
+live_start_async collectstatic showcase/scripts/exclusive.sh collectstatic \
+    "${collectstatic_env[@]}" STATIC_PRECOMPRESS=0 STATIC_COLLECTION=1 \
+    uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*'
+collectstatic_pid="$LIVE_LAST_PID"
+collectstatic_idx=$(( ${#live_pids[@]} - 1 ))
+
 live_topics
-live_migrate
+live_migrate_ch
+# Django renders these for the pages a readiness check fetches (upstream's "Set up needed
+# files"); a built frontend's stay.
+mkdir -p frontend/dist
+for page in index layout exporter; do [ -e "frontend/dist/$page.html" ] || touch "frontend/dist/$page.html"; done
 live_build_rust capture personhog-replica personhog-router
 live_start_personhog
+
+collectstatic_rc=0
+wait "$collectstatic_pid" || collectstatic_rc=$?
+unset 'live_pids[collectstatic_idx]' 'live_pid_names[collectstatic_idx]'
+live_pids=(${live_pids[@]+"${live_pids[@]}"})
+live_pid_names=(${live_pid_names[@]+"${live_pid_names[@]}"})
+if [ "$collectstatic_rc" -ne 0 ]; then
+    echo "run_e2e_tests.sh: collectstatic failed ($collectstatic_rc)" >&2
+    tail -n 60 "$live_logs/collectstatic.log" >&2 || true
+    exit "$collectstatic_rc"
+fi
 live_py manage.py setup_dev >"$live_logs/setup_dev.log"
 
 # "Start PostHog web, Celery worker, Temporal worker & ingestion": capture, capture-ai, the
@@ -115,8 +137,8 @@ live_py manage.py setup_dev >"$live_logs/setup_dev.log"
 # under the job's prefix. Its v1 sink mounts /i/v1/analytics/events (ai: /i/v1/ai/events),
 # where Django's capture_internal posts (else a 404).
 prefix="${live_worker}_"
-e2e_capture() { # <name> <port> <mode> <main topic> <v1 historical topic> <v1 overflow topic>
-    live_start "$1" "$2" "http://127.0.0.1:$2/_liveness" "${live_run[@]}" \
+e2e_capture_async() { # <name> <port> <mode> <main topic> <v1 historical topic> <v1 overflow topic>
+    live_start_async "$1" "${live_run[@]}" \
         ADDRESS="127.0.0.1:$2" KAFKA_HOSTS="$KAFKA_HOSTS" \
         KAFKA_INGESTION_PRODUCER_METADATA_BROKER_LIST="$KAFKA_HOSTS" CAPTURE_MODE="$3" \
         KAFKA_TOPIC="${prefix}$4" KAFKA_ERROR_TRACKING_TOPIC="${prefix}ingestion-errortracking-main" \
@@ -135,10 +157,14 @@ e2e_capture() { # <name> <port> <mode> <main topic> <v1 historical topic> <v1 ov
         CAPTURE_V1_SINK_MSK_KAFKA_TOPIC_CLIENT_INGESTION_WARNING="${prefix}ingestion-clientwarnings-main-1" \
         RUST_LOG='info,rdkafka=warn' "$live_bin/capture"
 }
-e2e_capture capture "$capture_port" events events_plugin_ingestion events_plugin_ingestion_historical \
+# Start capture, capture-ai, ingestion-general, and proxy concurrently (none depend on each
+# other at boot; proxy forwards lazily on incoming requests), then wait for readiness on each.
+e2e_capture_async capture "$capture_port" events events_plugin_ingestion events_plugin_ingestion_historical \
     events_plugin_ingestion_overflow
-e2e_capture capture-ai "$capture_ai_port" ai events_plugin_ingestion_ai events_plugin_ingestion_ai \
+capture_pid="$LIVE_LAST_PID"
+e2e_capture_async capture-ai "$capture_ai_port" ai events_plugin_ingestion_ai events_plugin_ingestion_ai \
     events_plugin_ingestion_ai
+capture_ai_pid="$LIVE_LAST_PID"
 # compose's ingestion-general: the posthog-node image's `node nodejs/dist/index.js`, built as
 # the image builds it (build_e2e.sh). Its consumers and each producer slot take their brokers
 # from variables of their own, else compose's `kafka:9092`.
@@ -147,7 +173,7 @@ for client in CONSUMER PRODUCER INGESTION_UPSTREAM_PRODUCER INGESTION_DOWNSTREAM
     WARPSTREAM_INGESTION_PRODUCER WARPSTREAM_CYCLOTRON_PRODUCER WARPSTREAM_LOGS_PRODUCER WARPSTREAM_METRICS_PRODUCER; do
     brokers+=("KAFKA_${client}_METADATA_BROKER_LIST=$KAFKA_HOSTS")
 done
-LIVE_TRIES=90 live_start ingestion-general "$ingestion_port" "http://127.0.0.1:$ingestion_port/_ready" \
+live_start_async ingestion-general \
     "${live_run[@]}" "${brokers[@]}" NODE_ENV=production PLUGIN_SERVER_MODE=ingestion-v2-combined HTTP_SERVER_PORT="$ingestion_port" \
     PERSONS_DATABASE_URL="$live_persons" BEHAVIORAL_COHORTS_DATABASE_URL="$live_database" \
     CLICKHOUSE_HOST=127.0.0.1 CLICKHOUSE_SECURE=false CLICKHOUSE_VERIFY=false \
@@ -157,9 +183,10 @@ LIVE_TRIES=90 live_start ingestion-general "$ingestion_port" "http://127.0.0.1:$
     AI_BLOB_S3_REGION=us-east-1 AI_BLOB_S3_ACCESS_KEY_ID=object_storage_root_user \
     AI_BLOB_S3_SECRET_ACCESS_KEY=object_storage_root_password AI_BLOB_OFFLOAD_TEAMS='*' \
     node nodejs/dist/index.js
+ingestion_pid="$LIVE_LAST_PID"
 # compose's proxy (Caddy, upstream's localhost:8010) as far as the job reaches it: its capture-ai
 # paths to capture-ai, its capture paths to capture, the rest to the web server.
-LIVE_TRIES=15 live_start proxy "$proxy_port" - env PORT="$proxy_port" AI="$capture_ai_port" EVENTS="$capture_port" \
+live_start_async proxy env PORT="$proxy_port" AI="$capture_ai_port" EVENTS="$capture_port" \
     WEB="$live_web_port" node --input-type=module -e '
 import http from "node:http"
 const ai = /^\/i\/v0\/ai(\/|$)|^\/i\/v1\/ai\/events\/?$/
@@ -175,6 +202,11 @@ http.createServer((req, res) => {
     req.pipe(upstream)
 }).listen(Number(process.env.PORT), "127.0.0.1")
 '
+proxy_pid="$LIVE_LAST_PID"
+live_wait_ready capture "$capture_pid" "$capture_port" "http://127.0.0.1:$capture_port/_liveness" 60
+live_wait_ready capture-ai "$capture_ai_pid" "$capture_ai_port" "http://127.0.0.1:$capture_ai_port/_liveness" 60
+live_wait_ready proxy "$proxy_pid" "$proxy_port" - 15
+live_wait_ready ingestion-general "$ingestion_pid" "$ingestion_port" "http://127.0.0.1:$ingestion_port/_ready" 90
 # Cap Playwright workers to PW=2 when effective CPUs <= 4 (bounded by
 # min(ENACT_WORKER_CPUS, live_cpus); G1 proof 229/230: PW=2 passes 37/37 under 4c/10GiB,
 # whereas PW=3 fails notebooks.spec.ts 0/3), and log reserved_cpus, live_cpus,

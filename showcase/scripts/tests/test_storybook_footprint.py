@@ -7,13 +7,14 @@ story skipped (never on crashes, timeouts, partial skips, or unexecuted files).
 from __future__ import annotations
 
 import json
-import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from hermetic import helper_env
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from hermetic import helper_env  # noqa: E402
 
 SCRIPT = Path(__file__).resolve().parents[1] / "storybook_footprint.mjs"
 
@@ -164,23 +165,29 @@ class StorybookFootprintSoundnessTest(unittest.TestCase):
             stub.write_text(f"#!/usr/bin/env bash\necho {name} >> {sentinel}\nexit 99\n")
             stub.chmod(0o755)
 
-        http_server = self.repo / "common/storybook/node_modules/.bin/http-server"
-        http_server.parent.mkdir(parents=True)
+        runner_bin = self.repo / "common/storybook/node_modules/.bin"
+        runner_bin.mkdir(parents=True)
+        (self.repo / "common/storybook/node_modules/@storybook/test-runner").mkdir(parents=True)
+
+        http_server = runner_bin / "http-server"
         http_server.write_text("#!/usr/bin/env bash\nexec sleep 30\n")
         http_server.chmod(0o755)
 
-        bin_dir = self.repo / "bin"
-        bin_dir.mkdir()
-        pnpm_stub = bin_dir / "pnpm"
-        pnpm_stub.write_text("#!/usr/bin/env bash\nexit 0\n")
-        pnpm_stub.chmod(0o755)
+        wait_on = runner_bin / "wait-on"
+        wait_on.write_text("#!/usr/bin/env bash\nexit 0\n")
+        wait_on.chmod(0o755)
+
+        runner_log = self.repo / "test-storybook.log"
+        test_storybook = runner_bin / "test-storybook"
+        test_storybook.write_text(f"#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> {runner_log}\nexit 0\n")
+        test_storybook.chmod(0o755)
 
         (self.repo / "common/storybook/dist/index.html").write_text("<html></html>\n")
         (self.repo / "common/hogvm/typescript/dist").mkdir(parents=True)
         (self.repo / "frontend/.cache").mkdir(parents=True)
         (self.repo / "frontend/.cache/products.hash").write_text("abc\n")
 
-        env = {**helper_env(), "PATH": f"{bin_dir}:{os.environ['PATH']}"}
+        env = helper_env()
         res = subprocess.run(
             ["bash", str(dst), "--use-built", "1", "1"],
             cwd=self.repo,
@@ -190,6 +197,8 @@ class StorybookFootprintSoundnessTest(unittest.TestCase):
         )
         self.assertEqual(0, res.returncode, res.stdout + res.stderr)
         self.assertFalse(sentinel.exists(), f"unexpected rebuild invoked: {sentinel.read_text() if sentinel.exists() else ''}")
+        self.assertTrue(runner_log.exists(), "expected test-storybook runner to execute")
+        self.assertIn("-c .storybook-enact", runner_log.read_text())
 
         # Removing a required restored output must fail loudly without rebuilding.
         (self.repo / "common/storybook/dist/enact-chunks.json").unlink()

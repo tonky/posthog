@@ -119,6 +119,28 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.build, J.test]
 			}
 		}
+		"storybook-runner-deps": {
+			name:             "Storybook runner pnpm store"
+			paths:            [".enact/state/storybook-runner-pnpm-store"]
+			version:          "1"
+			scope:            "shared"
+			arch_independent: true
+			key: [
+				".enact/env/storybook/enve.lock",
+				".enact/storybook-runner/package.json",
+				".enact/storybook-runner/pnpm-workspace.yaml",
+				".enact/storybook-runner/pnpm-lock.yaml",
+				".enact/storybook-runner/patches/jest-junit@16.0.0.patch",
+			]
+			seed: {
+				worker:  "github"
+				command: "bash showcase/scripts/setup_storybook_runner.sh --seed-store"
+			}
+			used_by: {
+				components: ["storybook"]
+				jobs:       [J.test, J.webkit]
+			}
+		}
 		"hogvm-native": {
 			name:         "Standalone HogVM native target"
 			paths:        ["rust/common/hogvm/node/target"]
@@ -296,54 +318,30 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64)
-				    P=linux-aarch64
-				    S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-				    S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-				    S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-				    ;;
-				  *)
-				    P=linux-x86_64
-				    S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-				    S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-				    S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-				    ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
 				esac
-				tag="enact-bin-b50d0407929771ad"
+				tag="enact-bin-4eba548fba240dfd"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
-				verify_bins() {
-				  local d="$1"
-				  printf '%s  %s
-%s  %s
-%s  %s
-' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-				}
+				bins=(enact enve enact-ebpf-loader)
+				verify_bins() { printf '%s  %s\\n%s  %s\\n%s  %s\\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+				dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
 				if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
 				  cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
 				  mkdir -p "$cdir"
-				  (
-				    flock -x 9
+				  ( flock -x 9
 				    if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
 				      rm -f "$cdir/.complete"
-				      curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp"
-				      curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp"
-				      curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp"
-				      chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-				      mv -f "$cdir/enact.tmp"             "$cdir/enact"
-				      mv -f "$cdir/enve.tmp"              "$cdir/enve"
-				      mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-				      verify_bins "$cdir"
-				      touch "$cdir/.complete"
+				      dl "$cdir" .tmp
+				      for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+				      verify_bins "$cdir" && touch "$cdir/.complete"
 				    fi
 				  ) 9>"$cdir/.lock"
 				  cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
 				else
-				  curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact"
-				  curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve"
-				  curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader"
-				  chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+				  dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
 				fi
 				verify_bins "$dest"
 				"""

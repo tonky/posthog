@@ -524,13 +524,21 @@ pipeline: schema.#Pipeline & {
 				audit: {
 					name:             "Audit"
 					environment_file: ".enact/env/py-lite/enve.cue"
-					direct:           true
+					direct:           false
 					services:         false
+					shards:           1
+					recorder:         "trace"
 					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
 					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
-					resources: {cpus: 4.0, memory_mb: 10240}
-					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh"}]
+					resources:        {cpus: 4.0, memory_mb: 10240}
+					record_resources: resources
+					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh @{targets_file}"}]
 					target_scope: {
+						fallback:       "all"
+						default_target: "posthog/test/repo_invariants"
+						rules: [
+							{match: ["**"], engine: "reach", granularity: "file"},
+						]
 						tests: [for f in _pytestFiles {"posthog/test/repo_invariants/**/\(f)"}]
 					}
 				}
@@ -1213,6 +1221,7 @@ pipeline: schema.#Pipeline & {
 					builds:           true
 					services:         false
 					worker:           "mac1"
+					soft_placement:   false
 					arch:             "aarch64"
 					arch_reason:      "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
 					resources:        {cpus: 6, memory_mb: 11264}
@@ -1266,6 +1275,7 @@ pipeline: schema.#Pipeline & {
 				test: {
 					needs:            ["test_db:template", "rust_services:test_build"]
 					worker:           "mac1"
+					soft_placement:   false
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
@@ -1293,6 +1303,7 @@ pipeline: schema.#Pipeline & {
 				test_ignored: {
 					needs:            ["test_db:template", "rust_services:test_build"]
 					worker:           "mac1"
+					soft_placement:   false
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources

@@ -438,64 +438,30 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64)
-            P=linux-aarch64
-            S_enact="c9603c22903a9b690713c1b2f54b14b6a75a142b879af292111fd4038e6dfadd"
-            S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"
-            S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3"
-            ;;
-          *)
-            P=linux-x86_64
-            S_enact="4cf3ff24971d1957867784ececba5aff6433069bfc28e0556d89e6b2adf0f15c"
-            S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"
-            S_loader="c9d179acd719a9b1e5d4b89c1a24e63b9346f40e258d97a81a8a9f19c431f189"
-            ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9672b28a3b6d19c88114aaec614e56196c90ec5cc6bc8dbca1b6e9a977229bca"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="bb2b272d3273fa9e63879440a231c36ba68784cc7cf1afd1fecdd94ec6f27ef6"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8dea3c11756513a01e7f03005732762e4cfd7950a179ca234a629e009c57d65e" ;;
         esac
-        tag="enact-bin-b50d0407929771ad"
+        tag="enact-bin-4eba548fba240dfd"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
-        verify_bins() {
-          local d="$1"
-          printf '%s  %s
-        %s  %s
-        %s  %s
-        ' "$S_enact" "$d/enact" "$S_enve" "$d/enve" "$S_loader" "$d/enact-ebpf-loader" | sha256sum -c --quiet -
-        }
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"
-          (
-            flock -x 9
+          ( flock -x 9
             if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
               rm -f "$cdir/.complete"
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$cdir/enact.tmp" & _enact_fetch_p1=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$cdir/enve.tmp" & _enact_fetch_p2=$!
-              curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$cdir/enact-ebpf-loader.tmp" & _enact_fetch_p3=$!
-              _enact_fetch_rc=0
-              wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-              wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-              [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-              chmod +x "$cdir/enact.tmp" "$cdir/enve.tmp" "$cdir/enact-ebpf-loader.tmp"
-              mv -f "$cdir/enact.tmp"             "$cdir/enact"
-              mv -f "$cdir/enve.tmp"              "$cdir/enve"
-              mv -f "$cdir/enact-ebpf-loader.tmp" "$cdir/enact-ebpf-loader"
-              verify_bins "$cdir"
-              touch "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
             fi
           ) 9>"$cdir/.lock"
           cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
         else
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-$P"             -o "$dest/enact" & _enact_fetch_p1=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enve-$P"              -o "$dest/enve" & _enact_fetch_p2=$!
-          curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/enact-ebpf-loader-$P" -o "$dest/enact-ebpf-loader" & _enact_fetch_p3=$!
-          _enact_fetch_rc=0
-          wait "$_enact_fetch_p1" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p2" || _enact_fetch_rc=$?
-          wait "$_enact_fetch_p3" || _enact_fetch_rc=$?
-          [ "$_enact_fetch_rc" -eq 0 ] || exit "$_enact_fetch_rc"
-          chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
         fi
         verify_bins "$dest"
       env:
@@ -544,7 +510,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Look Up Built Outputs
       id: outputs-lookup
-      if: ${{ matrix.output_key != '' }}
+      if: ${{ matrix.output_key != '' && (steps.runner_caches.outputs.host == '' || matrix.output_slug != 'rust_services--test_build') }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -599,7 +565,7 @@ jobs:
       if: ${{ (toJson(matrix.output_keys) != 'null') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e--build":{"job":"e2e:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"mcp_integration--build":{"job":"mcp_integration:build","paths":".enact/state/live-bin/mcp_integration\n.enact/state/outputs/mcp_integration--build.key\n.enact/state/outputs/mcp_integration--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"rust_services--test_build":{"job":"rust_services:test_build","paths":".enact/state/rust-test-archives\n.enact/state/outputs/rust_services--test_build.key\n.enact/state/outputs/rust_services--test_build.manifest-v1.json"},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e--build":{"job":"e2e:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e--build.key\n.enact/state/outputs/e2e--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"live_flags_rust--build":{"job":"live_flags_rust:build","paths":".enact/state/live-bin/live_flags_rust\n.enact/state/outputs/live_flags_rust--build.key\n.enact/state/outputs/live_flags_rust--build.manifest-v1.json"},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"rust_services--test_build":{"job":"rust_services:test_build","paths":".enact/state/rust-test-archives\n.enact/state/outputs/rust_services--test_build.key\n.enact/state/outputs/rust_services--test_build.manifest-v1.json"},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -931,6 +897,15 @@ jobs:
           key: replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', 'enve.cue', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', '.enact/*.cue', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh') }}
           path: rust/target/release
           restore-keys: replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', 'enve.cue', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', '.enact/*.cue', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh') }}
+      - name: Restore Cache [Storybook runner pnpm store]
+        id: cache_storybook_runner_deps
+        if: ${{ (contains(format(',{0},', matrix.caches), ',storybook-runner-deps,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: storybook-runner-deps-1-${{ runner.os }}-${{ hashFiles('.enact/env/storybook/enve.lock', '.enact/storybook-runner/package.json', '.enact/storybook-runner/pnpm-workspace.yaml', '.enact/storybook-runner/pnpm-lock.yaml', '.enact/storybook-runner/patches/jest-junit@16.0.0.patch') }}
+          path: .enact/state/storybook-runner-pnpm-store
+          restore-keys: storybook-runner-deps-1-${{ runner.os }}-
       - name: Restore Built Outputs (deltalite:build)
         id: outputs-deltalite--build
         if: ${{ (matrix.output_keys['deltalite--build'] != '' && steps.outputs-host.outputs['deltalite--build'] != 'true' && steps.outputs-remote.outputs['deltalite--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -970,6 +945,17 @@ jobs:
             frontend/dist
             .enact/state/outputs/frontend--build.key
             .enact/state/outputs/frontend--build.manifest-v1.json
+      - name: Restore Built Outputs (live_flags_rust:build)
+        id: outputs-live_flags_rust--build
+        if: ${{ (matrix.output_keys['live_flags_rust--build'] != '' && steps.outputs-host.outputs['live_flags_rust--build'] != 'true' && steps.outputs-remote.outputs['live_flags_rust--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-live_flags_rust--build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['live_flags_rust--build'] }}
+          path: |-
+            .enact/state/live-bin/live_flags_rust
+            .enact/state/outputs/live_flags_rust--build.key
+            .enact/state/outputs/live_flags_rust--build.manifest-v1.json
       - name: Restore Built Outputs (mcp:ui_apps)
         id: outputs-mcp--ui_apps
         if: ${{ (matrix.output_keys['mcp--ui_apps'] != '' && steps.outputs-host.outputs['mcp--ui_apps'] != 'true' && steps.outputs-remote.outputs['mcp--ui_apps'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -981,17 +967,6 @@ jobs:
             services/mcp/public/ui-apps
             .enact/state/outputs/mcp--ui_apps.key
             .enact/state/outputs/mcp--ui_apps.manifest-v1.json
-      - name: Restore Built Outputs (mcp_integration:build)
-        id: outputs-mcp_integration--build
-        if: ${{ (matrix.output_keys['mcp_integration--build'] != '' && steps.outputs-host.outputs['mcp_integration--build'] != 'true' && steps.outputs-remote.outputs['mcp_integration--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: enact-outputs-mcp_integration--build-${{ runner.os }}-${{ runner.arch }}-${{ matrix.output_keys['mcp_integration--build'] }}
-          path: |-
-            .enact/state/live-bin/mcp_integration
-            .enact/state/outputs/mcp_integration--build.key
-            .enact/state/outputs/mcp_integration--build.manifest-v1.json
       - name: Restore Built Outputs (plugin_transpiler:build)
         id: outputs-plugin_transpiler--build
         if: ${{ (matrix.output_keys['plugin_transpiler--build'] != '' && steps.outputs-host.outputs['plugin_transpiler--build'] != 'true' && steps.outputs-remote.outputs['plugin_transpiler--build'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1098,6 +1073,14 @@ jobs:
       with:
         name: enact-outputs-frontend--build-${{ runner.os }}
         path: '.'
+    - name: Restore Built Outputs Artifact (live_flags_rust:build)
+      id: outputs-artifact-live_flags_rust--build
+      if: ${{ (matrix.output_keys['live_flags_rust--build'] != '' && steps.outputs-host.outputs['live_flags_rust--build'] != 'true' && steps.outputs-remote.outputs['live_flags_rust--build'] != 'true' && (steps.outputs-live_flags_rust--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['live_flags_rust--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-live_flags_rust--build-${{ runner.os }}-${{ runner.arch }}
+        path: '.'
     - name: Restore Built Outputs Artifact (mcp:ui_apps)
       id: outputs-artifact-mcp--ui_apps
       if: ${{ (matrix.output_keys['mcp--ui_apps'] != '' && steps.outputs-host.outputs['mcp--ui_apps'] != 'true' && steps.outputs-remote.outputs['mcp--ui_apps'] != 'true' && (steps.outputs-mcp--ui_apps.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['mcp--ui_apps'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1105,14 +1088,6 @@ jobs:
       uses: actions/download-artifact@v8
       with:
         name: enact-outputs-mcp--ui_apps-${{ runner.os }}
-        path: '.'
-    - name: Restore Built Outputs Artifact (mcp_integration:build)
-      id: outputs-artifact-mcp_integration--build
-      if: ${{ (matrix.output_keys['mcp_integration--build'] != '' && steps.outputs-host.outputs['mcp_integration--build'] != 'true' && steps.outputs-remote.outputs['mcp_integration--build'] != 'true' && (steps.outputs-mcp_integration--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['mcp_integration--build'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-mcp_integration--build-${{ runner.os }}-${{ runner.arch }}
         path: '.'
     - name: Restore Built Outputs Artifact (plugin_transpiler:build)
       id: outputs-artifact-plugin_transpiler--build
@@ -1417,7 +1392,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty footprint in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-audit base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e-build frontend-build frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps mcp_integration-build nodejs-build nodejs-fmt nodejs-lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_services-build rust_services-fmt rust_services-lint rust_services-test_build shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
+        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e-build frontend-build frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint live_flags_rust livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps nodejs-build nodejs-fmt nodejs-lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_services-build rust_services-fmt rust_services-lint rust_services-test_build shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1844,7 +1819,15 @@ jobs:
         with:
           key: ${{ steps.cache_replay_anonymizer_native.outputs.cache-primary-key }}
           path: rust/target/release
+      - name: Save Cache [Storybook runner pnpm store]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', matrix.caches), ',storybook-runner-deps,') && (matrix.shard_index == '' || matrix.shard_index == 1 || matrix.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_storybook_runner_deps.outputs.cache-primary-key }}
+          path: .enact/state/storybook-runner-pnpm-store
     - name: Save Built Outputs to the Host Cache
+      id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && matrix.output_key != '' }}
       continue-on-error: true
       run: enact ci host-outputs save
@@ -1853,7 +1836,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
     - name: Copy Host-Cached Outputs for GitHub's Cache
       id: outputs-publish
-      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' || (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true') && matrix.output_key != '' }}
+      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' && matrix.output_slug != 'rust_services--test_build' || (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true') && matrix.output_key != '' }}
       continue-on-error: true
       run: enact ci host-outputs restore-build
       env:
@@ -1861,7 +1844,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
     - name: Cache Built Outputs
       id: cache_outputs
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && matrix.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (steps.runner_caches.outputs.host == '' || matrix.output_slug != 'rust_services--test_build') && matrix.output_key != '' }}
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1869,7 +1852,7 @@ jobs:
         path: ${{ matrix.output_paths }}
     - name: Verify Built Outputs Cached
       id: outputs_cached
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_outputs.outcome == 'success' && matrix.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (steps.runner_caches.outputs.host == '' || matrix.output_slug != 'rust_services--test_build') && steps.cache_outputs.outcome == 'success' && matrix.output_key != '' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -1892,7 +1875,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Pack Built Outputs Artifact
       id: outputs-pack-artifact
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && matrix.output_key != '' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || matrix.output_slug != 'rust_services--test_build') && success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && matrix.output_key != '' }}
       continue-on-error: true
       run: enact ci host-outputs pack-artifact
       env:
@@ -1900,7 +1883,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ matrix.output_paths }}
     - name: Upload Built Outputs Artifact
       id: outputs-upload-artifact
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.outputs-pack-artifact.outcome == 'success' && matrix.output_key != '' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || matrix.output_slug != 'rust_services--test_build') && success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.outputs-pack-artifact.outcome == 'success' && matrix.output_key != '' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -1912,7 +1895,7 @@ jobs:
         retention-days: "1"
     - name: Require Cross-Host Built Outputs
       id: outputs-require-cross-host
-      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && matrix.output_key != '' }}
+      if: ${{ success() && (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || matrix.output_slug != 'rust_services--test_build') && (steps.runner_caches.outputs.host != '' && matrix.output_slug == 'rust_services--test_build' || !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true')) && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && matrix.output_key != '' }}
       run: |-
         echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
         exit 1

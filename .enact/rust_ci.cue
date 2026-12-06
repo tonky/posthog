@@ -38,6 +38,66 @@ _rustIntegrationSuite: {
 }
 
 pipeline: components: {
+	"live_flags_rust": {
+		name:             "live_flags_rust"
+		title:            "Live Rust flags & personhog binaries"
+		description:      "Builds and stages the x86_64 feature-flags, personhog-replica, and personhog-router binaries shared by mcp_integration and flags_integration"
+		technology:       "rust"
+		environment_file: ".enact/env/rust/enve.cue"
+		root:             "."
+		cargo: workspace: "rust"
+		arch:             "x86_64"
+		arch_reason:      "Stages x86_64 Rust binaries (feature-flags, personhog-replica, personhog-router) consumed by both mcp_integration:test and flags_integration:test"
+		depends_on:       ["root", "proto"]
+		workspace_scope: {
+			include_dependencies: false
+			include: [
+				"rust",
+				"proto",
+				"showcase/scripts/live_stage_rust.sh",
+				"showcase/scripts/rust_ci_env.sh",
+				"showcase/scripts/rust_footprint.py",
+			]
+		}
+		watch_paths: list.Concat([
+			_liveFlagsRust,
+			[
+				"proto/**",
+				"showcase/scripts/live_stage_rust.sh",
+				"showcase/scripts/rust_ci_env.sh",
+				"showcase/scripts/rust_footprint.py",
+			],
+		])
+		jobs: build: {
+			technology:       "rust"
+			environment_file: ".enact/env/rust/enve.cue"
+			services:         false
+			builds:           true
+			resources:        {cpus: 4, memory_mb: 4096}
+			outputs: {
+				paths: [".enact/state/live-bin/live_flags_rust"]
+				key: list.Concat([
+					_liveFlagsRust,
+					[
+						"enve.cue",
+						"enve.lock",
+						".enact/env/rust/enve.cue",
+						".enact/env/rust/enve.lock",
+						"proto/**",
+						"showcase/scripts/live_stage_rust.sh",
+						"showcase/scripts/rust_ci_env.sh",
+						"showcase/scripts/rust_footprint.py",
+					],
+				])
+			}
+			tasks: [{
+				name:    "Build live Rust flags & personhog services"
+				dir:     "."
+				command: "bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/live_flags_rust feature-flags personhog-replica personhog-router'"
+				timeout: "25m"
+			}]
+		}
+	}
 	"personhog_gate": _rustIntegrationSuite & {
 		name:            "personhog_gate"
 		title:           "PersonHog e2e gate"
@@ -73,7 +133,9 @@ pipeline: components: {
 		description:     "Django's flag API and the Rust flags service, evaluated side by side"
 		technology:      ["rust", "python"]
 		root:            "posthog/api/test/rust_integration"
-		depends_on:      ["test_env", "proto", "geoip", "test_db"]
+		arch:            "x86_64"
+		arch_reason:     "Consumes x86_64 prebuilt Rust binaries from live_flags_rust:build and warm x86_64 backend-templates"
+		depends_on:      ["test_env", "proto", "geoip", "test_db", "live_flags_rust"]
 		workspace_scope: include: list.Concat([_djangoRustTree, ["products", "rust", "proto", "docker", "infra"]])
 		watch_paths: list.Concat([[
 			"posthog/api/feature_flag.py",
@@ -83,12 +145,14 @@ pipeline: components: {
 			"posthog/models/group_type_mapping.py",
 			"products/ai_observability/shared/**",
 			"showcase/scripts/run_flags_integration.sh",
+			"showcase/scripts/live_posthog.py",
 			"showcase/scripts/rust_ci_env.sh",
 			"showcase/scripts/rust_footprint.py",
 		], _liveFlagsRust])
 		resources: {cpus: 2, memory_mb: 6144}
 		jobs: test: {
-			needs: ["test_db:template"]
+			technology: "python"
+			needs:      ["test_db:template", "live_flags_rust:build"]
 			tasks: [{
 				command: "../../../../showcase/scripts/run_flags_integration.sh {targets}"
 				timeout: "45m"
