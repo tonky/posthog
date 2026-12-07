@@ -8,7 +8,7 @@ from common.hogvm.python.stl.print import escape_identifier
 
 class TestEscapeIdentifier:
     def test_doubles_embedded_backtick(self):
-        # Canary #123: commit 1 leaf edit (hogvm).
+        # Canary #123: commit 2 leaf edit (hogvm).
         # The HogQL/Hog parsers only accept a doubled backtick inside a quoted identifier, not a backslash-escaped one.
         assert escape_identifier("a`b") == "`a``b`"
 
