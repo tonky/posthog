@@ -76,4 +76,5 @@ class TimingsTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # Canary PR #121 commit 1: helper_tests pass-reuse witness (modified on commit 2)
     unittest.main()

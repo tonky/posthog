@@ -1,6 +1,7 @@
 from products.cdp.backend.templates.helpers import BaseSiteDestinationFunctionTest
 from products.cdp.backend.templates.reddit.template_reddit_pixel import template_reddit_pixel
 
+# Canary PR #121 commit 1: product-leaf pass-reuse witness (unchanged on commit 2)
 TEST_EMAIL = "test@example.com"
 TEST_PRODUCT_ID = "product12345"
 TEST_PIXEL_ID = "pixel12345"
