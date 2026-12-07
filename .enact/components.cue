@@ -81,6 +81,8 @@ _py_cone: list.Concat([_djangoTree, [
 	"rust/capture-logs/src/metrics_avro_schema.rs",
 	"rust/feature-flags/src/properties", "rust/feature-flags/tests/fixtures",
 	"services/mcp/schema", "services/mcp/src/templates",
+	"pyrefly.toml", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh",
+	"services/stripe-mock/tests/conftest.py",
 ]])
 
 _python_monolith_include: list.Concat([_djangoTree, [
@@ -113,6 +115,7 @@ _python_monolith_include: list.Concat([_djangoTree, [
 	"services/mcp/scripts/generate-ui-apps.ts",
 	"services/mcp/src/lib/oauth-scopes.generated.ts",
 	"services/mcp/src/lib/trace-property-allowlist.generated.ts",
+	"pyrefly.toml", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh",
 	"services/mcp/src/resources/ui-apps.generated.ts", "services/mcp/src/templates",
 	"services/credentials-service/tests/fixtures/content-digest-vectors.json",
 	"services/stripe-mock/tests/conftest.py",
@@ -348,7 +351,7 @@ pipeline: schema.#Pipeline & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
 			environment_file: ".enact/env/py-lite/enve.cue"
 			workspace_scope: include: _py_cone
-			watch_paths: ["pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py"]
+			watch_paths: ["pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
 		}
 		"pytest_plugins": _harness & {
 			name: "pytest_plugins", title: "pytest plugins", technology: "python"
@@ -372,12 +375,35 @@ pipeline: schema.#Pipeline & {
 			]
 		}
 		"test_db": {
+			let _testDbKey = [
+				"enve.cue",
+				"enve.lock",
+				".enact/env/py/enve.cue",
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"products/db_routing.yaml",
+				"posthog/product_db_config.py",
+				"posthog/product_db_router.py",
+				"showcase/scripts/test_databases.sh",
+				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/snapshot_root.sh",
+				"showcase/scripts/template_lock.sh",
+				"showcase/scripts/build_test_db_template.sh",
+				"rust/persons_migrations/**",
+				"posthog/**/migrations/**",
+				"ee/**/migrations/**",
+				"products/**/migrations/**",
+				"posthog/management/commands/setup_test_environment.py",
+			]
 			name:             "test_db"
 			title:            "Shared test database template"
 			description:      "Builds and publishes the migrated Django & persons Postgres template once per schema key"
 			technology:       "python"
 			environment_file: ".enact/env/py/enve.cue"
 			root:             "."
+			// Explicit watch_paths matching outputs.key so `root: "."` does not hash the entire
+			// repository and invalidate every dependent task key on unrelated edits (502-opus).
+			watch_paths:      _testDbKey
 			depends_on:       ["py-root", "test_env"]
 			workspace_scope:  {include_dependencies: false, include: _python_monolith_include}
 			jobs: template: {
@@ -387,26 +413,7 @@ pipeline: schema.#Pipeline & {
 				outputs: {
 					arch_independent: true
 					paths: [".enact/state/pg-templates/v3"]
-					key: [
-						"enve.cue",
-						"enve.lock",
-						".enact/env/py/enve.cue",
-						".enact/env/py/enve.lock",
-						"uv.lock",
-						"products/db_routing.yaml",
-						"posthog/product_db_config.py",
-						"posthog/product_db_router.py",
-						"showcase/scripts/test_databases.sh",
-						"showcase/scripts/template_inputs.py",
-						"showcase/scripts/snapshot_root.sh",
-						"showcase/scripts/template_lock.sh",
-						"showcase/scripts/build_test_db_template.sh",
-						"rust/persons_migrations/**",
-						"posthog/**/migrations/**",
-						"ee/**/migrations/**",
-						"products/**/migrations/**",
-						"posthog/management/commands/setup_test_environment.py",
-					]
+					key:   _testDbKey
 				}
 				tasks: [{name: "Build test DB template", command: "showcase/scripts/build_test_db_template.sh", timeout: "45m"}]
 			}
@@ -647,11 +654,12 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/py-lite/enve.cue"
 					direct:           true
 					services:         false
-					pr_pass_reuse:    true
-					resources:        {cpus: 2.0, memory_mb: 11264}
+					// Keep out of PR pass reuse while ENACT_PYREFLY_MODE=advisory so advisory `would_fail`
+					// (exit 0) is never published to or consumed from the authoritative pass cache (499-sol).
+					pr_pass_reuse:    false
+					resources:        {cpus: 2.0, memory_mb: 8192}
 					tasks: [{
-						command: "uv run --no-sync ty check posthog ee common products && uv run --no-sync mypy --cache-fine-grained posthog ee common products services/stripe-mock/tests/conftest.py"
-						env: MYPY_NUM_WORKERS: "2"
+						command: "bash showcase/scripts/run_pyrefly.sh"
 						filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
 						timeout: "30m"
 					}]
@@ -794,9 +802,10 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/py-lite/enve.cue"
 					direct:           true
 					services:         false
+					pr_pass_reuse:    false
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					tasks: [{
-						command: "uv run --no-sync ty check {changed_files} && uv run --no-sync mypy {changed_files}"
+						command: "bash showcase/scripts/run_pyrefly.sh --scope dagster {changed_files}"
 						filter:  include: ["posthog/dags/**/*.py", "posthog/dags/**/*.pyi"]
 						timeout: "15m"
 					}]
@@ -1800,14 +1809,22 @@ pipeline: caches: {
 		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
-	mypy: {
-		name:             "mypy fine-grained cache"
-		host:             true
+	pyrefly_baseline: {
+		let _pyreflyBaselineKey = "pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}"
+		name:             "Pyrefly exact-base baseline"
 		arch_independent: true
-		refresh:          "rolling"
-		key:              ["pyproject.toml", "uv.lock"]
-		paths:            [".mypy_cache"]
-		seed:             {}
-		used_by: {components: ["products"], jobs: [pipeline.#jobs.typecheck]}
+		scope:            "shared"
+		// Exact-only restore: bind restore_keys to the full commit+config+lock key (same idiom
+		// as hogvm-native / replay-anonymizer-native) so a stale baseline from commit A is never
+		// downloaded on a PR based on commit B != A.
+		key:          [_pyreflyBaselineKey]
+		restore_keys: [_pyreflyBaselineKey]
+		paths:        [".enact/state/pyrefly-baseline"]
+		seed: {
+			worker:  "github"
+			install: ["python"]
+			command: "bash showcase/scripts/run_pyrefly.sh --seed"
+		}
+		used_by: {components: ["products", "dagster"], jobs: [pipeline.#jobs.typecheck]}
 	}
 }

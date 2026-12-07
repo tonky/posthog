@@ -80,6 +80,8 @@ _nativeAddonOutputsKey: "native-addon-outputs-v1-${{ runner.os }}-${{ runner.arc
 pipeline: schema.#Pipeline & {
 	env: {
 		ENACT_PR_PASS_REUSE: "on"
+		// Run Pyrefly live in non-blocking advisory mode until mirror false-red rate is measured (490-opus #2).
+		ENACT_PYREFLY_MODE:  "advisory"
 	}
 
 	services: {
@@ -387,10 +389,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
 				esac
-				tag="enact-bin-0e9229a7573360b7"
+				tag="enact-bin-c86459bf8d491eb4"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

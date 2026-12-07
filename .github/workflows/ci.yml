@@ -163,6 +163,7 @@ env:
     nodejs/src
     nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
     packages/agent
+    packages/agent/agent-shadow
     packages/llm-normalizer
     packages/owners-yaml/owners_yaml
     packages/quill/AGENTS.md
@@ -260,6 +261,7 @@ env:
     products/engineering_analytics/frontend/CLAUDE.md
     products/knowledge_writer/AGENTS.md
     products/knowledge_writer/CLAUDE.md
+    products/knowledge_writer/merge_check
     products/mobile/AGENTS.md
     products/mobile/CLAUDE.md
     products/notebooks/frontend
@@ -274,6 +276,7 @@ env:
     products/product_analytics/AGENTS.md
     products/product_analytics/CLAUDE.md
     products/product_analytics/frontend/insights
+    products/ruff.toml
     products/signals/backend/emission/AGENTS.md
     products/signals/backend/emission/CLAUDE.md
     products/signals/backend/management/AGENTS.md
@@ -293,6 +296,7 @@ env:
     products/signals/skills/CLAUDE.md
     products/stamphog/AGENTS.md
     products/stamphog/CLAUDE.md
+    products/stamphog/packages
     products/support/scripts/AGENTS.md
     products/support/scripts/CLAUDE.md
     products/tasks/backend/models.py
@@ -348,8 +352,44 @@ env:
     tools/phrocs
     tools/workflow-plan
   ENACT_CONE_1: |-
+    .dagster_home
+    .depot/workflows
+    .github/new-events-schema-targets.txt
     .github/rust-images.yml
+    .github/scripts
+    .github/workflows/ci-python.yml
+    .semgrep/rules/devex
+    .semgrep/rules/security
+    .stamphog
+    AGENTS.md
+    docker
+    docker-compose.base.yml
+    docker-compose.dev.yml
+    docker-compose.profiles.yml
+    ee
+    frontend/public/admin-console
+    frontend/public/message-preferences.css
+    frontend/public/services
+    frontend/src/lib/agentScopes.generated.ts
+    frontend/src/lib/components/AgentObjectTags/objectKinds.generated.ts
+    frontend/src/lib/components/DomainConnect/templates
+    frontend/src/lib/oauthScopes.generated.ts
+    frontend/src/lib/scopeDocs.generated.ts
+    frontend/src/products.json
+    frontend/src/queries/schema.json
+    frontend/src/queries/schema/latest-versions.json
+    frontend/src/taxonomy/core-filter-definitions-by-group.json
+    infra
+    livestream/bot
     nodejs
+    nodejs/src/ingestion/pipelines/ai/costs/providers/llm-costs.json
+    nodejs/src/logs/parity/fixtures/modules/internal_verify.json
+    packages/agent/packages/agent-contracts/src/model-catalog.generated.ts
+    packages/agent/packages/agent-contracts/src/objectTagKinds.generated.ts
+    packages/agent/packages/agent/src/server/launch/run-policy-cases.json
+    packages/agent/packages/agent/src/utils/gateway-routing-cases.json
+    packages/agent/packages/harness
+    posthog
     products/__init__.py
     products/access_control/backend
     products/account_audits/backend
@@ -452,45 +492,8 @@ env:
     products/wizard/backend
     products/workflows/backend
     proto
+    pyrefly.toml
     rust
-    showcase/scripts
-  ENACT_CONE_2: |-
-    .dagster_home
-    .depot/workflows
-    .github/new-events-schema-targets.txt
-    .github/scripts
-    .github/workflows/ci-python.yml
-    .semgrep/rules/devex
-    .semgrep/rules/security
-    .stamphog
-    AGENTS.md
-    docker
-    docker-compose.base.yml
-    docker-compose.dev.yml
-    docker-compose.profiles.yml
-    ee
-    frontend/public/admin-console
-    frontend/public/message-preferences.css
-    frontend/public/services
-    frontend/src/lib/agentScopes.generated.ts
-    frontend/src/lib/components/AgentObjectTags/objectKinds.generated.ts
-    frontend/src/lib/components/DomainConnect/templates
-    frontend/src/lib/oauthScopes.generated.ts
-    frontend/src/lib/scopeDocs.generated.ts
-    frontend/src/products.json
-    frontend/src/queries/schema.json
-    frontend/src/queries/schema/latest-versions.json
-    frontend/src/taxonomy/core-filter-definitions-by-group.json
-    infra
-    livestream/bot
-    nodejs/src/ingestion/pipelines/ai/costs/providers/llm-costs.json
-    nodejs/src/logs/parity/fixtures/modules/internal_verify.json
-    packages/agent/packages/agent-contracts/src/model-catalog.generated.ts
-    packages/agent/packages/agent-contracts/src/objectTagKinds.generated.ts
-    packages/agent/packages/agent/src/server/launch/run-policy-cases.json
-    packages/agent/packages/agent/src/utils/gateway-routing-cases.json
-    packages/agent/packages/harness
-    posthog
     rust/capture-logs/src/metrics_avro_schema.rs
     rust/common/ingestion_warnings/warning_types.generated.json
     rust/feature-flags/src/properties
@@ -506,10 +509,13 @@ env:
     services/mcp/src/templates
     services/stripe-app
     services/stripe-mock/tests/conftest.py
+    showcase/scripts
+    showcase/scripts/pyrefly_scope.py
+    showcase/scripts/run_pyrefly.sh
     tools/change-prover/issuer.yml
     tools/hogli-commands
     tools/snob_backend_test_selection_shadow.py
-  ENACT_CONE_3: |-
+  ENACT_CONE_2: |-
     .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
     .github/scripts/jest-retries.cjs
     bin/validate-setup-tasks.mjs
@@ -534,7 +540,7 @@ env:
     products/visual_review/cli
     services/mcp
     showcase/scripts/build_products.sh
-  ENACT_CONE_4: |-
+  ENACT_CONE_3: |-
     .kearc
     .nvmrc
     .oxfmtrc.json
@@ -563,6 +569,7 @@ env:
     postcss.config.js
     posthog.json
     products
+    products/ai_observability/shared
     pyproject.toml
     pytest.ini
     pytest_boot_gc.py
@@ -573,14 +580,10 @@ env:
     tsconfig.kea-typegen.json
     turbo.json
     uv.lock
-  ENACT_CONE_5: |-
-    packages/agent/agent-shadow
-    products/knowledge_writer/merge_check
-    products/ruff.toml
-    products/stamphog/packages
   ENACT_FOOTPRINT_BOOT_SHADOW: "1"
   ENACT_FOOTPRINT_REGISTRATION_MODULES: posthog.api.rest_router
   ENACT_PR_PASS_REUSE: "on"
+  ENACT_PYREFLY_MODE: advisory
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -617,7 +620,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -646,7 +648,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -675,7 +676,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -703,7 +703,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -732,7 +731,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -760,7 +758,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -788,7 +785,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -816,7 +812,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -845,7 +840,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -873,7 +867,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -888,7 +881,6 @@ jobs:
         cue.mod
         posthog/cloud_utils.py
         posthog/conftest.py
-        products/ai_observability/shared
         showcase/scripts/collection_identity.py
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
@@ -959,10 +951,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1012,7 +1004,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_4 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1021,7 +1013,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_4 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1678,10 +1670,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2060,7 +2052,6 @@ jobs:
         .github
         bin
         cue.mod
-        products/ai_observability/shared
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
@@ -2097,10 +2088,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2150,7 +2141,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2159,7 +2150,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2219,6 +2210,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
@@ -2293,6 +2285,7 @@ jobs:
         ENACT_CACHE_HITS: |-
           python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps pull --remote signed
@@ -2353,6 +2346,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_BASE_REF: ${{ inputs.base_ref || github.base_ref || github.event.pull_request.base.ref }}
         ENACT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2486,7 +2480,6 @@ jobs:
         .github
         bin
         cue.mod
-        products/ai_observability/shared
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
@@ -2513,10 +2506,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2566,7 +2559,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2575,7 +2568,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2598,6 +2591,7 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache restore
       env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
     - parallel:
@@ -2634,6 +2628,7 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps pull --remote signed
@@ -2757,298 +2752,6 @@ jobs:
           .enact/state/e2e/shard-*/run/test-results/**
           playwright/test-results/**
         retention-days: "1"
-  seed-products-typecheck:
-    name: "Seed caches: Products typecheck"
-    env:
-      ENACT_JOB_SPARSE_CONE: |-
-        .enact
-        .github
-        bin
-        cue.mod
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' }}
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c2m13g
-    timeout-minutes: 120
-    steps:
-    - name: Probe Runner Caches
-      id: runner_caches
-      run: |
-        set -euo pipefail
-        host="${ENACT_HOST_CACHE:-}"
-        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
-            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
-            host=""
-        fi
-        if [ -n "$host" ]; then
-            mkdir -p "$host/repo/git" "$host/repo/outputs"
-            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
-            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
-        fi
-        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
-        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
-        printf 'Host cache: %s\n' "${host:-none}"
-    - name: Fetch enact & enve
-      timeout-minutes: 5
-      run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
-        esac
-        tag="enact-bin-0e9229a7573360b7"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" .tmp
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
-              verify_bins "$cdir" && touch "$cdir/.complete"
-            fi
-          ) 9>"$cdir/.lock"
-          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Install committed enact & enve builds
-      run: |
-        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
-          E="$ENACT_BINARIES_DIR/$P/enact"
-          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
-          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
-          chmod +x "$E" 2>/dev/null || true
-          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
-          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
-        else
-          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-          chmod +x "$E" 2>/dev/null || true
-          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-          "$E" ci install-binaries
-        fi
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse) from the Host Mirror
-      id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
-      continue-on-error: true
-      run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_GIT_TOKEN: ${{ github.token }}
-    - name: Checkout Repository (sparse)
-      id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
-      run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_FETCH_DEPTH: "1"
-        ENACT_GIT_TOKEN: ${{ github.token }}
-    - name: Ensure enve & enact CLI on PATH
-      id: setup-runner
-      run: enact ci setup-runner
-    - name: Plan Explicit Cache Seed
-      id: stage_plan
-      run: |-
-        {
-          echo 'stage_has_work=true'
-          echo 'stage_needs_node=true'
-          echo 'stage_needs_python=true'
-        } >> "$GITHUB_OUTPUT"
-    - name: restore Host Cache [mypy fine-grained cache]
-      id: host_cache_mypy
-      if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci host-cache restore
-      env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-        ENACT_HOST_CACHE_PATHS: .mypy_cache
-    - name: Restore Python venv seed cache
-      id: python_venv_seed
-      if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_python == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
-        path: ~/.cache/enact/python-venv-seed
-    - parallel:
-      - name: Restore Python build & venv cache
-        id: python_l1_cache
-        if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_python == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
-      - name: Restore Cache [mypy fine-grained cache]
-        id: cache_mypy
-        if: ${{ (steps.host_cache_mypy.outputs.hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}-${{ github.sha }}
-          path: .mypy_cache
-          restore-keys: |-
-            mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}-
-            mypy-${{ runner.os }}-
-    - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-    - name: Pull Dependencies via enve
-      if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
-      run: enact ci deps pull --remote signed
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/py-lite/enve.cue\"]"
-        ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/py-lite/enve.cue\"]"
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENVE_CACHE_CONCURRENCY: "16"
-    - name: Check enve Stores into the Host Cache
-      if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      run: enact ci check-store
-    - name: Install Python Dependencies
-      id: python_install
-      if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.stage_plan.outputs.stage_needs_python == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      run: enact ci deps install python --manager uv
-      env:
-        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
-        ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
-        ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
-        UV_HTTP_RETRIES: "5"
-        UV_HTTP_TIMEOUT: "120"
-    - name: Seed [products:typecheck]
-      if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
-      run: enact run --pipeline .enact --workflow ci --all --no-cache -c products:typecheck
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-    - name: Diagnose Cgroup OOM on Failure
-      if: ${{ failure() }}
-      run: |-
-        if [ -r /sys/fs/cgroup/memory.events ]; then
-        oom=$(awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
-        peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)
-        limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown)
-        echo "cgroup memory: oom_kill=${oom:-0} peak=${peak} max=${limit}"
-        if [ "${oom:-0}" -gt 0 ] 2>/dev/null; then
-        echo "::error::Container cgroup OOM-killed a process (oom_kill=${oom}, memory.peak=${peak}, memory.max=${limit})"
-        fi
-        fi
-    - name: Diagnose Disk & Btrfs Qgroup on Failure
-      if: ${{ failure() }}
-      run: |-
-        df -h || true
-        df -i || true
-        btrfs qgroup show -reF / 2>/dev/null || true
-    - name: Log Cgroup Memory & PSI Telemetry
-      if: ${{ always() }}
-      run: |-
-        if [ -d /sys/fs/cgroup ]; then
-        anon=$(awk '$1 == "anon" { print $2 }' /sys/fs/cgroup/memory.stat 2>/dev/null || echo unknown)
-        kernel=$(awk '$1 == "kernel" { print $2 }' /sys/fs/cgroup/memory.stat 2>/dev/null || echo unknown)
-        peak=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo unknown)
-        limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null || echo unknown)
-        high=$(awk '$1 == "high" { print $2 }' /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
-        max_ev=$(awk '$1 == "max" { print $2 }' /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
-        oom=$(awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
-        sampled=$(cat "${GHA_ANON_PEAK_FILE:-/dev/null}" 2>/dev/null || true)
-        [ -n "$sampled" ] || sampled="nonreclaim_peak_sampled=unknown"
-        psi=$([ -r /sys/fs/cgroup/memory.pressure ] && tr '\n' ' ' < /sys/fs/cgroup/memory.pressure 2>/dev/null || echo unavailable)
-        echo "cgroup telemetry: anon=${anon} kernel=${kernel} peak=${peak} max=${limit} events(high=${high:-0},max=${max_ev:-0},oom_kill=${oom:-0}) ${sampled} psi=${psi}"
-        fi
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-        ENACT_UV_PRUNE: ${{ steps.stage_plan.outputs.stage_needs_python == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' }}
-    - name: Save Python build & venv cache
-      if: ${{ ((!cancelled() && (success() || steps.python_install.outcome == 'success') && (github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.stage_plan.outputs.stage_needs_python == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.python_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
-    - name: save Host Cache [mypy fine-grained cache]
-      id: save_host_cache_mypy
-      if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci host-cache save
-      env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-        ENACT_HOST_CACHE_PATHS: .mypy_cache
-    - parallel:
-      - name: Save Cache [mypy fine-grained cache]
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_mypy.outputs.hit != 'true' && steps.cache_mypy.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_mypy.outputs.cache-matched-key, format('mypy-{0}-{1}-', runner.os, hashFiles('pyproject.toml', 'uv.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_mypy.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_mypy.outputs.cache-primary-key }}
-          path: .mypy_cache
-    - name: Upload Telemetry [telemetry-stage-seed-products-typecheck]
-      if: always()
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: ignore
-        name: telemetry-stage-seed-products-typecheck
-        path: |-
-          .enact/state/telemetry.json
-          .enact/state/recovered-failures.json
-          .enact/state/summary.html
-          .enact/state/runs/*/services/*.log
-          .enact/state/nodejs/*.services.log
-          .enact/state/e2e/shard-*/failed/**
-          .enact/state/e2e/shard-*/run/test-results/**
-          playwright/test-results/**
-        retention-days: "1"
   summary:
     name: Consolidate Reach Map & Telemetry
     env:
@@ -3112,10 +2815,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3288,7 +2991,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3317,7 +3019,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3350,7 +3051,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3381,7 +3081,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3411,7 +3110,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3441,7 +3139,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3471,7 +3168,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3500,7 +3196,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3530,7 +3225,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3560,7 +3254,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3589,7 +3282,6 @@ jobs:
       reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
       recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
       recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      seed_caches: ${{ inputs.seed_caches }}
       shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
@@ -3663,7 +3355,6 @@ jobs:
         playwright/package.json
         posthog/api/test/rust_integration
         posthog/templates/replay_player_frame
-        products/ai_observability/shared
         products/isolation_baseline.txt
         products/model_crossing_uses_baseline.txt
         products/tasks/services/egress-proxy
@@ -3693,6 +3384,7 @@ jobs:
         tools/hedgebox-dummy/pnpm-workspace.yaml
         tools/herdr-devbox-plugin
         tools/hoglint
+        tools/hoglint/presets
         tools/openapi-codegen/package.json
         tools/phrocs/go.mod
         tools/phrocs/internal/tui/app_test.go
@@ -3736,10 +3428,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="462ce7d36ff7e4598396f096b0802e113b6e6585365fb5331d0fa24147f530cc"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="c06f0ac84de4d54ef59251563663fdc32c0e1bacdea6181c616b960f4a9a3f73"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="97b1d220170dcb06d4155149a125ed4dcd36894f57b4e39985d723fe61a14579" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-c86459bf8d491eb4"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3789,7 +3481,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -3798,7 +3490,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -3873,6 +3565,7 @@ jobs:
         ENACT_CACHE_HITS: |-
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
           python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.python_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed

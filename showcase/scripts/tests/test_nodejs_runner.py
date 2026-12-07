@@ -444,5 +444,16 @@ class NodejsRunnerTest(unittest.TestCase):
         self.assertEqual([Path(p).relative_to(ROOT / "nodejs").as_posix() for p in listed], [target])
 
 
+class RustIngestionE2eAddonEnvTest(unittest.TestCase):
+    def test_rust_ci_env_is_sourced_after_native_addon_ensure_and_before_cargo_build(self) -> None:
+        script = RUNNER.read_text(encoding="utf-8")
+        addon_pos = script.index("native_addon_cache.py ensure")
+        rust_env_pos = script.index("source showcase/scripts/rust_ci_env.sh")
+        cargo_build_pos = script.index("(cd rust && cargo build -p ingestion-consumer)")
+        self.assertLess(addon_pos, rust_env_pos)
+        self.assertLess(rust_env_pos, cargo_build_pos)
+        self.assertEqual(script.count("source showcase/scripts/rust_ci_env.sh"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

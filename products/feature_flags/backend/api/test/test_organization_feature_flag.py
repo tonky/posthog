@@ -1032,8 +1032,15 @@ class TestOrganizationFeatureFlagCopy(APIBaseTest, QueryMatchingTest):
         self.assertEqual(response.json()["error"], "Feature flag to copy does not exist.")
 
     def test_copy_feature_flag_to_nonexistent_target(self):
+        from posthog.models.project import Project
+
         url = f"/api/organizations/{self.organization.id}/feature_flags/copy_flags"
-        nonexistent_project_id = 999
+        max_team_id = Team.objects.order_by("-id").values_list("id", flat=True).first() or 0
+        max_team_project_id = Team.objects.order_by("-project_id").values_list("project_id", flat=True).first() or 0
+        max_project_id = Project.objects.order_by("-id").values_list("id", flat=True).first() or 0
+        nonexistent_project_id = max(max_team_id, max_team_project_id, max_project_id) + 100_000
+        self.assertFalse(Project.objects.filter(pk=nonexistent_project_id).exists())
+        self.assertFalse(Team.objects.filter(project_id=nonexistent_project_id).exists())
         data = {
             "feature_flag_key": self.feature_flag_key,
             "from_project": self.team_1.id,
@@ -1045,6 +1052,7 @@ class TestOrganizationFeatureFlagCopy(APIBaseTest, QueryMatchingTest):
         self.assertEqual(len(response.json()["success"]), 0)
         self.assertEqual(len(response.json()["failed"]), 1)
         self.assertEqual(nonexistent_project_id, response.json()["failed"][0]["project_id"])
+        self.assertEqual("Project not found.", response.json()["failed"][0]["error_message"])
 
     def test_copy_feature_flag_unauthorized(self):
         self.client.logout()
