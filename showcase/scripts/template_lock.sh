@@ -195,6 +195,11 @@ with_templates() { # <command...>
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1
+                elif rehydrate_from_protected_snapshots; then
+                    # Rehydrated $SNAPSHOT_DIR from protected backend-templates snapshot:
+                    # downgrade to shared so concurrent warm readers proceed in parallel.
+                    flock -s 8 || exit 1
+                    restore_from_snapshots || exit 1
                 else
                     seed_base_snapshots_from_artifact || true
                     bootstrap_templates || exit 1

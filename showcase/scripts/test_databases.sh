@@ -29,6 +29,7 @@ pg() { psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -v ON_ERROR_STOP=1 -qtA "$@";
 database_exists() { [ "$(pg -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$1'")" = "1" ]; }
 
 SNAPSHOT_ROOT="${ENACT_TEMPLATE_SNAPSHOT_DIR:-${HOME}/.cache/enact/snapshots}"
+PROTECTED_SNAPSHOT_ROOT="${ENACT_PROTECTED_SNAPSHOT_DIR:-${HOME%/}/.cache/enact/snapshots}"
 
 pg_template() {
     local sub=$1
@@ -116,15 +117,146 @@ restore_generation() { # <directory> <format>
     pg_restore -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$TEMPLATE_PERSONS_DB" --no-owner --no-acl --exit-on-error "$1/persons.dump"
 }
 
+snapshot_generation_bytes() { # <gen_dir>
+    local gen_dir="$1"
+    cat "$gen_dir/manifest" "$gen_dir/postgres.dump" "$gen_dir/persons.dump" "$gen_dir/migrations.json" 2>/dev/null \
+        | wc -c | tr -d '[:space:]'
+}
+
+# Refresh mtime on a verified key directory and its active generation markers so
+# host GC (`gha-cache-gc`) sees fresh usage without adding files or altering dumps.
+touch_v3_generation_activity() { # <key_dir> <generation>
+    local key_dir="$1" gen="$2" path touched=0
+    for path in "$key_dir/current-v3" "$key_dir/$gen/manifest" "$key_dir/$gen" "$key_dir"; do
+        [ -e "$path" ] || continue
+        if touch -c "$path" 2>/dev/null; then
+            touched=1
+        fi
+    done
+    if [ "$touched" -eq 0 ]; then
+        echo "Test database activity refresh skipped: key=${key_dir##*/}" >&2
+    fi
+    return 0
+}
+
+_canonical_dir_path() { # <path>
+    local p="${1%/}"
+    if [ -d "$p" ]; then
+        (cd "$p" 2>/dev/null && pwd -P) || printf '%s\n' "$p"
+    else
+        printf '%s\n' "$p"
+    fi
+}
+
+# When local host `pg-templates/v3/<key>` is missing (e.g. after host GC), verify
+# the Actions/protected `backend-templates` snapshot (`~/.cache/enact/snapshots/v3/<key>`)
+# for exact template format/schema, Postgres runtime major, and both dump checksums,
+# then populate `$SNAPSHOT_DIR` atomically.
+rehydrate_from_protected_snapshots() {
+    REHYDRATE_REASON="not_attempted"
+    local prot_root="${ENACT_PROTECTED_SNAPSHOT_DIR:-${PROTECTED_SNAPSHOT_ROOT:-${HOME%/}/.cache/enact/snapshots}}"
+    if [ -z "$prot_root" ]; then
+        REHYDRATE_REASON="no_protected_root"
+        return 1
+    fi
+    local local_canon prot_canon
+    local_canon=$(_canonical_dir_path "$SNAPSHOT_ROOT")
+    prot_canon=$(_canonical_dir_path "$prot_root")
+    if [ "$local_canon" = "$prot_canon" ]; then
+        REHYDRATE_REASON="same_root"
+        return 1
+    fi
+
+    local prot_key_dir="${prot_root%/}/v3/$TEMPLATE_KEY"
+    if [ ! -f "$prot_key_dir/current-v3" ] || [ -L "$prot_key_dir/current-v3" ]; then
+        REHYDRATE_REASON="not_found"
+        return 1
+    fi
+    local gen
+    gen=$(cat "$prot_key_dir/current-v3" 2>/dev/null || true)
+    if [[ ! "$gen" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || [ ! -d "$prot_key_dir/$gen" ] || [ -L "$prot_key_dir/$gen" ]; then
+        REHYDRATE_REASON="invalid_generation"
+        echo "Test database protected rehydration rejected: key=$TEMPLATE_KEY source=$prot_key_dir reason=$REHYDRATE_REASON" >&2
+        return 1
+    fi
+    local fname
+    for fname in manifest postgres.dump persons.dump migrations.json; do
+        if [ ! -s "$prot_key_dir/$gen/$fname" ] || [ -L "$prot_key_dir/$gen/$fname" ]; then
+            REHYDRATE_REASON="missing_or_empty_files"
+            echo "Test database protected rehydration rejected: key=$TEMPLATE_KEY gen=$gen source=$prot_key_dir reason=$REHYDRATE_REASON file=$fname" >&2
+            return 1
+        fi
+    done
+
+    local expected actual
+    expected=$(cat "$prot_key_dir/$gen/manifest" 2>/dev/null) || {
+        REHYDRATE_REASON="manifest_read_error"
+        echo "Test database protected rehydration rejected: key=$TEMPLATE_KEY gen=$gen source=$prot_key_dir reason=$REHYDRATE_REASON" >&2
+        return 1
+    }
+    actual=$(cd "$prot_key_dir/$gen" && snapshot_manifest "$TEMPLATE_FORMAT") || {
+        REHYDRATE_REASON="manifest_verify_error"
+        echo "Test database protected rehydration rejected: key=$TEMPLATE_KEY gen=$gen source=$prot_key_dir reason=$REHYDRATE_REASON" >&2
+        return 1
+    }
+    if [ "$expected" != "$actual" ]; then
+        REHYDRATE_REASON="manifest_mismatch"
+        echo "Test database protected rehydration rejected: key=$TEMPLATE_KEY gen=$gen source=$prot_key_dir reason=$REHYDRATE_REASON" >&2
+        return 1
+    fi
+
+    mkdir -p "$SNAPSHOT_DIR" || {
+        REHYDRATE_REASON="local_mkdir_failed"
+        return 1
+    }
+    local stage_dir pointer
+    stage_dir=$(mktemp -d "$SNAPSHOT_DIR/.rehydrate.XXXXXXXX") || {
+        REHYDRATE_REASON="stage_mkdir_failed"
+        return 1
+    }
+    pointer="$SNAPSHOT_DIR/$gen.pointer.$$"
+    for fname in manifest postgres.dump persons.dump migrations.json; do
+        if ! cp -p "$prot_key_dir/$gen/$fname" "$stage_dir/$fname"; then
+            rm -rf "$stage_dir"
+            REHYDRATE_REASON="copy_failed"
+            return 1
+        fi
+    done
+    rm -rf "${SNAPSHOT_DIR:?}/$gen"
+    if ! mv "$stage_dir" "$SNAPSHOT_DIR/$gen"; then
+        rm -rf "$stage_dir"
+        REHYDRATE_REASON="stage_rename_failed"
+        return 1
+    fi
+    if ! printf '%s\n' "$gen" > "$pointer"; then
+        rm -f "$pointer"
+        REHYDRATE_REASON="pointer_write_failed"
+        return 1
+    fi
+    if ! mv -f "$pointer" "$SNAPSHOT_DIR/current-v3"; then
+        rm -f "$pointer"
+        REHYDRATE_REASON="pointer_rename_failed"
+        return 1
+    fi
+    touch_v3_generation_activity "$SNAPSHOT_DIR" "$gen"
+    local bytes
+    bytes=$(snapshot_generation_bytes "$SNAPSHOT_DIR/$gen")
+    REHYDRATE_REASON="local_miss_protected_hit"
+    echo "Test database cache rehydrated: key=$TEMPLATE_KEY gen=$gen bytes=${bytes:-0} source=$prot_key_dir reason=$REHYDRATE_REASON" >&2
+    return 0
+}
+
 restore_from_snapshots() {
-    local generation
+    local generation bytes
     [ -f "$SNAPSHOT_DIR/current-v3" ] || return 1
     generation=$(cat "$SNAPSHOT_DIR/current-v3") || return 1
     [[ "$generation" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || return 1
     restore_generation "$SNAPSHOT_DIR/$generation" "$TEMPLATE_FORMAT" || return 1
     sync_sqlx_migrations || return 1
     mark_templates_ready || return 1
-    echo "Test database cache hit: $TEMPLATE_KEY" >&2
+    touch_v3_generation_activity "$SNAPSHOT_DIR" "$generation"
+    bytes=$(snapshot_generation_bytes "$SNAPSHOT_DIR/$generation")
+    echo "Test database cache hit: $TEMPLATE_KEY (gen=$generation bytes=${bytes:-0})" >&2
 }
 
 dump_snapshots() (
@@ -194,11 +326,15 @@ bootstrap_templates() {
         restore_from_snapshots
         return $?
     fi
+    if rehydrate_from_protected_snapshots; then
+        restore_from_snapshots
+        return $?
+    fi
     # A miss tops up the newest dump the checkout's migrations extend, as upstream's CI
     # tops up its newest schema dump: minutes for a new migration, not a full rebuild.
     if base=$(pg_template base "$SNAPSHOT_ROOT/v3") \
         && restore_generation "$base" "$(head -n1 "$base/manifest" | cut -d' ' -f1)"; then
-        echo "Test database cache miss: $TEMPLATE_KEY; migrating $base forward." >&2
+        echo "Test database cache miss: $TEMPLATE_KEY; migrating $base forward (rehydrate=${REHYDRATE_REASON:-unknown})." >&2
         sync_sqlx_migrations || return 1
         if ! run_bootstrap_test; then
             # The dump's setup already ran (persons tables moved out of test_posthog): a
@@ -207,7 +343,7 @@ bootstrap_templates() {
             cold_build || return 1
         fi
     else
-        echo "Test database cache miss: $TEMPLATE_KEY; no dump to migrate forward." >&2
+        echo "Test database cache miss: $TEMPLATE_KEY; no dump to migrate forward (rehydrate=${REHYDRATE_REASON:-unknown})." >&2
         # Service startup can restore legacy dumps, so table existence is not provenance.
         cold_build || return 1
     fi

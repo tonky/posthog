@@ -698,12 +698,8 @@ class TestProcessGroup:
         batches = [_make_batch()]
         other_batch = _make_batch(team_id=2, schema_id="other-schema")
         handles = GroupTableHandles()
-        handles.retain(
-            ExportSignalMessage.from_dict(batches[0].to_export_signal()), MagicMock(), last_batch_index=0
-        )
-        handles.retain(
-            ExportSignalMessage.from_dict(other_batch.to_export_signal()), MagicMock(), last_batch_index=0
-        )
+        handles.retain(ExportSignalMessage.from_dict(batches[0].to_export_signal()), MagicMock(), last_batch_index=0)
+        handles.retain(ExportSignalMessage.from_dict(other_batch.to_export_signal()), MagicMock(), last_batch_index=0)
 
         with (
             patch(

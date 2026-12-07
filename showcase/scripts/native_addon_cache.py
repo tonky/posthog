@@ -1,0 +1,594 @@
+#!/usr/bin/env python3
+"""ABI-keyed verified prebuilt output cache for PostHog Node.js native Rust addons.
+
+Manages verified prebuilt outputs (`index.node` + companion JS/types + manifest) for:
+  - hogvm-node             (`rust/common/hogvm/node`)
+  - replay-anonymizer-node (`rust/replay-anonymizer-node`)
+  - replay-core-v4-node    (`rust/ai-research/replay-core-v4-node`)
+
+On an exact verified hit (matching `os`, `arch`, `node -p process.versions.modules`,
+input digest, required outputs, and per-file SHA-256 checksums), restores the prebuilt
+files atomically into the package directory and skips Cargo compilation completely.
+
+On any miss (missing entry, ABI mismatch, input digest mismatch, or corrupt/missing
+`.node` or companion file), falls back cleanly to Cargo/package compilation and
+atomically caches the newly built verified outputs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import glob
+import hashlib
+import json
+import os
+import platform
+import shutil
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+from typing import Iterable
+
+MANIFEST_VERSION = 1
+IGNORED_DIR_NAMES = frozenset({"target", "node_modules", "dist", ".turbo", "__pycache__", ".git"})
+
+
+@dataclasses.dataclass(frozen=True)
+class AddonSpec:
+    name: str
+    pkg_dir: str
+    required_outputs: tuple[str, ...]
+    optional_outputs: tuple[str, ...]
+    inputs: tuple[str, ...]
+
+
+ADDONS: dict[str, AddonSpec] = {
+    "hogvm-node": AddonSpec(
+        name="hogvm-node",
+        pkg_dir="rust/common/hogvm/node",
+        required_outputs=("index.node",),
+        optional_outputs=("index.js", "index.d.ts", "dist"),
+        inputs=(
+            ".enact/env/nodejs/enve.lock",
+            ".enact/env/rust/enve.lock",
+            "rust/Cargo.toml",
+            ".cargo/config*",
+            "rust/.cargo/config*",
+            "rust/common/.cargo/config*",
+            "rust/common/hogvm/.cargo/config*",
+            "rust/common/hogvm/node/.cargo/config*",
+            "rust-toolchain*",
+            "rust/rust-toolchain*",
+            "rust/common/hogvm/Cargo.toml",
+            "rust/common/hogvm/build.rs",
+            "rust/common/hogvm/src",
+            "rust/common/hogvm/node/Cargo.toml",
+            "rust/common/hogvm/node/Cargo.lock",
+            "rust/common/hogvm/node/build.rs",
+            "rust/common/hogvm/node/src",
+            "rust/common/hogvm/node/package.json",
+            "rust/common/hogvm/node/turbo.json",
+            "turbo.json",
+            "showcase/scripts/native_addon_cache.py",
+        ),
+    ),
+    "replay-anonymizer-node": AddonSpec(
+        name="replay-anonymizer-node",
+        pkg_dir="rust/replay-anonymizer-node",
+        required_outputs=("index.node", "dist/index.js"),
+        optional_outputs=("index.js", "index.d.ts", "dist"),
+        inputs=(
+            ".enact/env/nodejs/enve.lock",
+            ".enact/env/rust/enve.lock",
+            "rust/Cargo.toml",
+            "rust/Cargo.lock",
+            ".cargo/config*",
+            "rust/.cargo/config*",
+            "rust-toolchain*",
+            "rust/rust-toolchain*",
+            "rust/replay-anonymizer/Cargo.toml",
+            "rust/replay-anonymizer/src",
+            "rust/replay-anonymizer-node/Cargo.toml",
+            "rust/replay-anonymizer-node/src",
+            "rust/replay-anonymizer-node/package.json",
+            "rust/replay-anonymizer-node/tsconfig.json",
+            "rust/replay-anonymizer-node/turbo.json",
+            "turbo.json",
+            "showcase/scripts/native_addon_cache.py",
+        ),
+    ),
+    "replay-core-v4-node": AddonSpec(
+        name="replay-core-v4-node",
+        pkg_dir="rust/ai-research/replay-core-v4-node",
+        required_outputs=("index.node",),
+        optional_outputs=("index.js", "index.d.ts", "dist"),
+        inputs=(
+            ".enact/env/nodejs/enve.lock",
+            ".enact/env/rust/enve.lock",
+            "rust/Cargo.toml",
+            "rust/Cargo.lock",
+            ".cargo/config*",
+            "rust/.cargo/config*",
+            "rust-toolchain*",
+            "rust/rust-toolchain*",
+            "rust/ai-research/replay-core-v4/Cargo.toml",
+            "rust/ai-research/replay-core-v4/src",
+            "rust/ai-research/replay-core-v4-node/Cargo.toml",
+            "rust/ai-research/replay-core-v4-node/src",
+            "rust/ai-research/replay-core-v4-node/package.json",
+            "rust/ai-research/replay-core-v4-node/tsconfig.json",
+            "rust/ai-research/replay-core-v4-node/turbo.json",
+            "turbo.json",
+            "showcase/scripts/native_addon_cache.py",
+        ),
+    ),
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class AbiIdentity:
+    os: str
+    arch: str
+    node_modules_abi: str
+
+    @property
+    def tag(self) -> str:
+        return f"{self.os}-{self.arch}-abi{self.node_modules_abi}"
+
+
+def normalize_arch(raw: str) -> str:
+    lower = raw.strip().lower()
+    if lower in ("x86_64", "amd64", "x64"):
+        return "x86_64"
+    if lower in ("aarch64", "arm64"):
+        return "aarch64"
+    return lower
+
+
+def detect_abi(env: dict[str, str] | None = None) -> AbiIdentity:
+    e = os.environ if env is None else env
+    os_name = (e.get("ENACT_NATIVE_ADDON_OS") or platform.system()).strip().lower()
+    arch = normalize_arch(e.get("ENACT_NATIVE_ADDON_ARCH") or platform.machine())
+    node_abi = (e.get("ENACT_NATIVE_ADDON_NODE_ABI") or "").strip()
+    if not node_abi:
+        out = subprocess.check_output(
+            ["node", "-p", "process.versions.modules"],
+            text=True,
+            env=e,
+        )
+        node_abi = out.strip()
+    if not node_abi:
+        raise RuntimeError("Failed to determine Node.js modules ABI via `node -p process.versions.modules`")
+    return AbiIdentity(os=os_name, arch=arch, node_modules_abi=node_abi)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(65536), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _iter_input_files(repo: Path, patterns: Iterable[str]) -> list[Path]:
+    found: set[Path] = set()
+    for pattern in patterns:
+        if any(ch in pattern for ch in "*?["):
+            for match in glob.glob(str(repo / pattern), recursive=True):
+                p = Path(match)
+                if p.is_file() and not p.is_symlink():
+                    found.add(p)
+        else:
+            p = repo / pattern
+            if p.is_file() and not p.is_symlink():
+                found.add(p)
+            elif p.is_dir() and not p.is_symlink():
+                for root, dirs, files in os.walk(p):
+                    dirs[:] = sorted(d for d in dirs if d not in IGNORED_DIR_NAMES)
+                    for fname in sorted(files):
+                        fp = Path(root) / fname
+                        if fp.is_file() and not fp.is_symlink():
+                            found.add(fp)
+    return sorted(found, key=lambda x: x.relative_to(repo).as_posix())
+
+
+def compute_input_digest(repo: Path, spec: AddonSpec) -> str:
+    h = hashlib.sha256()
+    h.update(f"addon:{spec.name}\0".encode("utf-8"))
+    for fp in _iter_input_files(repo, spec.inputs):
+        rel = fp.relative_to(repo).as_posix()
+        st = fp.stat()
+        exec_bit = 1 if (st.st_mode & 0o111) else 0
+        h.update(f"{rel}\0{exec_bit}\0{st.st_size}\0".encode("utf-8"))
+        with fp.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(65536), b""):
+                h.update(chunk)
+        h.update(b"\0")
+    return h.hexdigest()
+
+
+def resolve_cache_roots(repo: Path, explicit_cache_dir: Path | None = None) -> list[Path]:
+    if explicit_cache_dir is not None:
+        return [explicit_cache_dir]
+    env_dir = os.environ.get("ENACT_NATIVE_ADDON_CACHE_DIR", "").strip()
+    if env_dir:
+        return [Path(env_dir)]
+    roots: list[Path] = [repo / ".enact" / "state" / "native-addons"]
+    host_cache = os.environ.get("ENACT_HOST_CACHE", "").strip().rstrip("/")
+    if host_cache:
+        host_repo = Path(host_cache) / "repo"
+        if host_repo.is_dir() and os.access(host_repo, os.W_OK):
+            host_addons = host_repo / "native-addons"
+            if host_addons.resolve() != roots[0].resolve():
+                roots.append(host_addons)
+    return roots
+
+
+def entry_path(cache_root: Path, spec: AddonSpec, abi: AbiIdentity, input_digest: str) -> Path:
+    return cache_root / "v1" / spec.name / abi.tag / input_digest
+
+
+def _is_safe_relpath(rel: str) -> bool:
+    if not rel or rel.startswith("/") or "\\" in rel:
+        return False
+    parts = Path(rel).parts
+    return bool(parts) and all(part not in ("", ".", "..") for part in parts)
+
+
+def verify_cache_entry(
+    entry_dir: Path,
+    spec: AddonSpec,
+    abi: AbiIdentity,
+    input_digest: str,
+) -> tuple[bool, str, dict | None]:
+    manifest_path = entry_dir / "manifest.json"
+    if not manifest_path.is_file() or manifest_path.is_symlink():
+        return False, "missing_manifest", None
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False, "corrupt_manifest", None
+    if not isinstance(manifest, dict):
+        return False, "corrupt_manifest", None
+
+    if manifest.get("version") != MANIFEST_VERSION:
+        return False, "unsupported_version", None
+    if manifest.get("addon") != spec.name:
+        return False, "addon_mismatch", None
+    if (
+        manifest.get("os") != abi.os
+        or manifest.get("arch") != abi.arch
+        or str(manifest.get("node_modules_abi")) != abi.node_modules_abi
+    ):
+        return False, "abi_mismatch", None
+    if manifest.get("input_digest") != input_digest:
+        return False, "digest_mismatch", None
+
+    files = manifest.get("files")
+    if not isinstance(files, dict) or not files:
+        return False, "empty_files", None
+
+    for req in spec.required_outputs:
+        if req not in files:
+            return False, f"missing_required:{req}", None
+
+    files_root = entry_dir / "files"
+    for rel, meta in files.items():
+        if not isinstance(rel, str) or not _is_safe_relpath(rel) or not isinstance(meta, dict):
+            return False, f"invalid_file_entry:{rel}", None
+        fp = files_root / rel
+        if not fp.is_file() or fp.is_symlink():
+            return False, f"missing_file:{rel}", None
+        expected_size = meta.get("size")
+        expected_sha = meta.get("sha256")
+        if not isinstance(expected_size, int) or expected_size <= 0 or not isinstance(expected_sha, str):
+            return False, f"invalid_file_meta:{rel}", None
+        actual_size = fp.stat().st_size
+        if actual_size != expected_size:
+            return False, f"size_mismatch:{rel}", None
+        if sha256_file(fp) != expected_sha:
+            return False, f"checksum_mismatch:{rel}", None
+
+    return True, "verified", manifest
+
+
+def restore_addon_files(entry_dir: Path, pkg_dir: Path, manifest: dict) -> int:
+    files_root = entry_dir / "files"
+    total_bytes = 0
+    for rel, meta in sorted(manifest["files"].items()):
+        src = files_root / rel
+        dst = pkg_dir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dst.parent / f".{dst.name}.{uuid.uuid4().hex[:8]}.tmp"
+        try:
+            shutil.copyfile(src, tmp)
+            mode = meta.get("mode")
+            if isinstance(mode, int):
+                os.chmod(tmp, mode & 0o777)
+            os.replace(tmp, dst)
+        except Exception:
+            tmp.unlink(missing_ok=True)
+            raise
+        total_bytes += int(meta["size"])
+
+    # Refresh mtime on verified entry markers for host GC LRU accounting.
+    for marker in (entry_dir / "manifest.json", entry_dir):
+        try:
+            os.utime(marker, None)
+        except OSError:
+            pass
+    return total_bytes
+
+
+def collect_built_outputs(pkg_dir: Path, spec: AddonSpec) -> list[Path]:
+    collected: set[Path] = set()
+    for req in spec.required_outputs:
+        p = pkg_dir / req
+        if not p.is_file() or p.is_symlink() or p.stat().st_size <= 0:
+            raise FileNotFoundError(f"Required native addon output missing or empty: {p}")
+        collected.add(p)
+
+    # Include any *.node binaries directly in pkg_dir.
+    for p in pkg_dir.glob("*.node"):
+        if p.is_file() and not p.is_symlink() and p.stat().st_size > 0:
+            collected.add(p)
+
+    for opt in spec.optional_outputs:
+        p = pkg_dir / opt
+        if p.is_file() and not p.is_symlink() and p.stat().st_size > 0:
+            collected.add(p)
+        elif p.is_dir() and not p.is_symlink():
+            for root, dirs, files in os.walk(p):
+                dirs[:] = sorted(d for d in dirs if d not in IGNORED_DIR_NAMES)
+                for fname in sorted(files):
+                    fp = Path(root) / fname
+                    if fp.is_file() and not fp.is_symlink() and fp.stat().st_size > 0:
+                        collected.add(fp)
+
+    return sorted(collected, key=lambda x: x.relative_to(pkg_dir).as_posix())
+
+
+def save_addon_to_cache(
+    entry_dir: Path,
+    pkg_dir: Path,
+    spec: AddonSpec,
+    abi: AbiIdentity,
+    input_digest: str,
+) -> tuple[int, int]:
+    outputs = collect_built_outputs(pkg_dir, spec)
+    entry_dir.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = entry_dir.parent / f".stage.{spec.name}.{uuid.uuid4().hex[:8]}"
+    files_stage = stage_dir / "files"
+    files_stage.mkdir(parents=True, exist_ok=True)
+    manifest_files: dict[str, dict[str, object]] = {}
+    total_bytes = 0
+    try:
+        for src in outputs:
+            rel = src.relative_to(pkg_dir).as_posix()
+            dst = files_stage / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dst)
+            st = src.stat()
+            mode = st.st_mode & 0o777
+            os.chmod(dst, mode)
+            size = st.st_size
+            total_bytes += size
+            manifest_files[rel] = {
+                "sha256": sha256_file(dst),
+                "size": size,
+                "mode": mode,
+            }
+        manifest = {
+            "version": MANIFEST_VERSION,
+            "addon": spec.name,
+            "os": abi.os,
+            "arch": abi.arch,
+            "node_modules_abi": abi.node_modules_abi,
+            "input_digest": input_digest,
+            "files": manifest_files,
+        }
+        (stage_dir / "manifest.json").write_text(
+            json.dumps(manifest, sort_keys=True, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        if entry_dir.exists():
+            backup = entry_dir.parent / f".old.{spec.name}.{uuid.uuid4().hex[:8]}"
+            try:
+                os.replace(entry_dir, backup)
+                os.replace(stage_dir, entry_dir)
+                shutil.rmtree(backup, ignore_errors=True)
+            except OSError:
+                if not entry_dir.exists() and backup.exists():
+                    os.replace(backup, entry_dir)
+                raise
+        else:
+            os.replace(stage_dir, entry_dir)
+    except Exception:
+        shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+    return len(manifest_files), total_bytes
+
+
+def read_package_name(pkg_dir: Path, fallback: str) -> str:
+    pkg_json = pkg_dir / "package.json"
+    if pkg_json.is_file():
+        try:
+            doc = json.loads(pkg_json.read_text(encoding="utf-8"))
+            if isinstance(doc, dict) and isinstance(doc.get("name"), str) and doc["name"].strip():
+                return doc["name"].strip()
+        except (OSError, ValueError):
+            pass
+    return fallback
+
+
+def build_addon_via_cargo(
+    repo: Path,
+    pkg_dir: Path,
+    spec: AddonSpec,
+    build_cmd: str | None = None,
+) -> None:
+    pkg_name = read_package_name(pkg_dir, spec.name)
+    env = {
+        **os.environ,
+        "ADDON_NAME": spec.name,
+        "ADDON_DIR": str(pkg_dir),
+        "ADDON_PKG_NAME": pkg_name,
+    }
+    env.pop("SHARD_INDEX", None)
+    env.pop("SHARD_COUNT", None)
+    if build_cmd:
+        subprocess.run(["bash", "-euo", "pipefail", "-c", build_cmd], cwd=repo, env=env, check=True)
+        return
+    turbo = repo / "bin" / "turbo"
+    if turbo.is_file() and os.access(turbo, os.X_OK):
+        cmd = [str(turbo), "run", "build", f"--filter={pkg_name}"]
+    else:
+        cmd = ["pnpm", f"--filter={pkg_name}", "build"]
+    subprocess.run(cmd, cwd=repo, env=env, check=True)
+
+
+def ensure_addon(
+    repo: Path,
+    cache_roots: list[Path],
+    spec: AddonSpec,
+    abi: AbiIdentity,
+    *,
+    build_cmd: str | None = None,
+) -> tuple[str, str]:
+    pkg_dir = repo / spec.pkg_dir
+    if not pkg_dir.is_dir():
+        return "skipped", "pkg_dir_absent"
+
+    input_digest = compute_input_digest(repo, spec)
+    short_digest = input_digest[:12]
+
+    miss_reasons: list[str] = []
+    for root in cache_roots:
+        edir = entry_path(root, spec, abi, input_digest)
+        ok, reason, manifest = verify_cache_entry(edir, spec, abi, input_digest)
+        if ok and manifest is not None:
+            total_bytes = restore_addon_files(edir, pkg_dir, manifest)
+            # Mirror into primary cache root if hit came from a secondary root.
+            primary = entry_path(cache_roots[0], spec, abi, input_digest)
+            if primary.resolve() != edir.resolve():
+                try:
+                    save_addon_to_cache(primary, pkg_dir, spec, abi, input_digest)
+                except OSError:
+                    pass
+            print(
+                f"native-addon cache hit: {spec.name} ({abi.tag} digest={short_digest} "
+                f"files={len(manifest['files'])} bytes={total_bytes}) — skipping Cargo",
+                file=sys.stderr,
+            )
+            return "hit", "verified"
+        miss_reasons.append(f"{root}:{reason}")
+
+    reason_summary = miss_reasons[0].split(":", 1)[1] if miss_reasons else "not_found"
+    print(
+        f"native-addon cache miss: {spec.name} ({abi.tag} digest={short_digest} "
+        f"reason={reason_summary}) — building via Cargo",
+        file=sys.stderr,
+    )
+    build_addon_via_cargo(repo, pkg_dir, spec, build_cmd=build_cmd)
+    for root in cache_roots:
+        edir = entry_path(root, spec, abi, input_digest)
+        try:
+            nfiles, nbytes = save_addon_to_cache(edir, pkg_dir, spec, abi, input_digest)
+            if root == cache_roots[0]:
+                print(
+                    f"native-addon cache saved: {spec.name} ({abi.tag} digest={short_digest} "
+                    f"files={nfiles} bytes={nbytes})",
+                    file=sys.stderr,
+                )
+        except OSError as exc:
+            if root == cache_roots[0]:
+                raise
+            print(f"native-addon secondary cache save skipped ({root}): {exc}", file=sys.stderr)
+    return "built", reason_summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="ABI-keyed verified prebuilt native addon cache.")
+    parser.add_argument("command", choices=("ensure", "verify", "status"))
+    parser.add_argument("--repo", default=".", help="Repository root directory")
+    parser.add_argument("--cache-dir", default=None, help="Explicit cache root directory")
+    parser.add_argument(
+        "--addon",
+        action="append",
+        choices=sorted(ADDONS.keys()),
+        help="Specific addon(s) to operate on (default: all present in repo)",
+    )
+    parser.add_argument("--build-cmd", default=None, help="Custom shell build command on cache miss")
+    args = parser.parse_args(argv)
+
+    repo = Path(args.repo).resolve()
+    explicit_cache = Path(args.cache_dir).resolve() if args.cache_dir else None
+    cache_roots = resolve_cache_roots(repo, explicit_cache)
+    abi = detect_abi()
+    selected = [ADDONS[name] for name in (args.addon or list(ADDONS.keys()))]
+
+    if args.command == "ensure":
+        for spec in selected:
+            ensure_addon(repo, cache_roots, spec, abi, build_cmd=args.build_cmd)
+        return 0
+
+    if args.command == "verify":
+        all_ok = True
+        for spec in selected:
+            pkg_dir = repo / spec.pkg_dir
+            if not pkg_dir.is_dir():
+                continue
+            digest = compute_input_digest(repo, spec)
+            hit = False
+            last_reason = "missing"
+            for root in cache_roots:
+                ok, reason, _ = verify_cache_entry(entry_path(root, spec, abi, digest), spec, abi, digest)
+                if ok:
+                    hit = True
+                    break
+                last_reason = reason
+            if not hit:
+                print(
+                    f"native-addon verify miss: {spec.name} ({abi.tag} digest={digest[:12]} reason={last_reason})",
+                    file=sys.stderr,
+                )
+                all_ok = False
+        return 0 if all_ok else 1
+
+    # status
+    report: dict[str, object] = {
+        "abi": dataclasses.asdict(abi),
+        "cache_roots": [str(r) for r in cache_roots],
+        "addons": {},
+    }
+    addons_report: dict[str, object] = {}
+    for spec in selected:
+        pkg_dir = repo / spec.pkg_dir
+        if not pkg_dir.is_dir():
+            addons_report[spec.name] = {"present": False}
+            continue
+        digest = compute_input_digest(repo, spec)
+        status_reason = "missing_manifest"
+        hit = False
+        for root in cache_roots:
+            ok, reason, _ = verify_cache_entry(entry_path(root, spec, abi, digest), spec, abi, digest)
+            if ok:
+                hit = True
+                status_reason = "verified"
+                break
+            status_reason = reason
+        addons_report[spec.name] = {
+            "present": True,
+            "input_digest": digest,
+            "hit": hit,
+            "reason": status_reason,
+        }
+    report["addons"] = addons_report
+    print(json.dumps(report, sort_keys=True, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

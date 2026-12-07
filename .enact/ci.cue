@@ -67,6 +67,16 @@ _replayAnonymizerInputs: [
 ]
 _replayAnonymizerKey: "replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _replayAnonymizerInputs {"'\(file)'"}], ", ") + ") }}"
 
+_replayCoreV4Inputs: [
+	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	"rust-toolchain*", "rust/rust-toolchain*", "rust/ai-research/replay-core-v4/Cargo.toml", "rust/ai-research/replay-core-v4/src/**",
+	"rust/ai-research/replay-core-v4-node/Cargo.toml", "rust/ai-research/replay-core-v4-node/src/**",
+	"rust/ai-research/replay-core-v4-node/package.json", "rust/ai-research/replay-core-v4-node/tsconfig.json",
+	"rust/ai-research/replay-core-v4-node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
+]
+_nativeAddonOutputsInputs: list.Concat([_hogvmNativeInputs, _replayAnonymizerInputs, _replayCoreV4Inputs])
+_nativeAddonOutputsKey: "native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _nativeAddonOutputsInputs {"'\(file)'"}], ", ") + ") }}"
+
 pipeline: schema.#Pipeline & {
 	env: {
 		ENACT_PR_PASS_REUSE: "on"
@@ -143,6 +153,17 @@ pipeline: schema.#Pipeline & {
 			used_by: {
 				components: ["storybook"]
 				jobs:       [J.test, J.webkit]
+			}
+		}
+		"native-addon-outputs": {
+			name:         "ABI-keyed verified prebuilt Node.js native addons"
+			paths:        [".enact/state/native-addons"]
+			scope:        "shared"
+			key:          [_nativeAddonOutputsKey]
+			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
+			used_by: {
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
+				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
 			}
 		}
 		"hogvm-native": {
@@ -299,12 +320,19 @@ pipeline: schema.#Pipeline & {
 			package_manager: "uv"
 			install:         "bash showcase/scripts/setup.sh backend"
 			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
+			venv_seed: {
+				enabled: true
+				key_files: [
+					"showcase/scripts/setup.sh",
+					"showcase/scripts/backend_runtime.py",
+				]
+			}
 		}
 	}
 
 	ci: {
-		gate:             true
-		plan_artifact:    true
+		gate:          true
+		plan_artifact: true
 		detect:           {cpus: 6, memory_mb: 6144, prefer: "mac1"}
 		soft_placement:   {fallback_seconds: 15}
 		history:          {workflow: ".github/workflows/ci.yml"}
@@ -353,10 +381,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
 				esac
-				tag="enact-bin-1479caa87a0b9ab2"
+				tag="enact-bin-5e51b7597b5efb9d"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

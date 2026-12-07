@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import stat
@@ -21,6 +22,7 @@ class SetupVenvTests(unittest.TestCase):
         fail_flag = "1" if fail_first_sync else "0"
         uv.write_text(
             f"""#!/usr/bin/env python3
+import json
 import os, sys
 from pathlib import Path
 
@@ -200,6 +202,7 @@ sys.exit(0)
             sentinel = "fresh-concurrent-replacement"
             uv.write_text(
                 f"""#!/usr/bin/env python3
+import json
 import os, shutil, sys
 from pathlib import Path
 
@@ -366,6 +369,118 @@ sys.exit(0)
                 (repo / ".venv/bin/activate").stat().st_ino,
                 (cached / "bin/activate").stat().st_ino,
             )
+
+    def test_hosted_venv_seed_export_and_verified_hit_skips_uv_sync_and_compile_bytecode(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            producer = self._init_repo(root / "producer")
+            consumer = self._init_repo(root / "consumer")
+            uv_cache = root / "uv-cache"
+            seed_dir = root / "python-venv-seed"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            marker = self._make_fake_uv(bin_dir)
+
+            # Producer runs on hosted warm-hosted-caches (no ENACT_HOST_CACHE) with EXPORT set.
+            # Fake `uv sync` does not create .venv on its own, so pre-seed .venv skeleton via a wrapper.
+            uv_bin = bin_dir / "uv"
+            uv_bin.write_text(
+                uv_bin.read_text().replace(
+                    "if args and args[0] == \"sync\":\n",
+                    "if args and args[0] == \"sync\":\n"
+                    "    venv = Path.cwd() / '.venv'\n"
+                    "    if not venv.exists():\n"
+                    "        py = args[args.index('--python') + 1]\n"
+                    "        (venv / 'bin').mkdir(parents=True, exist_ok=True)\n"
+                    "        os.symlink(py, venv / 'bin' / 'python')\n"
+                    "        os.symlink(py, venv / 'bin' / 'python3')\n"
+                    "        (venv / 'bin' / 'pytest').write_text('#!/old/producer/.venv/bin/python3\\nprint(1)\\n')\n"
+                    "        (venv / 'pyvenv.cfg').write_text(f'home = {Path(py).parent}\\n')\n",
+                )
+            )
+            uv_bin.chmod(uv_bin.stat().st_mode | stat.S_IXUSR)
+
+            prod_res = self._run_setup_backend(
+                producer,
+                uv_cache,
+                bin_dir,
+                extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_EXPORT": str(seed_dir)},
+            )
+            self.assertEqual(prod_res.returncode, 0, prod_res.stderr + prod_res.stdout)
+            self.assertTrue((seed_dir / "seed-manifest.json").is_file())
+            self.assertTrue((seed_dir / "venv/pyvenv.cfg").is_file())
+            prod_calls = marker.read_text().splitlines()
+            self.assertTrue(any(c.startswith("sync ") and "--compile-bytecode" in c for c in prod_calls), prod_calls)
+
+            # Consumer runs on hosted runner with exact-key ENACT_PYTHON_VENV_SEED_DIR hit.
+            marker.unlink()
+            cons_res = self._run_setup_backend(
+                consumer,
+                uv_cache,
+                bin_dir,
+                extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_DIR": str(seed_dir)},
+            )
+            self.assertEqual(cons_res.returncode, 0, cons_res.stderr + cons_res.stdout)
+            cons_calls = marker.read_text().splitlines() if marker.exists() else []
+            self.assertFalse(any(c.startswith("sync ") for c in cons_calls), f"expected zero uv sync calls on seed hit: {cons_calls}")
+            self.assertFalse(any("--compile-bytecode" in c for c in cons_calls), cons_calls)
+            self.assertIn("skipped uv sync + bytecode compile", cons_res.stderr)
+            self.assertTrue(
+                (consumer / ".venv/bin/pytest").read_text().startswith(f"#!{consumer.resolve() / '.venv/bin/python3'}\n")
+            )
+
+    def test_hosted_venv_seed_mismatch_falls_back_cleanly_to_uv_sync(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            producer = self._init_repo(root / "producer")
+            consumer = self._init_repo(root / "consumer")
+            uv_cache = root / "uv-cache"
+            seed_dir = root / "python-venv-seed"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            marker = self._make_fake_uv(bin_dir)
+
+            uv_bin = bin_dir / "uv"
+            uv_bin.write_text(
+                uv_bin.read_text().replace(
+                    "if args and args[0] == \"sync\":\n",
+                    "if args and args[0] == \"sync\":\n"
+                    "    venv = Path.cwd() / '.venv'\n"
+                    "    if not venv.exists():\n"
+                    "        py = args[args.index('--python') + 1]\n"
+                    "        (venv / 'bin').mkdir(parents=True, exist_ok=True)\n"
+                    "        os.symlink(py, venv / 'bin' / 'python')\n"
+                    "        os.symlink(py, venv / 'bin' / 'python3')\n"
+                    "        (venv / 'pyvenv.cfg').write_text(f'home = {Path(py).parent}\\n')\n",
+                )
+            )
+            uv_bin.chmod(uv_bin.stat().st_mode | stat.S_IXUSR)
+
+            self._run_setup_backend(
+                producer,
+                uv_cache,
+                bin_dir,
+                extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_EXPORT": str(seed_dir)},
+            )
+
+            # Tamper python_prefix in seed-manifest.json to simulate interpreter prefix mismatch.
+            mpath = seed_dir / "seed-manifest.json"
+            manifest = json.loads(mpath.read_text(encoding="utf-8"))
+            manifest["python_prefix"] = "/nix/store/different-python-prefix"
+            mpath.write_text(json.dumps(manifest), encoding="utf-8")
+
+            marker.unlink()
+            cons_res = self._run_setup_backend(
+                consumer,
+                uv_cache,
+                bin_dir,
+                extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_DIR": str(seed_dir)},
+            )
+            self.assertEqual(cons_res.returncode, 0, cons_res.stderr + cons_res.stdout)
+            cons_calls = marker.read_text().splitlines() if marker.exists() else []
+            self.assertTrue(any(c.startswith("sync ") and "--compile-bytecode" in c for c in cons_calls), cons_calls)
+            self.assertIn("seed python_prefix mismatch", cons_res.stderr)
+            self.assertIn("falling back to uv sync", cons_res.stderr)
 
 
 if __name__ == "__main__":

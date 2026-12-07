@@ -175,10 +175,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -249,9 +249,17 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       run: enact ci check-store
+    - name: Restore Python venv seed cache
+      id: python_venv_seed
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
+        path: ~/.cache/enact/python-venv-seed
     - name: Restore Python build & venv cache
       id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -267,6 +275,7 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"
     - name: Seed Cache [Backend database templates]
@@ -438,10 +447,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -512,9 +521,17 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
       run: enact ci check-store
+    - name: Restore Python venv seed cache
+      id: python_venv_seed
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
+        path: ~/.cache/enact/python-venv-seed
     - name: Restore Python build & venv cache
       id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -530,6 +547,7 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"
     - name: Restore Cache [Backend database templates]
@@ -718,10 +736,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -792,9 +810,17 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
       run: enact ci check-store
+    - name: Restore Python venv seed cache
+      id: python_venv_seed
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
+        path: ~/.cache/enact/python-venv-seed
     - name: Restore Python build & venv cache
       id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -810,6 +836,7 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"
     - name: Restore Cache [Backend database templates]
@@ -985,10 +1012,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2676,10 +2703,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4627,10 +4654,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4824,6 +4851,34 @@ jobs:
             fi
           done < "$files_tmp"
         fi
+        if [ "$full_warm" = "0" ] && [ "${ENACT_WARM_HAS_PYTHON:-false}" = "true" ] && [ "$python" = "false" ] && [ -n "${ENACT_WARM_PYTHON_EXTRA_RULES:-}" ]; then
+          python=$(awk '
+            BEGIN {
+              n = split(ENVIRON["ENACT_WARM_PYTHON_EXTRA_RULES"], raw, "\n")
+              for (i = 1; i <= n; i++) {
+                if (raw[i] == "") continue
+                kind[i] = substr(raw[i], 1, 1)
+                re[i] = substr(raw[i], 2)
+              }
+              hit = 0
+            }
+            {
+              if ($0 == "") next
+              matched = 0
+              for (i = 1; i <= n; i++) {
+                if (kind[i] == "") continue
+                if ($0 ~ re[i]) {
+                  matched = (kind[i] == "+") ? 1 : 0
+                }
+              }
+              if (matched) {
+                hit = 1
+                exit 0
+              }
+            }
+            END { print hit ? "true" : "false" }
+          ' "$files_tmp")
+        fi
         any=false
         if [ "$node" = "true" ] || [ "$python" = "true" ] || [ "$go" = "true" ]; then
           any=true
@@ -4842,6 +4897,9 @@ jobs:
         ENACT_WARM_HAS_GO: "false"
         ENACT_WARM_HAS_NODE: "false"
         ENACT_WARM_HAS_PYTHON: "true"
+        ENACT_WARM_PYTHON_EXTRA_RULES: |-
+          +^showcase/scripts/setup\.sh$
+          +^showcase/scripts/backend_runtime\.py$
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
@@ -5613,6 +5671,9 @@ jobs:
           tools/workflow-plan
           .github/scripts/flatten-parallel-steps-for-actionlint.awk
           showcase/scripts/actionlint.sh
+          .enact/env/py-lite/enve.cue
+          showcase/scripts/setup.sh
+          showcase/scripts/backend_runtime.py
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
@@ -6328,16 +6389,19 @@ jobs:
           tools/workflow-plan
           .github/scripts/flatten-parallel-steps-for-actionlint.awk
           showcase/scripts/actionlint.sh
+          .enact/env/py-lite/enve.cue
+          showcase/scripts/setup.sh
+          showcase/scripts/backend_runtime.py
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="807920b84fdeffb4f5b43b74a42bd03d85d9c8edfd1897aebfe206ccb5a89a1b"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="d2b8645b3d84cf0f3b4f8b4e7aeaa1d1f32a17360ec29b7b1f9f007799fba103"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f02af8c70220054b7d6026edd8e3b5556356e1754d52819c2e3de4240f9989db" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c135216ff6cd044fa8f4333daa07263da345be64be0f14aff4e5089696e1fdbf"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="4ec4de57041ddaa6ee549f5d26d45e097c40c6f7d3e555ed4409cc2f9712e604"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="2059e412795523d5a8343cc36c0f18cd3879a5a42b217f9adc640f4cf13fc474" ;;
         esac
-        tag="enact-bin-1479caa87a0b9ab2"
+        tag="enact-bin-5e51b7597b5efb9d"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6399,6 +6463,14 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+      - name: Restore Python venv seed cache
+        id: python_venv_seed
+        if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.python == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
+          path: ~/.cache/enact/python-venv-seed
     - name: Record Restored Package Caches
       if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
@@ -6409,7 +6481,7 @@ jobs:
           python_l1_cache /tmp/.cache/pip
         ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
     - name: Pull Dependencies via enve
-      if: ${{ steps.warm_select.outputs.python == 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.warm_select.outputs.python == 'true' && (steps.python_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -6427,15 +6499,16 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.python == 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.python == 'true' && (steps.python_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci check-store
     - name: Install Python Dependencies
       id: python_install
-      if: ${{ steps.warm_select.outputs.python == 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.warm_select.outputs.python == 'true' && (steps.python_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps install python --manager uv
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        ENACT_PYTHON_VENV_SEED_EXPORT: ${{ steps.python_venv_seed.outputs.cache-hit != 'true' && '~/.cache/enact/python-venv-seed' || '' }}
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"
     - name: Check Package Caches for New Entries
@@ -6459,3 +6532,10 @@ jobs:
           path: |-
             /tmp/.cache/uv
             /tmp/.cache/pip
+      - name: Save Python venv seed cache
+        if: ${{ (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_install.outcome == 'success')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.python == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.python_venv_seed.outputs.cache-primary-key }}
+          path: ~/.cache/enact/python-venv-seed

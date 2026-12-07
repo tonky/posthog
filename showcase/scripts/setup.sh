@@ -98,6 +98,93 @@ tmp.replace(cfg)
 ' "$venv_dir/pyvenv.cfg" "$py_home" 2>/dev/null || true
             fi
         }
+        rewrite_venv_shebangs() {
+            local venv_dir="$1" target_py="$2"
+            "$PY_BIN" -c '
+import os, sys
+from pathlib import Path
+bin_dir, py = Path(sys.argv[1]) / "bin", sys.argv[2]
+if bin_dir.is_dir():
+    shebang = f"#!{py}\n".encode()
+    for p in bin_dir.iterdir():
+        if p.name.startswith("python") or not p.is_file() or p.is_symlink():
+            continue
+        data = p.read_bytes()
+        if data.startswith(b"#!") and b"python" in data.split(b"\n", 1)[0]:
+            rest = data.split(b"\n", 1)[1] if b"\n" in data else b""
+            tmp = p.with_name(f".{p.name}.tmp.{os.getpid()}")
+            tmp.write_bytes(shebang + rest)
+            os.chmod(tmp, p.stat().st_mode & 0o7777)
+            tmp.replace(p)
+' "$venv_dir" "$target_py"
+        }
+        verify_venv_seed_manifest() {
+            local seed_dir="$1"
+            "$PY_BIN" -c '
+import hashlib, json, platform, sys
+from pathlib import Path
+
+seed_dir = Path(sys.argv[1])
+manifest_path = seed_dir / "seed-manifest.json"
+venv_cfg = seed_dir / "venv" / "pyvenv.cfg"
+if not manifest_path.is_file() or not venv_cfg.is_file():
+    print("missing seed-manifest.json or venv/pyvenv.cfg", file=sys.stderr)
+    sys.exit(1)
+try:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+except (OSError, ValueError) as exc:
+    print(f"invalid seed-manifest.json: {exc}", file=sys.stderr)
+    sys.exit(1)
+if not isinstance(manifest, dict) or manifest.get("version") != 1:
+    print("unsupported seed manifest version", file=sys.stderr)
+    sys.exit(1)
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+expected = {
+    "os": platform.system().lower(),
+    "arch": platform.machine().lower(),
+    "python_version": platform.python_version(),
+    "python_prefix": sys.base_prefix,
+    "uv_lock_sha256": sha256_file(Path("uv.lock")),
+    "pyproject_sha256": sha256_file(Path("pyproject.toml")),
+}
+for field, want in expected.items():
+    got = manifest.get(field)
+    if got != want:
+        print(f"seed {field} mismatch: got={got!r} want={want!r}", file=sys.stderr)
+        sys.exit(1)
+' "$seed_dir"
+        }
+        write_venv_seed_manifest() {
+            local seed_dir="$1"
+            "$PY_BIN" -c '
+import hashlib, json, os, platform, sys
+from pathlib import Path
+
+seed_dir = Path(sys.argv[1])
+py_bin = sys.argv[2]
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+payload = {
+    "version": 1,
+    "os": platform.system().lower(),
+    "arch": platform.machine().lower(),
+    "python_version": platform.python_version(),
+    "python_bin": py_bin,
+    "python_prefix": sys.base_prefix,
+    "uv_lock_sha256": sha256_file(Path("uv.lock")),
+    "pyproject_sha256": sha256_file(Path("pyproject.toml")),
+}
+out = seed_dir / "seed-manifest.json"
+tmp = seed_dir / f".seed-manifest.json.tmp.{os.getpid()}"
+tmp.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
+tmp.replace(out)
+' "$seed_dir" "$PY_BIN"
+        }
         venv_cache_inode() {
             stat -c '%d:%i' "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null || true
         }
@@ -119,7 +206,27 @@ sys.exit(rc)
         fi
         RESTORED=0
         CLONED_CACHE_INO=""
-        if [ -n "$VENV_CACHE" ] && [ ! -e .venv ]; then
+        if [ -n "${ENACT_PYTHON_VENV_SEED_DIR:-}" ] && [ ! -e .venv ]; then
+            if verify_venv_seed_manifest "$ENACT_PYTHON_VENV_SEED_DIR"; then
+                if clone_tree "$ENACT_PYTHON_VENV_SEED_DIR/venv" .venv; then
+                    relink_venv_python "$PWD/.venv"
+                    rewrite_venv_shebangs "$PWD/.venv" "$PWD/.venv/bin/python3"
+                    if uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                        RESTORED=1
+                        echo "setup.sh: restored verified python venv seed from $ENACT_PYTHON_VENV_SEED_DIR (skipped uv sync + bytecode compile)" >&2
+                    else
+                        echo "setup.sh: python venv seed smoke check failed; falling back to uv sync" >&2
+                        rm -rf .venv
+                    fi
+                else
+                    echo "setup.sh: python venv seed clone failed; falling back to uv sync" >&2
+                    rm -rf .venv
+                fi
+            else
+                echo "setup.sh: python venv seed rejected; falling back to uv sync" >&2
+            fi
+        fi
+        if [ "$RESTORED" -eq 0 ] && [ -n "$VENV_CACHE" ] && [ ! -e .venv ]; then
             WORK_VENV="$(mktemp -d "$UV_WORK_BASE/venv.XXXXXX")"
             CLONE_OK=0
             if run_under_venv_lock bash -c '
@@ -146,23 +253,7 @@ sys.exit(rc)
                 find "$WORK_VENV" -name '*.pth' -type f -delete 2>/dev/null || true
                 # Rewrite cloned entrypoint shebangs on fresh inodes (`uv sync` skips rebuilding
                 # unchanged third-party scripts such as `bin/pytest`) so they invoke this checkout.
-                "$PY_BIN" -c '
-import os, sys
-from pathlib import Path
-bin_dir, py = Path(sys.argv[1]) / "bin", sys.argv[2]
-if bin_dir.is_dir():
-    shebang = f"#!{py}\n".encode()
-    for p in bin_dir.iterdir():
-        if p.name.startswith("python") or not p.is_file() or p.is_symlink():
-            continue
-        data = p.read_bytes()
-        if data.startswith(b"#!") and b"python" in data.split(b"\n", 1)[0]:
-            rest = data.split(b"\n", 1)[1] if b"\n" in data else b""
-            tmp = p.with_name(f".{p.name}.tmp.{os.getpid()}")
-            tmp.write_bytes(shebang + rest)
-            os.chmod(tmp, p.stat().st_mode & 0o7777)
-            tmp.replace(p)
-' "$WORK_VENV" "$PWD/.venv/bin/python3"
+                rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
                 ln -sfn "$WORK_VENV" .venv
                 if uv sync --frozen --dev --no-install-package pytest-split --python "$PY_BIN" && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
                     RESTORED=1
@@ -213,6 +304,16 @@ if bin_dir.is_dir():
                     rm -rf "$TMP_CACHE"
                 fi
                 prune_venv_cache
+            fi
+        fi
+        if [ -n "${ENACT_PYTHON_VENV_SEED_EXPORT:-}" ] && [ -e .venv ]; then
+            mkdir -p "$ENACT_PYTHON_VENV_SEED_EXPORT"
+            rm -rf "$ENACT_PYTHON_VENV_SEED_EXPORT/venv" "$ENACT_PYTHON_VENV_SEED_EXPORT/seed-manifest.json"
+            SRC_VENV="$(realpath .venv)"
+            if clone_tree "$SRC_VENV" "$ENACT_PYTHON_VENV_SEED_EXPORT/venv"; then
+                rm -f "$ENACT_PYTHON_VENV_SEED_EXPORT/venv/.gha-job-lease"
+                write_venv_seed_manifest "$ENACT_PYTHON_VENV_SEED_EXPORT"
+                echo "setup.sh: exported verified python venv seed to $ENACT_PYTHON_VENV_SEED_EXPORT" >&2
             fi
         fi
         python3 showcase/scripts/backend_runtime.py record
