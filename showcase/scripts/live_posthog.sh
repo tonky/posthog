@@ -45,6 +45,9 @@ live_stop() {
     local status=$? pid log
     for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
     wait 2>/dev/null || true
+    if [ -n "${live_base_env_file:-}" ]; then
+        rm -f "$live_base_env_file" 2>/dev/null || true
+    fi
     if [ "$status" -ne 0 ] && [ -n "${live_logs:-}" ]; then
         for log in "$live_logs"/*.log; do
             [ -e "$log" ] || continue
@@ -60,6 +63,8 @@ live_clone_databases() { # <database>
     clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"
 }
 
+live_base_env_file=""
+live_db_is_base_clone=0
 live_setup() { # <component> <job> <redis db> <log dir>
     local shard_idx="${ENACT_SHARD_INDEX:-1}"
     [[ "$shard_idx" =~ ^[0-9]+$ ]] && [ "$shard_idx" -ge 1 ] || shard_idx=1
@@ -71,6 +76,13 @@ live_setup() { # <component> <job> <redis db> <log dir>
     trap live_stop EXIT
 
     with_templates live_clone_databases "$live_db"
+    # Snapshot only the allowlisted non-secret base-template environment (TEST=1, base
+    # CLICKHOUSE_DATABASE, PG*/ENVE_*; no tokens/secrets, no live_record trace vars) to a
+    # private 0600 temp file outside the checkout (removed in live_stop) so migrate-pg's
+    # cold fallback never drifts the v3 template key or triggers a duplicate pytest bootstrap.
+    live_base_env_file="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/enact-live-base-env.XXXXXX")"
+    python3 "$_LIVE_POSTHOG_PY" snapshot-base-env --out "$live_base_env_file"
+    live_db_is_base_clone=1
     live_ch=(clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}")
     "${live_ch[@]}" -q "DROP DATABASE IF EXISTS ${live_ch_db} SYNC" >/dev/null
     live_clean_ch_keeper
@@ -127,13 +139,22 @@ live_pg_template_ready() { # <template_db> <format_comment>
 }
 
 live_migrate_pg() {
-    local template_key
+    local template_key rc=0 extra_args=()
     template_key=$(current_template_key) || return 1
+    if [ -n "${live_base_env_file:-}" ] && [ -f "$live_base_env_file" ]; then
+        extra_args+=(--base-env-file "$live_base_env_file")
+    fi
+    if [ "${live_db_is_base_clone:-0}" = "1" ]; then
+        extra_args+=(--live-db-is-base-clone)
+    fi
     "${live_run[@]}" python3 "$_LIVE_POSTHOG_PY" migrate-pg \
         --repo . \
         --snapshot-root "$SNAPSHOT_ROOT" \
         --live-db "$live_db" \
-        --template-key "$template_key"
+        --template-key "$template_key" \
+        "${extra_args[@]}" || rc=$?
+    live_db_is_base_clone=0
+    return "$rc"
 }
 
 live_clean_ch_keeper() {
