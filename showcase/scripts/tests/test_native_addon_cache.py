@@ -38,7 +38,8 @@ class NativeAddonCacheTest(unittest.TestCase):
         self.build_log = self.base / "cargo-builds.log"
         self._seed_repo()
 
-    def _seed_repo(self) -> None:
+    def _seed_repo(self, repo: Path | None = None) -> None:
+        target_repo = self.repo if repo is None else repo
         files = {
             "turbo.json": '{"tasks":{}}\n',
             "rust/Cargo.toml": "[workspace]\n",
@@ -63,11 +64,11 @@ class NativeAddonCacheTest(unittest.TestCase):
             "rust/ai-research/replay-core-v4-node/package.json": '{"name": "@posthog/replay-core-v4-node"}\n',
         }
         for rel, content in files.items():
-            p = self.repo / rel
+            p = target_repo / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(content, encoding="utf-8")
         # Copy the real script into repo so input_digest includes it identically.
-        dst = self.repo / "showcase/scripts/native_addon_cache.py"
+        dst = target_repo / "showcase/scripts/native_addon_cache.py"
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SCRIPT, dst)
 
@@ -85,16 +86,26 @@ class NativeAddonCacheTest(unittest.TestCase):
         self,
         subcmd: str = "ensure",
         *,
+        repo: Path | None = None,
         extra_env: dict[str, str] | None = None,
         extra_args: list[str] | None = None,
         check: bool = True,
     ) -> subprocess.CompletedProcess[str]:
+        target_repo = self.repo if repo is None else repo
         env = {
-            **os.environ,
-            "ENACT_NATIVE_ADDON_OS": "linux",
-            "ENACT_NATIVE_ADDON_ARCH": "x86_64",
-            "ENACT_NATIVE_ADDON_NODE_ABI": "127",
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS", "TURBO_ENV_MODE", "NODE_ENV")
+            and not k.startswith("CARGO_PROFILE_")
         }
+        env.update(
+            {
+                "PWD": str(target_repo),
+                "ENACT_NATIVE_ADDON_OS": "linux",
+                "ENACT_NATIVE_ADDON_ARCH": "x86_64",
+                "ENACT_NATIVE_ADDON_NODE_ABI": "127",
+            }
+        )
         if extra_env:
             env.update(extra_env)
         cmd = [
@@ -102,7 +113,7 @@ class NativeAddonCacheTest(unittest.TestCase):
             str(SCRIPT),
             subcmd,
             "--repo",
-            str(self.repo),
+            str(target_repo),
             "--cache-dir",
             str(self.cache_dir),
         ]
@@ -110,7 +121,7 @@ class NativeAddonCacheTest(unittest.TestCase):
             cmd.extend(["--build-cmd", self._fake_build_cmd()])
         if extra_args:
             cmd.extend(extra_args)
-        return subprocess.run(cmd, cwd=self.repo, env=env, check=check, capture_output=True, text=True)
+        return subprocess.run(cmd, cwd=target_repo, env=env, check=check, capture_output=True, text=True)
 
     def _built_addons(self) -> list[str]:
         if not self.build_log.exists():
@@ -148,7 +159,9 @@ class NativeAddonCacheTest(unittest.TestCase):
         self.build_log.unlink()
 
         warm = self._run("ensure")
-        self.assertEqual(self._built_addons(), [], f"expected zero Cargo builds on warm hit, got {self._built_addons()}")
+        self.assertEqual(
+            self._built_addons(), [], f"expected zero Cargo builds on warm hit, got {self._built_addons()}"
+        )
         self.assertIn("native-addon cache hit: hogvm-node", warm.stderr)
         self.assertIn("skipping Cargo", warm.stderr)
 
@@ -185,7 +198,9 @@ class NativeAddonCacheTest(unittest.TestCase):
         manifest_path.write_text(json.dumps(m), encoding="utf-8")
 
         self.build_log.unlink()
-        tampered = self._run("ensure", extra_env={"ENACT_NATIVE_ADDON_NODE_ABI": "131"}, extra_args=["--addon", "hogvm-node"])
+        tampered = self._run(
+            "ensure", extra_env={"ENACT_NATIVE_ADDON_NODE_ABI": "131"}, extra_args=["--addon", "hogvm-node"]
+        )
         self.assertEqual(self._built_addons(), ["hogvm-node"])
         self.assertIn("reason=abi_mismatch", tampered.stderr)
 
@@ -215,7 +230,9 @@ class NativeAddonCacheTest(unittest.TestCase):
         hogvm_node_file.write_bytes(b"X" * len(orig))
 
         # 2. Delete replay-anonymizer-node's cached index.node completely.
-        anon_node_file = self.cache_dir / "v1/replay-anonymizer-node/linux-x86_64-abi127" / anon_digest / "files/index.node"
+        anon_node_file = (
+            self.cache_dir / "v1/replay-anonymizer-node/linux-x86_64-abi127" / anon_digest / "files/index.node"
+        )
         anon_node_file.unlink()
 
         # Verify subcommand must fail closed (exit 1).
@@ -234,6 +251,116 @@ class NativeAddonCacheTest(unittest.TestCase):
 
         # After rebuild, verify succeeds cleanly.
         self.assertEqual(self._run("verify", check=False).returncode, 0)
+
+    def test_build_flags_change_produces_cache_miss_and_records_manifest(self) -> None:
+        e2e_env = {
+            "RUSTFLAGS": f"--cfg tokio_unstable --remap-path-prefix={self.repo}=.",
+            "TURBO_ENV_MODE": "loose",
+        }
+        self._run("ensure", extra_env=e2e_env, extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), ["hogvm-node"])
+
+        e2e_status = json.loads(self._run("status", extra_env=e2e_env, extra_args=["--addon", "hogvm-node"]).stdout)
+        e2e_digest = e2e_status["addons"]["hogvm-node"]["input_digest"]
+        self.assertEqual(
+            e2e_status["build_env"],
+            {
+                "RUSTFLAGS": "--cfg tokio_unstable --remap-path-prefix=.=.",
+                "TURBO_ENV_MODE": "loose",
+            },
+        )
+        manifest_path = self.cache_dir / "v1/hogvm-node/linux-x86_64-abi127" / e2e_digest / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["build_env"], e2e_status["build_env"])
+
+        # Changing RUSTFLAGS to --cfg control must miss and produce a different digest.
+        self._clean_workspace_outputs()
+        self.build_log.unlink()
+        control_env = {
+            "RUSTFLAGS": f"--cfg control --remap-path-prefix={self.repo}=.",
+            "TURBO_ENV_MODE": "loose",
+        }
+        proc = self._run("ensure", extra_env=control_env, extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), ["hogvm-node"])
+        self.assertIn("native-addon cache miss: hogvm-node", proc.stderr)
+        control_status = json.loads(
+            self._run("status", extra_env=control_env, extra_args=["--addon", "hogvm-node"]).stdout
+        )
+        self.assertNotEqual(control_status["addons"]["hogvm-node"]["input_digest"], e2e_digest)
+
+        # Empty/unset RUSTFLAGS (standalone Node build) must also miss with a distinct digest.
+        self._clean_workspace_outputs()
+        self.build_log.unlink()
+        empty_proc = self._run("ensure", extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), ["hogvm-node"])
+        self.assertIn("native-addon cache miss: hogvm-node", empty_proc.stderr)
+        empty_status = json.loads(self._run("status", extra_args=["--addon", "hogvm-node"]).stdout)
+        self.assertNotEqual(empty_status["addons"]["hogvm-node"]["input_digest"], e2e_digest)
+        self.assertNotEqual(
+            empty_status["addons"]["hogvm-node"]["input_digest"],
+            control_status["addons"]["hogvm-node"]["input_digest"],
+        )
+
+        # Other effective build env vars (CARGO_PROFILE_*, NODE_ENV, CARGO_BUILD_RUSTFLAGS, CARGO_ENCODED_RUSTFLAGS)
+        # must also produce distinct digests.
+        digests = {e2e_digest}
+        for variant in (
+            {"CARGO_PROFILE_RELEASE_LTO": "thin"},
+            {"NODE_ENV": "production"},
+            {"CARGO_BUILD_RUSTFLAGS": "--cfg custom_build"},
+            {"CARGO_ENCODED_RUSTFLAGS": "--cfg\x1ftokio_unstable"},
+        ):
+            st = json.loads(self._run("status", extra_env=variant, extra_args=["--addon", "hogvm-node"]).stdout)
+            d = st["addons"]["hogvm-node"]["input_digest"]
+            self.assertNotIn(d, digests, f"expected distinct digest for {variant}")
+            digests.add(d)
+
+        # Defense-in-depth: tampering manifest build_env fails verification.
+        manifest["build_env"]["TURBO_ENV_MODE"] = "strict"
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        self.build_log.unlink()
+        tampered = self._run("ensure", extra_env=e2e_env, extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), ["hogvm-node"])
+        self.assertIn("reason=build_env_mismatch", tampered.stderr)
+
+    def test_equivalent_checkout_paths_produce_cache_hit(self) -> None:
+        repo_a = self.base / "checkout_a"
+        repo_b = self.base / "checkout_b"
+        self._seed_repo(repo_a)
+        self._seed_repo(repo_b)
+
+        env_a = {
+            "RUSTFLAGS": f"--cfg tokio_unstable --remap-path-prefix={repo_a}=.",
+            "CARGO_ENCODED_RUSTFLAGS": f"--remap-path-prefix={repo_a}=.\x1f-Cdebuginfo=0",
+            "TURBO_ENV_MODE": "loose",
+        }
+        env_b = {
+            "RUSTFLAGS": f"--cfg tokio_unstable --remap-path-prefix={repo_b}=.",
+            "CARGO_ENCODED_RUSTFLAGS": f"--remap-path-prefix={repo_b}=.\x1f-Cdebuginfo=0",
+            "TURBO_ENV_MODE": "loose",
+        }
+
+        # Cold build in checkout_a populates shared cache.
+        self._run("ensure", repo=repo_a, extra_env=env_a, extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), ["hogvm-node"])
+        status_a = json.loads(
+            self._run("status", repo=repo_a, extra_env=env_a, extra_args=["--addon", "hogvm-node"]).stdout
+        )
+
+        # Fresh checkout_b with equivalent normalized flags must hit cache and skip Cargo.
+        self.build_log.unlink()
+        proc_b = self._run("ensure", repo=repo_b, extra_env=env_b, extra_args=["--addon", "hogvm-node"])
+        self.assertEqual(self._built_addons(), [], f"expected cache hit in checkout_b, got {self._built_addons()}")
+        self.assertIn("native-addon cache hit: hogvm-node", proc_b.stderr)
+        status_b = json.loads(
+            self._run("status", repo=repo_b, extra_env=env_b, extra_args=["--addon", "hogvm-node"]).stdout
+        )
+        self.assertEqual(
+            status_a["addons"]["hogvm-node"]["input_digest"],
+            status_b["addons"]["hogvm-node"]["input_digest"],
+        )
+        self.assertEqual(status_a["build_env"], status_b["build_env"])
+        self.assertTrue((repo_b / "rust/common/hogvm/node/index.node").is_file())
 
 
 if __name__ == "__main__":

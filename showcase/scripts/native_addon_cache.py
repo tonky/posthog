@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,15 @@ from typing import Iterable
 
 MANIFEST_VERSION = 1
 IGNORED_DIR_NAMES = frozenset({"target", "node_modules", "dist", ".turbo", "__pycache__", ".git"})
+BUILD_ENV_EXACT_KEYS = (
+    "RUSTFLAGS",
+    "CARGO_ENCODED_RUSTFLAGS",
+    "CARGO_BUILD_RUSTFLAGS",
+    "TURBO_ENV_MODE",
+    "NODE_ENV",
+)
+BUILD_ENV_PREFIXES = ("CARGO_PROFILE_",)
+RUSTFLAG_PATH_NORMALIZE_KEYS = frozenset({"RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS"})
 
 
 @dataclasses.dataclass(frozen=True)
@@ -194,9 +204,81 @@ def _iter_input_files(repo: Path, patterns: Iterable[str]) -> list[Path]:
     return sorted(found, key=lambda x: x.relative_to(repo).as_posix())
 
 
-def compute_input_digest(repo: Path, spec: AddonSpec) -> str:
+def _checkout_root_candidates(repo: Path, env: dict[str, str]) -> list[str]:
+    raw_roots: set[str] = set()
+    for p in (repo, repo.resolve()):
+        s = str(p).rstrip("/")
+        if s:
+            raw_roots.add(s)
+    pwd = env.get("PWD", "").strip()
+    if pwd and os.path.isabs(pwd):
+        s = pwd.rstrip("/")
+        if s:
+            raw_roots.add(s)
+        try:
+            resolved_pwd = str(Path(pwd).resolve()).rstrip("/")
+            if resolved_pwd:
+                raw_roots.add(resolved_pwd)
+        except OSError:
+            pass
+    # Replace longer prefixes first to avoid partial matches.
+    return sorted(raw_roots, key=len, reverse=True)
+
+
+def _normalize_checkout_paths(value: str, roots: list[str]) -> str:
+    normalized = value
+    for root in roots:
+        # Match root only at token/path boundaries (start, whitespace, '=', or '\x1f')
+        # and followed by end, whitespace, '=', '/', or '\x1f'.
+        pattern = re.compile(r"(^|[\s=\x1f])" + re.escape(root) + r"(?=$|[\s=/\x1f])")
+        normalized = pattern.sub(r"\1.", normalized)
+    return normalized
+
+
+def collect_build_env(repo: Path, env: dict[str, str] | None = None) -> dict[str, str]:
+    """Collect and normalize effective build flags that affect native addon output."""
+    e = dict(os.environ) if env is None else env
+    roots = _checkout_root_candidates(repo, e)
+    result: dict[str, str] = {}
+
+    candidate_keys = set(BUILD_ENV_EXACT_KEYS)
+    for k in e:
+        if any(k.startswith(prefix) for prefix in BUILD_ENV_PREFIXES):
+            candidate_keys.add(k)
+
+    for k in sorted(candidate_keys):
+        raw = e.get(k)
+        if raw is None:
+            continue
+        if k == "CARGO_ENCODED_RUSTFLAGS":
+            if raw == "":
+                continue
+            parts = [_normalize_checkout_paths(part, roots) for part in raw.split("\x1f")]
+            val = "\x1f".join(parts)
+        elif k in RUSTFLAG_PATH_NORMALIZE_KEYS:
+            val = " ".join(_normalize_checkout_paths(raw, roots).split())
+            if not val:
+                continue
+        else:
+            val = raw.strip()
+            if not val:
+                continue
+        result[k] = val
+    return result
+
+
+def compute_input_digest(
+    repo: Path,
+    spec: AddonSpec,
+    env: dict[str, str] | None = None,
+) -> str:
     h = hashlib.sha256()
     h.update(f"addon:{spec.name}\0".encode("utf-8"))
+    build_env = collect_build_env(repo, env)
+    h.update(b"build_env\0")
+    for k, v in build_env.items():
+        h.update(f"{k}={v}\0".encode("utf-8"))
+    h.update(b"\0")
     for fp in _iter_input_files(repo, spec.inputs):
         rel = fp.relative_to(repo).as_posix()
         st = fp.stat()
@@ -242,6 +324,7 @@ def verify_cache_entry(
     spec: AddonSpec,
     abi: AbiIdentity,
     input_digest: str,
+    build_env: dict[str, str] | None = None,
 ) -> tuple[bool, str, dict | None]:
     manifest_path = entry_dir / "manifest.json"
     if not manifest_path.is_file() or manifest_path.is_symlink():
@@ -265,6 +348,8 @@ def verify_cache_entry(
         return False, "abi_mismatch", None
     if manifest.get("input_digest") != input_digest:
         return False, "digest_mismatch", None
+    if build_env is not None and manifest.get("build_env") != build_env:
+        return False, "build_env_mismatch", None
 
     files = manifest.get("files")
     if not isinstance(files, dict) or not files:
@@ -356,6 +441,7 @@ def save_addon_to_cache(
     spec: AddonSpec,
     abi: AbiIdentity,
     input_digest: str,
+    build_env: dict[str, str] | None = None,
 ) -> tuple[int, int]:
     outputs = collect_built_outputs(pkg_dir, spec)
     entry_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -387,6 +473,7 @@ def save_addon_to_cache(
             "arch": abi.arch,
             "node_modules_abi": abi.node_modules_abi,
             "input_digest": input_digest,
+            "build_env": {} if build_env is None else dict(sorted(build_env.items())),
             "files": manifest_files,
         }
         (stage_dir / "manifest.json").write_text(
@@ -461,20 +548,21 @@ def ensure_addon(
     if not pkg_dir.is_dir():
         return "skipped", "pkg_dir_absent"
 
+    build_env = collect_build_env(repo)
     input_digest = compute_input_digest(repo, spec)
     short_digest = input_digest[:12]
 
     miss_reasons: list[str] = []
     for root in cache_roots:
         edir = entry_path(root, spec, abi, input_digest)
-        ok, reason, manifest = verify_cache_entry(edir, spec, abi, input_digest)
+        ok, reason, manifest = verify_cache_entry(edir, spec, abi, input_digest, build_env=build_env)
         if ok and manifest is not None:
             total_bytes = restore_addon_files(edir, pkg_dir, manifest)
             # Mirror into primary cache root if hit came from a secondary root.
             primary = entry_path(cache_roots[0], spec, abi, input_digest)
             if primary.resolve() != edir.resolve():
                 try:
-                    save_addon_to_cache(primary, pkg_dir, spec, abi, input_digest)
+                    save_addon_to_cache(primary, pkg_dir, spec, abi, input_digest, build_env=build_env)
                 except OSError:
                     pass
             print(
@@ -495,7 +583,7 @@ def ensure_addon(
     for root in cache_roots:
         edir = entry_path(root, spec, abi, input_digest)
         try:
-            nfiles, nbytes = save_addon_to_cache(edir, pkg_dir, spec, abi, input_digest)
+            nfiles, nbytes = save_addon_to_cache(edir, pkg_dir, spec, abi, input_digest, build_env=build_env)
             if root == cache_roots[0]:
                 print(
                     f"native-addon cache saved: {spec.name} ({abi.tag} digest={short_digest} "
@@ -535,6 +623,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "verify":
+        build_env = collect_build_env(repo)
         all_ok = True
         for spec in selected:
             pkg_dir = repo / spec.pkg_dir
@@ -544,7 +633,13 @@ def main(argv: list[str] | None = None) -> int:
             hit = False
             last_reason = "missing"
             for root in cache_roots:
-                ok, reason, _ = verify_cache_entry(entry_path(root, spec, abi, digest), spec, abi, digest)
+                ok, reason, _ = verify_cache_entry(
+                    entry_path(root, spec, abi, digest),
+                    spec,
+                    abi,
+                    digest,
+                    build_env=build_env,
+                )
                 if ok:
                     hit = True
                     break
@@ -558,8 +653,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if all_ok else 1
 
     # status
+    build_env = collect_build_env(repo)
     report: dict[str, object] = {
         "abi": dataclasses.asdict(abi),
+        "build_env": build_env,
         "cache_roots": [str(r) for r in cache_roots],
         "addons": {},
     }
@@ -573,7 +670,13 @@ def main(argv: list[str] | None = None) -> int:
         status_reason = "missing_manifest"
         hit = False
         for root in cache_roots:
-            ok, reason, _ = verify_cache_entry(entry_path(root, spec, abi, digest), spec, abi, digest)
+            ok, reason, _ = verify_cache_entry(
+                entry_path(root, spec, abi, digest),
+                spec,
+                abi,
+                digest,
+                build_env=build_env,
+            )
             if ok:
                 hit = True
                 status_reason = "verified"
