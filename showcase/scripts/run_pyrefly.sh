@@ -152,9 +152,27 @@ if [[ "${MODE}" == "seed" ]]; then
     HEAD_SHA="$(git rev-parse HEAD)"
     mkdir -p "${BASELINE_DIR}"
     echo "run_pyrefly.sh: seeding exact-base baseline at ${HEAD_SHA} (pyrefly ${PYREFLY_VERSION})" >&2
-    # --update-baseline exits 0 after writing the sorted baseline JSON for the exact tree.
+    # Pyrefly 1.5.2 --update-baseline writes a fresh sorted baseline JSON to a nonexistent
+    # path even with 0 diagnostics, and exits 0 (0 errors) or 1 (errors recorded).
+    # Write into a fresh nonexistent file inside a private temp dir and verify valid JSON
+    # before atomically moving it into place (520-sol).
+    SEED_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pyrefly-seed.XXXXXX")"
+    SEED_TMP_BASELINE="${SEED_TMP_DIR}/baseline.json"
+    SEED_RC=0
     "${PYREFLY_BIN}" check -c "${CONFIG_FILE}" --progress-bar=no --summary=full \
-        --baseline "${BASELINE_FILE}" --update-baseline --output-format omit-errors
+        --baseline "${SEED_TMP_BASELINE}" --update-baseline --output-format omit-errors || SEED_RC=$?
+    if [[ "${SEED_RC}" -ne 0 && "${SEED_RC}" -ne 1 ]]; then
+        rm -rf "${SEED_TMP_DIR}"
+        echo "run_pyrefly.sh: seed baseline generation failed with exit=${SEED_RC}" >&2
+        exit "${SEED_RC}"
+    fi
+    if [[ ! -s "${SEED_TMP_BASELINE}" ]] || ! python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "${SEED_TMP_BASELINE}" 2>/dev/null; then
+        rm -rf "${SEED_TMP_DIR}"
+        echo "run_pyrefly.sh: seed baseline file missing or invalid JSON after exit=${SEED_RC}" >&2
+        exit 2
+    fi
+    mv -f "${SEED_TMP_BASELINE}" "${BASELINE_FILE}"
+    rm -rf "${SEED_TMP_DIR}"
     python3 showcase/scripts/pyrefly_scope.py write-meta \
         --config "${CONFIG_FILE}" \
         --baseline-dir "${BASELINE_DIR}" \
@@ -221,12 +239,15 @@ for f in json.loads(sys.argv[1])["files"]:
 # Build an exact baseline at merge-base B in an isolated detached worktree; if B
 # is unavailable in git history, fail loudly rather than dumping unbaselined noise.
 TMP_WT=""
+TMP_BASELINE_DIR=""
 TMP_BASELINE=""
 cleanup_tmp() {
     if [[ -n "${TMP_WT}" ]]; then
         git worktree remove --force "${TMP_WT}" 2>/dev/null || rm -rf "${TMP_WT}"
     fi
-    if [[ -n "${TMP_BASELINE}" ]]; then
+    if [[ -n "${TMP_BASELINE_DIR}" ]]; then
+        rm -rf "${TMP_BASELINE_DIR}"
+    elif [[ -n "${TMP_BASELINE}" ]]; then
         rm -f "${TMP_BASELINE}"
     fi
 }
@@ -239,7 +260,8 @@ if [[ "${PLAN_MODE}" == "need_base_baseline" ]]; then
         exit 2
     fi
     TMP_WT="$(mktemp -d "${TMPDIR:-/tmp}/pyrefly-base-wt.XXXXXX")"
-    TMP_BASELINE="$(mktemp "${TMPDIR:-/tmp}/pyrefly-base-baseline.XXXXXX.json")"
+    TMP_BASELINE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/pyrefly-base-baseline.XXXXXX")"
+    TMP_BASELINE="${TMP_BASELINE_DIR}/baseline.json"
     echo "run_pyrefly.sh: building exact merge-base baseline at ${BASE_SHA} in detached worktree (comparison=${COMPARISON_MODE})" >&2
     git worktree add --detach --quiet "${TMP_WT}" "${BASE_SHA}"
     ln -s "$(pwd)/.venv" "${TMP_WT}/.venv"
@@ -253,6 +275,7 @@ if [[ "${PLAN_MODE}" == "need_base_baseline" ]]; then
     if [[ "${ENV_CHANGED}" == "true" ]]; then
         echo "run_pyrefly.sh: notice — lockfile/env changed (comparison=${COMPARISON_MODE}); base worktree uses base ${CONFIG_FILE} & repo stubs with candidate .venv, running full check" >&2
     fi
+    BASE_GEN_RC=0
     if [[ "${TARGET_MODE}" == "scoped" && ${#SCOPED_FILES[@]} -gt 0 ]]; then
         BASE_SCOPED=()
         for f in "${SCOPED_FILES[@]}"; do
@@ -262,13 +285,24 @@ if [[ "${PLAN_MODE}" == "need_base_baseline" ]]; then
         done
         if [[ ${#BASE_SCOPED[@]} -gt 0 ]]; then
             (cd "${TMP_WT}" && "${PYREFLY_BIN}" check -c "${CONFIG_FILE}" --force-exclude --progress-bar=no \
-                --baseline "${TMP_BASELINE}" --update-baseline --output-format omit-errors "${BASE_SCOPED[@]}")
+                --baseline "${TMP_BASELINE}" --update-baseline --output-format omit-errors "${BASE_SCOPED[@]}") || BASE_GEN_RC=$?
         else
+            # Explicitly known scoped case with zero base files (all changed files are newly added).
             printf '{"min_severity": "error", "errors": []}\n' > "${TMP_BASELINE}"
         fi
     else
         (cd "${TMP_WT}" && "${PYREFLY_BIN}" check -c "${CONFIG_FILE}" --progress-bar=no \
-            --baseline "${TMP_BASELINE}" --update-baseline --output-format omit-errors)
+            --baseline "${TMP_BASELINE}" --update-baseline --output-format omit-errors) || BASE_GEN_RC=$?
+    fi
+    if [[ "${BASE_GEN_RC}" -ne 0 && "${BASE_GEN_RC}" -ne 1 ]]; then
+        echo "run_pyrefly.sh: base baseline generation failed with exit=${BASE_GEN_RC}" >&2
+        emit_verdict "infra_error" "${BASE_GEN_RC}" "${TARGET_MODE}" "${COMPARISON_MODE}"
+        exit "${BASE_GEN_RC}"
+    fi
+    if [[ ! -s "${TMP_BASELINE}" ]] || ! python3 -c 'import json, sys; json.load(open(sys.argv[1]))' "${TMP_BASELINE}" 2>/dev/null; then
+        echo "run_pyrefly.sh: base baseline file missing or invalid JSON after exit=${BASE_GEN_RC}" >&2
+        emit_verdict "infra_error" "2" "${TARGET_MODE}" "${COMPARISON_MODE}"
+        exit 2
     fi
     ACTIVE_BASELINE="${TMP_BASELINE}"
 fi
