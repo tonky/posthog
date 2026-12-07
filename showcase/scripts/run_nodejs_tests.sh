@@ -45,10 +45,6 @@ if [ "${1:-}" = "--rust-ingestion-e2e" ]; then
         }
     done
     set --
-    # The Rust jobs' build settings, so the consumer's build shares the workspace target dir's
-    # artifacts with theirs (and links as theirs).
-    # shellcheck source=rust_ci_env.sh
-    source showcase/scripts/rust_ci_env.sh
 fi
 
 # Optional default target for whole-suite runs where `{targets_file}` expands to empty (`@`).
@@ -388,6 +384,13 @@ esac
 # nodejs_servers:test:1/1=<file>,...`), listed one per line in $ENACT_TARGETS_FILE when no argument does.
 lanes="parallel serial"
 if [ "$suite" = rust-ingestion-e2e ]; then
+    # Source the Rust CI build settings AFTER `native_addon_cache.py ensure` so
+    # `CARGO_PROFILE_DEV_DEBUG=0` and target linker/flag overrides do not fork
+    # the release native-addon manifest digests from the shared ABI cache, while
+    # still sharing the workspace target dir for `ingestion-consumer` below and
+    # in the service-instance re-exec.
+    # shellcheck source=rust_ci_env.sh
+    source showcase/scripts/rust_ci_env.sh
     # ci-nodejs.yml's pre-build (ingestion-worker-proto's build script runs protoc): the test's
     # `cargo run` then starts the consumer at once, within its readiness wait.
     lanes=""

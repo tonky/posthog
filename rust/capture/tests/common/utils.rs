@@ -655,13 +655,50 @@ impl EphemeralTopic {
         }
     }
 
+    fn is_transient_kafka_error(err: &impl std::fmt::Display) -> bool {
+        let err_str = err.to_string();
+        err_str.contains("NotCoordinator") || err_str.contains("Unknown partition")
+    }
+
     pub(crate) fn assert_empty(&self) {
-        assert!(
-            self.consumer
-                .poll(Timeout::After(Duration::from_secs(1)))
-                .is_none(),
-            "topic holds more messages"
-        )
+        const EMPTY_WINDOW: Duration = Duration::from_secs(1);
+        const OVERALL_BUDGET: Duration = Duration::from_secs(10);
+        const RETRY_DELAY: Duration = Duration::from_millis(100);
+        const MAX_RETRIES: u32 = 10;
+
+        let deadline = std::time::Instant::now() + OVERALL_BUDGET;
+        let mut retries = 0;
+
+        loop {
+            match self.consumer.poll(Timeout::After(EMPTY_WINDOW)) {
+                None => return,
+                Some(Ok(message)) => {
+                    let key_bytes = message.key().map_or(0, |k| k.len());
+                    let payload_bytes = message.payload().map_or(0, |p| p.len());
+                    panic!(
+                        "topic {} holds more messages (partition={}, offset={}, key_bytes={key_bytes}, payload_bytes={payload_bytes})",
+                        self.topic_name,
+                        message.partition(),
+                        message.offset(),
+                    );
+                }
+                Some(Err(err)) => {
+                    let next_poll_end = std::time::Instant::now() + RETRY_DELAY + EMPTY_WINDOW;
+                    if Self::is_transient_kafka_error(&err)
+                        && retries < MAX_RETRIES
+                        && next_poll_end <= deadline
+                    {
+                        retries += 1;
+                        std::thread::sleep(RETRY_DELAY);
+                        continue;
+                    }
+                    panic!(
+                        "kafka read error while asserting topic {} is empty (retries={retries}): {err}",
+                        self.topic_name
+                    );
+                }
+            }
+        }
     }
 
     pub fn topic_name(&self) -> &str {
