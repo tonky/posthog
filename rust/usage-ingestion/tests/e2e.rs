@@ -83,11 +83,11 @@ async fn delete_isolated_topic(hosts: &str, topic_name: &str) {
         .create()
         .expect("failed to create Kafka admin client");
     let opts = AdminOptions::new().operation_timeout(Some(Duration::from_secs(10)));
-    let _ = admin.delete_topics(&[topic_name], &opts).await;
+    drop(admin.delete_topics(&[topic_name], &opts).await);
 }
 
 async fn clickhouse_best_effort(client: &reqwest::Client, url: &str, query: &str) {
-    let _ = client.post(url).body(query.to_string()).send().await;
+    drop(client.post(url).body(query.to_string()).send().await);
 }
 
 fn high_watermark(consumer: &BaseConsumer, topic_name: &str) -> i64 {
@@ -339,16 +339,14 @@ async fn retried_record_with_original_timestamp_deduplicates() {
             "SELECT count() FROM {table} WHERE record_id = '{record_id}' AND timestamp = toDateTime64('2024-06-15 00:00:00', 6, 'UTC')"
         );
         let deadline = Instant::now() + Duration::from_secs(120);
-        let mut last_committed: Option<i64> = None;
-        let mut last_observed_count: Option<u64> = None;
         loop {
-            last_committed = group_committed_offset(&inspector, &isolated_topic);
+            let last_committed = group_committed_offset(&inspector, &isolated_topic);
             let raw_count = clickhouse(&http, &clickhouse_url, &arrival_query).await;
             let observed_count = raw_count
                 .trim()
                 .parse::<u64>()
                 .unwrap_or_else(|err| panic!("unexpected ClickHouse count {raw_count:?}: {err}"));
-            last_observed_count = Some(observed_count);
+            let last_observed_count = Some(observed_count);
             if downstream_fence_satisfied(last_committed, second_offset, observed_count) {
                 break;
             }
