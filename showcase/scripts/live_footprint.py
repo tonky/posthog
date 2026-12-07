@@ -114,6 +114,73 @@ def prepare(directory: str) -> None:
 
 _VALID_SKIP_OUTCOMES = frozenset({"passed", "skipped", "failed"})
 
+# Canonical snake_case wire strings matching `enact_reach::footprint::PartialReason::as_str`.
+_CANONICAL_PARTIAL_REASONS = frozenset({
+    "ebpf_unreadable_path",
+    "ebpf_truncated_path",
+    "ebpf_non_utf8_path",
+    "ebpf_ringbuf_dropped",
+    "ebpf_map_error",
+    "ebpf_stats_unreadable",
+    "nested_trace_rejected",
+    "missing_kernel_provenance",
+    "unmapped_build_output",
+    "missing_child_record",
+    "monitoring_tool_lost",
+    "opaque_subprocess",
+    "skipped_only",
+    "skipped_elsewhere",
+    "missing_skips_report",
+    "missing_target_result",
+    "collection_identity_conflict",
+    "collection_identity_mismatch",
+    "sip_boundary_crossed",
+    "process_left_running",
+    "process_force_killed",
+    "early_service_exit",
+    "tracer_worker_panicked",
+    "unsupported_metadata_request",
+    "recorder_reported_partial",
+    "unspecified",
+})
+
+
+def _classify_partial_reason(note: str) -> str:
+    """Map an opaque observation string from `fp.opaque | shared.opaque` to a canonical
+    `PartialReason` wire string."""
+    lower = note.strip().lower()
+    if not lower:
+        return "unspecified"
+    if lower in _CANONICAL_PARTIAL_REASONS:
+        return lower
+    if lower == "all tests in spec were skipped":
+        return "skipped_only"
+    if "left no record of the tests it skipped" in lower:
+        return "missing_skips_report"
+    if "read a build output" in lower or ("which no output of" in lower and "maps" in lower):
+        return "unmapped_build_output"
+    if (
+        "ended without its record" in lower
+        or "no test runner process recorded" in lower
+        or "no app process recorded" in lower
+        or "no node.js process recorded" in lower
+    ):
+        return "missing_child_record"
+    if "lacks kernel recorder provenance" in lower:
+        return "missing_kernel_provenance"
+    if "nested" in lower and "trace" in lower:
+        return "nested_trace_rejected"
+    if "sys.monitoring tool" in lower:
+        return "monitoring_tool_lost"
+    if "subprocess unrecorded" in lower:
+        return "opaque_subprocess"
+    return "recorder_reported_partial"
+
+
+def partial_reasons(opaque_notes: list[str] | set[str]) -> list[str]:
+    """Return sorted, deduplicated canonical `PartialReason` strings for `opaque_notes`."""
+    return sorted({_classify_partial_reason(note) for note in opaque_notes})
+
 
 def _skip_target_matches(target: str, spec: str) -> bool:
     norm_spec = os.path.normpath(spec).replace("\\", "/")
@@ -853,6 +920,7 @@ def write(directory: str, results: list[str]) -> None:
             target["outcome"] = {"incomplete": {"exit": int(status) if status.lstrip("-").isdigit() else 1}}
         elif why:
             target["outcome"] = "partial"
+            target["partial_reasons"] = partial_reasons(why)
         targets[spec] = target
     os.makedirs(out_dir, exist_ok=True)
     shard = os.environ.get("ENACT_SHARD_INDEX", "1")
