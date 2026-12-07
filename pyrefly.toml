@@ -1,0 +1,33 @@
+# Pyrefly 1.5.2 configuration for PostHog Python backend typechecking.
+# Placed at the repository root so project-includes, project-excludes, search-path,
+# and python-interpreter-path resolve directly against the workspace root.
+
+project-includes = [
+    "posthog",
+    "ee",
+    "common",
+    "products",
+    "services/stripe-mock/tests/conftest.py",
+]
+
+project-excludes = [
+    "bin/**",
+    "manage.py",
+    "posthog/hogql/grammar/**",
+    "packages/personhog-proto/**",
+    "posthog/schema.py",
+    "posthog/schema_enums.py",
+    "posthog/temporal/proxy_service/proto/**",
+    "products/*/skills/*/scripts/**",
+    "products/stamphog/packages/**",
+    "tools/**",
+    "products/warehouse_sources/backend/temporal/data_imports/sources/generated_configs/**",
+    "products/warehouse_sources/sources/*/_config.py",
+    "rust/deltalite/python/**",
+    "**/__pycache__/**",
+]
+
+search-path = ["."]
+python-version = "3.14"
+python-interpreter-path = ".venv/bin/python"
+baseline-matching-mode = "column-ordered"

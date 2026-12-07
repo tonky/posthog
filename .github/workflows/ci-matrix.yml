@@ -42,9 +42,6 @@ on:
       recording_reach_ready:
         type: string
         required: false
-      seed_caches:
-        type: string
-        required: false
       shard_manifest_artifact_id:
         type: string
         required: false
@@ -63,6 +60,7 @@ env:
   ENACT_FOOTPRINT_BOOT_SHADOW: "1"
   ENACT_FOOTPRINT_REGISTRATION_MODULES: posthog.api.rest_router
   ENACT_PR_PASS_REUSE: "on"
+  ENACT_PYREFLY_MODE: advisory
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -301,10 +299,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -514,16 +512,9 @@ jobs:
       continue-on-error: true
       run: enact ci host-cache restore
       env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
-    - name: restore Host Cache [mypy fine-grained cache]
-      id: host_cache_mypy
-      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',mypy,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci host-cache restore
-      env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-        ENACT_HOST_CACHE_PATHS: .mypy_cache
     - name: Restore Python venv seed cache
       id: python_venv_seed
       if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -590,6 +581,11 @@ jobs:
         run: |-
           set -eo pipefail
           base="$ENACT_HOST_CACHE/repo/cargo-target"
+          record_outcome() {
+            if [ -n "${ENACT_CACHE_OUTCOMES_FILE:-}" ]; then
+              printf '%s\n' "$1" >> "$ENACT_CACHE_OUTCOMES_FILE"
+            fi
+          }
           restored_ws=0
           if [ -n "${ENACT_RUST_HOST_WS_KEY:-}" ] && [ -d "$base/$ENACT_RUST_HOST_WS_KEY" ]; then
             ws_src="$base/$ENACT_RUST_HOST_WS_KEY"
@@ -600,8 +596,10 @@ jobs:
                && enact cache restore-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; then
               touch "$ws_src"
               restored_ws=1
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":true}'
               echo "Restored $ENACT_RUST_TARGET from the host cache ($(basename "$ws_src"))"
             else
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":false}'
               echo "::warning::Discarding workspace host cache ($(basename "$ws_src")): missing or invalid .enact-source-mtimes.json; falling back to dependency-only cache"
               rm -rf "$ENACT_RUST_TARGET"
             fi
@@ -633,15 +631,19 @@ jobs:
               rm -f "$ENACT_RUST_TARGET/.enact-source-mtimes.json"
               touch "$src"
               if [ -n "$seeded" ]; then
+                record_outcome '{"family":"rust/deps","outcome":"prefix_hit","verified_used":true}'
                 echo "Seeded $ENACT_RUST_TARGET from host cache ($(basename "$src"))"
               else
+                record_outcome '{"family":"rust/deps","outcome":"exact_hit","verified_used":true}'
                 echo "Restored $ENACT_RUST_TARGET from the host cache"
               fi
             else
+              record_outcome '{"family":"rust/deps","outcome":"miss"}'
               echo "No host-cached $ENACT_RUST_TARGET yet"
             fi
           fi
         env:
+          ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
           ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
           ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-cli_target-${{ hashFiles('enve.lock', 'cli/rust-toolchain.toml', 'cli/rust-toolchain', 'cli/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
@@ -667,6 +669,11 @@ jobs:
         run: |-
           set -eo pipefail
           base="$ENACT_HOST_CACHE/repo/cargo-target"
+          record_outcome() {
+            if [ -n "${ENACT_CACHE_OUTCOMES_FILE:-}" ]; then
+              printf '%s\n' "$1" >> "$ENACT_CACHE_OUTCOMES_FILE"
+            fi
+          }
           restored_ws=0
           if [ -n "${ENACT_RUST_HOST_WS_KEY:-}" ] && [ -d "$base/$ENACT_RUST_HOST_WS_KEY" ]; then
             ws_src="$base/$ENACT_RUST_HOST_WS_KEY"
@@ -677,8 +684,10 @@ jobs:
                && enact cache restore-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; then
               touch "$ws_src"
               restored_ws=1
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":true}'
               echo "Restored $ENACT_RUST_TARGET from the host cache ($(basename "$ws_src"))"
             else
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":false}'
               echo "::warning::Discarding workspace host cache ($(basename "$ws_src")): missing or invalid .enact-source-mtimes.json; falling back to dependency-only cache"
               rm -rf "$ENACT_RUST_TARGET"
             fi
@@ -710,15 +719,19 @@ jobs:
               rm -f "$ENACT_RUST_TARGET/.enact-source-mtimes.json"
               touch "$src"
               if [ -n "$seeded" ]; then
+                record_outcome '{"family":"rust/deps","outcome":"prefix_hit","verified_used":true}'
                 echo "Seeded $ENACT_RUST_TARGET from host cache ($(basename "$src"))"
               else
+                record_outcome '{"family":"rust/deps","outcome":"exact_hit","verified_used":true}'
                 echo "Restored $ENACT_RUST_TARGET from the host cache"
               fi
             else
+              record_outcome '{"family":"rust/deps","outcome":"miss"}'
               echo "No host-cached $ENACT_RUST_TARGET yet"
             fi
           fi
         env:
+          ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
           ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-funnel_udf_target-${{ hashFiles('enve.lock', 'funnel-udf/rust-toolchain.toml', 'funnel-udf/rust-toolchain', 'funnel-udf/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
           ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-funnel_udf_target-${{ hashFiles('enve.lock', 'funnel-udf/rust-toolchain.toml', 'funnel-udf/rust-toolchain', 'funnel-udf/enve.lock') }}-
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-funnel_udf_target-${{ hashFiles('enve.lock', 'funnel-udf/rust-toolchain.toml', 'funnel-udf/rust-toolchain', 'funnel-udf/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
@@ -744,6 +757,11 @@ jobs:
         run: |-
           set -eo pipefail
           base="$ENACT_HOST_CACHE/repo/cargo-target"
+          record_outcome() {
+            if [ -n "${ENACT_CACHE_OUTCOMES_FILE:-}" ]; then
+              printf '%s\n' "$1" >> "$ENACT_CACHE_OUTCOMES_FILE"
+            fi
+          }
           restored_ws=0
           if [ -n "${ENACT_RUST_HOST_WS_KEY:-}" ] && [ -d "$base/$ENACT_RUST_HOST_WS_KEY" ]; then
             ws_src="$base/$ENACT_RUST_HOST_WS_KEY"
@@ -754,8 +772,10 @@ jobs:
                && enact cache restore-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; then
               touch "$ws_src"
               restored_ws=1
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":true}'
               echo "Restored $ENACT_RUST_TARGET from the host cache ($(basename "$ws_src"))"
             else
+              record_outcome '{"family":"rust/workspace","outcome":"exact_hit","verified_used":false}'
               echo "::warning::Discarding workspace host cache ($(basename "$ws_src")): missing or invalid .enact-source-mtimes.json; falling back to dependency-only cache"
               rm -rf "$ENACT_RUST_TARGET"
             fi
@@ -787,15 +807,19 @@ jobs:
               rm -f "$ENACT_RUST_TARGET/.enact-source-mtimes.json"
               touch "$src"
               if [ -n "$seeded" ]; then
+                record_outcome '{"family":"rust/deps","outcome":"prefix_hit","verified_used":true}'
                 echo "Seeded $ENACT_RUST_TARGET from host cache ($(basename "$src"))"
               else
+                record_outcome '{"family":"rust/deps","outcome":"exact_hit","verified_used":true}'
                 echo "Restored $ENACT_RUST_TARGET from the host cache"
               fi
             else
+              record_outcome '{"family":"rust/deps","outcome":"miss"}'
               echo "No host-cached $ENACT_RUST_TARGET yet"
             fi
           fi
         env:
+          ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
           ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
           ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
@@ -879,17 +903,6 @@ jobs:
           key: live-pg-migrations-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', '!posthog/clickhouse/migrations/**', 'ee/**/migrations/**', '!ee/clickhouse/migrations/**', 'products/**/migrations/**', '!products/*/clickhouse/**') }}
           path: ~/.cache/enact/snapshots/live-v1
           restore-keys: live-pg-migrations-1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Restore Cache [mypy fine-grained cache]
-        id: cache_mypy
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',mypy,') && steps.host_cache_mypy.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}-${{ github.sha }}
-          path: .mypy_cache
-          restore-keys: |-
-            mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}-
-            mypy-${{ runner.os }}-
       - name: Restore Cache [ABI-keyed verified prebuilt Node.js native addons]
         id: cache_native_addon_outputs
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',native-addon-outputs,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -899,6 +912,15 @@ jobs:
           key: native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
           path: .enact/state/native-addons
           restore-keys: native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [Pyrefly exact-base baseline]
+        id: cache_pyrefly_baseline
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',pyrefly_baseline,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
+          path: .enact/state/pyrefly-baseline
+          restore-keys: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
       - name: Restore Cache [Replay anonymizer native release target]
         id: cache_replay_anonymizer_native
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',replay-anonymizer-native,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1050,6 +1072,27 @@ jobs:
         with:
           name: enact-reach-map
           path: ${{ runner.temp }}/enact-reach
+      - name: Pull Dependencies via enve
+        if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        run: enact ci deps pull --component --remote signed
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
+          ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
+          ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
+          ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
+          ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ (steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      run: enact ci check-store
     - name: Verify GitHub-Cached Built Outputs
       id: outputs-github-verify
       if: ${{ ((steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1162,34 +1205,7 @@ jobs:
         ENACT_CACHE_HITS: |-
           python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-    - name: Require Seeded Cache [mypy fine-grained cache]
-      if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',mypy,') && steps.host_cache_mypy.outputs.hit != 'true' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && steps.cache_mypy.outputs.cache-matched-key == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: |-
-        echo "::error title=Cache seed needed::$ENACT_SEED_MESSAGE"
-        exit 1
-      env:
-        ENACT_SEED_MESSAGE: "cache 'mypy fine-grained cache' needs a seed: its jobs never start cold. Run workflow '${{ github.workflow }}' on the default branch by workflow_dispatch with seed_caches=true, then rerun this one."
-    - name: Pull Dependencies via enve
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: enact ci deps pull --component --remote signed
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
-        ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
-        ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
-        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENVE_CACHE_CONCURRENCY: "16"
-    - name: Check enve Stores into the Host Cache
-      if: ${{ (steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      run: enact ci check-store
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: ${{ (steps.plan.outputs.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1373,6 +1389,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         CI_COMPONENT: ${{ steps.plan.outputs.component }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -1545,14 +1562,6 @@ jobs:
       env:
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
-    - name: save Host Cache [mypy fine-grained cache]
-      id: save_host_cache_mypy
-      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',mypy,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci host-cache save
-      env:
-        ENACT_HOST_CACHE_KEY: mypy-${{ runner.os }}-${{ hashFiles('pyproject.toml', 'uv.lock') }}
-        ENACT_HOST_CACHE_PATHS: .mypy_cache
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ (!cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1908,13 +1917,6 @@ jobs:
         with:
           key: ${{ steps.cache_live_pg_migrations.outputs.cache-primary-key }}
           path: ~/.cache/enact/snapshots/live-v1
-      - name: Save Cache [mypy fine-grained cache]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',mypy,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.host_cache_mypy.outputs.hit != 'true' && steps.cache_mypy.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_mypy.outputs.cache-matched-key, format('mypy-{0}-{1}-', runner.os, hashFiles('pyproject.toml', 'uv.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_mypy.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_mypy.outputs.cache-primary-key }}
-          path: .mypy_cache
       - name: Save Cache [ABI-keyed verified prebuilt Node.js native addons]
         if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',native-addon-outputs,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_native_addon_outputs.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -1922,6 +1924,13 @@ jobs:
         with:
           key: ${{ steps.cache_native_addon_outputs.outputs.cache-primary-key }}
           path: .enact/state/native-addons
+      - name: Save Cache [Pyrefly exact-base baseline]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',pyrefly_baseline,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_pyrefly_baseline.outputs.cache-primary-key }}
+          path: .enact/state/pyrefly-baseline
       - name: Save Cache [Replay anonymizer native release target]
         if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',replay-anonymizer-native,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_replay_anonymizer_native.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -2016,7 +2025,6 @@ jobs:
       env:
         ENACT_ADVISORY_STEPS: |-
           save_host_cache_frontend_tsgo|save Host Cache [frontend tsgo declaration-emit cache]|${{ steps.save_host_cache_frontend_tsgo.outcome }}||
-          save_host_cache_mypy|save Host Cache [mypy fine-grained cache]|${{ steps.save_host_cache_mypy.outcome }}||
           save_host_rust_l1_cache_cli_target|Save Rust target & cargo cache [cli/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_cli_target.outcome }}||
           save_host_rust_l1_cache_funnel_udf_target|Save Rust target & cargo cache [funnel-udf/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_funnel_udf_target.outcome }}||
           save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||

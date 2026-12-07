@@ -76,11 +76,11 @@ pipeline: components: {
 			"tools/test_snob_backend_test_selection_shadow.py", "tools/test_test_selection_verdict.py",
 			"tools/testmon_high_fanout_files.txt", "tools/workflow-plan/package.json", "frontend/bin/ci-report",
 			"frontend/src/queries/schema.json", ".semgrep/rules/security/idor-team-scoped-models.yaml",
-			"rust/feature-flags/src/properties",
+			"rust/feature-flags/src/properties", "hoglint.toml", "tools/hoglint/presets",
 		]
 		watch_paths: [
 			".github/scripts/**", ".github/clickhouse-schema-cache/**", "frontend/bin/ci-report/**",
-			"tools/*.py", "tools/testmon_high_fanout_files.txt", "proto/**",
+			"tools/*.py", "tools/testmon_high_fanout_files.txt", "tools/hoglint/presets/**", "hoglint.toml", "proto/**",
 			".github/workflows/ci-backend.yml", ".depot/workflows/ci-backend.yml",
 			".github/new-events-schema-targets.txt",
 			"hog/evals/fixtures/storefront/package.json",

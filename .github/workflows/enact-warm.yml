@@ -17,6 +17,7 @@ env:
   ENACT_FOOTPRINT_BOOT_SHADOW: "1"
   ENACT_FOOTPRINT_REGISTRATION_MODULES: posthog.api.rest_router
   ENACT_PR_PASS_REUSE: "on"
+  ENACT_PYREFLY_MODE: advisory
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -175,10 +176,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -447,10 +448,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -736,10 +737,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -936,10 +937,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1075,6 +1076,192 @@ jobs:
       with:
         key: ${{ steps.cache_native_addon_outputs.outputs.cache-primary-key }}
         path: .enact/state/native-addons
+  warm-cache-pyrefly_baseline:
+    name: Warm Cache [Pyrefly exact-base baseline]
+    permissions:
+      actions: write
+      contents: read
+    needs:
+    - warm-hosted-python
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    concurrency:
+      group: warm-cache-pyrefly_baseline
+      cancel-in-progress: false
+    steps:
+    - name: Probe Runner Caches
+      id: runner_caches
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+            echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+            host=""
+        fi
+        if [ -n "$host" ]; then
+            mkdir -p "$host/repo/git" "$host/repo/outputs"
+            echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+            echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        show-progress: "false"
+        submodules: "false"
+    - name: Restore Cache [Pyrefly exact-base baseline]
+      id: cache_pyrefly_baseline
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
+        path: .enact/state/pyrefly-baseline
+        restore-keys: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
+    - name: Fetch enact & enve
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
+        esac
+        tag="enact-bin-471307a87bba785c"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact" "$S_enve" "$1/enve" "$S_loader" "$1/enact-ebpf-loader" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" .tmp
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp" && mv -f "$cdir/$b.tmp" "$cdir/$b"; done
+              verify_bins "$cdir" && touch "$cdir/.complete"
+            fi
+          ) 9>"$cdir/.lock"
+          cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+          E="$ENACT_BINARIES_DIR/$P/enact"
+          [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+          [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+          "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+          E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+          [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+          [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+          chmod +x "$E" 2>/dev/null || true
+          "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+          "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      run: enact ci setup-runner
+    - name: Pull Dependencies via enve
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
+        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      run: enact ci check-store
+    - name: Restore Python venv seed cache
+      id: python_venv_seed
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
+        path: ~/.cache/enact/python-venv-seed
+    - name: Restore Python build & venv cache
+      id: python_l1_cache
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        path: |-
+          /tmp/.cache/uv
+          /tmp/.cache/pip
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+    - name: Install Python Dependencies
+      id: python_install
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      run: enact ci deps install python --manager uv
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
+        ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+        ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
+        UV_HTTP_RETRIES: "5"
+        UV_HTTP_TIMEOUT: "120"
+    - name: Seed Cache [Pyrefly exact-base baseline]
+      id: seed_cache_pyrefly_baseline
+      if: ${{ steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+            exit 1
+          fi
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+            exit 1
+          fi
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX bash showcase/scripts/run_pyrefly.sh --seed
+    - name: Save Cache [Pyrefly exact-base baseline]
+      if: (steps.seed_cache_pyrefly_baseline.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.cache_pyrefly_baseline.outputs.cache-primary-key }}
+        path: .enact/state/pyrefly-baseline
   warm-cache-storybook-runner-deps:
     name: Warm Cache [Storybook runner pnpm store]
     permissions:
@@ -1204,10 +1391,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1650,10 +1837,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -1687,7 +1878,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -1914,6 +2104,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -1951,7 +2143,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -2174,7 +2365,7 @@ jobs:
           products/tasks/services/egress-proxy
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -2367,10 +2558,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -2404,7 +2599,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -2631,6 +2825,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -2668,7 +2864,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -2895,10 +3090,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3605,10 +3800,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -3642,7 +3841,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -3869,6 +4067,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -3906,7 +4106,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -4127,7 +4326,7 @@ jobs:
           showcase/scripts/actionlint.sh
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -4320,10 +4519,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -4357,7 +4560,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -4584,6 +4786,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -4621,7 +4825,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -4846,10 +5049,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4922,6 +5125,7 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.warm_select.outputs.node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --remote signed
@@ -5343,10 +5547,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -5380,7 +5588,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -5607,6 +5814,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -5644,7 +5853,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -5868,7 +6076,7 @@ jobs:
           showcase/scripts/backend_runtime.py
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.warm_select.outputs.any == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -6061,10 +6269,14 @@ jobs:
           frontend/src/taxonomy/core-filter-definitions-by-group.json
           livestream/bot
           posthog
+          pyrefly.toml
           rust/capture-logs/src/metrics_avro_schema.rs
           rust/feature-flags/src/properties
           rust/feature-flags/tests/fixtures
           services/mcp/src/templates
+          services/stripe-mock/tests/conftest.py
+          showcase/scripts/pyrefly_scope.py
+          showcase/scripts/run_pyrefly.sh
           tools/hogli-commands
           .dagster_home
           .github/scripts
@@ -6098,7 +6310,6 @@ jobs:
           services/mcp/src/lib/trace-property-allowlist.generated.ts
           services/mcp/src/resources/ui-apps.generated.ts
           services/credentials-service/tests/fixtures/content-digest-vectors.json
-          services/stripe-mock/tests/conftest.py
           .agents/agent-automation.md
           .agents/architecture.md
           .agents/ci.md
@@ -6325,6 +6536,8 @@ jobs:
           tools/workflow-plan/package.json
           frontend/bin/ci-report
           .semgrep/rules/security/idor-team-scoped-models.yaml
+          hoglint.toml
+          tools/hoglint/presets
           .github/workflows/ci.yml
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
@@ -6362,7 +6575,6 @@ jobs:
           services/mcp/src
           rust/personhog-test-harness
           tools/phrocs
-          hoglint.toml
           hoglint.exceptions.toml
           hoglint.ledger
           products/isolation_baseline.txt
@@ -6590,10 +6802,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="1d550a1ef822cad2d820ff38a1ef1dda23175bd6c567a5c2f210dba286549f09"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="cba16a9de38d0c8363fff226ccaeb2947313e8ee29e8bc8d77e7054b1e6997c4"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="f019137ea196629c4aafa7eed92fd1c131caba3987e5a2cdce6cc7a31894008b" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ce6d3d7f5755864b9a641deee5ecac3e26783928ccb708fa9731da06bd8b18e"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ce3d0191c31c20c8991214077fa158944d2e081bc257aaddafe86a00d40a8a75"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d5050a7d6e2fbff3bd50bae35e6aeab72477bc71cac5feb3d57137a102a0753f" ;;
         esac
-        tag="enact-bin-0e9229a7573360b7"
+        tag="enact-bin-471307a87bba785c"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6672,6 +6884,7 @@ jobs:
           python_l1_cache /tmp/.cache/uv
           python_l1_cache /tmp/.cache/pip
         ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - name: Pull Dependencies via enve
       if: ${{ steps.warm_select.outputs.python == 'true' && (steps.python_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps pull --remote signed
