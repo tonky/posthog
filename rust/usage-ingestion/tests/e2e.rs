@@ -485,9 +485,10 @@ fn downstream_fence_and_canonical_row_contract() {
 
     // Malformed / missing second message (e.g. skipped or failed parse): must fail even if
     // the first row already landed and committed offset advanced.
-    let missing_second =
-        parse_witness_rows(&format!("{first_offset}\t{record_id}\t{EXPECTED_TIMESTAMP}\n"))
-            .unwrap();
+    let missing_second = parse_witness_rows(&format!(
+        "{first_offset}\t{record_id}\t{EXPECTED_TIMESTAMP}\n"
+    ))
+    .unwrap();
     assert!(verify_witness_offsets(
         &missing_second,
         first_offset,
