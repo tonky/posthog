@@ -727,6 +727,8 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="cold migrate failed")
                 raise AssertionError(f"unexpected PG command: {cmd}")
 
+            clone_calls: list[str] = []
+
             with self.assertRaises(subprocess.CalledProcessError):
                 lp.migrate_pg(
                     repo=repo,
@@ -736,7 +738,9 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
                     env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
                     runner=pg_fail_runner,
                     query_fn=pg_query_fn,
+                    fresh_clone_fn=lambda _r, db, _e: clone_calls.append(db),
                 )
+            self.assertEqual(clone_calls, ["test_posthog_fail"])
             self.assertGreaterEqual(len(dropped_tpl), 2)
             self.assertAlmostEqual(_newest_mtime_under(pg_store / pg_key), t_old, delta=1.0)
 
@@ -941,6 +945,8 @@ class SeedSnapshotsTests(unittest.TestCase):
         def runner(cmd, **_kw):
             if "SELECT version()" in cmd:
                 return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_version}\n", stderr="")
+            if any("DROP DATABASE IF EXISTS" in str(arg) for arg in cmd):
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
             raise AssertionError(f"unexpected command: {cmd}")
 
         return template_key, pg_key, ch_key, prepare_fn, query_fn, runner
@@ -1188,14 +1194,11 @@ class SeedSnapshotsTests(unittest.TestCase):
             repo = self._make_fake_repo(root)
             snap = root / "snapshots"
 
-            # --only ch: requires PGPORT and bootstraps live_db via with_templates (for CH migration 0026),
-            # without cloning the persons DB.
+            # --only ch: lazy setup must NOT run bash / with_templates / fresh_django_clone up front!
             ch_cmds: list[list[str]] = []
 
             def ch_runner(cmd, **_kw):
                 ch_cmds.append(list(cmd))
-                if cmd and cmd[0] == "bash":
-                    return subprocess.CompletedProcess(cmd, 0, stdout="TEMPLATE_KEY=tpl_ch_only\n", stderr="")
                 if cmd[:2] == ["uv", "run"]:
                     return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_KEY\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
@@ -1207,15 +1210,15 @@ class SeedSnapshotsTests(unittest.TestCase):
                 only="ch",
                 runner=ch_runner,
             )
-            self.assertEqual(tpl_key, "tpl_ch_only")
+            self.assertEqual(tpl_key, "")
             self.assertEqual(ch_cmd, ["clickhouse-client", "--port", "9000"])
             self.assertEqual(live_env["CLICKHOUSE_HTTP_PORT"], "8123")
+            self.assertEqual(live_env["ENACT_TEMPLATE_SNAPSHOT_DIR"], str(snap))
             bash_cmds = [cmd for cmd in ch_cmds if cmd and cmd[0] == "bash"]
-            self.assertEqual(len(bash_cmds), 1, f"expected one bash bootstrap for --only ch: {ch_cmds}")
-            self.assertIn("with_templates fresh_django_clone", bash_cmds[0][2])
-            self.assertNotIn("TEMPLATE_PERSONS_DB", bash_cmds[0][2])
+            self.assertEqual(bash_cmds, [], f"lazy --only ch must not invoke bash bootstrap: {ch_cmds}")
 
-            # --only pg: no CLICKHOUSE ports required, no clickhouse-client invoked.
+            # --only pg: computes TEMPLATE_KEY via current_template_key ONLY (no with_templates / fresh_django_clone),
+            # no CLICKHOUSE ports required, no clickhouse-client invoked.
             pg_cmds: list[list[str]] = []
 
             def pg_runner(cmd, **_kw):
@@ -1226,7 +1229,7 @@ class SeedSnapshotsTests(unittest.TestCase):
                     return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_KEY\n", stderr="")
                 return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
 
-            tpl_key_pg, _live_env_pg, _live_db_pg, _live_ch_db_pg, _worker_pg, ch_cmd_pg = lp._prepare_seed_runtime(
+            tpl_key_pg, live_env_pg, _live_db_pg, _live_ch_db_pg, _worker_pg, ch_cmd_pg = lp._prepare_seed_runtime(
                 repo=repo,
                 snapshot_root=snap,
                 env={"PGPORT": "5432", "REDIS_PORT": "6379"},
@@ -1234,7 +1237,13 @@ class SeedSnapshotsTests(unittest.TestCase):
                 runner=pg_runner,
             )
             self.assertEqual(tpl_key_pg, "tpl_pg_only")
+            self.assertEqual(live_env_pg["ENACT_TEMPLATE_SNAPSHOT_DIR"], str(snap))
             self.assertEqual(ch_cmd_pg, [])
+            pg_bash_cmds = [cmd for cmd in pg_cmds if cmd and cmd[0] == "bash"]
+            self.assertEqual(len(pg_bash_cmds), 1)
+            self.assertIn("current_template_key", pg_bash_cmds[0][2])
+            self.assertNotIn("with_templates", pg_bash_cmds[0][2])
+            self.assertNotIn("fresh_django_clone", pg_bash_cmds[0][2])
             self.assertFalse(
                 any(cmd and cmd[0] == "clickhouse-client" for cmd in pg_cmds),
                 f"unexpected clickhouse-client call: {pg_cmds}",
@@ -1322,6 +1331,525 @@ class SeedSnapshotsTests(unittest.TestCase):
         self.assertIn("stopping app processes", live_sh)
         self.assertIn("writing footprint map", live_sh)
         self.assertIn("--interval 0.25", live_sh)
+
+
+class LazyWarmerAndFailureSemanticsTest(unittest.TestCase):
+    def _make_repo(self, root: Path) -> Path:
+        repo = root / "repo"
+        (repo / "products").mkdir(parents=True)
+        (repo / "products" / "db_routing.yaml").write_text("app_label: workflows\n", encoding="utf-8")
+        (repo / "posthog" / "migrations").mkdir(parents=True)
+        (repo / "posthog" / "migrations" / "0001_initial.py").write_text("operations = []\n", encoding="utf-8")
+        (repo / "posthog" / "clickhouse" / "migrations").mkdir(parents=True)
+        (repo / "posthog" / "clickhouse" / "migrations" / "0001_initial.py").write_text(
+            "from posthog.clickhouse.client.migration_tools import run_sql_with_exceptions\n"
+            "operations = [run_sql_with_exceptions('CREATE TABLE events (id Int64) ENGINE = MergeTree() ORDER BY id')]\n",
+            encoding="utf-8",
+        )
+        (repo / "infra" / "clickhouse").mkdir(parents=True)
+        (repo / "infra" / "clickhouse" / "config.xml").write_text("<clickhouse/>\n", encoding="utf-8")
+        (repo / "uv.lock").write_text("", encoding="utf-8")
+        return repo
+
+    def test_pg_no_base_cold_fallback_clones_primary_and_persons_and_tears_down_scratch_dbs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "a" * 64
+            pg_key = lmc.compute_pg_key(repo, tpl_key, "15")
+
+            sql_log: list[tuple[str, str]] = []
+            bash_scripts: list[str] = []
+
+            def fake_query(db: str, sql: str, **_kw) -> str:
+                sql_log.append((db, sql))
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "SELECT app, name FROM django_migrations" in sql:
+                    return "posthog\t0001_initial"
+                return ""
+
+            def fake_runner(cmd, **_kw):
+                if cmd and cmd[0] == "bash":
+                    bash_scripts.append(cmd[2])
+                    if "current_template_key" in cmd[2]:
+                        return subprocess.CompletedProcess(cmd, 0, stdout=f"TEMPLATE_KEY={tpl_key}\n", stderr="")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[:2] == ["uv", "run"] and "-c" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_OIDC_KEY\n", stderr="")
+                if cmd[0] == "redis-cli":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_key}\n", stderr="")
+                if "pg-verify" in cmd or "pg-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "routed-apps" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="'workflows'\n", stderr="")
+                if cmd[:2] == ["uv", "run"] and "migrate" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[0] == "pg_dump":
+                    dump_path = Path(cmd[cmd.index("-f") + 1])
+                    dump_path.write_bytes(b"PGDMP_COLD")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-publish" in cmd:
+                    stage_snap = Path(cmd[cmd.index("--snapshot-root") + 1])
+                    gen = lmc.publish_generation(
+                        stage_snap / "live-v1",
+                        lmc.PG_FORMAT_PREFIX,
+                        pg_key,
+                        "pg15",
+                        {"live-postgres.dump": b"PGDMP_COLD", "live-migrations.json": b'{"applied":[["posthog","0001_initial"]]}'},
+                    )
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{gen}\n", stderr="")
+                raise AssertionError(f"unexpected command: {cmd}")
+
+            res = lp.seed_snapshots(
+                repo=repo,
+                snapshot_root=snap,
+                only="pg",
+                env={"PGPORT": "5432", "REDIS_PORT": "6379"},
+                runner=fake_runner,
+                query_fn=fake_query,
+            )
+            self.assertEqual(res.pg_status, "cold")
+            self.assertEqual(res.pg_key, pg_key)
+            # 1st bash: lazy current_template_key; 2nd bash: cold fallback cloning primary + persons DB.
+            self.assertEqual(len(bash_scripts), 2)
+            self.assertIn("current_template_key", bash_scripts[0])
+            self.assertNotIn("fresh_django_clone", bash_scripts[0])
+            self.assertIn("fresh_django_clone", bash_scripts[1])
+            self.assertIn("TEMPLATE_PERSONS_DB", bash_scripts[1])
+            # Routed-app SQL ran after cold clone.
+            self.assertTrue(any("DELETE FROM django_migrations WHERE app IN ('workflows');" in s for _, s in sql_log))
+            # Teardown dropped both scratch primary and persons DBs.
+            drops = [s for db, s in sql_log if db == "postgres" and "DROP DATABASE IF EXISTS test_posthog_seed_" in s]
+            self.assertTrue(any(s.endswith("WITH (FORCE);") and "_persons" not in s for s in drops), drops)
+            self.assertTrue(any("_persons WITH (FORCE);" in s for s in drops), drops)
+
+    def test_pg_failed_partial_restore_falls_back_cleanly_to_template_clone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "b" * 64
+            pg_key = lmc.compute_pg_key(repo, tpl_key, "15")
+            base_dir = snap / "live-v1" / ("1" * 64) / "v1.base1234"
+            base_dir.mkdir(parents=True)
+            (base_dir / "live-postgres.dump").write_bytes(b"BROKEN_PARTIAL")
+
+            clone_calls: list[str] = []
+
+            def fake_query(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "SELECT app, name FROM django_migrations" in sql:
+                    return "posthog\t0001_initial"
+                return ""
+
+            def fake_runner(cmd, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "pg-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{base_dir}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="partial restore failure")
+                if "routed-apps" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="'workflows'\n", stderr="")
+                if cmd[:2] == ["uv", "run"] and "migrate" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[0] == "pg_dump":
+                    Path(cmd[cmd.index("-f") + 1]).write_bytes(b"PGDMP_RECOVERED")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-publish" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=str(snap / "live-v1" / pg_key / "v1.new"), stderr="")
+                raise AssertionError(f"unexpected command: {cmd}")
+
+            status = lp.migrate_pg(
+                repo=repo,
+                snapshot_root=snap,
+                live_db="test_posthog_partial",
+                template_key=tpl_key,
+                env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                runner=fake_runner,
+                query_fn=fake_query,
+                fresh_clone_fn=lambda _r, db, _e: clone_calls.append(db),
+            )
+            self.assertEqual(status, "cold")
+            self.assertEqual(clone_calls, ["test_posthog_partial"])
+
+    def test_exact_verified_restore_skips_fresh_django_clone_for_pg_and_ch(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "c" * 64
+            pg_key = lmc.compute_pg_key(repo, tpl_key, "15")
+            ch_key = lmc.compute_ch_key(repo, "25.3.1.100")
+
+            # Seed exact verified PG and CH snapshots on disk.
+            lmc.publish_generation(
+                snap / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_EXACT", "live-migrations.json": b'{"applied":[["posthog","0001_initial"]]}'},
+            )
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": b'{"applied":[["posthog.clickhouse.migrations","0001_initial"]],"applied_jsonl":"{}"}',
+                    "seed_rows.json": b"{}",
+                },
+            )
+
+            # 1. PG exact verified hit via seed_snapshots --only pg: ZERO fresh_django_clone calls!
+            pg_bash_calls: list[str] = []
+
+            def pg_query(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                return ""
+
+            def pg_runner(cmd, **_kw):
+                if cmd and cmd[0] == "bash":
+                    pg_bash_calls.append(cmd[2])
+                    if "fresh_django_clone" in cmd[2]:
+                        raise AssertionError("fresh_django_clone must NOT be called on exact verified PG hit!")
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"TEMPLATE_KEY={tpl_key}\n", stderr="")
+                if cmd[:2] == ["uv", "run"] and "-c" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_OIDC\n", stderr="")
+                if cmd[0] == "redis-cli":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{pg_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    stage_snap = Path(cmd[cmd.index("--snapshot-root") + 1])
+                    gen = lmc.resolve_verified_generation(
+                        stage_snap / "live-v1", lmc.PG_FORMAT_PREFIX, pg_key, lmc.PG_REQUIRED_FILES, expected_runtime_tag="pg15"
+                    )
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{gen}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected PG exact-hit command: {cmd}")
+
+            pg_res = lp.seed_snapshots(
+                repo=repo,
+                snapshot_root=snap,
+                only="pg",
+                env={"PGPORT": "5432", "REDIS_PORT": "6379"},
+                runner=pg_runner,
+                query_fn=pg_query,
+            )
+            self.assertEqual(pg_res.pg_status, "snapshot_hit")
+            self.assertEqual(len(pg_bash_calls), 1)
+            self.assertNotIn("fresh_django_clone", pg_bash_calls[0])
+
+            # 2. CH exact verified hit via seed_snapshots --only ch: ZERO fresh_django_clone & ZERO PG queries!
+            def fail_if_pg_queried(*_a, **_kw) -> str:
+                raise AssertionError("PG must not be queried on exact verified CH hit")
+
+            def ch_runner(cmd, **_kw):
+                if cmd and cmd[0] == "bash":
+                    raise AssertionError(f"bash/fresh_django_clone must NOT be called on exact CH hit: {cmd}")
+                if cmd[:2] == ["uv", "run"] and "-c" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="FAKE_OIDC\n", stderr="")
+                if cmd[0] in ("redis-cli", "clickhouse-client"):
+                    if "SELECT version()" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "ch-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_key}\n", stderr="")
+                if "ch-restore" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                if "migrate_clickhouse" in cmd and "--check" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected CH exact-hit command: {cmd}")
+
+            ch_res = lp.seed_snapshots(
+                repo=repo,
+                snapshot_root=snap,
+                only="ch",
+                env={"PGPORT": "5432", "CLICKHOUSE_TCP_PORT": "9000", "CLICKHOUSE_HTTP_PORT": "8123", "REDIS_PORT": "6379"},
+                runner=ch_runner,
+                query_fn=fail_if_pg_queried,
+            )
+            self.assertEqual(ch_res.ch_status, "exact_hit")
+
+    def test_pg_append_only_top_up_skips_fresh_django_clone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            # Publish verified base for 0001_initial with witnesses.
+            old_applied = [["posthog", "0001_initial"]]
+            old_key = lmc.compute_pg_key(repo, "tpl_old", "15")
+            base_gen = lmc.publish_generation(
+                snap / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                old_key,
+                "pg15",
+                {
+                    "live-postgres.dump": b"PGDMP_BASE",
+                    "live-migrations.json": json.dumps(
+                        {
+                            "template_key": "tpl_old",
+                            "routed_apps": ["workflows"],
+                            "applied": old_applied,
+                            "applied_hashes": lmc.build_pg_applied_hashes(repo, old_applied),
+                            "non_migration_hash": lmc.compute_pg_non_migration_hash(repo, "15"),
+                        }
+                    ).encode(),
+                },
+            )
+            # Append a new migration on disk.
+            (repo / "posthog/migrations/0002_append.py").write_text("operations = []\n", encoding="utf-8")
+            new_key = lmc.compute_pg_key(repo, "tpl_new", "15")
+
+            clone_calls: list[str] = []
+
+            def fake_query(_db: str, sql: str, **_kw) -> str:
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "SELECT app, name FROM django_migrations" in sql:
+                    return "posthog\t0001_initial\nposthog\t0002_append"
+                return ""
+
+            def fake_runner(cmd, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{new_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "pg-base" in cmd:
+                    selected = lmc.select_pg_base(snap / "live-v1", repo, "tpl_new", "15")
+                    self.assertEqual(selected, base_gen)
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{selected}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[:2] == ["uv", "run"] and "migrate" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[0] == "pg_dump":
+                    Path(cmd[cmd.index("-f") + 1]).write_bytes(b"PGDMP_INC")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-publish" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=str(snap / "live-v1" / new_key / "v1.inc"), stderr="")
+                raise AssertionError(f"unexpected command: {cmd}")
+
+            status = lp.migrate_pg(
+                repo=repo,
+                snapshot_root=snap,
+                live_db="test_posthog_inc",
+                template_key="tpl_new",
+                env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                runner=fake_runner,
+                query_fn=fake_query,
+                fresh_clone_fn=lambda _r, db, _e: clone_calls.append(db),
+            )
+            self.assertEqual(status, "incremental")
+            self.assertEqual(clone_calls, [])
+
+    def test_ch_incremental_pg_independence_gate_skips_or_restores_pg(self) -> None:
+        for scenario, pending_src, expect_pg_bootstrap in (
+            (
+                "pure_ddl_skips_pg",
+                "from posthog.clickhouse.client.migration_tools import run_sql_with_exceptions\n"
+                "operations = [run_sql_with_exceptions('ALTER TABLE events ADD COLUMN x String')]\n",
+                False,
+            ),
+            (
+                "run_python_triggers_pg_restore",
+                "from infi.clickhouse_orm import migrations\n"
+                "def fn(db): pass\n"
+                "operations = [migrations.RunPython(fn)]\n",
+                True,
+            ),
+        ):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                repo = self._make_repo(root)
+                snap = root / "snapshots"
+                logs = root / "logs"
+
+                applied = [["posthog.clickhouse.migrations", "0001_initial"]]
+                lmc.publish_generation(
+                    snap / "ch-v1",
+                    lmc.CH_FORMAT_PREFIX,
+                    "1" * 64,
+                    "ch25.3",
+                    {
+                        "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                        "migrations.json": json.dumps(
+                            {
+                                "applied": applied,
+                                "applied_hashes": lmc.build_ch_applied_hashes(repo, applied),
+                                "non_migration_hash": lmc.compute_ch_non_migration_hash(repo, "25.3.1"),
+                                "applied_jsonl": "{}",
+                            }
+                        ).encode(),
+                        "seed_rows.json": b"{}",
+                    },
+                )
+                (repo / "posthog/clickhouse/migrations/0002_pending.py").write_text(pending_src, encoding="utf-8")
+                new_key = lmc.compute_ch_key(repo, "25.3.1")
+
+                events: list[str] = []
+
+                def ensure_pg() -> None:
+                    events.append("ensure_pg")
+
+                def ch_runner(cmd, **_kw):
+                    if "SELECT version()" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                    if "ch-key" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout=f"{new_key}\n", stderr="")
+                    if "ch-restore" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="base\n", stderr="")
+                    if "migrate_clickhouse" in cmd and "--check" not in cmd:
+                        events.append("migrate_clickhouse")
+                        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                    if "migrate_clickhouse" in cmd and "--check" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                    if "ch-capture" in cmd:
+                        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                    raise AssertionError(f"unexpected CH command: {cmd}")
+
+                status = lp.migrate_ch(
+                    repo=repo,
+                    snapshot_root=snap,
+                    ch_cmd=["clickhouse-client"],
+                    ch_db="posthog_seed_1",
+                    live_worker="seed_1",
+                    logs_dir=logs,
+                    env={"CLICKHOUSE_HTTP_PORT": "8123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    runner=ch_runner,
+                    ensure_pg_ready_fn=ensure_pg,
+                )
+                self.assertEqual(status, "incremental")
+                if expect_pg_bootstrap:
+                    self.assertEqual(events, ["ensure_pg", "migrate_clickhouse"])
+                else:
+                    self.assertEqual(events, ["migrate_clickhouse"])
+
+    def test_v3_template_archive_verified_before_cloning_and_corrupt_falls_back_to_cold(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "d" * 64
+            gen = snap / "v3" / tpl_key / "v3.abcd1234"
+            gen.mkdir(parents=True)
+            (snap / "v3" / tpl_key / "current-v3").write_text("v3.abcd1234\n", encoding="utf-8")
+            files = {
+                "postgres.dump": b"PGDMP_MAIN",
+                "persons.dump": b"PGDMP_PERSONS",
+                "migrations.json": b'["posthog/migrations/0001_initial.py"]\n',
+            }
+            lines = [f"enact-test-template-v3:{tpl_key} pg15"]
+            for name, data in files.items():
+                (gen / name).write_bytes(data)
+                lines.append(f"{lmc.sha256_bytes(data)}  {name}")
+            (gen / "manifest").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            seen_dirs: list[str] = []
+
+            def fake_runner(cmd, env=None, **_kw):
+                assert env is not None
+                seen_dirs.append(env["ENACT_TEMPLATE_SNAPSHOT_DIR"])
+                return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+            # 1. Valid v3 archive: keeps ENACT_TEMPLATE_SNAPSHOT_DIR pointing at snap.
+            lp._fresh_django_clone_via_templates(
+                repo,
+                "test_posthog_seed_1",
+                {"ENACT_TEMPLATE_SNAPSHOT_DIR": str(snap)},
+                runner=fake_runner,
+                clone_persons=True,
+                template_key=tpl_key,
+                pg_major="15",
+            )
+            self.assertEqual(seen_dirs[-1], str(snap))
+
+            # 2. Corrupt v3 archive (tampered dump): redirects ENACT_TEMPLATE_SNAPSHOT_DIR to clean cold fallback dir.
+            (gen / "postgres.dump").write_bytes(b"CORRUPTED")
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                lp._fresh_django_clone_via_templates(
+                    repo,
+                    "test_posthog_seed_1",
+                    {"ENACT_TEMPLATE_SNAPSHOT_DIR": str(snap)},
+                    runner=fake_runner,
+                    clone_persons=True,
+                    template_key=tpl_key,
+                    pg_major="15",
+                )
+            self.assertNotEqual(seen_dirs[-1], str(snap))
+            self.assertIn("corrupt or mismatched; falling back to cold template build", stderr_buf.getvalue())
+
+    def test_failed_seed_with_prior_valid_fallback_exits_nonzero_and_refuses_eligible_true(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            prior_pg_key = "e" * 64
+            lmc.publish_generation(
+                snap / "live-v1",
+                lmc.PG_FORMAT_PREFIX,
+                prior_pg_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP_PRIOR_VALID", "live-migrations.json": b'{"applied":[["posthog","0001_initial"]]}'},
+            )
+
+            def prepare_fn():
+                return (
+                    "a" * 64,
+                    {"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                    "test_posthog_seed_fail",
+                    "posthog_seed_fail",
+                    "seed_fail",
+                    [],
+                )
+
+            def failing_migrate_pg(**_kw) -> str:
+                raise subprocess.CalledProcessError(1, ["manage.py", "migrate"])
+
+            with self.assertRaises(subprocess.CalledProcessError):
+                lp.seed_snapshots(
+                    repo=repo,
+                    snapshot_root=snap,
+                    only="pg",
+                    query_fn=lambda _db, _sql, **_kw: "150013",
+                    migrate_pg_fn=failing_migrate_pg,
+                    prepare_fn=prepare_fn,
+                )
+
+            # Prior fallback is untouched on disk, and verify MUST refuse to mark eligible=true
+            # even on schedule (without a delta file)!
+            self.assertEqual([p.name for p in (snap / "live-v1").iterdir()], [prior_pg_key])
+            gh_out = root / "gh_out.txt"
+            ver = subprocess.run(
+                [sys.executable, str(SCRIPTS / "live_migrate_cache.py"), "verify", "--only", "pg", str(snap)],
+                env={**os.environ, "GITHUB_OUTPUT": str(gh_out), "GITHUB_EVENT_NAME": "schedule"},
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(ver.returncode, 0)
+            self.assertEqual(gh_out.read_text(encoding="utf-8").strip(), "eligible=false")
+            self.assertIn("seed attempt for pg failed", ver.stderr)
 
 
 if __name__ == "__main__":

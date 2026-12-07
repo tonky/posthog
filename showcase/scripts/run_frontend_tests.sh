@@ -226,17 +226,53 @@ EOF
         set -- "${rest[@]}"
     else
         max_auto="${ENACT_MAX_AUTO_TRACE_FILES:-40}"
+        budget_sec="${ENACT_AUTO_TRACE_BUDGET_SEC:-25}"
+        [[ "$budget_sec" =~ ^[0-9]+$ ]] || budget_sec=25
         n=0
         rest=()
+        trace_targets=()
+        trace_rels=()
         for target in "$@"; do
             test=$(realpath -ms --relative-to="$repo" "$target")
             if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
                 rest+=("$target")
                 continue
             fi
-            if [ "${ENACT_RECORD:-}" = "auto" ] && [ "$n" -ge "$max_auto" ]; then
-                rest+=("$target")
-                continue
+            trace_targets+=("$target")
+            trace_rels+=("$test")
+        done
+        # Fair deterministic recording order across runs under ENACT_RECORD=auto so the
+        # same prefix of unrecorded files does not consume every shard's budget.
+        rotation_seed="${ENACT_AUTO_TRACE_ROTATION_SEED:-${GITHUB_RUN_NUMBER:-0}}"
+        if [ "${ENACT_RECORD:-}" = "auto" ] && [ "${#trace_targets[@]}" -gt 1 ] \
+            && [[ "$rotation_seed" =~ ^[0-9]+$ ]] && [ "$rotation_seed" -gt 0 ]; then
+            offset=$((rotation_seed % ${#trace_targets[@]}))
+            if [ "$offset" -gt 0 ]; then
+                trace_targets=("${trace_targets[@]:$offset}" "${trace_targets[@]:0:$offset}")
+                trace_rels=("${trace_rels[@]:$offset}" "${trace_rels[@]:0:$offset}")
+            fi
+        fi
+        trace_start=$SECONDS
+        budget_hit=0
+        for ((i = 0; i < ${#trace_targets[@]}; i++)); do
+            target="${trace_targets[$i]}"
+            test="${trace_rels[$i]}"
+            if [ "${ENACT_RECORD:-}" = "auto" ]; then
+                if [ "$n" -ge "$max_auto" ]; then
+                    rest+=("$target")
+                    continue
+                fi
+                if [ "$budget_sec" -gt 0 ]; then
+                    elapsed=$((SECONDS - trace_start))
+                    if [ "$elapsed" -ge "$budget_sec" ]; then
+                        if [ "$budget_hit" -eq 0 ]; then
+                            echo "⏱️  auto-trace wall-time budget (${budget_sec}s) reached after ${n} file(s) (${elapsed}s elapsed); running remaining targets in batched Jest pass"
+                            budget_hit=1
+                        fi
+                        rest+=("$target")
+                        continue
+                    fi
+                fi
             fi
             n=$((n + 1))
             echo "🎙️  tracing $test for enact's reach map"

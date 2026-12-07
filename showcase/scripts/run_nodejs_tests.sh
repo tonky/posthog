@@ -371,7 +371,11 @@ case "${ENACT_COMPONENT:-}" in
         showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build
         ;;
     *)
-        showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
+        if [ -f showcase/scripts/native_addon_cache.py ]; then
+            showcase/scripts/exclusive.sh nodejs-build bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build'
+        else
+            showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
+        fi
         ;;
 esac
 

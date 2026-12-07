@@ -67,7 +67,21 @@ _replayAnonymizerInputs: [
 ]
 _replayAnonymizerKey: "replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _replayAnonymizerInputs {"'\(file)'"}], ", ") + ") }}"
 
+_replayCoreV4Inputs: [
+	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	"rust-toolchain*", "rust/rust-toolchain*", "rust/ai-research/replay-core-v4/Cargo.toml", "rust/ai-research/replay-core-v4/src/**",
+	"rust/ai-research/replay-core-v4-node/Cargo.toml", "rust/ai-research/replay-core-v4-node/src/**",
+	"rust/ai-research/replay-core-v4-node/package.json", "rust/ai-research/replay-core-v4-node/tsconfig.json",
+	"rust/ai-research/replay-core-v4-node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
+]
+_nativeAddonOutputsInputs: list.Concat([_hogvmNativeInputs, _replayAnonymizerInputs, _replayCoreV4Inputs])
+_nativeAddonOutputsKey: "native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _nativeAddonOutputsInputs {"'\(file)'"}], ", ") + ") }}"
+
 pipeline: schema.#Pipeline & {
+	env: {
+		ENACT_PR_PASS_REUSE: "on"
+	}
+
 	services: {
 		postgres:         {name: "postgres", enact: kind: schema.#ServiceKind.Postgres}
 		redis:            {name: "redis", enact: kind: schema.#ServiceKind.Redis}
@@ -141,6 +155,23 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.test, J.webkit]
 			}
 		}
+		"native-addon-outputs": {
+			name:         "ABI-keyed verified prebuilt Node.js native addons"
+			paths:        [".enact/state/native-addons"]
+			scope:        "shared"
+			key:          [_nativeAddonOutputsKey]
+			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
+			seed: {
+				worker:         "github"
+				install:        ["node"]
+				restore_caches: ["hogvm-native", "replay-anonymizer-native"]
+				command:        "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
+			}
+			used_by: {
+				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
+				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
+			}
+		}
 		"hogvm-native": {
 			name:         "Standalone HogVM native target"
 			paths:        ["rust/common/hogvm/node/target"]
@@ -189,12 +220,9 @@ pipeline: schema.#Pipeline & {
 				"products/db_routing.yaml",
 				"posthog/product_db_config.py",
 				"posthog/product_db_router.py",
-				"showcase/scripts/live_posthog.py",
 				"showcase/scripts/live_migrate_cache.py",
-				"showcase/scripts/snapshot_root.sh",
 				"showcase/scripts/test_databases.sh",
 				"showcase/scripts/template_inputs.py",
-				"showcase/scripts/template_lock.sh",
 				"rust/persons_migrations/**",
 				"posthog/**/migrations/**",
 				"!posthog/clickhouse/migrations/**",
@@ -204,10 +232,11 @@ pipeline: schema.#Pipeline & {
 				"!products/*/clickhouse/**",
 			]
 			seed: {
-				worker:   "github"
-				install:  ["python"]
-				services: ["postgres", "clickhouse", "redis"]
-				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
+				worker:         "github"
+				install:        ["python"]
+				services:       ["postgres", "clickhouse", "redis"]
+				restore_caches: ["backend-templates"]
+				command:        "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
 			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
@@ -227,18 +256,17 @@ pipeline: schema.#Pipeline & {
 				".enact/env/py/enve.lock",
 				"uv.lock",
 				"infra/clickhouse/config.xml",
-				"showcase/scripts/live_posthog.py",
 				"showcase/scripts/live_migrate_cache.py",
-				"showcase/scripts/snapshot_root.sh",
 				"posthog/clickhouse/migrations/**",
 				"ee/clickhouse/migrations/**",
 				"products/*/clickhouse/**",
 			]
 			seed: {
-				worker:   "github"
-				install:  ["python"]
-				services: ["postgres", "clickhouse", "redis"]
-				command:  "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
+				worker:         "github"
+				install:        ["python"]
+				services:       ["postgres", "clickhouse", "redis"]
+				restore_caches: ["backend-templates"]
+				command:        "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
 			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
@@ -298,12 +326,20 @@ pipeline: schema.#Pipeline & {
 			package_manager: "uv"
 			install:         "bash showcase/scripts/setup.sh backend"
 			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
+			venv_seed: {
+				enabled: true
+				key_files: [
+					"showcase/scripts/setup.sh",
+					"showcase/scripts/backend_runtime.py",
+				]
+			}
 		}
 	}
 
 	ci: {
-		gate:             true
-		plan_artifact:    true
+		gate:          true
+		plan_artifact: true
+		detect:           {cpus: 6, memory_mb: 6144, prefer: "mac1"}
 		soft_placement:   {fallback_seconds: 15}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
@@ -351,10 +387,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="527536e1115d8fceb82d5fd7ad97c9d102a63f70ea986f1f3df48aeb425b5541"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="949fde1e1e6d2fb78b9b02a12f0468268d68f6685dd0814298f02ec8c4dcb98d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a87ca455016c2b32d1f89255b96dcc31a6c0021de16307f942c6f0c2e994e16a" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="0969a877fb419ec698f052f7f80da8ab7b60a0dc3c46a4af85648c5339ead5d4"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="c39c551c6319c885cf6d458266aa4eeae914f77ab946706ede14eaba230cf224"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="28e8c21e018383b4e8319dcb7cce7ea9a185bfe038adeb0070dcac929c15697b" ;;
 				esac
-				tag="enact-bin-5b8f65b8dc653954"
+				tag="enact-bin-5286d38f47b7c42a"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

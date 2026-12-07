@@ -223,6 +223,21 @@ package schema
 	max_bytes:    int & >=1 & <=4194304 | *4194304
 }
 
+// Optional runner sizing and worker preference for the `detect` job
+// (`Detect Affected Components`). Unset, `detect` runs on the control jobs' runner.
+#CiDetect: {
+	// CPU cores requested for `detect` (e.g. 6 for Rayon-heavy planning).
+	cpus?: number & >0
+	// Payload memory in MiB requested for `detect` (pool quantization adds `runtime_reserve_mb`).
+	memory_mb?: int & >0
+	// Optional named worker or tier from `ci.workers` to route `detect` to (hard runner labels).
+	worker?: string & =~"[^[:space:]]"
+	// Optional preferred worker (or host_id) from `ci.workers` for soft placement
+	// (`[enact-prefer=<host_id>;wait=<secs>]`) when `ci.soft_placement` is enabled,
+	// keeping fleet-shared `runs-on` labels for fallback.
+	prefer?: string & =~"[^[:space:]]"
+}
+
 #WorkStealingConfig: {
 	hosted_workers:     int & >=0 | *20
 	self_hosted_workers: int & >=0 | *16
@@ -247,6 +262,8 @@ package schema
 	// naming no runner). Unset, on a fleet of several architectures they ask the labels
 	// every worker carries, so any host serves them; else the "standard" worker.
 	control_worker?: string
+	// Optional runner sizing and worker preference for the `detect` job.
+	detect?: #CiDetect
 	gate?:                bool | *false
 	collector_inventory?: bool | *false
 	boot_surface_confirmation?: {
@@ -434,7 +451,20 @@ package schema
 		env?: [string]: string
 		outputs?: [...string]
 		workspaces?: [...string]
+		// Opt-in exact-key protected hosted Python virtualenv seed cache.
+		venv_seed?: #PythonVenvSeed
 	}
+}
+
+// Opt-in exact-key protected hosted Python virtualenv seed configuration.
+// Hosted consumers restore the exact key (no `restore-keys` fallback) outside `$UV_CACHE_DIR`
+// and skip `python_l1_cache` restore/save on a hit; `warm-hosted-caches` exports and saves
+// the seed strictly on protected default-branch runs.
+#PythonVenvSeed: {
+	enabled: bool | *true
+	// Additional repository-relative files hashed into the exact seed key
+	// (e.g. relocation/install scripts like "scripts/setup.sh").
+	key_files?: [...string]
 }
 
 // Declarative filesystem scope specification (sparse checkout cone & audit filtering).

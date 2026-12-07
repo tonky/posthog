@@ -44,7 +44,7 @@ from products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline
     INCOMPLETE_RUN_ERROR,
 )
 from products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline_v3.load.table_handles import (
-    GROUP_TABLE_HANDLES,
+    GroupTableHandles,
 )
 from products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline_v3.messages import ExportSignalMessage
 from products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline_v3.postgres_queue import (
@@ -696,11 +696,16 @@ class TestProcessGroup:
         consumer._process_batch = AsyncMock(side_effect=RuntimeError("crash"))
 
         batches = [_make_batch()]
-        GROUP_TABLE_HANDLES.retain(
-            ExportSignalMessage.from_dict(batches[0].to_export_signal()), MagicMock(), last_batch_index=0
-        )
+        other_batch = _make_batch(team_id=2, schema_id="other-schema")
+        handles = GroupTableHandles()
+        handles.retain(ExportSignalMessage.from_dict(batches[0].to_export_signal()), MagicMock(), last_batch_index=0)
+        handles.retain(ExportSignalMessage.from_dict(other_batch.to_export_signal()), MagicMock(), last_batch_index=0)
 
         with (
+            patch(
+                "products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline_v3.load.table_handles.GROUP_TABLE_HANDLES",
+                handles,
+            ),
             patch(
                 "products.warehouse_sources.backend.temporal.data_imports.pipelines.pipeline_v3.postgres_queue.consumer.BatchQueue.update_status_unless_failed",
                 new_callable=AsyncMock,
@@ -720,7 +725,9 @@ class TestProcessGroup:
             await consumer._process_group((1, "schema-1"), batches)
 
         mock_unlock.assert_called_once()
-        assert len(GROUP_TABLE_HANDLES) == 0
+        assert (1, "schema-1") not in handles._handles
+        assert (2, "other-schema") in handles._handles
+        assert len(handles) == 1
 
     @pytest.mark.asyncio
     async def test_halts_group_when_batch_does_not_succeed(self):

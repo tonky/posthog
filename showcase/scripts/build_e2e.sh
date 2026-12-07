@@ -36,6 +36,14 @@ fi
 
 # Inputs match `_liveIngestionNode` + `_buildOnceKey` in `.enact/components.cue` so
 # `e2e:test` shards reuse `e2e:build` outputs without rebuilding on `nodejs/tests/**` edits.
+# When `native_addon_cache.py` is present, restore verified ABI-keyed prebuilt `.node` +
+# companion JS/types first and run Turbo with `--only` on the JS/TS packages so Cargo is
+# skipped completely on an exact verified hit.
+if [ -f showcase/scripts/native_addon_cache.py ]; then
+    e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && bin/turbo --filter=@posthog/replay-headless --filter=@posthog/nodejs --only build')
+else
+    e2e_nodejs_cmd=(bin/turbo --filter=@posthog/nodejs build)
+fi
 showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     nodejs/src nodejs/assets nodejs/package.json nodejs/tsconfig.json \
     common/hogvm/typescript/src common/hogvm/typescript/package.json \
@@ -46,7 +54,7 @@ showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     common/replay-shared/src common/replay-shared/package.json \
     rust/common/hogvm rust/replay-anonymizer rust/replay-anonymizer-node \
     package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
-    showcase/scripts/exclusive.sh nodejs-build bin/turbo --filter=@posthog/nodejs build
+    showcase/scripts/exclusive.sh nodejs-build "${e2e_nodejs_cmd[@]}"
 
 if [ "${ENACT_JOB:-}" = "build" ]; then
     rm -rf .enact/state/live-bin/e2e/hogvm-ts-dist

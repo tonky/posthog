@@ -213,10 +213,13 @@ pipeline: components: {
 				resources: {cpus: 3.0, memory_mb: 3072}
 				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings", timeout: "30m"}]
 			}
+			test: {
+				environment_file: ".enact/env/cli/enve.cue"
+				tasks: [{command: "../showcase/scripts/run_cargo_tests.sh cli --all-features -- {targets}"}]
+			}
 		}
 		shards:            1
 		resource_forecast: {mode: "bounded", min: {cpus: 1, memory_mb: 1024}, max: {cpus: 4, memory_mb: 8192}}
-		test:              "../showcase/scripts/run_cargo_tests.sh cli --all-features -- {targets}"
 		target_scope: tests: ["cli/src/lib.rs", "cli/tests/*.rs"]
 	}
 	"funnel_udf": _rustCargoCrate & {

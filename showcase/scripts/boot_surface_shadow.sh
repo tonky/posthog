@@ -3,6 +3,10 @@
 # Modes:
 #   --check-only : evaluate single-product Python eligibility (checking both old & new rename paths)
 #                  before `uv sync` and write eligibility.json.
+#   --confirm    : Step 3 equality-only boot-surface confirmation producer (`gate_boot_surface.rs`).
+#                  Dumps `HEAD^1` and `HEAD` in the locked Python environment and writes the
+#                  provenance-bound `BootSurfaceConfirmationArtifact` JSON (schema_version=1) to
+#                  `$ENACT_BOOT_SURFACE_CONFIRMATION_OUT`. Fails closed on any dump error.
 #   (default)    : run compact head boot-surface dump (~608 KiB gzipped) and ALWAYS emit report.json
 #                  (including nonzero exit code, tree/parent provenance, and raw+gzip sha256 digests).
 set -euo pipefail
@@ -12,8 +16,124 @@ OUT_DIR="${BOOT_SURFACE_SHADOW_OUT:-.enact/state/boot-surface-shadow}"
 BASE_REF="${BOOT_SURFACE_BASE_REF:-}"
 FORCE="${BOOT_SURFACE_SHADOW_FORCE:-0}"
 CHECK_ONLY=0
+CONFIRM_MODE=0
 if [ "${1:-}" = "--check-only" ]; then
     CHECK_ONLY=1
+elif [ "${1:-}" = "--confirm" ]; then
+    CONFIRM_MODE=1
+fi
+
+if [ "$CONFIRM_MODE" = "1" ]; then
+    CONFIRM_OUT="${ENACT_BOOT_SURFACE_CONFIRMATION_OUT:?ENACT_BOOT_SURFACE_CONFIRMATION_OUT must be set}"
+    mkdir -p "$(dirname "$CONFIRM_OUT")" "$OUT_DIR"
+    export PYTHONHASHSEED=0
+    export PYTHONDONTWRITEBYTECODE=1
+
+    # Provision Python venv when not already present (e.g. fresh confirmation job checkout).
+    if [ ! -x ".venv/bin/python" ] && [ -z "${ENACT_BOOT_SURFACE_DUMPER_BIN:-}" ]; then
+        if [ -f "$SCRIPTS_DIR/setup.sh" ]; then
+            bash "$SCRIPTS_DIR/setup.sh" backend
+        else
+            uv sync --frozen --dev --no-install-package pytest-split
+        fi
+    fi
+
+    PY_RUNNER="${ENACT_BOOT_SURFACE_DUMPER_BIN:-$PWD/.venv/bin/python}"
+    if [ ! -x "$PY_RUNNER" ]; then
+        PY_RUNNER="$(command -v python3)"
+    fi
+    DUMPER_SCRIPT="${ENACT_BOOT_SURFACE_DUMPER_SCRIPT:-$SCRIPTS_DIR/boot_surface_dump.py}"
+
+    CONFIRM_TMP="$(mktemp -d "${TMPDIR:-/tmp}/enact-boot-confirm.XXXXXX")"
+    BASE_WT="$CONFIRM_TMP/base-wt"
+    cleanup_confirm() {
+        if [ -d "$BASE_WT" ]; then
+            git worktree remove --force "$BASE_WT" >/dev/null 2>&1 || true
+        fi
+        rm -rf "$CONFIRM_TMP" || true
+    }
+    trap cleanup_confirm EXIT
+
+    HEAD_COMPACT="$CONFIRM_TMP/head.compact.json"
+    HEAD_META="$CONFIRM_TMP/head.compact.meta.json"
+    BASE_COMPACT="$CONFIRM_TMP/base.compact.json"
+    BASE_META="$CONFIRM_TMP/base.compact.meta.json"
+
+    "$PY_RUNNER" "$DUMPER_SCRIPT" --compact-hashes --out "$HEAD_COMPACT" --meta "$HEAD_META"
+    git worktree add --detach --quiet "$BASE_WT" 'HEAD^1'
+    (cd "$BASE_WT" && "$PY_RUNNER" "$DUMPER_SCRIPT" --compact-hashes --out "$BASE_COMPACT" --meta "$BASE_META")
+
+    python3 - "$BASE_COMPACT" "$BASE_META" "$HEAD_COMPACT" "$HEAD_META" "$CONFIRM_OUT" <<'PYEOF'
+import hashlib, json, os, subprocess, sys
+from pathlib import Path
+
+base_compact_p, base_meta_p, head_compact_p, head_meta_p, out_p = (Path(a) for a in sys.argv[1:6])
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+def git_out(*args: str) -> str:
+    return subprocess.check_output(["git", *args], text=True).strip()
+
+base_meta = json.loads(base_meta_p.read_text(encoding="utf-8")) if base_meta_p.is_file() else {}
+head_meta = json.loads(head_meta_p.read_text(encoding="utf-8")) if head_meta_p.is_file() else {}
+if base_meta.get("errors") or head_meta.get("errors"):
+    raise SystemExit(f"boot-surface dump reported errors: base={base_meta.get('errors')} head={head_meta.get('errors')}")
+
+base_digest = f"sha256:{sha256_file(base_compact_p)}"
+head_digest = f"sha256:{sha256_file(head_compact_p)}"
+equal = base_digest == head_digest
+
+base_per = base_meta.get("per_surface_sha256") or {}
+head_per = head_meta.get("per_surface_sha256") or {}
+changed_surfaces = sorted(
+    k for k in (set(base_per) | set(head_per)) if base_per.get(k) != head_per.get(k)
+)
+if not equal and not changed_surfaces:
+    changed_surfaces = ["boot_surface"]
+
+parents_parts = git_out("rev-list", "--parents", "-n", "1", "HEAD").split()
+tested_parents = parents_parts[1:] if len(parents_parts) > 1 else []
+base_tree_sha = os.environ.get("ENACT_BOOT_SURFACE_BASE_TREE_SHA") or git_out("rev-parse", "HEAD^1^{tree}")
+tested_tree_sha = os.environ.get("ENACT_BOOT_SURFACE_TESTED_TREE_SHA") or git_out("rev-parse", "HEAD^{tree}")
+
+locked_env_digest = os.environ.get("ENACT_BOOT_SURFACE_LOCKED_ENV_DIGEST", "").strip()
+if not locked_env_digest:
+    locked_env_file = Path(os.environ.get("ENACT_BOOT_SURFACE_LOCKED_ENV_FILE", "enve.lock"))
+    if not locked_env_file.is_file():
+        raise SystemExit(f"locked env file not found: {locked_env_file}")
+    locked_env_digest = f"sha256:{sha256_file(locked_env_file)}"
+
+payload = {
+    "schema_version": 1,
+    "run_id": int(os.environ["ENACT_BOOT_SURFACE_RUN_ID"]),
+    "run_attempt": int(os.environ.get("ENACT_BOOT_SURFACE_RUN_ATTEMPT", "1")),
+    "provenance": {
+        "protected_base_tree_sha": base_tree_sha,
+        "tested_merge_tree_sha": tested_tree_sha,
+        "tested_parents": tested_parents,
+        "dumper_schema_version": os.environ["ENACT_BOOT_SURFACE_DUMPER_SCHEMA_VERSION"],
+        "locked_env_digest": locked_env_digest,
+        "fixture_profile": os.environ["ENACT_BOOT_SURFACE_FIXTURE_PROFILE"],
+    },
+    "base_digest": base_digest,
+    "head_digest": head_digest,
+    "equal": equal,
+    "changed_surfaces": changed_surfaces,
+}
+tmp = out_p.with_name(f".{out_p.name}.tmp.{os.getpid()}")
+tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+tmp.replace(out_p)
+print(
+    f"BOOT_SURFACE_CONFIRMATION equal={str(equal).lower()} "
+    f"base={base_digest[:19]} head={head_digest[:19]} changed={changed_surfaces}"
+)
+PYEOF
+    exit 0
 fi
 
 mkdir -p "$OUT_DIR"

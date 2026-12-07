@@ -1634,7 +1634,7 @@ pipeline: schema.#Pipeline & {
 				_liveCaptureRust, _liveIngestionNode,
 				[
 					"proto/**", "common/plugin_transpiler/**",
-					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh",
+					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
 					"showcase/scripts/rust_footprint.py",
 				],
@@ -1657,7 +1657,7 @@ pipeline: schema.#Pipeline & {
 						_liveCaptureRust, _liveIngestionNode, _buildOnceKey,
 						[
 							"proto/**", "common/plugin_transpiler/**",
-							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh",
+							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
 							"showcase/scripts/rust_footprint.py",
 						],

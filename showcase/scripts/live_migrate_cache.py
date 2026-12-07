@@ -8,6 +8,7 @@ selection for ``live_posthog.sh`` and CI rolling-cache validation.
 from __future__ import annotations
 
 import argparse
+import ast
 import collections
 import contextlib
 import fcntl
@@ -27,9 +28,12 @@ from typing import Iterator
 
 PG_FORMAT_PREFIX = "enact-live-pg-v1"
 CH_FORMAT_PREFIX = "enact-live-ch-v2"
+V3_FORMAT_PREFIX = "enact-test-template-v3"
 _RETIRED_CH_FORMAT_PREFIXES = ("enact-live-ch-v1",)
 PG_REQUIRED_FILES = ("live-postgres.dump", "live-migrations.json")
 CH_REQUIRED_FILES = ("ddl.json", "migrations.json", "seed_rows.json")
+V3_REQUIRED_FILES = ("postgres.dump", "persons.dump", "migrations.json")
+_V3_GEN_RE = re.compile(r"^v3\.[0-9A-Za-z]{8}$")
 
 TOKEN_CH_DB = "__ENACT_CH_DB__"
 TOKEN_KAFKA_PREFIX = "__ENACT_KAFKA_PREFIX__"
@@ -184,6 +188,79 @@ def resolve_verified_generation(
     if expected_runtime_tag is not None and runtime_tag != expected_runtime_tag:
         return None
     return gen_dir
+
+
+def verify_v3_template_generation(
+    v3_root: Path,
+    template_key: str,
+    pg_major: str,
+) -> Path | None:
+    """Verify a restored ``backend-templates/v3/<template_key>`` archive before cloning.
+
+    Validates the ``current-v3`` pointer, exact ``enact-test-template-v3:<template_key> pg<major>``
+    header (covering schema, routing, migrations, and Postgres runtime major), and non-empty
+    SHA-256 checksums for ``postgres.dump``, ``persons.dump``, and ``migrations.json``.
+    """
+    if not _KEY_RE.fullmatch(template_key):
+        return None
+    key_dir = v3_root / template_key
+    pointer = key_dir / "current-v3"
+    if not pointer.is_file():
+        return None
+    lines = pointer.read_text(encoding="utf-8", errors="replace").splitlines()
+    if len(lines) != 1:
+        return None
+    gen_name = lines[0].strip()
+    if not _V3_GEN_RE.fullmatch(gen_name):
+        return None
+    gen_dir = key_dir / gen_name
+    if not gen_dir.is_dir():
+        return None
+    runtime_tag = verify_generation(gen_dir, V3_FORMAT_PREFIX, template_key, V3_REQUIRED_FILES)
+    if runtime_tag != f"pg{pg_major}":
+        return None
+    return gen_dir
+
+
+def seed_attempt_path(snapshot_root: Path, store: str) -> Path:
+    """Return the hidden receipt file path for a ``seed-snapshots`` attempt outside the cached store dirs."""
+    return snapshot_root / f".seed-attempt-{store}.json"
+
+
+def write_seed_attempt(
+    snapshot_root: Path,
+    store: str,
+    status: str,
+    *,
+    key: str = "",
+    runtime_tag: str = "",
+    error: str = "",
+) -> Path:
+    """Atomically record the status of a dedicated ``seed-snapshots`` attempt."""
+    snapshot_root.mkdir(parents=True, exist_ok=True)
+    path = seed_attempt_path(snapshot_root, store)
+    payload = {
+        "store": store,
+        "status": status,
+        "key": key,
+        "runtime_tag": runtime_tag,
+        "error": error,
+    }
+    tmp = snapshot_root / f".seed-attempt-{store}.{uuid.uuid4().hex[:8]}.tmp"
+    tmp.write_text(json.dumps(payload, sort_keys=True) + "\n", encoding="utf-8")
+    tmp.replace(path)
+    return path
+
+
+def _read_seed_attempt(snapshot_root: Path, store: str) -> dict | None:
+    path = seed_attempt_path(snapshot_root, store)
+    if not path.is_file():
+        return None
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"status": "corrupt"}
+    return doc if isinstance(doc, dict) else {"status": "corrupt"}
 
 
 def touch_generation_activity(gen_dir: Path, *, now: float | None = None) -> bool:
@@ -368,10 +445,10 @@ def repo_pg_migration_files(repo_root: Path) -> list[Path]:
     return sorted(set(files))
 
 
-def repo_pg_migrations(repo_root: Path) -> tuple[set[str], set[tuple[str, str]]]:
-    """Return ``(repo_app_labels, {(app, migration_stem)})`` present on disk."""
+def repo_pg_migration_paths(repo_root: Path) -> tuple[set[str], dict[tuple[str, str], Path]]:
+    """Return ``(repo_app_labels, {(app, migration_stem): path})`` present on disk."""
     apps: set[str] = set()
-    pairs: set[tuple[str, str]] = set()
+    mapping: dict[tuple[str, str], Path] = {}
     for path in repo_pg_migration_files(repo_root):
         if path.name == "__init__.py":
             continue
@@ -383,8 +460,52 @@ def repo_pg_migrations(repo_root: Path) -> tuple[set[str], set[tuple[str, str]]]
         else:
             continue
         apps.add(app)
-        pairs.add((app, path.stem))
-    return apps, pairs
+        mapping[(app, path.stem)] = path
+    return apps, mapping
+
+
+def repo_pg_migrations(repo_root: Path) -> tuple[set[str], set[tuple[str, str]]]:
+    """Return ``(repo_app_labels, {(app, migration_stem)})`` present on disk."""
+    apps, mapping = repo_pg_migration_paths(repo_root)
+    return apps, set(mapping)
+
+
+def repo_pg_migration_hashes(repo_root: Path) -> tuple[set[str], dict[tuple[str, str], str]]:
+    """Return ``(repo_app_labels, {(app, migration_stem): sha256})`` for migration files on disk."""
+    apps, mapping = repo_pg_migration_paths(repo_root)
+    return apps, {pair: sha256_file(path) for pair, path in mapping.items()}
+
+
+def compute_pg_non_migration_hash(repo_root: Path, pg_major: str) -> str:
+    """Hash non-migration Postgres schema/routing inputs for incremental base compatibility."""
+    apps = routed_apps(repo_root)
+    paths: list[Path] = [
+        repo_root / "products" / "db_routing.yaml",
+        repo_root / "posthog" / "product_db_config.py",
+        repo_root / "posthog" / "product_db_router.py",
+    ]
+    persons_dir = repo_root / "rust" / "persons_migrations"
+    if persons_dir.is_dir():
+        paths.extend(p for p in persons_dir.rglob("*") if p.is_file())
+    extra = [
+        PG_FORMAT_PREFIX,
+        f"pg_major={pg_major}",
+        f"routed_apps={','.join(apps)}",
+    ]
+    return _hash_paths(repo_root, paths, extra)
+
+
+def build_pg_applied_hashes(repo_root: Path, applied: list[list[str]]) -> dict[str, str]:
+    """Build ``{"app:name": sha256}`` content witnesses for all applied repo PG migrations."""
+    repo_apps, current_hashes = repo_pg_migration_hashes(repo_root)
+    witnesses: dict[str, str] = {}
+    for row in applied:
+        if len(row) != 2:
+            continue
+        app, name = row[0], row[1]
+        if app in repo_apps and (app, name) in current_hashes:
+            witnesses[f"{app}:{name}"] = current_hashes[(app, name)]
+    return witnesses
 
 
 def compute_pg_key(repo_root: Path, template_key: str, pg_major: str) -> str:
@@ -409,11 +530,16 @@ def select_pg_base(
     template_key: str,
     pg_major: str,
 ) -> Path | None:
-    """Select the newest verified live-pg snapshot whose applied migrations are a subset of disk."""
+    """Select the newest verified live-pg snapshot whose applied migrations match disk bytes.
+
+    Requires content-hash witnesses for every applied repo migration and matching
+    non-migration inputs; legacy or unknown evidence is rejected (fail-closed to cold).
+    """
     if not store_root.is_dir():
         return None
     current_routed = routed_apps(repo_root)
-    repo_apps, current_pairs = repo_pg_migrations(repo_root)
+    repo_apps, current_hashes = repo_pg_migration_hashes(repo_root)
+    expected_non_mig = compute_pg_non_migration_hash(repo_root, pg_major)
     runtime_tag = f"pg{pg_major}"
     best: tuple[tuple[int, int, float], Path] | None = None
     for entry in store_root.iterdir():
@@ -430,8 +556,11 @@ def select_pg_base(
             continue
         if meta.get("routed_apps") != current_routed:
             continue
+        if meta.get("non_migration_hash") != expected_non_mig:
+            continue
         applied = meta.get("applied")
-        if not isinstance(applied, list) or not applied:
+        applied_hashes = meta.get("applied_hashes")
+        if not isinstance(applied, list) or not applied or not isinstance(applied_hashes, dict):
             continue
         compatible = True
         for row in applied:
@@ -439,9 +568,12 @@ def select_pg_base(
                 compatible = False
                 break
             app, name = row[0], row[1]
-            if app in repo_apps and (app, name) not in current_pairs:
-                compatible = False
-                break
+            if app in repo_apps:
+                disk_hash = current_hashes.get((app, name))
+                witness_hash = applied_hashes.get(f"{app}:{name}")
+                if disk_hash is None or not isinstance(witness_hash, str) or witness_hash != disk_hash:
+                    compatible = False
+                    break
         if not compatible:
             continue
         same_template = 1 if meta.get("template_key") == template_key else 0
@@ -490,20 +622,179 @@ def ch_migration_files(repo_root: Path) -> list[Path]:
     return sorted(set(files))
 
 
-def repo_ch_migrations(repo_root: Path) -> set[tuple[str, str]]:
-    """Return ``{(package_name, module_stem)}`` for ClickHouse migrations on disk."""
-    pairs: set[tuple[str, str]] = set()
+_CH_PURE_DDL_CALL_NAMES = frozenset(
+    {
+        "run_sql_with_exceptions",
+        "run_sql_with_exceptions_on_cluster",
+        "RunSQL",
+        "CreateTable",
+        "AlterTable",
+        "DropTable",
+    }
+)
+_CH_PG_DISALLOWED_IMPORT_TOKENS = (
+    "django.db",
+    "psycopg",
+    "materialized_columns",
+    "posthog.models",
+    "ee.models",
+    "posthog.tasks",
+    "posthog.api",
+)
+
+
+def repo_ch_migration_paths(repo_root: Path) -> dict[tuple[str, str], Path]:
+    """Return ``{(package_name, module_stem): path}`` for ClickHouse migrations on disk."""
+    mapping: dict[tuple[str, str], Path] = {}
     for path in ch_migration_files(repo_root):
         if path.name == "__init__.py":
             continue
         rel = path.relative_to(repo_root).parts
         if len(rel) >= 4 and rel[0] in {"posthog", "ee"} and rel[1] == "clickhouse" and rel[2] == "migrations":
             pkg = f"{rel[0]}.clickhouse.migrations"
-            pairs.add((pkg, path.stem))
+            mapping[(pkg, path.stem)] = path
         elif len(rel) >= 4 and rel[0] == "products" and rel[2] == "clickhouse":
             pkg = ".".join(rel[:-1])
-            pairs.add((pkg, path.stem))
-    return pairs
+            mapping[(pkg, path.stem)] = path
+    return mapping
+
+
+def repo_ch_migrations(repo_root: Path) -> set[tuple[str, str]]:
+    """Return ``{(package_name, module_stem)}`` for ClickHouse migrations on disk."""
+    return set(repo_ch_migration_paths(repo_root))
+
+
+def repo_ch_migration_hashes(repo_root: Path) -> dict[tuple[str, str], str]:
+    """Return ``{(package_name, module_stem): sha256}`` for ClickHouse migration files on disk."""
+    return {pair: sha256_file(path) for pair, path in repo_ch_migration_paths(repo_root).items()}
+
+
+def compute_ch_non_migration_hash(repo_root: Path, ch_version: str) -> str:
+    """Hash non-migration ClickHouse inputs (config, ORM lock, helper modules) for base compatibility."""
+    ch_major_minor = parse_ch_major_minor(ch_version)
+    orm_block = _uv_lock_package_block(repo_root / "uv.lock", ("infi-clickhouse-orm", "infi.clickhouse-orm"))
+    paths: list[Path] = [repo_root / "infra" / "clickhouse" / "config.xml"]
+    for path in ch_migration_files(repo_root):
+        rel = path.relative_to(repo_root).parts
+        is_numbered_mig = (
+            path.name != "__init__.py"
+            and len(rel) >= 4
+            and rel[0] in {"posthog", "ee"}
+            and rel[1] == "clickhouse"
+            and rel[2] == "migrations"
+        )
+        if not is_numbered_mig:
+            paths.append(path)
+    extra = [
+        CH_FORMAT_PREFIX,
+        f"ch_major_minor={ch_major_minor}",
+        f"orm_lock={orm_block}",
+    ]
+    return _hash_paths(repo_root, paths, extra)
+
+
+def build_ch_applied_hashes(repo_root: Path, applied: list[list[str]]) -> dict[str, str]:
+    """Build ``{"package:module": sha256}`` content witnesses for applied ClickHouse migrations."""
+    current_hashes = repo_ch_migration_hashes(repo_root)
+    witnesses: dict[str, str] = {}
+    for row in applied:
+        if len(row) != 2:
+            continue
+        pkg, mod = row[0], row[1]
+        if (pkg, mod) in current_hashes:
+            witnesses[f"{pkg}:{mod}"] = current_hashes[(pkg, mod)]
+    return witnesses
+
+
+def _call_leaf_name(func: ast.expr) -> str | None:
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute):
+        return func.attr
+    return None
+
+
+def is_ch_migration_pg_independent(path: Path) -> tuple[bool, str]:
+    """Statically prove a ClickHouse migration is pure DDL with no Postgres/ORM dependency.
+
+    Fail-closed: returns ``(False, reason)`` for ``RunPython``, custom functions/classes,
+    Django DB/model imports, dynamic ``operations``, unknown operation constructors, or
+    parse errors.
+    """
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, SyntaxError) as exc:
+        return False, f"parse_error:{exc.__class__.__name__}"
+
+    operations_nodes: list[ast.expr] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            return False, f"defines_{node.__class__.__name__}:{node.name}"
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                mod = alias.name
+                if any(tok in mod for tok in _CH_PG_DISALLOWED_IMPORT_TOKENS) or mod.endswith(".models"):
+                    return False, f"disallowed_import:{mod}"
+        elif isinstance(node, ast.ImportFrom):
+            mod = node.module or ""
+            if any(tok in mod for tok in _CH_PG_DISALLOWED_IMPORT_TOKENS) or mod.endswith(".models"):
+                return False, f"disallowed_import:{mod}"
+            for alias in node.names:
+                if alias.name == "RunPython":
+                    return False, "imports_RunPython"
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == "operations":
+                    operations_nodes.append(node.value)
+        elif isinstance(node, ast.AnnAssign):
+            if isinstance(node.target, ast.Name) and node.target.id == "operations" and node.value is not None:
+                operations_nodes.append(node.value)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "RunPython":
+            return False, "uses_RunPython"
+        if isinstance(node, ast.Attribute) and node.attr == "RunPython":
+            return False, "uses_RunPython"
+
+    if len(operations_nodes) != 1 or not isinstance(operations_nodes[0], (ast.List, ast.Tuple)):
+        return False, "missing_or_dynamic_operations"
+
+    for elem in operations_nodes[0].elts:
+        if not isinstance(elem, ast.Call):
+            return False, f"non_call_operation:{elem.__class__.__name__}"
+        leaf = _call_leaf_name(elem.func)
+        if leaf not in _CH_PURE_DDL_CALL_NAMES:
+            return False, f"unknown_operation:{leaf or 'expr'}"
+
+    return True, "pure_ddl"
+
+
+def pending_ch_migrations_pg_independent(repo_root: Path, base_gen_dir: Path) -> tuple[bool, list[str]]:
+    """Return ``(all_independent, reasons)`` for CH migrations pending beyond ``base_gen_dir``."""
+    try:
+        meta = json.loads((base_gen_dir / "migrations.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False, ["unreadable_base_migrations_json"]
+    applied_raw = meta.get("applied")
+    if not isinstance(applied_raw, list):
+        return False, ["missing_applied_list"]
+    applied_set = {
+        (row[0], row[1])
+        for row in applied_raw
+        if isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)
+    }
+    mig_paths = repo_ch_migration_paths(repo_root)
+    pending = [
+        (pair, path)
+        for pair, path in sorted(mig_paths.items())
+        if pair[0] in {"posthog.clickhouse.migrations", "ee.clickhouse.migrations"} and pair not in applied_set
+    ]
+    reasons: list[str] = []
+    for (pkg, mod), path in pending:
+        ok, reason = is_ch_migration_pg_independent(path)
+        if not ok:
+            reasons.append(f"{pkg}.{mod}:{reason}")
+    return len(reasons) == 0, reasons
 
 
 def compute_ch_key(repo_root: Path, ch_version: str) -> str:
@@ -910,11 +1201,16 @@ def ch_http_json_rows(
 
 
 def select_ch_base(store_root: Path, repo_root: Path, ch_version: str) -> Path | None:
-    """Select the newest verified ClickHouse schema snapshot whose applied migrations are a subset of disk."""
+    """Select the newest verified ClickHouse schema snapshot whose applied migrations match disk bytes.
+
+    Requires content-hash witnesses for every applied migration and matching non-migration
+    inputs; legacy or unknown evidence is rejected (fail-closed to cold).
+    """
     if not store_root.is_dir():
         return None
     ch_major_minor = parse_ch_major_minor(ch_version)
-    current_pairs = repo_ch_migrations(repo_root)
+    current_hashes = repo_ch_migration_hashes(repo_root)
+    expected_non_mig = compute_ch_non_migration_hash(repo_root, ch_version)
     runtime_tag = f"ch{ch_major_minor}"
     best: tuple[tuple[int, float], Path] | None = None
     for entry in store_root.iterdir():
@@ -929,13 +1225,23 @@ def select_ch_base(store_root: Path, repo_root: Path, ch_version: str) -> Path |
             meta = json.loads((gen_dir / "migrations.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        applied = meta.get("applied")
-        if not isinstance(applied, list) or not applied:
+        if meta.get("non_migration_hash") != expected_non_mig:
             continue
-        if not all(
-            isinstance(row, list) and len(row) == 2 and (row[0], row[1]) in current_pairs
-            for row in applied
-        ):
+        applied = meta.get("applied")
+        applied_hashes = meta.get("applied_hashes")
+        if not isinstance(applied, list) or not applied or not isinstance(applied_hashes, dict):
+            continue
+        compatible = True
+        for row in applied:
+            if not (isinstance(row, list) and len(row) == 2 and all(isinstance(x, str) for x in row)):
+                compatible = False
+                break
+            disk_hash = current_hashes.get((row[0], row[1]))
+            witness_hash = applied_hashes.get(f"{row[0]}:{row[1]}")
+            if disk_hash is None or not isinstance(witness_hash, str) or witness_hash != disk_hash:
+                compatible = False
+                break
+        if not compatible:
             continue
         rank = (len(applied), gen_dir.stat().st_mtime)
         if best is None or rank > best[0]:
@@ -1057,6 +1363,8 @@ def capture_ch_snapshot(
                 {
                     "ch_major_minor": ch_major_minor,
                     "applied": applied_pairs,
+                    "applied_hashes": build_ch_applied_hashes(repo_root, applied_pairs),
+                    "non_migration_hash": compute_ch_non_migration_hash(repo_root, ch_version),
                     "applied_jsonl": mig_jsonl,
                 },
                 sort_keys=True,
@@ -1225,6 +1533,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("verify")
     p.add_argument("--only", choices=("both", "pg", "ch"), default="both")
+    p.add_argument("--expected-key", default=None)
+    p.add_argument("--expected-runtime", default=None)
     p.add_argument("snapshot_root", type=Path)
     return parser
 
@@ -1286,13 +1596,16 @@ def main(argv: list[str] | None = None) -> int:
                 touch_generation_activity(existing)
                 print(existing)
                 return 0
+            repo_resolved = args.repo.resolve()
             files = {
                 "live-postgres.dump": args.dump_file.read_bytes(),
                 "live-migrations.json": json.dumps(
                     {
                         "template_key": args.template_key,
-                        "routed_apps": routed_apps(args.repo.resolve()),
+                        "routed_apps": routed_apps(repo_resolved),
                         "applied": applied,
+                        "applied_hashes": build_pg_applied_hashes(repo_resolved, applied),
+                        "non_migration_hash": compute_pg_non_migration_hash(repo_resolved, args.pg_major),
                     },
                     sort_keys=True,
                 ).encode("utf-8"),
@@ -1361,6 +1674,51 @@ def main(argv: list[str] | None = None) -> int:
             else (False, [])
         )
         errors = live_errs + ch_errs
+        for store_label, enabled, sub_dir, fmt_prefix, req_files in (
+            ("pg", want_pg, "live-v1", PG_FORMAT_PREFIX, PG_REQUIRED_FILES),
+            ("ch", want_ch, "ch-v1", CH_FORMAT_PREFIX, CH_REQUIRED_FILES),
+        ):
+            if not enabled:
+                continue
+            receipt = _read_seed_attempt(root, store_label)
+            if receipt is not None:
+                if receipt.get("status") != "ok":
+                    errors.append(
+                        f"seed attempt for {store_label} failed (status={receipt.get('status')!r}); "
+                        "refusing to publish restored fallback"
+                    )
+                else:
+                    rec_key = receipt.get("key") or ""
+                    rec_runtime = receipt.get("runtime_tag") or None
+                    if (
+                        resolve_verified_generation(
+                            root / sub_dir,
+                            fmt_prefix,
+                            rec_key,
+                            req_files,
+                            expected_runtime_tag=rec_runtime,
+                        )
+                        is None
+                    ):
+                        errors.append(
+                            f"seed receipt for {store_label} does not match a verified generation "
+                            f"(key={rec_key!r}, runtime={rec_runtime!r})"
+                        )
+            if args.expected_key and only == store_label:
+                if (
+                    resolve_verified_generation(
+                        root / sub_dir,
+                        fmt_prefix,
+                        args.expected_key,
+                        req_files,
+                        expected_runtime_tag=args.expected_runtime,
+                    )
+                    is None
+                ):
+                    errors.append(
+                        f"requested {store_label} generation missing or unverified "
+                        f"(key={args.expected_key!r}, runtime={args.expected_runtime!r})"
+                    )
         if only == "pg":
             eligible = (not errors) and live_ok
             delta_roots = [raw_root / "live-v1"]
