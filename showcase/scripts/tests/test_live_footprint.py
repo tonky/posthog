@@ -272,6 +272,82 @@ class LiveFootprintTest(unittest.TestCase):
         self.assertNotIn("outcome", targets["skip.spec.ts"])
         self.assertNotIn("skipped_on", targets["unreported.spec.ts"])
         self.assertEqual(targets["unreported.spec.ts"].get("outcome"), "partial")
+        self.assertEqual(targets["unreported.spec.ts"].get("partial_reasons"), ["missing_skips_report"])
+
+    def test_partial_reasons_distinguish_skipped_unmapped_missing_skips_and_missing_child(self):
+        """583-sol control: one skipped spec and one unmapped asset (plus missing skips report
+        and missing child record) emit distinct canonical `partial_reasons` while staying
+        conservative (`outcome == "partial"`) and keeping `skipped_on` separate from reason."""
+        records = self.recording / "records"
+        specs = [
+            "skipped.spec.ts",
+            "unmapped.spec.ts",
+            "missing_skips.spec.ts",
+            "missing_child.spec.ts",
+            "complete.spec.ts",
+        ]
+        for idx, spec in enumerate(specs, 1):
+            (records / f"{idx}.started").write_text(f"{spec}\n")
+            if spec == "unmapped.spec.ts":
+                reads = ["app.py", "frontend/dist/unknown-chunk.js"]
+            else:
+                reads = ["app.py"]
+            if spec != "missing_child.spec.ts":
+                (records / f"{idx}.json").write_text(json.dumps({"footprint": {"reads": reads}}))
+            node = self.recording / f"node/{idx}"
+            node.mkdir(parents=True, exist_ok=True)
+            (node / "1.started").write_text("node\n")
+            (node / "1.json").write_text(json.dumps({"reads": [spec]}))
+        skips = self.recording / "skips"
+        skips.mkdir(parents=True, exist_ok=True)
+        (skips / "1.jsonl").write_text(
+            json.dumps({"target": "skipped.spec.ts", "outcome": "skipped", "skipped": True, "reads": []}) + "\n"
+        )
+        (skips / "2.jsonl").write_text(
+            json.dumps({"target": "unmapped.spec.ts", "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        # 3.jsonl intentionally absent -> missing_skips_report
+        (skips / "4.jsonl").write_text(
+            json.dumps({"target": "missing_child.spec.ts", "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        (skips / "5.jsonl").write_text(
+            json.dumps({"target": "complete.spec.ts", "outcome": "passed", "skipped": False, "reads": []}) + "\n"
+        )
+        out = self.repo / "maps"
+        env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+        subprocess.run(
+            [
+                sys.executable,
+                str(SCRIPTS / "live_footprint.py"),
+                "write",
+                str(self.recording),
+                *(f"{spec}=0" for spec in specs),
+            ],
+            cwd=self.repo,
+            env=env,
+            check=True,
+            capture_output=True,
+        )
+        (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+        targets = json.loads(written.read_text())["targets"]
+        platform = "linux" if sys.platform.startswith("linux") else sys.platform
+
+        self.assertEqual(targets["skipped.spec.ts"].get("outcome"), "partial")
+        self.assertEqual(targets["skipped.spec.ts"].get("partial_reasons"), ["skipped_only"])
+        self.assertEqual(targets["skipped.spec.ts"].get("skipped_on"), [platform])
+
+        self.assertEqual(targets["unmapped.spec.ts"].get("outcome"), "partial")
+        self.assertEqual(targets["unmapped.spec.ts"].get("partial_reasons"), ["unmapped_build_output"])
+        self.assertNotIn("skipped_on", targets["unmapped.spec.ts"])
+
+        self.assertEqual(targets["missing_skips.spec.ts"].get("outcome"), "partial")
+        self.assertEqual(targets["missing_skips.spec.ts"].get("partial_reasons"), ["missing_skips_report"])
+
+        self.assertEqual(targets["missing_child.spec.ts"].get("outcome"), "partial")
+        self.assertEqual(targets["missing_child.spec.ts"].get("partial_reasons"), ["missing_child_record"])
+
+        self.assertNotIn("outcome", targets["complete.spec.ts"])
+        self.assertNotIn("partial_reasons", targets["complete.spec.ts"])
 
     def test_mcp_skip_records_mark_skipped_and_missing_empty_or_invalid_records_are_partial(self):
         records = self.recording / "records"

@@ -15,7 +15,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::num::NonZeroU16;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use cohort_stream_processor::config::Config;
 use cohort_stream_processor::partitions::{
@@ -81,6 +81,7 @@ impl Inputs {
         {
             result.expect("create a test topic");
         }
+        wait_for_partition_leaders(&inputs.names(), PARTITIONS).await;
         inputs
     }
 
@@ -118,6 +119,47 @@ fn admin() -> AdminClient<DefaultClientContext> {
 
 fn admin_options() -> AdminOptions {
     AdminOptions::new().operation_timeout(Some(Duration::from_secs(10)))
+}
+
+/// Waits through a fresh metadata client until every partition of every topic has a leader
+/// elected and no metadata error, preventing `UnknownPartition` races on the first claim.
+async fn wait_for_partition_leaders(topics: &[&str], expected_partitions: u16) {
+    let verifier: BaseConsumer = ClientConfig::new()
+        .set("bootstrap.servers", bootstrap_servers())
+        .set(
+            "group.id",
+            format!("ownership-fence-meta-{}", Uuid::new_v4()),
+        )
+        .create()
+        .expect("create metadata verifier");
+    let expected = usize::from(expected_partitions);
+    let start = Instant::now();
+    for &topic in topics {
+        loop {
+            let ready = verifier
+                .fetch_metadata(Some(topic), Duration::from_secs(5))
+                .ok()
+                .is_some_and(|metadata| {
+                    metadata.topics().iter().any(|meta| {
+                        meta.name() == topic
+                            && meta.error().is_none()
+                            && meta.partitions().len() == expected
+                            && meta
+                                .partitions()
+                                .iter()
+                                .all(|p| p.error().is_none() && p.leader() >= 0)
+                    })
+                });
+            if ready {
+                break;
+            }
+            assert!(
+                start.elapsed() < Duration::from_secs(30),
+                "timed out waiting for leaders on all {expected} partitions of topic {topic}",
+            );
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
 }
 
 fn committer(group: &str) -> BaseConsumer {
