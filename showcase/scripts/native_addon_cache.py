@@ -28,11 +28,18 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 from typing import Iterable
 
 MANIFEST_VERSION = 1
+CURRENT_POINTER_NAME = "current"
+LEASE_UNTIL_NAME = ".lease-until"
+RETIRED_AT_NAME = ".retired_at"
+_GEN_NAME_RE = re.compile(r"^gen\.[0-9a-f]{8,}$")
+_STALE_GEN_GRACE_SECONDS = 300
+_READER_LEASE_SECONDS = 300
 IGNORED_DIR_NAMES = frozenset({"target", "node_modules", "dist", ".turbo", "__pycache__", ".git"})
 BUILD_ENV_EXACT_KEYS = (
     "RUSTFLAGS",
@@ -312,6 +319,125 @@ def entry_path(cache_root: Path, spec: AddonSpec, abi: AbiIdentity, input_digest
     return cache_root / "v1" / spec.name / abi.tag / input_digest
 
 
+def resolve_generation_dir(entry_dir: Path) -> Path | None:
+    """Resolve the active immutable generation directory for ``entry_dir``.
+
+    Prefers the atomic ``current`` pointer file pointing to an immutable
+    ``gen.<hex>`` subdirectory inside ``entry_dir``. Falls back to ``entry_dir``
+    itself for legacy flat entries that predate generation pointers.
+    """
+    pointer = entry_dir / CURRENT_POINTER_NAME
+    if pointer.is_file() and not pointer.is_symlink():
+        try:
+            lines = pointer.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return None
+        if len(lines) != 1:
+            return None
+        gen_name = lines[0].strip()
+        if not _GEN_NAME_RE.fullmatch(gen_name):
+            return None
+        gen_dir = entry_dir / gen_name
+        return gen_dir if gen_dir.is_dir() and not gen_dir.is_symlink() else None
+    manifest = entry_dir / "manifest.json"
+    if manifest.is_file() and not manifest.is_symlink():
+        return entry_dir
+    return None
+
+
+def acquire_reader_lease(gen_dir: Path, duration_seconds: float = _READER_LEASE_SECONDS) -> None:
+    """Write or extend ``.lease-until`` (Unix epoch) on ``gen_dir`` for GC and pruner coordination."""
+    if not gen_dir.is_dir() or gen_dir.is_symlink():
+        return
+    lease_path = gen_dir / LEASE_UNTIL_NAME
+    target_until = int(time.time() + duration_seconds)
+    try:
+        if lease_path.is_file() and not lease_path.is_symlink():
+            existing = int(float(lease_path.read_text(encoding="utf-8").strip()))
+            if existing >= target_until:
+                return
+    except (OSError, ValueError):
+        pass
+    tmp = gen_dir / f".lease.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        tmp.write_text(f"{target_until}\n", encoding="utf-8")
+        os.replace(tmp, lease_path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
+def has_active_lease(gen_dir: Path, *, now: float | None = None) -> bool:
+    """Return True if ``gen_dir`` has an unexpired ``.lease-until`` timestamp."""
+    lease_path = gen_dir / LEASE_UNTIL_NAME
+    if not lease_path.is_file() or lease_path.is_symlink():
+        return False
+    try:
+        until = float(lease_path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return False
+    current_time = time.time() if now is None else now
+    return until > current_time
+
+
+def _mark_retired(gen_dir: Path, *, now: float | None = None) -> None:
+    """Record retirement timestamp on a superseded generation if not already marked."""
+    if not gen_dir.is_dir() or gen_dir.is_symlink():
+        return
+    retired_path = gen_dir / RETIRED_AT_NAME
+    if retired_path.is_file() and not retired_path.is_symlink():
+        return
+    ts = time.time() if now is None else now
+    tmp = gen_dir / f".retired.{uuid.uuid4().hex[:8]}.tmp"
+    try:
+        tmp.write_text(f"{ts:.6f}\n", encoding="utf-8")
+        os.replace(tmp, retired_path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+
+
+def _prune_stale_generations(
+    entry_dir: Path,
+    keep_name: str,
+    *,
+    grace_seconds: float = _STALE_GEN_GRACE_SECONDS,
+) -> None:
+    """Best-effort cleanup of retired generation dirs past ``grace_seconds`` with no active lease.
+
+    Counts grace from retirement (``.retired_at``), never from directory creation mtime,
+    and respects ``.lease-until`` (shared with ``gha-cache-gc``) so active readers on an
+    aged generation are never invalidated by a concurrent publish.
+    """
+    now = time.time()
+    active_names = {keep_name}
+    current_gen = resolve_generation_dir(entry_dir)
+    if current_gen is not None and current_gen.parent == entry_dir:
+        active_names.add(current_gen.name)
+    try:
+        children = list(entry_dir.iterdir())
+    except OSError:
+        return
+    for child in children:
+        name = child.name
+        if name in active_names or not _GEN_NAME_RE.fullmatch(name):
+            continue
+        if not child.is_dir() or child.is_symlink():
+            continue
+        if has_active_lease(child, now=now):
+            continue
+        retired_path = child / RETIRED_AT_NAME
+        if not retired_path.is_file() or retired_path.is_symlink():
+            # First sighting of an un-marked non-current generation: start grace from now.
+            _mark_retired(child, now=now)
+            continue
+        try:
+            retired_at = float(retired_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            _mark_retired(child, now=now)
+            continue
+        if now - retired_at >= grace_seconds:
+            shutil.rmtree(child, ignore_errors=True)
+
+
 def _is_safe_relpath(rel: str) -> bool:
     if not rel or rel.startswith("/") or "\\" in rel:
         return False
@@ -326,7 +452,13 @@ def verify_cache_entry(
     input_digest: str,
     build_env: dict[str, str] | None = None,
 ) -> tuple[bool, str, dict | None]:
-    manifest_path = entry_dir / "manifest.json"
+    target_dir = entry_dir
+    if (entry_dir / CURRENT_POINTER_NAME).is_file() and not (entry_dir / CURRENT_POINTER_NAME).is_symlink():
+        resolved = resolve_generation_dir(entry_dir)
+        if resolved is None:
+            return False, "invalid_pointer", None
+        target_dir = resolved
+    manifest_path = target_dir / "manifest.json"
     if not manifest_path.is_file() or manifest_path.is_symlink():
         return False, "missing_manifest", None
     try:
@@ -359,7 +491,7 @@ def verify_cache_entry(
         if req not in files:
             return False, f"missing_required:{req}", None
 
-    files_root = entry_dir / "files"
+    files_root = target_dir / "files"
     for rel, meta in files.items():
         if not isinstance(rel, str) or not _is_safe_relpath(rel) or not isinstance(meta, dict):
             return False, f"invalid_file_entry:{rel}", None
@@ -381,22 +513,29 @@ def verify_cache_entry(
 
 def restore_addon_files(entry_dir: Path, pkg_dir: Path, manifest: dict) -> int:
     files_root = entry_dir / "files"
+    acquire_reader_lease(entry_dir)
+    pkg_dir.mkdir(parents=True, exist_ok=True)
+    stage_root = pkg_dir / f".restore.{uuid.uuid4().hex[:8]}"
+    staged_pairs: list[tuple[Path, Path]] = []
     total_bytes = 0
-    for rel, meta in sorted(manifest["files"].items()):
-        src = files_root / rel
-        dst = pkg_dir / rel
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dst.parent / f".{dst.name}.{uuid.uuid4().hex[:8]}.tmp"
-        try:
-            shutil.copyfile(src, tmp)
+    try:
+        stage_root.mkdir(parents=True, exist_ok=True)
+        for rel, meta in sorted(manifest["files"].items()):
+            src = files_root / rel
+            staged = stage_root / rel
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, staged)
             mode = meta.get("mode")
             if isinstance(mode, int):
-                os.chmod(tmp, mode & 0o777)
-            os.replace(tmp, dst)
-        except Exception:
-            tmp.unlink(missing_ok=True)
-            raise
-        total_bytes += int(meta["size"])
+                os.chmod(staged, mode & 0o777)
+            staged_pairs.append((staged, pkg_dir / rel))
+            total_bytes += int(meta["size"])
+        # Commit staged outputs into pkg_dir only after every file copied cleanly.
+        for staged, dst in staged_pairs:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(staged, dst)
+    finally:
+        shutil.rmtree(stage_root, ignore_errors=True)
 
     # Refresh mtime on verified entry markers for host GC LRU accounting.
     for marker in (entry_dir / "manifest.json", entry_dir):
@@ -444,8 +583,12 @@ def save_addon_to_cache(
     build_env: dict[str, str] | None = None,
 ) -> tuple[int, int]:
     outputs = collect_built_outputs(pkg_dir, spec)
-    entry_dir.parent.mkdir(parents=True, exist_ok=True)
-    stage_dir = entry_dir.parent / f".stage.{spec.name}.{uuid.uuid4().hex[:8]}"
+    entry_dir.mkdir(parents=True, exist_ok=True)
+    token = uuid.uuid4().hex[:12]
+    stage_dir = entry_dir / f".stage.{spec.name}.{token}"
+    gen_name = f"gen.{token}"
+    gen_dir = entry_dir / gen_name
+    ptr_tmp = entry_dir / f".{CURRENT_POINTER_NAME}.{token}.tmp"
     files_stage = stage_dir / "files"
     files_stage.mkdir(parents=True, exist_ok=True)
     manifest_files: dict[str, dict[str, object]] = {}
@@ -480,19 +623,19 @@ def save_addon_to_cache(
             json.dumps(manifest, sort_keys=True, indent=2) + "\n",
             encoding="utf-8",
         )
-        if entry_dir.exists():
-            backup = entry_dir.parent / f".old.{spec.name}.{uuid.uuid4().hex[:8]}"
-            try:
-                os.replace(entry_dir, backup)
-                os.replace(stage_dir, entry_dir)
-                shutil.rmtree(backup, ignore_errors=True)
-            except OSError:
-                if not entry_dir.exists() and backup.exists():
-                    os.replace(backup, entry_dir)
-                raise
-        else:
-            os.replace(stage_dir, entry_dir)
+        # Publish into a unique immutable generation directory, then atomically swap the
+        # single-file `current` pointer so concurrent readers never see a missing entry or
+        # half-written generation. Record retirement on the outgoing generation so grace
+        # counts from retirement rather than creation.
+        prev_gen = resolve_generation_dir(entry_dir)
+        os.replace(stage_dir, gen_dir)
+        ptr_tmp.write_text(f"{gen_name}\n", encoding="utf-8")
+        os.replace(ptr_tmp, entry_dir / CURRENT_POINTER_NAME)
+        if prev_gen is not None and prev_gen.parent == entry_dir and prev_gen.name != gen_name:
+            _mark_retired(prev_gen)
+        _prune_stale_generations(entry_dir, gen_name)
     except Exception:
+        ptr_tmp.unlink(missing_ok=True)
         shutil.rmtree(stage_dir, ignore_errors=True)
         raise
     return len(manifest_files), total_bytes
@@ -555,9 +698,18 @@ def ensure_addon(
     miss_reasons: list[str] = []
     for root in cache_roots:
         edir = entry_path(root, spec, abi, input_digest)
-        ok, reason, manifest = verify_cache_entry(edir, spec, abi, input_digest, build_env=build_env)
+        gen_dir = resolve_generation_dir(edir)
+        if gen_dir is None:
+            miss_reasons.append(f"{root}:missing_manifest")
+            continue
+        acquire_reader_lease(gen_dir)
+        ok, reason, manifest = verify_cache_entry(gen_dir, spec, abi, input_digest, build_env=build_env)
         if ok and manifest is not None:
-            total_bytes = restore_addon_files(edir, pkg_dir, manifest)
+            try:
+                total_bytes = restore_addon_files(gen_dir, pkg_dir, manifest)
+            except OSError as exc:
+                miss_reasons.append(f"{root}:restore_failed:{type(exc).__name__}")
+                continue
             # Mirror into primary cache root if hit came from a secondary root.
             primary = entry_path(cache_roots[0], spec, abi, input_digest)
             if primary.resolve() != edir.resolve():

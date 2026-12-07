@@ -55,6 +55,22 @@ def _seed_repo(root: Path) -> None:
     )
 
 
+_CI_AMBIENT_PREFIXES = ("GITHUB_", "RUNNER_", "ENACT_")
+_CI_AMBIENT_KEYS = {"CI"}
+
+
+def _clean_fixture_env(overrides: dict[str, str] | None = None) -> dict[str, str]:
+    """Strip ambient CI/runner variables before merging explicit test overrides."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in _CI_AMBIENT_KEYS and not k.startswith(_CI_AMBIENT_PREFIXES)
+    }
+    if overrides:
+        env.update(overrides)
+    return env
+
+
 class CanonicalDdlAndOrderingTest(unittest.TestCase):
     def test_canonicalize_strips_uuid_normalizes_zk_and_preserves_db_before_kafka_prefix(self) -> None:
         ddl = (
@@ -1028,16 +1044,18 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
             fp_dir = repo / "fp"
             fp_dir.mkdir()
 
-            base_env = {
-                **os.environ,
-                "PATH": f"{bin_dir}:{os.environ['PATH']}",
-                "ENACT_EXE": str(fake_enact),
-                "ENACT_RECORDERS_DIR": str(repo / "recorders"),
-                "ENACT_FOOTPRINT_DIR": str(fp_dir),
-                "ENACT_FOOTPRINT_TARGETS": str(wanted),
-                "ENACT_FRONTEND_FORCE_TRACE": "Linux",
-                "ENACT_MAX_AUTO_TRACE_FILES": "2",
-            }
+            base_env = _clean_fixture_env(
+                {
+                    "PATH": f"{bin_dir}:{os.environ['PATH']}",
+                    "ENACT_EXE": str(fake_enact),
+                    "ENACT_RECORDERS_DIR": str(repo / "recorders"),
+                    "ENACT_FOOTPRINT_DIR": str(fp_dir),
+                    "ENACT_FOOTPRINT_TARGETS": str(wanted),
+                    "ENACT_FRONTEND_FORCE_TRACE": "Linux",
+                    "ENACT_MAX_AUTO_TRACE_FILES": "2",
+                    "ENACT_AUTO_TRACE_ROTATION_SEED": "0",
+                }
+            )
 
             subprocess.run(["bash", str(runner), f"@{wanted}"], cwd=repo, env={**base_env, "ENACT_RECORD": "auto"}, check=True)
             auto_lines = calls_log.read_text(encoding="utf-8").splitlines()
@@ -1049,6 +1067,30 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
             # Targets must NOT be passed as positional CLI args in the untraced batch run.
             self.assertNotIn("t_2.test.tsx", untraced[0].split(" | ")[0])
 
+            # Companion rotation contract: explicit GITHUB_RUN_NUMBER (with override unset)
+            # rotates traced vs batched partitions deterministically (300 -> offset 0, 301 -> offset 1).
+            rot_base = {k: v for k, v in base_env.items() if k != "ENACT_AUTO_TRACE_ROTATION_SEED"}
+            for run_num, exp_traced, exp_batched in (
+                ("300", ["t_0.test.tsx", "t_1.test.tsx"], ["t_2.test.tsx", "t_3.test.tsx", "t_4.test.tsx"]),
+                ("301", ["t_1.test.tsx", "t_2.test.tsx"], ["t_3.test.tsx", "t_4.test.tsx", "t_0.test.tsx"]),
+            ):
+                calls_log.write_text("", encoding="utf-8")
+                subprocess.run(
+                    ["bash", str(runner), f"@{wanted}"],
+                    cwd=repo,
+                    env={**rot_base, "ENACT_RECORD": "auto", "GITHUB_RUN_NUMBER": run_num},
+                    check=True,
+                )
+                rot_lines = calls_log.read_text(encoding="utf-8").splitlines()
+                traced_jests = [l for l in rot_lines if l.startswith("JEST:") and "--maxWorkers=3" not in l]
+                batched_jests = [l for l in rot_lines if l.startswith("JEST:") and "--maxWorkers=3" in l]
+                self.assertEqual(len(traced_jests), 2, rot_lines)
+                self.assertEqual(len(batched_jests), 1, rot_lines)
+                for idx, name in enumerate(exp_traced):
+                    self.assertIn(name, traced_jests[idx], (run_num, traced_jests))
+                for name in exp_batched:
+                    self.assertIn(name, batched_jests[0], (run_num, batched_jests))
+
             calls_log.write_text("", encoding="utf-8")
             subprocess.run(["bash", str(runner), f"@{wanted}"], cwd=repo, env={**base_env, "ENACT_RECORD": "every"}, check=True)
             every_lines = calls_log.read_text(encoding="utf-8").splitlines()
@@ -1057,9 +1099,7 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
 
             # Empty `@` (whole-suite run when {targets_file} is empty) must invoke jest without --filter.
             calls_log.write_text("", encoding="utf-8")
-            plain_env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}"}
-            plain_env.pop("ENACT_FOOTPRINT_DIR", None)
-            plain_env.pop("ENACT_TARGETS_FILE", None)
+            plain_env = _clean_fixture_env({"PATH": f"{bin_dir}:{os.environ['PATH']}"})
             subprocess.run(["bash", str(runner), "@"], cwd=repo, env=plain_env, check=True)
             whole_lines = calls_log.read_text(encoding="utf-8").splitlines()
             self.assertEqual(len(whole_lines), 1, whole_lines)

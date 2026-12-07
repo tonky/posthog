@@ -161,6 +161,12 @@ pipeline: schema.#Pipeline & {
 			scope:        "shared"
 			key:          [_nativeAddonOutputsKey]
 			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
+			seed: {
+				worker:         "github"
+				install:        ["node"]
+				restore_caches: ["hogvm-native", "replay-anonymizer-native"]
+				command:        "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
+			}
 			used_by: {
 				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
@@ -381,10 +387,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="047d8bf4886f9a35ea8695d370a5e380ac45f66ad192d992c7bdfa77e5d21bc1"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-				  *) P=linux-x86_64; S_enact="926cc9bac18a3e3bf5369eabad125b19767f9d1c6407e586f551d9bd6003adff"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="e990c9626b16631444571c02cebcedf2937727b0e9ca2424eabcd45ea21e5ddc" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="0969a877fb419ec698f052f7f80da8ab7b60a0dc3c46a4af85648c5339ead5d4"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+				  *) P=linux-x86_64; S_enact="c39c551c6319c885cf6d458266aa4eeae914f77ab946706ede14eaba230cf224"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="28e8c21e018383b4e8319dcb7cce7ea9a185bfe038adeb0070dcac929c15697b" ;;
 				esac
-				tag="enact-bin-33860ba6520ee9fa"
+				tag="enact-bin-5286d38f47b7c42a"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
