@@ -154,10 +154,33 @@ describe('ConcurrentChunkProcessingPipeline', () => {
         })
 
         it('should handle async processing delays correctly', async () => {
+            const deferred = (): { promise: Promise<void>; resolve: () => void } => {
+                let resolve!: () => void
+                const promise = new Promise<void>((r) => {
+                    resolve = r
+                })
+                return { promise, resolve }
+            }
+
+            const started: string[] = []
+            const gates = {
+                fast: deferred(),
+                slow: deferred(),
+            }
+            const bothStarted = deferred()
+            const slowDone = deferred()
+
             const processor = createNewPipeline<string>().pipe(async (input: string) => {
-                // Simulate async delay
-                await new Promise((resolve) => setTimeout(resolve, 10))
-                return ok(input.toUpperCase())
+                started.push(input)
+                if (started.length === 2) {
+                    bothStarted.resolve()
+                }
+                await gates[input as keyof typeof gates].promise
+                const output = ok(input.toUpperCase())
+                if (input === 'slow') {
+                    slowDone.resolve()
+                }
+                return output
             })
 
             const previousPipeline = createNewChunkPipeline<string>().build()
@@ -166,15 +189,30 @@ describe('ConcurrentChunkProcessingPipeline', () => {
 
             const pipeline = new ConcurrentChunkProcessingPipeline(processor, previousPipeline)
 
-            const startTime = Date.now()
-            const result1 = await pipeline.next()
-            const result2 = await pipeline.next()
-            const endTime = Date.now()
+            const next1 = pipeline.next()
+            try {
+                // Both processors must start before either gate opens (proves concurrent dispatch)
+                await bothStarted.promise
+                expect(started).toEqual(['fast', 'slow'])
 
-            expect(result1).toEqual([{ result: ok('FAST'), context: expect.objectContaining({ message: message1 }) }])
-            expect(result2).toEqual([{ result: ok('SLOW'), context: expect.objectContaining({ message: message2 }) }])
-            // Both should complete around the same time due to concurrent processing
-            expect(endTime - startTime).toBeLessThan(50) // Should be much less than 20ms
+                // Release the second input first, then the first, verifying FIFO emission
+                gates.slow.resolve()
+                await slowDone.promise
+                gates.fast.resolve()
+
+                const result1 = await next1
+                const result2 = await pipeline.next()
+
+                expect(result1).toEqual([
+                    { result: ok('FAST'), context: expect.objectContaining({ message: message1 }) },
+                ])
+                expect(result2).toEqual([
+                    { result: ok('SLOW'), context: expect.objectContaining({ message: message2 }) },
+                ])
+            } finally {
+                gates.fast.resolve()
+                gates.slow.resolve()
+            }
         })
 
         it('should handle processor errors gracefully', async () => {

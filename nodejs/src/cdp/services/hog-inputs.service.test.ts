@@ -6,8 +6,9 @@ import { inspect } from 'util'
 
 import { CyclotronInputType } from '~/cdp/schema/cyclotron'
 import { closeHub, createHub } from '~/common/utils/db/hub'
+import { PostgresUse } from '~/common/utils/db/postgres'
 import { configureEventLoopYield, getEventLoopYieldThresholdMs } from '~/common/utils/event-loop-yield'
-import { createTestTeamFixture } from '~/tests/helpers/sql'
+import { createTeam, createTestTeamFixture } from '~/tests/helpers/sql'
 import { Hub, Team } from '~/types'
 
 import { HOG_FILTERS_EXAMPLES } from '../_tests/examples'
@@ -268,12 +269,12 @@ describe('Hog Inputs', () => {
         let hogFunction: HogFunctionType
         let globals: HogFunctionInvocationGlobals
 
-        const insertUndecryptableIntegration = async (id: number, teamId = team.id): Promise<void> => {
-            await insertIntegration(hub.postgres, teamId, {
-                id,
+        const insertUndecryptableIntegration = async (teamId = team.id): Promise<number> => {
+            const integration = await insertIntegration(hub.postgres, teamId, {
                 kind: 'slack',
                 sensitive_config: { access_token: new EncryptedFields('f'.repeat(32)).encrypt('token') },
             })
+            return integration.id
         }
 
         beforeEach(async () => {
@@ -894,8 +895,7 @@ describe('Hog Inputs', () => {
         })
 
         it('fails a used integration input when the integration cannot be decrypted', async () => {
-            const id = 100000000 + team.id
-            await insertUndecryptableIntegration(id)
+            const id = await insertUndecryptableIntegration()
             hogFunction.inputs = { oauth: { value: id } }
             hogFunction.inputs_schema = [{ key: 'oauth', type: 'integration', required: true }]
 
@@ -906,9 +906,53 @@ describe('Hog Inputs', () => {
             expect(classifyHogError(error, { runtimeContract: 'any' })).toBe('config')
         })
 
+        it('handles an undecryptable integration for a high-ID team without int4 overflow', async () => {
+            const highTeamId = 2_059_201_171
+            await hub.postgres.query(
+                PostgresUse.COMMON_WRITE,
+                'DELETE FROM posthog_integration WHERE team_id = $1',
+                [highTeamId],
+                'cleanupHighTeamIntegrations'
+            )
+            await hub.postgres.query(
+                PostgresUse.COMMON_WRITE,
+                'DELETE FROM posthog_team WHERE id = $1',
+                [highTeamId],
+                'cleanupHighTeam'
+            )
+            try {
+                await createTeam(hub.postgres, team.organization_id, undefined, { id: highTeamId })
+                const id = await insertUndecryptableIntegration(highTeamId)
+                const highTeamHogFunction = createHogFunction({
+                    ...hogFunction,
+                    team_id: highTeamId,
+                    inputs: { oauth: { value: id } },
+                    inputs_schema: [{ key: 'oauth', type: 'integration', required: true }],
+                })
+
+                const error = await hogInputsService.buildInputs(highTeamHogFunction, globals).catch((e) => e)
+
+                expect(error).toBeInstanceOf(HogConfigurationError)
+                expect(error.message).toContain('could not be decrypted')
+                expect(classifyHogError(error, { runtimeContract: 'any' })).toBe('config')
+            } finally {
+                await hub.postgres.query(
+                    PostgresUse.COMMON_WRITE,
+                    'DELETE FROM posthog_integration WHERE team_id = $1',
+                    [highTeamId],
+                    'cleanupHighTeamIntegrations'
+                )
+                await hub.postgres.query(
+                    PostgresUse.COMMON_WRITE,
+                    'DELETE FROM posthog_team WHERE id = $1',
+                    [highTeamId],
+                    'cleanupHighTeam'
+                )
+            }
+        })
+
         it('loads an undecryptable integration on a mapping this invocation does not use', async () => {
-            const id = 100000000 + team.id
-            await insertUndecryptableIntegration(id)
+            const id = await insertUndecryptableIntegration()
             hogFunction.mappings = [
                 { inputs: { slack: { value: id } }, inputs_schema: [{ key: 'slack', type: 'integration' }] },
             ]
@@ -919,8 +963,7 @@ describe('Hog Inputs', () => {
         })
 
         it('keeps the other channels of a used integration_multi input but drops the undecryptable secrets', async () => {
-            const id = 100000000 + team.id
-            await insertUndecryptableIntegration(id)
+            const id = await insertUndecryptableIntegration()
             hogFunction.inputs = { channels: { value: [integrationId1, id] } }
             hogFunction.inputs_schema = [{ key: 'channels', type: 'integration_multi', required: true }]
 
@@ -936,8 +979,7 @@ describe('Hog Inputs', () => {
             ['integration_multi', null],
         ])('does not reveal decrypt failures from another team for %s', async (type, message) => {
             const otherTeam = (await createTestTeamFixture(hub.postgres)).team
-            const foreignId = 100000000 + otherTeam.id
-            await insertUndecryptableIntegration(foreignId, otherTeam.id)
+            const foreignId = await insertUndecryptableIntegration(otherTeam.id)
             hogFunction.inputs = {
                 connection: { value: type === 'integration' ? foreignId : [integrationId1, foreignId] },
             }
@@ -1247,9 +1289,7 @@ describe('Hog Inputs', () => {
             ['integration', 'oauth', (ref: any) => ref],
             ['integration_multi', 'channels', (ref: any) => [ref]],
         ])('fails an %s reference when the integration cannot be decrypted', async (_type, key, wrap) => {
-            const id = 100000000 + team.id
-            await insertIntegration(hub.postgres, team.id, {
-                id,
+            const { id } = await insertIntegration(hub.postgres, team.id, {
                 kind: 'slack',
                 sensitive_config: { access_token: new EncryptedFields('f'.repeat(32)).encrypt('token') },
             })
