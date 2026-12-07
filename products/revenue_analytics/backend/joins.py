@@ -5,6 +5,7 @@ from products.warehouse_sources.backend.facade.types import ExternalDataSourceTy
 
 
 def get_customer_revenue_view_name(table_prefix: str | None = None) -> str:
+    # Canary #123: narrow multi-component leaf edit (products).
     prefix = table_prefix.strip("_") if table_prefix else ""
     if prefix:
         return f"stripe.{prefix}.customer_revenue_view"

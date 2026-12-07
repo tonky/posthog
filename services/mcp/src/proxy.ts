@@ -20,6 +20,7 @@ async function resolveRegion(
     userHash: string,
     kv: KVNamespace | undefined
 ): Promise<CloudRegion | undefined> {
+    // Canary #123: narrow multi-component leaf edit (mcp).
     if (kv) {
         try {
             const region = await kv.get(`${userHash}:region`)
