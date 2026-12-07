@@ -1851,6 +1851,308 @@ class LazyWarmerAndFailureSemanticsTest(unittest.TestCase):
             self.assertEqual(gh_out.read_text(encoding="utf-8").strip(), "eligible=false")
             self.assertIn("seed attempt for pg failed", ver.stderr)
 
+    def test_migrate_pg_cold_miss_reuses_untouched_base_clone_without_clone_fallback(self) -> None:
+        """Ordinary cold live-PG miss with untouched base clone skips clone_fallback completely."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "807ff8c9" + "0" * 56
+            live_key = "9ef6cf66" + "a" * 56
+            sql_log: list[tuple[str, str]] = []
+            migrate_envs: list[dict[str, str]] = []
+            clone_calls: list[tuple[str, dict[str, str]]] = []
+
+            base_env = {
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "PGUSER": "posthog",
+                "TEST": "1",
+                "CLICKHOUSE_DATABASE": "posthog_test",
+            }
+            live_env = {
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "PGUSER": "posthog",
+                "CLICKHOUSE_DATABASE": "posthog_e2e_shard1",
+                "ENACT_FOOTPRINT_TARGET": "<shared>",
+                "ENACT_FOOTPRINT_CHILDREN": "/tmp/live-footprint.abc",
+            }
+
+            def fake_query(db: str, sql: str, **_kw) -> str:
+                sql_log.append((db, sql))
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "SELECT app, name FROM django_migrations" in sql:
+                    return "posthog\t0001_initial\nworkflows\t0001_initial"
+                return ""
+
+            def fake_runner(cmd, env=None, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{live_key}\n", stderr="")
+                if "pg-verify" in cmd or "pg-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "routed-apps" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="'workflows'\n", stderr="")
+                if cmd[:2] == ["uv", "run"] and "migrate" in cmd:
+                    assert env is not None
+                    migrate_envs.append(dict(env))
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[0] == "pg_dump":
+                    Path(cmd[cmd.index("-f") + 1]).write_bytes(b"PGDMP_COLD_REUSE")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-publish" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=str(snap / "live-v1" / live_key / "v1.new"), stderr="")
+                if cmd and cmd[0] == "bash":
+                    raise AssertionError(f"clone_fallback / bash must NOT run on untouched base clone: {cmd}")
+                raise AssertionError(f"unexpected command: {cmd}")
+
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                status = lp.migrate_pg(
+                    repo=repo,
+                    snapshot_root=snap,
+                    live_db="test_posthog_e2e_1",
+                    template_key=tpl_key,
+                    env=live_env,
+                    base_env=base_env,
+                    live_db_is_base_clone=True,
+                    runner=fake_runner,
+                    query_fn=fake_query,
+                    fresh_clone_fn=lambda _r, db, ev: clone_calls.append((db, dict(ev))),
+                )
+
+            self.assertEqual(status, "cold")
+            self.assertEqual(clone_calls, [], "clone_fallback must NOT be called when live_db is an untouched base clone")
+            self.assertIn("reusing untouched base clone test_posthog_e2e_1 + test_posthog_e2e_1_persons", stderr_buf.getvalue())
+            self.assertIn(tpl_key[:12], stderr_buf.getvalue())
+            self.assertTrue(
+                any(db == "test_posthog_e2e_1" and "DELETE FROM django_migrations WHERE app IN ('workflows');" in sql for db, sql in sql_log)
+            )
+            self.assertEqual(len(migrate_envs), 2)
+            # Migrations still run under live_run (TEST unset, shard CLICKHOUSE_DATABASE).
+            self.assertNotIn("TEST", migrate_envs[0])
+            self.assertEqual(migrate_envs[0]["CLICKHOUSE_DATABASE"], "posthog_e2e_shard1")
+
+    def test_migrate_pg_failed_incremental_invalidates_base_clone_and_clones_with_base_env(self) -> None:
+        """Failed incremental pg-base top-up drops live_db, invalidates base-clone flag, and clones via base_env."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_repo(root)
+            snap = root / "snapshots"
+            tpl_key = "807ff8c9" + "0" * 56
+            live_key = "9ef6cf66" + "b" * 56
+            base_gen = snap / "live-v1" / ("1" * 64) / "v1.base1234"
+            base_gen.mkdir(parents=True)
+            (base_gen / "live-postgres.dump").write_bytes(b"PGDMP_PARTIAL")
+
+            events: list[str] = []
+            seen_clone_envs: list[dict[str, str]] = []
+            seen_bash_scripts: list[str] = []
+
+            base_env = {
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "PGUSER": "posthog",
+                "TEST": "1",
+                "CLICKHOUSE_DATABASE": "posthog_test",
+                "ENACT_TEMPLATE_SNAPSHOT_DIR": str(snap),
+            }
+            live_env = {
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "PGUSER": "posthog",
+                "CLICKHOUSE_DATABASE": "posthog_e2e_shard2",
+                "ENACT_FOOTPRINT_TARGET": "<shared>",
+                "ENACT_FOOTPRINT_CHILDREN": "/tmp/live-footprint.xyz",
+                "PYTHONPATH": "/tmp/live-footprint.xyz/boot",
+            }
+
+            def fake_query(_db: str, sql: str, **_kw) -> str:
+                if "DROP DATABASE IF EXISTS test_posthog_e2e_2" in sql:
+                    events.append("drop_live_db")
+                if "SHOW server_version_num" in sql:
+                    return "150013"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                if "SELECT app, name FROM django_migrations" in sql:
+                    return "posthog\t0001_initial"
+                return ""
+
+            def fake_runner(cmd, env=None, **_kw):
+                if "pg-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{live_key}\n", stderr="")
+                if "pg-verify" in cmd:
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="")
+                if "pg-base" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{base_gen}\n", stderr="")
+                if cmd[0] == "pg_restore":
+                    events.append("pg_restore_fail")
+                    return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="corrupt base dump")
+                if cmd and cmd[0] == "bash":
+                    events.append("clone_fallback")
+                    assert env is not None
+                    seen_clone_envs.append(dict(env))
+                    seen_bash_scripts.append(cmd[2])
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "routed-apps" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="'workflows'\n", stderr="")
+                if cmd[:2] == ["uv", "run"] and "migrate" in cmd:
+                    events.append("migrate")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if cmd[0] == "pg_dump":
+                    Path(cmd[cmd.index("-f") + 1]).write_bytes(b"PGDMP_RECOVERED")
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                if "pg-publish" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=str(snap / "live-v1" / live_key / "v1.rec"), stderr="")
+                raise AssertionError(f"unexpected command: {cmd}")
+
+            status = lp.migrate_pg(
+                repo=repo,
+                snapshot_root=snap,
+                live_db="test_posthog_e2e_2",
+                template_key=tpl_key,
+                env=live_env,
+                base_env=base_env,
+                live_db_is_base_clone=True,
+                runner=fake_runner,
+                query_fn=fake_query,
+            )
+
+            self.assertEqual(status, "cold")
+            self.assertEqual(events[:3], ["drop_live_db", "pg_restore_fail", "clone_fallback"])
+            self.assertEqual(len(seen_clone_envs), 1)
+            # Fallback clone MUST receive saved base_env (TEST=1, base CH DB, no trace vars).
+            self.assertEqual(seen_clone_envs[0].get("TEST"), "1")
+            self.assertEqual(seen_clone_envs[0].get("CLICKHOUSE_DATABASE"), "posthog_test")
+            self.assertNotIn("ENACT_FOOTPRINT_TARGET", seen_clone_envs[0])
+            self.assertNotIn("ENACT_FOOTPRINT_CHILDREN", seen_clone_envs[0])
+            self.assertNotIn("PYTHONPATH", seen_clone_envs[0])
+            # Fallback clone MUST clone persons DB too (clone_persons=True).
+            self.assertIn('clone_database "${1}_persons" "$TEMPLATE_PERSONS_DB"', seen_bash_scripts[0])
+
+    def test_fresh_django_clone_via_templates_fails_loudly_on_template_key_drift(self) -> None:
+        """Guardrail in _fresh_django_clone_via_templates refuses to run with_templates if current_template_key drifts."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            scripts_dir = repo / "showcase" / "scripts"
+            scripts_dir.mkdir(parents=True)
+            log_file = root / "clone.log"
+
+            (scripts_dir / "test_databases.sh").write_text(
+                "TEMPLATE_PERSONS_DB=test_posthog_persons\n"
+                "current_template_key() {\n"
+                '    if [ "${TEST:-}" = "1" ] && [ "${CLICKHOUSE_DATABASE:-}" = "posthog_test" ]; then\n'
+                '        echo "807ff8c900000000000000000000000000000000000000000000000000000000"\n'
+                "    else\n"
+                '        echo "e643bee800000000000000000000000000000000000000000000000000000000"\n'
+                "    fi\n"
+                "}\n"
+                'fresh_django_clone() { printf "fresh:%s\\n" "$1" >> "$MOCK_CLONE_LOG"; }\n'
+                'pg() { :; }\n'
+                'clone_database() { printf "persons:%s:%s\\n" "$1" "$2" >> "$MOCK_CLONE_LOG"; }\n'
+                'with_templates() { printf "with_templates\\n" >> "$MOCK_CLONE_LOG"; "$@"; }\n',
+                encoding="utf-8",
+            )
+
+            expected_key = "807ff8c9" + "0" * 56
+            base_env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "TEST": "1",
+                "CLICKHOUSE_DATABASE": "posthog_test",
+                "ENACT_TEMPLATE_SNAPSHOT_DIR": str(root / "snap"),
+                "MOCK_CLONE_LOG": str(log_file),
+            }
+            # 1. Matching base env passes guardrail and clones main + persons.
+            lp._fresh_django_clone_via_templates(
+                repo,
+                "test_posthog_e2e_1",
+                base_env,
+                clone_persons=True,
+                template_key=expected_key,
+                pg_major="15",
+            )
+            self.assertEqual(
+                log_file.read_text(encoding="utf-8").splitlines(),
+                ["with_templates", "fresh:test_posthog_e2e_1", "persons:test_posthog_e2e_1_persons:test_posthog_persons"],
+            )
+
+            # 2. Drifted live env (TEST unset / shard CLICKHOUSE_DATABASE) fails loudly BEFORE with_templates.
+            log_file.unlink()
+            drifted_env = {
+                "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                "CLICKHOUSE_DATABASE": "posthog_e2e_shard1",
+                "ENACT_TEMPLATE_SNAPSHOT_DIR": str(root / "snap"),
+                "MOCK_CLONE_LOG": str(log_file),
+            }
+            with self.assertRaises(subprocess.CalledProcessError):
+                lp._fresh_django_clone_via_templates(
+                    repo,
+                    "test_posthog_e2e_1",
+                    drifted_env,
+                    clone_persons=True,
+                    template_key=expected_key,
+                    pg_major="15",
+                )
+            self.assertFalse(log_file.exists(), "with_templates must NOT execute when template_key drifts")
+
+    def test_live_posthog_sh_snapshots_base_env_and_wires_migrate_pg_flags(self) -> None:
+        sh_path = SCRIPTS / "live_posthog.sh"
+        sh_text = sh_path.read_text(encoding="utf-8")
+        # Syntax check via bash -n.
+        subprocess.run(["bash", "-n", str(sh_path)], check=True, capture_output=True, text=True)
+        self.assertNotIn('live_base_env_file="$live_logs/', sh_text)
+        self.assertIn('mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/enact-live-base-env.XXXXXX"', sh_text)
+        self.assertIn('snapshot-base-env --out "$live_base_env_file"', sh_text)
+        self.assertIn('rm -f "$live_base_env_file"', sh_text)
+        self.assertIn("live_db_is_base_clone=1", sh_text)
+        self.assertIn('--base-env-file "$live_base_env_file"', sh_text)
+        self.assertIn("--live-db-is-base-clone", sh_text)
+        # Base env snapshot must occur before live_run is constructed.
+        self.assertLess(sh_text.index("live_base_env_file="), sh_text.index("live_run=("))
+
+    def test_snapshot_base_env_scrubs_secrets_uses_0600_and_preserves_template_vars(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out_path = Path(tmp) / "base-env.json"
+            sample_env = {
+                "TEST": "1",
+                "CLICKHOUSE_DATABASE": "posthog_test",
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "PGPASSWORD": "posthog",
+                "PATH": "/usr/bin:/bin",
+                "ENVE_SERVICE_POSTGRES_PORT": "5432",
+                "GITHUB_TOKEN": "ghs_super_secret",
+                "AWS_SECRET_ACCESS_KEY": "r2_secret",
+                "R2_ACCESS_KEY_ID": "r2_key",
+                "ENACT_API_KEY": "enact_secret",
+                "POSTHOG_SECRET_KEY": "ph_secret",
+                "PG_ADMIN_PASSWORD": "not_allowlisted",
+                "ENVE_SOME_TOKEN": "should_be_dropped",
+                "UNRELATED_VAR": "ignored",
+            }
+            written = lp.write_private_base_env(out_path, sample_env)
+            mode = out_path.stat().st_mode & 0o777
+            self.assertEqual(mode, 0o600)
+            loaded = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(loaded, written)
+            self.assertEqual(loaded["TEST"], "1")
+            self.assertEqual(loaded["CLICKHOUSE_DATABASE"], "posthog_test")
+            self.assertEqual(loaded["PGPASSWORD"], "posthog")
+            self.assertEqual(loaded["PGHOST"], "127.0.0.1")
+            self.assertNotIn("UNRELATED_VAR", loaded)
+            # Explicit secret-name invariant (459-opus): no *TOKEN*, *SECRET*, *KEY*, or *PASSWORD*
+            # except the explicit allowlist (PGPASSWORD).
+            for name in loaded:
+                if name in {"PGPASSWORD"}:
+                    continue
+                upper = name.upper()
+                for forbidden in ("TOKEN", "SECRET", "KEY", "PASSWORD"):
+                    self.assertNotIn(forbidden, upper, f"forbidden secret-like env var leaked: {name}")
+
 
 if __name__ == "__main__":
     unittest.main()

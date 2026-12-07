@@ -450,6 +450,81 @@ def _compute_template_key(
     raise RuntimeError("failed to resolve TEMPLATE_KEY from test_databases.sh current_template_key")
 
 
+_BASE_TEMPLATE_ENV_EXACT = frozenset(
+    {
+        "TEST",
+        "PYTEST_XDIST_WORKER",
+        "DATABASE_URL",
+        "PERSONS_DB_WRITER_URL",
+        "POSTHOG_PERSONS_DB_NAME",
+        "REDIS_URL",
+        "KAFKA_PREFIX",
+        "VIRTUAL_ENV",
+        "ENACT_HOST_CACHE",
+        "SNAPSHOT_ROOT",
+        "PATH",
+        "HOME",
+        "TMPDIR",
+        "LANG",
+        "LC_ALL",
+        "USER",
+        "LOGNAME",
+        "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
+        "PGHOST",
+        "PGPORT",
+        "PGUSER",
+        "PGDATABASE",
+        "PGPASSWORD",
+    }
+)
+_BASE_TEMPLATE_ENV_PREFIXES = (
+    "CLICKHOUSE_",
+    "PG",
+    "ENVE_",
+    "UV_",
+    "ENACT_PG_TEMPLATE_",
+    "ENACT_TEMPLATE_",
+    "TEMPLATE_",
+    "NIX_",
+)
+_BASE_TEMPLATE_SECRET_ALLOWLIST = frozenset({"PGPASSWORD"})
+_BASE_TEMPLATE_SECRET_SUBSTRINGS = ("TOKEN", "SECRET", "KEY", "PASSWORD")
+
+
+def filter_base_template_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Keep only allowlisted non-secret variables needed by template-key / cold-clone fallback."""
+    out: dict[str, str] = {}
+    for k, v in env.items():
+        if k not in _BASE_TEMPLATE_ENV_EXACT and not k.startswith(_BASE_TEMPLATE_ENV_PREFIXES):
+            continue
+        upper = k.upper()
+        if k not in _BASE_TEMPLATE_SECRET_ALLOWLIST and any(
+            sub in upper for sub in _BASE_TEMPLATE_SECRET_SUBSTRINGS
+        ):
+            continue
+        out[k] = v
+    return out
+
+
+def write_private_base_env(path: Path, env: Mapping[str, str]) -> dict[str, str]:
+    """Write allowlisted base-template env JSON with mode 0600 at creation."""
+    filtered = filter_base_template_env(env)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+    fd = os.open(str(path), flags, 0o600)
+    try:
+        os.chmod(str(path), 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(filtered, fh, sort_keys=True)
+    except Exception:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+    return filtered
+
+
 def _fresh_django_clone_via_templates(
     repo: Path,
     live_db: str,
@@ -501,9 +576,16 @@ def _fresh_django_clone_via_templates(
             'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
             "source showcase/scripts/test_databases.sh; "
             'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+            'if [ -n "$2" ]; then '
+            '_enact_actual_key="$(current_template_key)"; '
+            'if [ "$_enact_actual_key" != "$2" ]; then '
+            'echo "live_posthog: template_key drift in fallback clone env (expected=$2 actual=$_enact_actual_key)" >&2; '
+            "exit 1; "
+            "fi; "
+            "fi; "
             f"{clone_body}"
         )
-        runner(["bash", "-c", script, "_", live_db], cwd=repo, env=clone_env, check=True)
+        runner(["bash", "-c", script, "_", live_db, template_key], cwd=repo, env=clone_env, check=True)
     finally:
         if fallback_tmp is not None:
             fallback_tmp.cleanup()
@@ -516,6 +598,8 @@ def migrate_pg(
     live_db: str,
     template_key: str,
     env: Mapping[str, str] | None = None,
+    base_env: Mapping[str, str] | None = None,
+    live_db_is_base_clone: bool = False,
     runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
     query_fn: Callable[..., str] | None = None,
     fresh_clone_fn: Callable[[Path, str, Mapping[str, str]], None] | None = None,
@@ -525,6 +609,8 @@ def migrate_pg(
     Returns a status tag: "cluster_hit", "snapshot_hit", "incremental", or "cold".
     """
     e = dict(os.environ if env is None else env)
+    clone_env = dict(e if base_env is None else base_env)
+    live_db_fresh_base_clone = bool(live_db_is_base_clone)
     q = query_fn or (lambda db, sql, **kw: pg_query(db, sql, env=kw.pop("env", e), runner=runner, **kw))
     cache_script = str(repo / "showcase" / "scripts" / "live_migrate_cache.py")
 
@@ -622,6 +708,8 @@ def migrate_pg(
         )
         base_dir = base_res.stdout.strip() if base_res.returncode == 0 else ""
         if base_dir:
+            # Invalidate the untouched-base-clone proof BEFORE mutating live_db.
+            live_db_fresh_base_clone = False
             q("postgres", f"DROP DATABASE IF EXISTS {live_db} WITH (FORCE);")
             q("postgres", f"CREATE DATABASE {live_db};")
             if _pg_restore(live_db, os.path.join(base_dir, "live-postgres.dump"), e, runner=runner):
@@ -641,7 +729,14 @@ def migrate_pg(
                 )
 
         if not migrated:
-            clone_fallback(repo, live_db, e)
+            if live_db_fresh_base_clone:
+                print(
+                    f"live-pg cold miss: reusing untouched base clone {live_db} + {live_db}_persons "
+                    f"from template {template_key[:12]}",
+                    file=sys.stderr,
+                )
+            else:
+                clone_fallback(repo, live_db, clone_env)
             apps = runner(
                 [sys.executable, cache_script, "routed-apps", "--repo", "."],
                 cwd=repo,
@@ -1202,15 +1297,22 @@ def seed_snapshots(
         pg_major = ""
         pg_stage_gen: Path | None = None
         if want_pg:
-            pg_status = migrate_pg_fn(
-                repo=repo,
-                snapshot_root=stage_root,
-                live_db=live_db,
-                template_key=template_key,
-                env=live_env,
-                runner=runner,
-                query_fn=q,
-            )
+            seed_base_env = dict(base_env)
+            for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "ENACT_TEMPLATE_SNAPSHOT_DIR"):
+                if k in live_env:
+                    seed_base_env[k] = live_env[k]
+            pg_kwargs: dict = {
+                "repo": repo,
+                "snapshot_root": stage_root,
+                "live_db": live_db,
+                "template_key": template_key,
+                "env": live_env,
+                "runner": runner,
+                "query_fn": q,
+            }
+            if migrate_pg_fn is migrate_pg:
+                pg_kwargs["base_env"] = seed_base_env
+            pg_status = migrate_pg_fn(**pg_kwargs)
 
         ch_status = ""
         ch_key = ""
@@ -1451,6 +1553,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_mig_pg.add_argument("--snapshot-root", required=True)
     p_mig_pg.add_argument("--live-db", required=True)
     p_mig_pg.add_argument("--template-key", required=True)
+    p_mig_pg.add_argument("--base-env-file", default=None)
+    p_mig_pg.add_argument("--live-db-is-base-clone", action="store_true")
+
+    p_snap_env = sub.add_parser("snapshot-base-env")
+    p_snap_env.add_argument("--out", required=True)
 
     p_keeper = sub.add_parser("clean-ch-keeper")
     p_keeper.add_argument("--ch-db", required=True)
@@ -1523,12 +1630,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.cmd == "pg-template-ready":
         return 0 if pg_template_ready(args.template_db, args.format_comment) else 1
 
+    if args.cmd == "snapshot-base-env":
+        write_private_base_env(Path(args.out), os.environ)
+        return 0
+
     if args.cmd == "migrate-pg":
+        loaded_base_env: dict[str, str] | None = None
+        if args.base_env_file:
+            raw_base_env = json.loads(Path(args.base_env_file).read_text(encoding="utf-8"))
+            if not isinstance(raw_base_env, dict):
+                raise RuntimeError(f"--base-env-file {args.base_env_file} must contain a JSON object")
+            loaded_base_env = {str(k): str(v) for k, v in raw_base_env.items()}
         migrate_pg(
             repo=Path(args.repo).resolve(),
             snapshot_root=Path(args.snapshot_root),
             live_db=args.live_db,
             template_key=args.template_key,
+            base_env=loaded_base_env,
+            live_db_is_base_clone=args.live_db_is_base_clone,
         )
         return 0
 
