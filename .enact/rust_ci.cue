@@ -156,8 +156,9 @@ pipeline: components: {
 		recorder:         "own_linux"
 		record_resources: resources
 		jobs: test: {
-			technology: "python"
-			needs:      ["test_db:template", "live_flags_rust:build"]
+			technology:    "python"
+			pr_pass_reuse: true
+			needs:         ["test_db:template", "live_flags_rust:build"]
 			tasks: [{
 				command: "../../../../showcase/scripts/run_flags_integration.sh {targets}"
 				timeout: "45m"

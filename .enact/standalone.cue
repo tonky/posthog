@@ -15,7 +15,10 @@ _tsVitest: {
 	environment_file: ".enact/env/js/enve.cue"
 	depends_on:       ["js-root"]
 	resources:        {cpus: 2, memory_mb: 768}
-	test:             "pnpm exec vitest run {relative_targets}"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "pnpm exec vitest run {relative_targets}"}]
+	}
 	recorder:         "trace"
 	record_resources: _recordJs
 	target_scope: tests: [...string] | *["\(root)/tests/**/*.test.ts"]
@@ -27,6 +30,7 @@ _goModule: {
 	environment_file: ".enact/env/go/enve.cue"
 	depends_on:       ["root"]
 	watch_paths:      ["\(root)/**", "showcase/scripts/run_go_tests.sh"]
+	jobs: test: pr_pass_reuse: true
 	recorder:         "trace"
 	record_resources: _recordGo
 	target_scope: {
@@ -244,7 +248,7 @@ pipeline: components: {
 		title:       "PostHog ClickHouse UDFs"
 		description: "PostHog ClickHouse User Defined Functions in Go"
 		root:        "clickhouse-udfs"
-		test:        "../showcase/scripts/run_go_tests.sh --module util --bench {targets}"
+		jobs: test: tasks: [{command: "../showcase/scripts/run_go_tests.sh --module util --bench {targets}"}]
 	}
 	"terraform": {
 		name: "terraform", title: "PostHog Infrastructure as Code"
@@ -337,13 +341,14 @@ pipeline: components: {
 	}
 	"phrocs": _goModule & {
 		name: "phrocs", title: "phrocs process runner", root: "tools/phrocs"
-		lint: _golangciLint, test: "../../showcase/scripts/run_go_tests.sh {targets}"
+		lint: _golangciLint
+		jobs: test: tasks: [{command: "../../showcase/scripts/run_go_tests.sh {targets}"}]
 	}
 	"hobby_installer": _goModule & {
 		name:  "hobby_installer", title: "Hobby installer", root: "bin/hobby-installer"
 		lint:  _golangciLint
 		build: "go build -ldflags \"-s -w\" -o ../hobby-installer-development . && rm -f ../hobby-installer-development"
-		test:  "../../showcase/scripts/run_go_tests.sh {targets}"
+		jobs: test: tasks: [{command: "../../showcase/scripts/run_go_tests.sh {targets}"}]
 	}
 	"query_performance_ai": {
 		name: "query_performance_ai", title: "Query performance AI", technology: "python"

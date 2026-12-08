@@ -62,18 +62,37 @@ else
     jest_bin="jest"
 fi
 
-tmp_dir=""
+tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/enact-frontend-jest.XXXXXX")
 cleanup_tmp() {
     [ -n "$tmp_dir" ] && rm -rf "$tmp_dir" || true
 }
 trap cleanup_tmp EXIT
 
+clean_attempt_reporter="$repo/showcase/scripts/jest_clean_attempt_reporter.cjs"
+attempt_report_dir="$tmp_dir/attempt-reports"
+mkdir -p "$attempt_report_dir"
+expected_invocations=0
+attempt_reports=()
+base_reporters=(--reporters=default)
+if [ -n "${JEST_JUNIT_OUTPUT_DIR:-}" ]; then
+    base_reporters+=(--reporters=jest-junit)
+fi
+if [ -f "$clean_attempt_reporter" ]; then
+    base_reporters+=("--reporters=$clean_attempt_reporter")
+fi
+emit_clean_attempt_marker_if_verified() {
+    if [ "$status" -ne 0 ] || [ "$expected_invocations" -le 0 ]; then
+        return 0
+    fi
+    if [ ! -f "$clean_attempt_reporter" ] || ! command -v node >/dev/null 2>&1; then
+        return 0
+    fi
+    node "$clean_attempt_reporter" --aggregate "$expected_invocations" "${attempt_reports[@]}" || true
+}
+
 jest_filter_js=""
 jest_targets_list=""
 prepare_jest_filter() {
-    if [ -z "$tmp_dir" ]; then
-        tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/enact-frontend-jest.XXXXXX")
-    fi
     jest_filter_js="$tmp_dir/jest-target-filter.cjs"
     if [ ! -f "$jest_filter_js" ]; then
         cat > "$jest_filter_js" <<'EOF'
@@ -205,8 +224,12 @@ module.exports = () => loadAndExtendJestConfig(
 );
 EOF
             prepare_jest_filter "${batched[@]}"
+            expected_invocations=$((expected_invocations + 1))
+            attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+            attempt_reports+=("$attempt_report")
             echo "🎙️  tracing ${#batched[@]} frontend test(s) in batched marker mode"
             (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+                ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 ENACT_JEST_MARKER="$marker" ENACT_JEST_BASE_CONFIG="$base_cfg" ENACT_JEST_ROOT_DIR="$frontend_dir" \
                 ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
@@ -216,11 +239,12 @@ EOF
                 --workerIdleMemoryLimit=768MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
-                --reporters=default "--reporters=$reporter" \
+                "${base_reporters[@]}" "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
                 ${ENACT_TEST_VERBOSE:+--verbose}) || status=1
         fi
         if [ "${#rest[@]}" -eq 0 ]; then
+            emit_clean_attempt_marker_if_verified
             exit "$status"
         fi
         set -- "${rest[@]}"
@@ -275,16 +299,21 @@ EOF
                 fi
             fi
             n=$((n + 1))
+            expected_invocations=$((expected_invocations + 1))
+            attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+            attempt_reports+=("$attempt_report")
             echo "🎙️  tracing $test for enact's reach map"
             (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+                ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-traced-$n.json" -t "$test" -- \
                 "$jest_bin" "${jest_ignore[@]}" --runInBand --forceExit \
-                --reporters=default "--reporters=$reporter" \
+                "${base_reporters[@]}" "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
                 ${ENACT_TEST_VERBOSE:+--verbose} "$repo/$test") || status=1
         done
         if [ "${#rest[@]}" -eq 0 ]; then
+            emit_clean_attempt_marker_if_verified
             exit "$status"
         fi
         set -- "${rest[@]}"
@@ -294,16 +323,27 @@ fi
 # Recycle Jest/jsdom workers at 768MB idle so 3 workers stay <= ~3.9 GiB inside c3m6g containers.
 if [ "$#" -gt 0 ]; then
     prepare_jest_filter "$@"
+    expected_invocations=$((expected_invocations + 1))
+    attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+    attempt_reports+=("$attempt_report")
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+        ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
         ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
         "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
         "--filter=$jest_filter_js" \
+        "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
         ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
 else
+    expected_invocations=$((expected_invocations + 1))
+    attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+    attempt_reports+=("$attempt_report")
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
+        ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
         "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
         ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
 fi
+emit_clean_attempt_marker_if_verified
 exit "$status"

@@ -92,16 +92,37 @@ function summarizeResults(results) {
     allSingleInvocation = false;
   }
 
+  const numFailedTests = Number(results?.numFailedTests ?? 0);
+  const numFailedTestSuites = Number(results?.numFailedTestSuites ?? 0);
+  const numRuntimeErrorTestSuites = Number(results?.numRuntimeErrorTestSuites ?? 0);
+  const snapshotFailure = Boolean(results?.snapshot?.failure);
+  const wasInterrupted = Boolean(results?.wasInterrupted);
+  const hasRunExecError = results?.runExecError != null;
+  // Jest 30 (@jest/core TestScheduler) initializes `aggregatedResults.success = false` and only
+  // computes `aggregatedResults.success = !(anyTestFailures || snapshot.failure || anyReporterErrors)`
+  // *after* `onRunComplete` returns. Derive success from the populated failure indicators instead
+  // of reading the not-yet-computed `results.success` field.
+  const derivedSuccess =
+    numFailedTests === 0 &&
+    numFailedTestSuites === 0 &&
+    numRuntimeErrorTestSuites === 0 &&
+    !snapshotFailure &&
+    !wasInterrupted &&
+    !hasRunExecError;
+
   return {
     schema_version: SCHEMA_VERSION,
     numTotalTests: Number(results?.numTotalTests ?? 0),
     numPassedTests: Number(results?.numPassedTests ?? 0),
-    numFailedTests: Number(results?.numFailedTests ?? 0),
+    numFailedTests,
     numPendingTests: Number(results?.numPendingTests ?? 0),
     numTodoTests: Number(results?.numTodoTests ?? 0),
-    numFailedTestSuites: Number(results?.numFailedTestSuites ?? 0),
-    numRuntimeErrorTestSuites: Number(results?.numRuntimeErrorTestSuites ?? 0),
-    success: Boolean(results?.success),
+    numFailedTestSuites,
+    numRuntimeErrorTestSuites,
+    snapshot_failure: snapshotFailure,
+    was_interrupted: wasInterrupted,
+    has_run_exec_error: hasRunExecError,
+    success: derivedSuccess,
     all_invocations_present: allInvocationsPresent,
     all_single_invocation: allSingleInvocation,
     any_all_skipped_file: anyAllSkippedFile,
@@ -127,6 +148,9 @@ function isCleanReport(report) {
   if (!report || typeof report !== 'object') return false;
   if (report.schema_version !== SCHEMA_VERSION) return false;
   if (report.success !== true) return false;
+  if (report.snapshot_failure === true) return false;
+  if (report.was_interrupted === true) return false;
+  if (report.has_run_exec_error === true) return false;
   if (report.all_invocations_present !== true) return false;
   if (report.all_single_invocation !== true) return false;
   if (report.any_all_skipped_file !== false) return false;

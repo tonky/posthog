@@ -951,10 +951,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1548,7 +1548,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74\",\"x86_64-linux\":\"sha256:537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73\",\"x86_64-linux\":\"sha256:8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1680,10 +1680,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1787,6 +1787,45 @@ jobs:
         jobs_json=""
         recorded_scopes=""
         idle_scopes=""
+        stage_fail="$fail"
+        _fetch_attempt_jobs() {
+          gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/$1/jobs?per_page=25"
+        }
+        _check_shard_receipts() {
+          missing_receipts=""
+          missing_fp_steps=""
+          observed=",${observed_raw},"
+          old_ifs=$IFS
+          IFS=','
+          for shard in $expected_shards; do
+            [ -z "$shard" ] && continue
+            case "$observed" in
+              *",$shard,"*) ;;
+              *)
+                missing_receipts="${missing_receipts:+$missing_receipts,}$shard"
+                ;;
+            esac
+          done
+          if [ "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" = "true" ] && [ -n "$expected_recording_shards" ]; then
+            observed_fp_steps=",${observed_fp_steps_raw},"
+            for shard in $expected_recording_shards; do
+              [ -z "$shard" ] && continue
+              case "$observed_fp_steps" in
+                *",$shard,"*) ;;
+                *)
+                  missing_fp_steps="${missing_fp_steps:+$missing_fp_steps,}$shard"
+                  ;;
+              esac
+            done
+          fi
+          IFS=$old_ifs
+        }
+        _eval_shards() {
+          shard_eval_json=$(printf '%s' "$1" | enact ci gate-verify --eval-shards --run-attempt "${GITHUB_RUN_ATTEMPT:-1}" --jobs-json-stdin) || exit 1
+          observed_raw=$(printf '%s' "$shard_eval_json" | jq -r '.observed_shards')
+          observed_fp_steps_raw=$(printf '%s' "$shard_eval_json" | jq -r '.observed_fp_steps')
+          _check_shard_receipts
+        }
         if [ -z "$expected_shards" ]; then
           if [ "${ENACT_GATE_EMPTY_PLAN:-}" != "true" ] && [ "${succeeded_non_matrix_stages:-0}" -eq 0 ]; then
             empty_plan_err="expected shard list is empty without affirmative empty_plan=true from detect"
@@ -1798,13 +1837,46 @@ jobs:
             observed_fp_steps_raw="$ENACT_GATE_OBSERVED_SHARDS"
             observed_fp_arts_raw="$ENACT_GATE_OBSERVED_SHARDS"
             observed_nodelta_arts_raw=""
+            _check_shard_receipts
           else
-            jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=25") || {
+            jobs_json=$(_fetch_attempt_jobs "${GITHUB_RUN_ATTEMPT}") || {
               echo "::error::enact-gate: failed to query run attempt jobs for shard receipt verification" >&2
               exit 1
             }
-            observed_raw=$(printf '%s' "$jobs_json" | jq -rs '[.[].jobs[]? | select(.conclusion == "success") | .steps[]? | select(.conclusion == "success") | .name | capture("\\[telemetry-(?<scope>[^\\]]+)\\]")? | .scope] | unique | join(",")')
-            observed_fp_steps_raw=$(printf '%s' "$jobs_json" | jq -rs '[.[].jobs[]? | select(.conclusion == "success") | select(any(.steps[]?; .name == "Upload Recorded Footprints" and .conclusion == "success")) | .steps[]? | select(.conclusion == "success") | .name | capture("\\[telemetry-(?<scope>[^\\]]+)\\]")? | .scope] | unique | join(",")')
+            _eval_shards "$jobs_json"
+            prior_jobs_json=""
+            if [ "$stage_fail" -eq 0 ] && { [ -n "$missing_receipts" ] || [ -n "$missing_fp_steps" ]; }; then
+              _prev_att=$(( ${GITHUB_RUN_ATTEMPT:-1} - 1 ))
+              while [ "$_prev_att" -ge 1 ] && { [ -n "$missing_receipts" ] || [ -n "$missing_fp_steps" ]; }; do
+                _prev_json=$(_fetch_attempt_jobs "$_prev_att") || {
+                  echo "::error::enact-gate: failed to query prior attempt ${_prev_att} jobs for shard receipt verification" >&2
+                  exit 1
+                }
+                prior_jobs_json="${prior_jobs_json:+${prior_jobs_json}
+        }${_prev_json}"
+                _eval_shards "${jobs_json}
+        ${prior_jobs_json}"
+                _prev_att=$(( _prev_att - 1 ))
+              done
+              if [ -n "$missing_receipts" ] || [ -n "$missing_fp_steps" ]; then
+                for _settle_delay in ${ENACT_GATE_JOBS_SETTLE_DELAYS-3 5 8 10}; do
+                  sleep "$_settle_delay"
+                  jobs_json=$(_fetch_attempt_jobs "${GITHUB_RUN_ATTEMPT}") || {
+                    echo "::error::enact-gate: failed to query run attempt jobs for shard receipt verification" >&2
+                    exit 1
+                  }
+                  if [ -n "$prior_jobs_json" ]; then
+                    _eval_shards "${jobs_json}
+        ${prior_jobs_json}"
+                  else
+                    _eval_shards "$jobs_json"
+                  fi
+                  if [ -z "$missing_receipts" ] && [ -z "$missing_fp_steps" ]; then
+                    break
+                  fi
+                done
+              fi
+            fi
             if [ "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" = "true" ] && [ -n "$expected_recording_shards" ]; then
               artifacts_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100") || {
                 echo "::error::enact-gate: failed to query run artifacts for footprint verification" >&2
@@ -1817,32 +1889,16 @@ jobs:
               observed_nodelta_arts_raw=""
             fi
           fi
-          observed=",${observed_raw},"
+          if [ -n "$missing_receipts" ] || [ -n "$missing_fp_steps" ]; then
+            fail=1
+          fi
           old_ifs=$IFS
           IFS=','
-          for shard in $expected_shards; do
-            [ -z "$shard" ] && continue
-            case "$observed" in
-              *",$shard,"*) ;;
-              *)
-                missing_receipts="${missing_receipts:+$missing_receipts,}$shard"
-                fail=1
-                ;;
-            esac
-          done
           if [ "${ENACT_GATE_REQUIRE_FOOTPRINTS:-false}" = "true" ] && [ -n "$expected_recording_shards" ]; then
-            observed_fp_steps=",${observed_fp_steps_raw},"
             observed_fp_arts=",${observed_fp_arts_raw},"
             observed_nodelta_arts=",${observed_nodelta_arts_raw},"
             for shard in $expected_recording_shards; do
               [ -z "$shard" ] && continue
-              case "$observed_fp_steps" in
-                *",$shard,"*) ;;
-                *)
-                  missing_fp_steps="${missing_fp_steps:+$missing_fp_steps,}$shard"
-                  fail=1
-                  ;;
-              esac
               case "$observed_fp_arts" in
                 *",$shard,"*)
                   recorded_scopes="${recorded_scopes:+$recorded_scopes,}$shard"
@@ -2004,7 +2060,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74\",\"x86_64-linux\":\"sha256:537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73\",\"x86_64-linux\":\"sha256:8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2100,10 +2156,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2518,10 +2574,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2827,10 +2883,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3440,10 +3496,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="ca91ef3f66ea40b5a7acb8e4d9a69cbc6f5516d3b9a7ed677da1a417f2042f74"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="537e0ee1e6b89cefe360fbedec7c7cf05d603a0c27ca85e21a1ae44c6f75bd7b"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="76fa1003fda775d449b0f3a61edf2db1fe61e8761a3dcac5df0cde85df3b22be" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
         esac
-        tag="enact-bin-849e4a878e16f97b"
+        tag="enact-bin-b484ca2240b71af0"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
