@@ -61,7 +61,7 @@ if [ -x "$root/.venv/bin/python" ]; then
 else
     pytest_cmd=(uv run --no-sync pytest)
 fi
-py_flags=(-v -c /dev/null -p no:cacheprovider --noconftest)
+py_flags=(-v -c /dev/null --rootdir "$root" -p no:cacheprovider --noconftest)
 node_test_flags=(
     --test-reporter=spec --test-reporter-destination=stdout
     --test-reporter="$root/showcase/scripts/node_test_reporter.mjs" --test-reporter-destination=stdout
