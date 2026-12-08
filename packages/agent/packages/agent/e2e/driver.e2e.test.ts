@@ -5,6 +5,7 @@ import type {
 import { describe, expect, it, vi } from "vitest";
 import { openConnection } from "./driver";
 
+// canary: narrow mixed-arch gate 85 commit 1
 const host = vi.hoisted(() => ({ client: undefined as Client | undefined }));
 
 vi.mock("@agentclientprotocol/sdk", () => ({
