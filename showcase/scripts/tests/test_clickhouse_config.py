@@ -78,12 +78,20 @@ class ClickHouseConfigTest(unittest.TestCase):
         self.assertEqual("0", self.config.findtext("memory_worker_use_cgroup"))
         self.assertEqual("0", self.config.findtext("memory_worker_dynamic_hard_limit"))
         data, argv = self.start("Linux")
-        self.assertEqual([f"--config-file={data}/config.xml"], argv)
+        self.assertEqual(1, len(argv))
+        self.assertTrue(argv[0].startswith("--config-file="), argv)
+        cfg_file = Path(argv[0].split("=", 1)[1])
+        cfg_dir = cfg_file.parent
+        self.assertEqual(cfg_file.name, "config.xml")
+        self.assertFalse(cfg_dir.resolve().is_relative_to(ROOT.resolve()), cfg_dir)
+        self.assertEqual((cfg_dir / "data").resolve(), data.resolve())
+        self.assertEqual((cfg_dir / "users.xml").resolve(), (ROOT / "docker/clickhouse/users-dev.xml").resolve())
         self.assertEqual((data / "users.xml").resolve(), (ROOT / "docker/clickhouse/users-dev.xml").resolve())
-        rendered = ET.parse(data / "config.xml").getroot()
-        self.assertEqual(f"{data}/users.xml", rendered.findtext("user_directories/users_xml/path"))
+        rendered = ET.parse(cfg_file).getroot()
+        self.assertEqual(f"{cfg_dir}/users.xml", rendered.findtext("user_directories/users_xml/path"))
         # Upstream's users-dev.xml sets 10 GB per query, exceeding 5-8 GiB shard containers; memory.xml bounds it.
         self.assertEqual(["memory.xml"], sorted(p.name for p in (data / "users.d").iterdir()))
+        self.assertEqual(["memory.xml"], sorted(p.name for p in (cfg_dir / "users.d").iterdir()))
         mem_overrides = ET.parse(data / "users.d/memory.xml").getroot().find("profiles")
         for profile in mem_overrides:
             self.assertEqual("2147483648", profile.findtext("max_memory_usage"), profile.tag)
