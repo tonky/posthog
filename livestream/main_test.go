@@ -16,6 +16,7 @@ import (
 )
 
 // canary: narrow mixed-arch gate 85 commit 1
+// canary: narrow mixed-arch gate 85 commit 2
 
 func TestIndex(t *testing.T) {
 	e := echo.New()
