@@ -40,13 +40,18 @@ unset _linux_ld
 
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
 if command -v sccache >/dev/null 2>&1; then
-    export RUSTC_WRAPPER=sccache
-    if [ -n "${ENACT_HOST_CACHE:-}" ]; then
-        export SCCACHE_DIR="$ENACT_HOST_CACHE/sccache"
+    _sccache_dir="$PWD/.enact/state/sccache"
+    if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
+        _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
     else
-        export SCCACHE_DIR="$PWD/.enact/state/sccache"
+        mkdir -p "$_sccache_dir" 2>/dev/null || true
     fi
-    export SCCACHE_CACHE_SIZE="10G"
+    if [ -w "$_sccache_dir" ]; then
+        export RUSTC_WRAPPER=sccache
+        export SCCACHE_DIR="$_sccache_dir"
+        export SCCACHE_CACHE_SIZE="10G"
+    fi
+    unset _sccache_dir
 fi
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
