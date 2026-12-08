@@ -252,6 +252,33 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         set -- "${selected[@]}"
         export SHARD_INDEX=1 SHARD_COUNT=1
     fi
+    # Collect a per-invocation clean-attempt report for every Jest execution in this shard, then
+    # emit __ENACT_CLEAN_FIRST_ATTEMPT__ once at the shard boundary only if every expected
+    # invocation wrote a valid single-attempt report with >0 passed tests and no all-skipped files.
+    repo_root="$(cd .. && pwd -P)"
+    clean_attempt_reporter="$repo_root/showcase/scripts/jest_clean_attempt_reporter.cjs"
+    attempt_report_dir="$(mktemp -d)"
+    cleanup_dirs=("$attempt_report_dir")
+    trap 'rm -rf "${cleanup_dirs[@]}"' EXIT
+    expected_invocations=0
+    attempt_reports=()
+    base_reporters=(--reporters=default)
+    if [ -n "${JEST_JUNIT_OUTPUT_DIR:-}" ]; then
+        base_reporters+=(--reporters=jest-junit)
+    fi
+    if [ -f "$clean_attempt_reporter" ]; then
+        base_reporters+=("--reporters=$clean_attempt_reporter")
+    fi
+    emit_clean_attempt_marker_if_verified() {
+        if [ "$status" -ne 0 ] || [ "$expected_invocations" -le 0 ]; then
+            return 0
+        fi
+        if [ ! -f "$clean_attempt_reporter" ] || ! command -v node >/dev/null 2>&1; then
+            return 0
+        fi
+        node "$clean_attempt_reporter" --aggregate "$expected_invocations" "${attempt_reports[@]}" || true
+    }
+
     # Record only the files enact requests (all selected files when no list is supplied).
     # Each traced file gets its own jest and map; the remaining files run together below.
     # Service setup is shared by the whole shard rather than repeated per recorded file.
@@ -264,7 +291,7 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         # the footprint lands marked as skipped here. Written here, not shipped beside this
         # script: a new file in showcase/ ages the footprints of the tests listing it.
         reporter="$(mktemp -d)/jest_attribution.cjs"
-        trap 'rm -rf "$(dirname "$reporter")"' EXIT
+        cleanup_dirs+=("$(dirname "$reporter")")
         cat >"$reporter" <<'JEST_REPORTER'
 const fs = require('node:fs');
 // A test result's statuses that ran nothing: skipped, todo, or left out (`.only` elsewhere).
@@ -291,15 +318,22 @@ JEST_REPORTER
             n=$((n + 1))
             lane=parallel
             [[ "$target" != *.serial.test.ts ]] || lane=serial
+            expected_invocations=$((expected_invocations + 1))
+            attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+            attempt_reports+=("$attempt_report")
             # The footprint uses the repository path; jest receives its normalized absolute path.
             echo "🎙️  tracing $test (the $lane lane) for enact's reach map"
             # The lane's script ends in an array option (--testPathIgnorePatterns): --reporters
             # is one too, and --ci ends it.
-            "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+            ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
+                "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
-                pnpm run "test:$lane" --reporters=default "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$target" || status=1
+                pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$target" || status=1
         done
-        [ "${#rest[@]}" -gt 0 ] || exit "$status"
+        if [ "${#rest[@]}" -eq 0 ]; then
+            emit_clean_attempt_marker_if_verified
+            exit "$status"
+        fi
         set -- "${rest[@]}"
         NODEJS_LANES=""
         for target in "$@"; do
@@ -315,13 +349,22 @@ JEST_REPORTER
     # array (--ci, as on CI's runners: missing snapshots fail rather than being written).
     # ENACT_TEST_VERBOSE: each test's line (`✓`/`✕`), which enact reads into per-test outcomes.
     if [[ " $NODEJS_LANES " == *" parallel "* ]]; then
-        pnpm run test:parallel --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+        expected_invocations=$((expected_invocations + 1))
+        attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+        attempt_reports+=("$attempt_report")
+        ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
+            pnpm run test:parallel "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
     # Both lanes run; the first failure is the status. No --passWithNoTests: a lane that runs
     # has files (every shard of the suite draws some, and a targeted run lists them).
     if [[ " $NODEJS_LANES " == *" serial "* ]]; then
-        pnpm run test:serial --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+        expected_invocations=$((expected_invocations + 1))
+        attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
+        attempt_reports+=("$attempt_report")
+        ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
+            pnpm run test:serial "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
+    emit_clean_attempt_marker_if_verified
     exit "$status"
 fi
 

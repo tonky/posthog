@@ -192,7 +192,7 @@ _productsFrontendInputs: [
 ]
 _jestFrontendIgnore: "--modulePathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --modulePathIgnorePatterns='/([.]turbo|__pycache__)(/|$)' --watchPathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --watchPathIgnorePatterns='/([.]turbo|__pycache__)(/|$)'"
 _mcpPrebuild: "pnpm exec tsx scripts/copy-instructions.ts"
-_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && bin/turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
+_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
 
 _buildOnceKey: [
 	"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
@@ -433,7 +433,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"nodejs_harness": _harness & {
 			name: "nodejs_harness", title: "Node.js Jest runner", technology: "typescript"
-			watch_paths: ["showcase/scripts/run_nodejs_tests.sh"]
+			watch_paths: ["showcase/scripts/run_nodejs_tests.sh", "showcase/scripts/jest_clean_attempt_reporter.cjs"]
 		}
 		"plugin_transpiler": {
 			name:             "plugin_transpiler"
@@ -526,7 +526,7 @@ pipeline: schema.#Pipeline & {
 				"common/hogql_parser/**", "common/migration_utils/**",
 				"common/fixtures/**", "common/ingestion/**",
 				"packages/personhog-proto/**", "products/db_routing.yaml",
-				"common/hogvm/__init__.py", "common/hogvm/python/**",
+				"common/hogvm/__init__.py", "common/hogvm/python/*", "common/hogvm/python/[!t]*/**", "common/hogvm/python/t[!e]*/**",
 				"packages/owners-yaml/owners_yaml/**",
 				"tools/hogli-commands/hogli_commands/{__init__,change_detection,projections}.py",
 				"tools/hogli-commands/hogli_commands/{quarantine,product}/**",
@@ -623,8 +623,24 @@ pipeline: schema.#Pipeline & {
 					{match: _baseData, engine: "reach"},
 					{match: [".semgrep/**"], action: "ignore"},
 				]
-				tests:   [for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}]
-				exclude: ["posthog/user_scripts/**", "posthog/dags/**", "posthog/api/test/rust_integration/**", "posthog/test/repo_invariants/**"]
+				tests: [for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}]
+				exclude: [
+					"posthog/user_scripts/**",
+					"posthog/dags/**",
+					"posthog/api/test/rust_integration/**",
+					"posthog/test/repo_invariants/**",
+					// Non-test helpers, examples, migrations, and management commands matched by _pytestFiles (115-agy)
+					"posthog/async_migrations/examples/**",
+					"posthog/clickhouse/log_entries_v2_test.py",
+					"posthog/clickhouse/migrations/**",
+					"posthog/management/commands/**",
+					"posthog/models/ai_events/test_util.py",
+					"posthog/personhog_client/test_helpers.py",
+					"posthog/session_recordings/queries/test/listing_recordings/test_utils.py",
+					"posthog/temporal/common/test_utils.py",
+					"posthog/temporal/ingestion_acceptance_test/test_cases_discovery.py",
+					"posthog/test/test_journeys.py",
+				]
 				arch_exclusions: [{
 					arch:   "x86_64"
 					tests:  ["posthog/cdp/templates/reddit/**"]
@@ -722,6 +738,23 @@ pipeline: schema.#Pipeline & {
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
+				exclude: [
+					// Empty 0-byte scaffold files and non-test helpers matched by _pytestFiles (115-agy)
+					"products/access_control/backend/tests/test_logic.py",
+					"products/access_control/backend/tests/test_presentation.py",
+					"products/access_control/backend/tests/test_tasks.py",
+					"products/experiments/backend/temporal/recalculation/test_helpers.py",
+					"products/legal_documents/backend/tests/test_models.py",
+					"products/legal_documents/backend/tests/test_presentation.py",
+					"products/legal_documents/backend/tests/test_tasks.py",
+					"products/metrics/backend/tests/test_logic.py",
+					"products/metrics/backend/tests/test_models.py",
+					"products/metrics/backend/tests/test_presentation.py",
+					"products/metrics/backend/tests/test_tasks.py",
+					"products/tracing/backend/tests/test_presentation.py",
+					"products/tracing/backend/tests/test_tasks.py",
+					"products/warehouse_sources/backend/temporal/data_imports/pipelines/test_mocks.py",
+				]
 				arch_exclusions: [{
 					arch:   "x86_64"
 					tests:  ["products/cdp/backend/templates/reddit/**"]
@@ -744,6 +777,27 @@ pipeline: schema.#Pipeline & {
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/stripe/test_stripe_source.py",
 						]
 						reason: "O1 pin: upstream-failing assertions at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
+					},
+					{
+						tests: [
+							"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",
+							"products/batch_exports/backend/tests/destination_tests/test_databricks_destination_tests.py",
+							"products/batch_exports/backend/tests/destination_tests/test_snowflake_destination_tests.py",
+							"products/batch_exports/backend/tests/temporal/destinations/azure_blob/test_workflow_with_azure_account.py",
+							"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_workflow.py",
+							"products/batch_exports/backend/tests/temporal/destinations/databricks/test_workflow.py",
+							"products/batch_exports/backend/tests/temporal/destinations/file_download/test_file_download_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/redshift/test_copy_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_gcs_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_role_assumption.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_gcs_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_s3_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_activity_e2e.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_client.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_workflow_e2e.py",
+						]
+						reason: "deselected at pytest collection time by conftest.py (`pytest.mark.requires_vendor_credentials`)"
 					},
 				]
 			}
@@ -840,6 +894,10 @@ pipeline: schema.#Pipeline & {
 					{match: _baseData, engine: "reach"},
 				]
 				tests: [for root in ["posthog/dags", "products/*/dags"] for f in _pytestFiles {"\(root)/**/\(f)"}]
+				not_run: [{
+					tests:  ["products/signals/dags/inbox_ranking/tests/test_multihead_network.py"]
+					reason: "skipped at pytest collection time via `pytest.importorskip(\"torch\")` / `onnxruntime` (optional ML deps not installed in CI)"
+				}]
 			}
 			record_resources: resources
 			uses: [
@@ -1034,7 +1092,7 @@ pipeline: schema.#Pipeline & {
 					tasks: [
 						{
 							name:            "Build products"
-							command:         "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && pnpm exec turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && git diff --exit-code -- frontend/src/products.tsx frontend/src/products.json"
+							command:         "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && git diff --exit-code -- frontend/src/products.tsx frontend/src/products.json"
 							expect_no_drift: ["frontend/src/products.tsx", "frontend/src/products.json"]
 						},
 						{

@@ -59,7 +59,7 @@ done
 pytest() {
     # The backend runtime is installed before the run (ci.cue's toolchain.python.install).
     env -u E2E_TESTING python3 showcase/scripts/backend_runtime.py exec uv run --no-sync python -m pytest \
-        -p no:cacheprovider -o pythonhashseed=0 ${reuse[@]+"${reuse[@]}"} "$@"
+        -v --rootdir="$PWD" -p no:cacheprovider -o pythonhashseed=0 ${reuse[@]+"${reuse[@]}"} "$@"
 }
 
 if [ "$has_dir" -eq 0 ] && [ "${#targets[@]}" -eq 1 ]; then

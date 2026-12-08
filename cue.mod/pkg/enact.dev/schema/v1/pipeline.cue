@@ -282,8 +282,10 @@ package schema
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
-		max_parallel_jobs?:      int
-		hosted_control_reserve?: int & >=0
+		max_parallel_jobs?:                 int
+		hosted_control_reserve?:            int & >=0
+		hosted_early_producer_reserve?:     int & >=0 & <=2
+		hosted_early_producer_timeout_sec?: int & >0
 	}
 
 	// PR labels and branch prefixes that make a run skip the task cache, besides
