@@ -1323,17 +1323,18 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					builds:           true
 					services:         false
-					worker:           "mac1"
+					worker:           "standard"
 					soft_placement:   false
-					arch:             "aarch64"
-					arch_reason:      "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
+					arch:             "x86_64"
+					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives once on persistent self-hosted x86_64 (ibp8, warm /cache/repo/cargo + /cache/repo/sccache + mold) for x86_64 rust_services test consumers"
 					resources:        {cpus: 6, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
-						// `${{ runner.os }}-${{ runner.arch }}` (Linux-ARM64 on mac1).
+						// `${{ runner.os }}-${{ runner.arch }}` (Linux-X64 on standard/ibp8).
 						// Both `rust_services:test` and `rust_services:test_ignored` are pinned
-						// to `worker: "mac1"` so an ARM64 archive is never handed to x86_64.
+						// to `arch: "x86_64"` (without a worker pin) so an x86_64 archive is
+						// never handed to aarch64 while shards burst onto hosted ubuntu-26.04.
 						paths: [".enact/state/rust-test-archives"]
 						key: [
 							"enve.cue",
@@ -1380,12 +1381,12 @@ pipeline: schema.#Pipeline & {
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
-					worker:           "mac1"
-					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows all shards to burst onto hosted ubuntu-26.04 in parallel"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
-					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services = 9728M <= 11264M usable on mac1.
+					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services fits x86_64 hosted/self-hosted runners.
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
 					tasks: [{command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
@@ -1410,8 +1411,8 @@ pipeline: schema.#Pipeline & {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
-					worker:           "mac1"
-					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows bursting onto hosted ubuntu-26.04"
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources

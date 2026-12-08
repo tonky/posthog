@@ -39,19 +39,50 @@ export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap
 unset _linux_ld
 
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
+# In CI with R2 credentials, prefer the shared R2 S3 backend (`sccache/posthog/`, 14-day TTL).
+# sccache >= 0.21.0 automatically falls back to read-only when PUT `.sccache_check` returns 403,
+# and probing `--start-server` here fails open to local disk `SCCACHE_DIR` if R2 GET is denied
+# or unreachable so PR builds never fail on cache storage errors. Local dev stays on local disk.
 if command -v sccache >/dev/null 2>&1; then
-    _sccache_dir="$PWD/.enact/state/sccache"
-    if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
-        _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
-    else
-        mkdir -p "$_sccache_dir" 2>/dev/null || true
+    _sccache_remote=0
+    _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
+    if [ "${GITHUB_ACTIONS:-}" = "true" ] \
+        && [ -n "${ENACT_R2_BUCKET:-}" ] \
+        && [ -n "$_sccache_endpoint" ] \
+        && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
+        && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+        export SCCACHE_BUCKET="$ENACT_R2_BUCKET"
+        export SCCACHE_ENDPOINT="$_sccache_endpoint"
+        export SCCACHE_REGION="auto"
+        export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
+        export SCCACHE_S3_USE_SSL="true"
+        export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
+        export SCCACHE_BASEDIRS="$PWD"
+        unset SCCACHE_DIR SCCACHE_CACHE_SIZE
+        if sccache --show-stats >/dev/null 2>&1 || sccache --start-server >/dev/null 2>&1; then
+            export RUSTC_WRAPPER=sccache
+            _sccache_remote=1
+        else
+            echo "rust_ci_env.sh: R2 sccache backend unavailable; falling back to local SCCACHE_DIR" >&2
+            unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_CACHE_READ_TIMEOUT_SECS
+        fi
     fi
-    if [ -w "$_sccache_dir" ]; then
-        export RUSTC_WRAPPER=sccache
-        export SCCACHE_DIR="$_sccache_dir"
-        export SCCACHE_CACHE_SIZE="10G"
+    if [ "$_sccache_remote" -eq 0 ]; then
+        _sccache_dir="$PWD/.enact/state/sccache"
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
+            _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
+        else
+            mkdir -p "$_sccache_dir" 2>/dev/null || true
+        fi
+        if [ -w "$_sccache_dir" ]; then
+            export RUSTC_WRAPPER=sccache
+            export SCCACHE_DIR="$_sccache_dir"
+            export SCCACHE_CACHE_SIZE="10G"
+            export SCCACHE_BASEDIRS="$PWD"
+        fi
+        unset _sccache_dir
     fi
-    unset _sccache_dir
+    unset _sccache_remote _sccache_endpoint
 fi
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.

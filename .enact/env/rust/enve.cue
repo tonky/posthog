@@ -22,7 +22,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "binutils", platforms: ["linux"]},
 		// Fast parallel ELF linker on Linux (`-fuse-ld=mold`) + compilation cache (`RUSTC_WRAPPER=sccache`).
 		{pname: "mold", platforms: ["linux"]},
-		{pname: "sccache"},
+		tools.Sccache,
 		{pname: "gnumake"},
 		{pname: "perl"},
 		{pname: "pkg-config"},

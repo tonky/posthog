@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "e68f3f3d9ec0a6ba674a41c5ed9f42aa97274c55b02c4d7f5b38052efaefaf74",
-        "inventory_sha256": "c7a17fbda5bb5e563f8fe5d95d7474aeacd8eec8ded88687f4ccf67fe491795e",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "f11fa7d580497cdc1f4f474fde194c3b495a5deef6497f7e5a76c36e60b712ee",
         "profile": null,
         "version": 2
       },
@@ -228,14 +228,6 @@
           "hash_name": "69v3hx3k597hcxd2zy7yad7fg0aw5yxd-cargo-nextest-0.9.146",
           "nar_hash": "sha256:12wdgyyyacjxxwvq3f1yj5kkddfavhlb15xirr7q49l246m6n7v0",
           "nar_size": 26328568,
-          "references": [
-            "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
-          ]
-        },
-        {
-          "hash_name": "6arpfyaz91y62wxqm9xa69h0p93ysdby-sccache-0.18.0",
-          "nar_hash": "sha256:0dr236l3g1s463gyq5ajnw896zs4bbrnhiggr2m59bzbah25bnh6",
-          "nar_size": 20415984,
           "references": [
             "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
           ]
@@ -653,6 +645,9 @@
             "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
             "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1"
           ]
+        },
+        {
+          "hash_name": "hj4dgl9254vp3a93yf89irwiajk38zjy-sccache-0.21.0"
         },
         {
           "hash_name": "hm8sqfxn0a0h3nbkhfvjikickxl5vvgw-lld-23.1.3",
@@ -1417,6 +1412,40 @@
             49,
             25
           ],
+          "sccache": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
           "uv": [
             209,
             114,
@@ -1996,34 +2025,6 @@
             },
             {
               "constraint": {
-                "attr": "sccache",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": null
-              },
-              "package": {
-                "attr_path": "sccache",
-                "name": "sccache",
-                "origin": {
-                  "Channel": {
-                    "build": 347274842,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/6arpfyaz91y62wxqm9xa69h0p93ysdby-sccache-0.18.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/6arpfyaz91y62wxqm9xa69h0p93ysdby-sccache-0.18.0"
-                ],
-                "version": "0.18.0"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "util-linux",
                 "context": "profiles.dev",
                 "output": null,
@@ -2064,7 +2065,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "dedbe8a0b5a143cc722fd8c7e68fba5d81dcc57226d772717f837c717cc75e57"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -2478,19 +2479,48 @@
           "version": "1.91.1"
         },
         "sccache": {
-          "closure": "6arpfyaz91y62wxqm9xa69h0p93ysdby-sccache-0.18.0",
-          "outputs": [
-            "6arpfyaz91y62wxqm9xa69h0p93ysdby-sccache-0.18.0"
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ],
-          "source": {
-            "attr": "sccache",
-            "build": 347274842,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "0.18.0"
+          "buildInputs": [
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "rp24rai9i94b9lzzfnafh83fhy336vr7-findutils-4.11.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "hj4dgl9254vp3a93yf89irwiajk38zjy-sccache-0.21.0",
+          "version": "0.21.0"
         },
         "util-linux": {
           "closure": "cs6639hb4vvnmc829afcpcprpq7smlvg-util-linux-2.42.3-bin",
@@ -2555,8 +2585,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "e68f3f3d9ec0a6ba674a41c5ed9f42aa97274c55b02c4d7f5b38052efaefaf74",
-        "inventory_sha256": "fb2ff13444b0a6f38a11b6e5739e46fd8f5b7d3abd1432f655325a05cd5f87d1",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "69cf4152c17e8596aa81bf8374f33c0af8acfe7a5dcc04a5fa87f179995f5392",
         "profile": null,
         "version": 2
       },
@@ -3330,15 +3360,6 @@
           ]
         },
         {
-          "hash_name": "dwdwi3n9166sicq93568277nfnckbvxn-sccache-0.18.0",
-          "nar_hash": "sha256:1kl598xd9515v48sznqjnm4x93bbdm3sh8j6c2b5b7h01sh09nc3",
-          "nar_size": 23303168,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
-          ]
-        },
-        {
           "hash_name": "f8n589x4ylycnji497pldwhcfhmf3kvz-clang-21.1.8-lib",
           "nar_hash": "sha256:1cjqyhxz3hm63k4rv21nyvc6vv4mpwgbm9mcq947yrrsv1s5bjrb",
           "nar_size": 903552384,
@@ -3931,6 +3952,9 @@
           ]
         },
         {
+          "hash_name": "phq4jfjvdmx4y1bdnd7pdkg8bfh1f4mr-sccache-0.21.0"
+        },
+        {
           "hash_name": "q07jxvck60qgrg4p1ywypddh5zz6i9s2-gnumake-4.4.1",
           "nar_hash": "sha256:1lr6xg0p2jp7aafc1qb8y4ykjzkvdy2hyqbfh8bkzzxy9bl6yya0",
           "nar_size": 1660240,
@@ -4206,6 +4230,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "sccache": [
             209,
             114,
             217,
@@ -5005,34 +5063,6 @@
             },
             {
               "constraint": {
-                "attr": "sccache",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "sccache",
-                "name": "sccache",
-                "origin": {
-                  "Channel": {
-                    "build": 347274781,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/dwdwi3n9166sicq93568277nfnckbvxn-sccache-0.18.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/dwdwi3n9166sicq93568277nfnckbvxn-sccache-0.18.0"
-                ],
-                "version": "0.18.0"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "util-linux",
                 "context": "profiles.dev",
                 "output": null,
@@ -5107,7 +5137,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "dedbe8a0b5a143cc722fd8c7e68fba5d81dcc57226d772717f837c717cc75e57"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/f8n589x4ylycnji497pldwhcfhmf3kvz-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8/lib",
@@ -5575,19 +5605,48 @@
           "version": "1.91.1"
         },
         "sccache": {
-          "closure": "dwdwi3n9166sicq93568277nfnckbvxn-sccache-0.18.0",
-          "outputs": [
-            "dwdwi3n9166sicq93568277nfnckbvxn-sccache-0.18.0"
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ],
-          "source": {
-            "attr": "sccache",
-            "build": 347274781,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "0.18.0"
+          "buildInputs": [
+            "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "phq4jfjvdmx4y1bdnd7pdkg8bfh1f4mr-sccache-0.21.0",
+          "version": "0.21.0"
         },
         "util-linux": {
           "closure": "ni2yax04sskgrz0nb0y9n578rn6qc467-util-linux-2.42.3-bin",
@@ -5652,8 +5711,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "e68f3f3d9ec0a6ba674a41c5ed9f42aa97274c55b02c4d7f5b38052efaefaf74",
-        "inventory_sha256": "6385098e1a8e68500a4c19c190cda24c467d8743b5a99157c2f75bc3284b1f6a",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "828fb5424d5741d1248723eecfa4e2aad004b8033cc723678a0eb35a36a2c42c",
         "profile": null,
         "version": 2
       },
@@ -6305,6 +6364,9 @@
           ]
         },
         {
+          "hash_name": "dw1ykrga3lnws11jq6aayjc36ghp9f1y-sccache-0.21.0"
+        },
+        {
           "hash_name": "f294xy3n5bn3r9qv6a2ab7fkkmv7g5cp-audit-4.2.1-lib",
           "nar_hash": "sha256:0s6v3j3nblkikmsazah5hf6azlqsqqx5z6y4imh832681lda9kxj",
           "nar_size": 438576,
@@ -6852,15 +6914,6 @@
           ]
         },
         {
-          "hash_name": "qphsbpif7qkasx30jp7bppvwpnqf44hy-sccache-0.18.0",
-          "nar_hash": "sha256:17kjnh4f74ln8kbpw4i686nrlg9m19brs4qwqw1ahw0sz6s3w7j6",
-          "nar_size": 24854280,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib"
-          ]
-        },
-        {
           "hash_name": "qppfiapixbahy4nfvqky1dv5b2xgkdx5-expand-response-params",
           "nar_hash": "sha256:09ilscscjk7pxwqilfjdvannpmgj0z041dr7xgwv7mgsljb2b7v3",
           "nar_size": 16856,
@@ -7303,6 +7356,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "sccache": [
             209,
             114,
             217,
@@ -8102,34 +8189,6 @@
             },
             {
               "constraint": {
-                "attr": "sccache",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "sccache",
-                "name": "sccache",
-                "origin": {
-                  "Channel": {
-                    "build": 347274821,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/qphsbpif7qkasx30jp7bppvwpnqf44hy-sccache-0.18.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/qphsbpif7qkasx30jp7bppvwpnqf44hy-sccache-0.18.0"
-                ],
-                "version": "0.18.0"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "util-linux",
                 "context": "profiles.dev",
                 "output": null,
@@ -8204,7 +8263,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "dedbe8a0b5a143cc722fd8c7e68fba5d81dcc57226d772717f837c717cc75e57"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/adr7l6vazpqqjy2wab0v27pzp17c4sq6-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8/lib",
@@ -8672,19 +8731,48 @@
           "version": "1.91.1"
         },
         "sccache": {
-          "closure": "qphsbpif7qkasx30jp7bppvwpnqf44hy-sccache-0.18.0",
-          "outputs": [
-            "qphsbpif7qkasx30jp7bppvwpnqf44hy-sccache-0.18.0"
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ],
-          "source": {
-            "attr": "sccache",
-            "build": 347274821,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "0.18.0"
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
+            "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ],
+          "closure": "dw1ykrga3lnws11jq6aayjc36ghp9f1y-sccache-0.21.0",
+          "version": "0.21.0"
         },
         "util-linux": {
           "closure": "vhz3kzcdznprs2wflg44szkbrfji9z3v-util-linux-2.42.3-bin",
