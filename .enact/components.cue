@@ -677,7 +677,16 @@ pipeline: schema.#Pipeline & {
 					resources:        {cpus: 2.0, memory_mb: 8192}
 					tasks: [{
 						command: "bash showcase/scripts/run_pyrefly.sh"
-						filter:  {include: ["**/*.py", "**/*.pyi"], on_empty: "run_all"}
+						filter: {
+							include: [
+								"**/*.py", "**/*.pyi",
+								"pyproject.toml", "uv.lock", "conftest.py", "pyrefly.toml",
+								".enact/env/py-lite/enve.cue", ".enact/env/py-lite/enve.lock",
+								"showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh",
+							]
+							scope:    "repo"
+							on_empty: "skip"
+						}
 						timeout: "30m"
 					}]
 				}
@@ -876,11 +885,6 @@ pipeline: schema.#Pipeline & {
 			}
 			shards:    3
 			resources: {cpus: 2.0, memory_mb: 5120}
-			resource_forecast: {
-				mode: "bounded"
-				min: {cpus: 2.0, memory_mb: 5120}
-				max: {cpus: 3.0, memory_mb: 8192}
-			}
 			scoping: {
 				domain_roots:    ["posthog", "products"]
 				service_markers: ["django_db", "BaseTest", "ClickhouseTestMixin", "posthog.test"]
