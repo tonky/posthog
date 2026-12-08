@@ -62,6 +62,10 @@ else
     pytest_cmd=(uv run --no-sync pytest)
 fi
 py_flags=(-v -c /dev/null -p no:cacheprovider --noconftest)
+node_test_flags=(
+    --test-reporter=spec --test-reporter-destination=stdout
+    --test-reporter="$root/showcase/scripts/node_test_reporter.mjs" --test-reporter-destination=stdout
+)
 
 if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_CI_SCRIPTS_FORCE_TRACE:-$(uname -s)}" = Linux ]; then
     max_auto="${ENACT_MAX_AUTO_TRACE_FILES:-5}"
@@ -96,12 +100,12 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_CI_SCRIPTS_FORCE_TRACE:-$(una
         echo "🎙️  tracing $file for enact's reach map"
         "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
             --reach-file "$ENACT_FOOTPRINT_DIR/ci-scripts-traced-$n.json" -t "$file" -- \
-            node --test "$file" || status=1
+            node --test "${node_test_flags[@]}" "$file" || status=1
     done
     py=(${py_rest[@]+"${py_rest[@]}"})
     js=(${js_rest[@]+"${js_rest[@]}"})
 fi
 
 [ "${#py[@]}" -eq 0 ] || "${pytest_cmd[@]}" "${py_flags[@]}" "${py[@]}" || status=1
-[ "${#js[@]}" -eq 0 ] || node --test "${js[@]}" || status=1
+[ "${#js[@]}" -eq 0 ] || node --test "${node_test_flags[@]}" "${js[@]}" || status=1
 exit "$status"

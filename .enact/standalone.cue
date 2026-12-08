@@ -48,7 +48,7 @@ pipeline: components: {
 	"github_scripts_harness": _harness & {
 		name:        "github_scripts_harness"
 		title:       "CI scripts runner"
-		watch_paths: ["showcase/scripts/run_ci_scripts_tests.sh"]
+		watch_paths: ["showcase/scripts/run_ci_scripts_tests.sh", "showcase/scripts/node_test_reporter.mjs"]
 	}
 	"github_scripts": {
 		name:             "github_scripts"

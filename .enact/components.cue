@@ -547,8 +547,9 @@ pipeline: schema.#Pipeline & {
 					services:         false
 					shards:           1
 					recorder:         "trace"
-					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
-					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
+					// Pin to uncontended GitHub-hosted ubuntu-26.04 VM so test_startup_import_budget.py's
+					// solo django.setup() timing check never trips under self-hosted packing (peaked at 9.37 GiB in Attempt 5).
+					worker:           "github"
 					resources:        {cpus: 4.0, memory_mb: 10240}
 					record_resources: resources
 					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh @{targets_file}"}]
