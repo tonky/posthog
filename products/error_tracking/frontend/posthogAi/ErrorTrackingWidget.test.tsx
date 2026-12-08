@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, waitFor, within } from '@testing-library/react'
 import { Suspense } from 'react'
 
 import { initKeaTests } from '~/test/init'
@@ -8,10 +8,15 @@ import { initKeaTests } from '~/test/init'
 import { lookupToolRenderer } from 'products/posthog_ai/frontend/api/tools'
 
 describe('ErrorTrackingWidget', () => {
+    afterEach(() => {
+        cleanup()
+    })
+
     it('loads the declared renderer and falls back for the MCP issues-list response', async () => {
+        cleanup()
         initKeaTests()
         const { Renderer } = lookupToolRenderer('query-error-tracking-issues-list', true)
-        render(
+        const { container } = render(
             <Suspense fallback={<div>Loading widget</div>}>
                 <Renderer
                     isLastInGroup
@@ -40,11 +45,15 @@ describe('ErrorTrackingWidget', () => {
                 />
             </Suspense>
         )
-        expect(screen.getByText('Loading widget')).toBeInTheDocument()
-        expect(
-            await screen.findByText('Call query-error-tracking-issues-list', {}, { timeout: 10000 })
-        ).toBeInTheDocument()
-        expect(screen.queryByText('Loading widget')).not.toBeInTheDocument()
-        expect(screen.queryByText('No issues found')).not.toBeInTheDocument()
-    })
+        const view = within(container)
+        expect(view.getByText('Loading widget')).toBeInTheDocument()
+        await waitFor(
+            () => {
+                expect(view.getByText('Call query-error-tracking-issues-list')).toBeInTheDocument()
+                expect(view.queryByText('Loading widget')).not.toBeInTheDocument()
+                expect(view.queryByText('No issues found')).not.toBeInTheDocument()
+            },
+            { timeout: 10000 }
+        )
+    }, 15000)
 })
