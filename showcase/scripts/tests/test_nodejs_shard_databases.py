@@ -331,7 +331,7 @@ class NodejsShardDatabasesTest(unittest.TestCase):
         (status, output), = self.shards(1, 0.0, target, parallel="", serial=f"/repo/nodejs/{target}")
         self.assertEqual(0, status, output)
         self.assertEqual(["serial"], [lane for _, lane, *_ in self.lanes()], self.log.read_text())
-        self.assertEqual([{"--ci", target}], self.lane_args()["serial"])
+        self.assertEqual([{"--ci", "--reporters=default", target}], self.lane_args()["serial"])
 
     def test_targets_that_match_no_test_fail(self) -> None:
         # jest's --passWithNoTests turned a run of tests that ran none into a pass.
