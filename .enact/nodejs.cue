@@ -32,7 +32,7 @@ _nodejsArea: {
 	shards:      int | *1
 	recorder:         "own_linux"
 	recorded_by:      ["enact-node"]
-	resources:        {cpus: 4, memory_mb: 6144}
+	resources:        {cpus: 3, memory_mb: 3072}
 	record_resources: resources
 	target_scope?: {
 		default_target?: string

@@ -90,9 +90,8 @@ pipeline: components: {
 		jobs: jscpd: {
 			direct:    true
 			services:  false
-			// jscpd peaks at ~7.5 GB: an 8 GB runner's host guard stops it (upstream's
-			// depot-ubuntu-24.04 has 8 GB to itself); 11 GB lands it on a size with headroom.
-			resources: {cpus: 2.0, memory_mb: 11264}
+			// Measured 20.7 MiB / 1.2s in #131 (--base HEAD); 2048 MiB gives headroom on larger diffs.
+			resources: {cpus: 2.0, memory_mb: 2048}
 			tasks: [{command: "python3 bin/lint_duplication.py --base HEAD"}]
 		}
 	}

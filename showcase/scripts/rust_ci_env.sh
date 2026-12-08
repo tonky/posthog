@@ -22,15 +22,32 @@ export CARGO_INCREMENTAL=0
 # job building in the workspace's target dir sets the same, or each builds its own copies.
 export CARGO_PROFILE_DEV_DEBUG=0
 export RUST_BACKTRACE=1
-# x86_64 Linux links through the environment's compiler wrapper (GNU ld), as aarch64 does.
-# Since Rust 1.90 rustc links that target with its own lld, which records no RUNPATH: what
-# links the env's openssl (sqlx's macros, ingestion-consumer) loaded the host's libssl.so.3,
-# which upstream's Ubuntu runners have and tonky-ci's x86_64 runners don't. A target's
-# rustflags replace rust/.cargo/config.toml's [build] ones, so its tokio_unstable is repeated.
+# x86_64 Linux links through the environment's compiler wrapper (mold when available, else GNU
+# ld), as aarch64 does. Keeping gcc as the linker driver preserves enve's RUNPATH for OpenSSL
+# (since Rust 1.90 rustc's bundled lld records no RUNPATH, causing libssl.so.3 load failures on
+# tonky-ci's x86_64 runners). A target's rustflags replace rust/.cargo/config.toml's [build] /
+# [target.*] ones, so tokio_unstable and macOS's lld are repeated alongside --remap-path-prefix.
+_linux_ld=bfd
+if command -v mold >/dev/null 2>&1; then
+    _linux_ld=mold
+fi
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=gcc
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable -C linker-features=-lld -C link-arg=-fuse-ld=bfd"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 -C link-arg=-fuse-ld=bfd"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=$_linux_ld"
+export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
+unset _linux_ld
+
+# Compilation cache across worktrees/runs when sccache is provided by the environment.
+if command -v sccache >/dev/null 2>&1; then
+    export RUSTC_WRAPPER=sccache
+    if [ -n "${ENACT_HOST_CACHE:-}" ]; then
+        export SCCACHE_DIR="$ENACT_HOST_CACHE/sccache"
+    else
+        export SCCACHE_DIR="$PWD/.enact/state/sccache"
+    fi
+    export SCCACHE_CACHE_SIZE="10G"
+fi
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
 if [ -z "${LIBCLANG_PATH:-}" ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then

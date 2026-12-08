@@ -1364,7 +1364,7 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					direct:           true
 					services:         false
-					resources:        {cpus: 2.0, memory_mb: 6000}
+					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
 						select_in_job: true
 						tests:         _rustCrates
@@ -1683,7 +1683,7 @@ pipeline: schema.#Pipeline & {
 					services:      false
 					pr_pass_reuse: true
 					needs:         _mcpUiAppsNeeds
-					resources:     {cpus: 2.0, memory_mb: 8192}
+					resources:     {cpus: 1.0, memory_mb: 2048}
 					tasks: [{command: "../../showcase/scripts/check_mcp_ui_apps.sh", filter: include: _mcpUiAppsFiles}]
 				}
 			}

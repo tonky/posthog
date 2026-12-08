@@ -20,6 +20,9 @@ profiles: dev: schema.#Profile & {
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},
+		// Fast parallel ELF linker on Linux (`-fuse-ld=mold`) + compilation cache (`RUSTC_WRAPPER=sccache`).
+		{pname: "mold", platforms: ["linux"]},
+		{pname: "sccache"},
 		{pname: "gnumake"},
 		{pname: "perl"},
 		{pname: "pkg-config"},
