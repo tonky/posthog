@@ -453,12 +453,15 @@ class TestPyreflyScope(unittest.TestCase):
                 )
             self.assertEqual(rc2, 0)
             data2 = json.loads(buf2.getvalue())
-            self.assertEqual(data2["mode"], "need_base_baseline")
+            # Preseeded baseline matches base_sha's config/lock/manifest, so it is accepted
+            # even though HEAD modified uv.lock (003-sol).
+            self.assertEqual(data2["mode"], "full")
             self.assertEqual(data2["target_mode"], "full")
+            self.assertTrue(data2["use_baseline"])
             self.assertTrue(data2["env_changed"])
             self.assertEqual(
                 data2["comparison_mode"],
-                "env_changed_base_worktree_candidate_venv",
+                "exact_cached_baseline",
             )
             self.assertIn("uv.lock", data2["fallback_triggers"])
 
@@ -505,7 +508,7 @@ class TestPyreflyScope(unittest.TestCase):
             self.assertEqual(plan_lock.target_mode, "full")
             self.assertEqual(
                 plan_lock.comparison_mode,
-                "env_changed_base_worktree_candidate_venv",
+                "env_changed_base_worktree_base_venv",
             )
             self.assertTrue(plan_lock.env_changed)
 
@@ -720,6 +723,189 @@ exit "${{FAKE_PYREFLY_EXIT:-0}}"
             self.assertIn(
                 f"pyrefly_verdict=noop rc=0 scope=all target_mode=noop comparison=noop enforcement=advisory base_sha={head_sha} head_sha={noop_head}",
                 res_noop.stderr,
+            )
+
+    def test_changed_lock_baseline_validation_and_base_venv_isolation(self) -> None:
+        """003-sol: preseeded base baseline is accepted on changed lock; missing baseline uses base venv or fails closed."""
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            repo.mkdir()
+            _git(repo, "init", "-b", "enact")
+            _git(repo, "config", "user.email", "test@example.com")
+            _git(repo, "config", "user.name", "Test")
+            _write(repo, "pyrefly.toml", 'python-version = "3.14"\n')
+            _write(repo, "pyproject.toml", '[project]\nname = "posthog"\n')
+            _write(repo, "uv.lock", "version = 1\nrevision = 1\n")
+            _write(repo, "posthog/control.py", "value: int = 1\n")
+            _copy_scripts(repo)
+            _git(repo, "add", ".")
+            _git(repo, "commit", "-m", "base")
+            base_sha = _git(repo, "rev-parse", "HEAD")
+
+            # Seed baseline at base_sha (before PR mutates uv.lock).
+            bdir = repo / ".enact/state/pyrefly-baseline"
+            _write(
+                repo,
+                ".enact/state/pyrefly-baseline/baseline.json",
+                '{"min_severity":"error","errors":[]}\n',
+            )
+            ps.write_baseline_meta(
+                repo_root=repo,
+                baseline_dir=bdir,
+                config_path=repo / "pyrefly.toml",
+                base_sha=base_sha,
+                pyrefly_version="1.5.2",
+            )
+
+            # PR changes only uv.lock.
+            _write(repo, "uv.lock", "version = 1\nrevision = 2\n")
+            _git(repo, "add", "uv.lock")
+            _git(repo, "commit", "-m", "pr lock bump")
+            head_sha = _git(repo, "rev-parse", "HEAD")
+
+            # 1) Preseeded base baseline matches base_sha:uv.lock -> accepted!
+            plan_ok = ps.plan_pyrefly_run(
+                repo_root=repo,
+                config_path=repo / "pyrefly.toml",
+                baseline_dir=bdir,
+                base_sha=base_sha,
+                pyrefly_version="1.5.2",
+                changed_head_files=["uv.lock"],
+                changed_base_files=["uv.lock"],
+            )
+            self.assertEqual(plan_ok.mode, "full")
+            self.assertTrue(plan_ok.use_baseline)
+            self.assertTrue(plan_ok.env_changed)
+            self.assertEqual(plan_ok.comparison_mode, "exact_cached_baseline")
+
+            # 2) Tampered baseline whose lock_sha256 matches candidate instead of base -> rejected!
+            meta_file = bdir / "meta.json"
+            meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            meta["lock_sha256"] = ps.sha256_file(repo / "uv.lock")
+            meta_file.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+            plan_bad = ps.plan_pyrefly_run(
+                repo_root=repo,
+                config_path=repo / "pyrefly.toml",
+                baseline_dir=bdir,
+                base_sha=base_sha,
+                pyrefly_version="1.5.2",
+                changed_head_files=["uv.lock"],
+                changed_base_files=["uv.lock"],
+            )
+            self.assertEqual(plan_bad.mode, "need_base_baseline")
+            self.assertFalse(plan_bad.use_baseline)
+            self.assertEqual(plan_bad.reason, "baseline_lock_sha_mismatch")
+            self.assertEqual(plan_bad.comparison_mode, "env_changed_base_worktree_base_venv")
+
+            # Remove preseeded baseline to test missing-baseline behavior in run_pyrefly.sh.
+            shutil.rmtree(bdir)
+
+            # Create distinct base-env and candidate-env markers.
+            base_venv = root / "base-env"
+            cand_venv = root / "candidate-env"
+            for venv_dir, tag in ((base_venv, "base"), (cand_venv, "candidate")):
+                py = _write(venv_dir, "bin/python", "#!/usr/bin/env bash\nexit 0\n")
+                py.chmod(py.stat().st_mode | stat.S_IXUSR)
+                _write(venv_dir, "marker.txt", f"{tag}\n")
+            (repo / ".venv").symlink_to(cand_venv)
+
+            # Fake pyrefly that records which venv marker it sees and returns rc=1 under candidate venv.
+            log_file = root / "pyrefly_env_calls.log"
+            fake_bin = _write(
+                repo,
+                ".enact/state/pyrefly-venv/bin/pyrefly",
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+marker="$(cat .venv/marker.txt 2>/dev/null || echo missing)"
+printf '%s|%s\\n' "$PWD" "$marker" >> "{log_file}"
+for arg in "$@"; do
+    if [[ "$arg" == "--update-baseline" ]]; then
+        for ((i=1; i<=$#; i++)); do
+            if [[ "${{!i}}" == "--baseline" ]]; then
+                j=$((i+1))
+                if [[ "$marker" == "base" ]]; then
+                    printf '{{"min_severity":"error","errors":[]}}\\n' > "${{!j}}"
+                else
+                    printf '{{"min_severity":"error","errors":[{{"name":"bad-assignment"}}]}}\\n' > "${{!j}}"
+                fi
+            fi
+        done
+        exit 0
+    fi
+done
+if [[ "$marker" == "candidate" ]]; then
+    # If baseline already suppressed bad-assignment (false negative), exit 0; else exit 1.
+    for ((i=1; i<=$#; i++)); do
+        if [[ "${{!i}}" == "--baseline" ]]; then
+            j=$((i+1))
+            if grep -q 'bad-assignment' "${{!j}}"; then
+                exit 0
+            fi
+        fi
+    done
+    exit 1
+fi
+exit 0
+""",
+            )
+            fake_bin.chmod(fake_bin.stat().st_mode | stat.S_IXUSR)
+            _write(repo, ".enact/state/pyrefly-venv/.version", "1.5.2\n")
+
+            # 3) Missing baseline + ENACT_PYREFLY_BASE_VENV -> evaluates base under base venv, catches error!
+            env_with_base = _clean_git_env(
+                ENACT_BASE_SHA=base_sha,
+                ENACT_PYREFLY_MODE="advisory",
+                ENACT_PYREFLY_BASE_VENV=str(base_venv),
+            )
+            res_base = _run_script(repo, [], env=env_with_base, check=False)
+            self.assertEqual(res_base.returncode, 0, res_base.stderr)
+            self.assertIn(
+                f"pyrefly_verdict=would_fail rc=1 scope=all target_mode=full comparison=env_changed_base_worktree_base_venv enforcement=advisory base_sha={base_sha} head_sha={head_sha}",
+                res_base.stderr,
+            )
+            calls = log_file.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(len(calls), 2, calls)
+            self.assertTrue(calls[0].endswith("|base"), calls)
+            self.assertTrue(calls[1].endswith("|candidate"), calls)
+
+            # 4) Missing baseline + fake uv on PATH -> provisions isolated base venv via uv sync!
+            log_file.write_text("", encoding="utf-8")
+            fake_uv_dir = root / "fake-bin"
+            uv_log = root / "uv_calls.log"
+            fake_uv = _write(
+                fake_uv_dir,
+                "uv",
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+printf '%s|%s|%s\\n' "$PWD" "${{UV_PROJECT_ENVIRONMENT:-}}" "$*" >> "{uv_log}"
+mkdir -p "${{UV_PROJECT_ENVIRONMENT}}/bin"
+printf '#!/usr/bin/env bash\\nexit 0\\n' > "${{UV_PROJECT_ENVIRONMENT}}/bin/python"
+chmod +x "${{UV_PROJECT_ENVIRONMENT}}/bin/python"
+printf 'base\\n' > "${{UV_PROJECT_ENVIRONMENT}}/marker.txt"
+""",
+            )
+            fake_uv.chmod(fake_uv.stat().st_mode | stat.S_IXUSR)
+            env_uv = _clean_git_env(
+                ENACT_BASE_SHA=base_sha,
+                ENACT_PYREFLY_MODE="advisory",
+                PATH=f"{fake_uv_dir}:{os.environ.get('PATH', '')}",
+            )
+            res_uv = _run_script(repo, [], env=env_uv, check=False)
+            self.assertEqual(res_uv.returncode, 0, res_uv.stderr)
+            self.assertIn(
+                f"pyrefly_verdict=would_fail rc=1 scope=all target_mode=full comparison=env_changed_base_worktree_base_venv enforcement=advisory base_sha={base_sha} head_sha={head_sha}",
+                res_uv.stderr,
+            )
+            self.assertIn("sync --frozen --dev", uv_log.read_text(encoding="utf-8"))
+
+            # 5) Missing baseline + failing uv -> fails closed with baseline_env_unavailable (exit 2), NEVER false pass!
+            fake_uv.write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            res_fail = _run_script(repo, [], env=env_uv, check=False)
+            self.assertEqual(res_fail.returncode, 2, res_fail.stderr)
+            self.assertIn(
+                f"pyrefly_verdict=infra_error rc=2 scope=all target_mode=full comparison=baseline_env_unavailable enforcement=advisory base_sha={base_sha} head_sha={head_sha}",
+                res_fail.stderr,
             )
 
 

@@ -264,16 +264,46 @@ if [[ "${PLAN_MODE}" == "need_base_baseline" ]]; then
     TMP_BASELINE="${TMP_BASELINE_DIR}/baseline.json"
     echo "run_pyrefly.sh: building exact merge-base baseline at ${BASE_SHA} in detached worktree (comparison=${COMPARISON_MODE})" >&2
     git worktree add --detach --quiet "${TMP_WT}" "${BASE_SHA}"
-    ln -s "$(pwd)/.venv" "${TMP_WT}/.venv"
+    if [[ "${ENV_CHANGED}" == "true" ]]; then
+        # When lockfile/manifest changed, NEVER evaluate the base worktree under the
+        # candidate .venv (that hides dependency stub regressions as false passes; 003-sol).
+        # Provision or bind an isolated base venv, or fail closed with baseline_env_unavailable.
+        if [[ -n "${ENACT_PYREFLY_BASE_VENV:-}" ]]; then
+            if [[ ! -d "${ENACT_PYREFLY_BASE_VENV}" ]] || [[ ! -x "${ENACT_PYREFLY_BASE_VENV}/bin/python" && ! -x "${ENACT_PYREFLY_BASE_VENV}/bin/python3" ]]; then
+                echo "run_pyrefly.sh: ENACT_PYREFLY_BASE_VENV='${ENACT_PYREFLY_BASE_VENV}' is invalid (missing executable bin/python)" >&2
+                emit_verdict "infra_error" "2" "${TARGET_MODE}" "baseline_env_unavailable"
+                exit 2
+            fi
+            BASE_VENV_ABS="$(cd "${ENACT_PYREFLY_BASE_VENV}" && pwd)"
+            ln -s "${BASE_VENV_ABS}" "${TMP_WT}/.venv"
+            echo "run_pyrefly.sh: using explicit base venv ${BASE_VENV_ABS} for changed-lock baseline at ${BASE_SHA}" >&2
+        elif command -v uv >/dev/null 2>&1 && [[ -f "${TMP_WT}/pyproject.toml" && -f "${TMP_WT}/uv.lock" ]]; then
+            BASE_PY_BIN="$(command -v python3)"
+            UV_SYNC_ARGS=(sync --frozen --dev --python "${BASE_PY_BIN}")
+            if grep -q 'name = "pytest-split"' "${TMP_WT}/uv.lock" 2>/dev/null; then
+                UV_SYNC_ARGS+=(--no-install-package pytest-split)
+            fi
+            echo "run_pyrefly.sh: provisioning isolated base venv in ${TMP_WT}/.venv via uv sync for ${BASE_SHA}" >&2
+            if ! (cd "${TMP_WT}" && env -u VIRTUAL_ENV UV_PROJECT_ENVIRONMENT="${TMP_WT}/.venv" uv "${UV_SYNC_ARGS[@]}" >&2) \
+                || [[ ! -x "${TMP_WT}/.venv/bin/python" && ! -x "${TMP_WT}/.venv/bin/python3" ]]; then
+                echo "run_pyrefly.sh: failed to provision isolated base environment for changed-lock comparison; refusing candidate-venv fallback" >&2
+                emit_verdict "infra_error" "2" "${TARGET_MODE}" "baseline_env_unavailable"
+                exit 2
+            fi
+        else
+            echo "run_pyrefly.sh: cannot provision isolated base environment for changed-lock comparison (set ENACT_PYREFLY_BASE_VENV or provide a syncable base pyproject.toml + uv.lock); refusing candidate-venv fallback" >&2
+            emit_verdict "infra_error" "2" "${TARGET_MODE}" "baseline_env_unavailable"
+            exit 2
+        fi
+    else
+        ln -s "$(pwd)/.venv" "${TMP_WT}/.venv"
+    fi
     # Preserve BASE_SHA's own pyrefly.toml when it exists so config tightening in a PR
     # is never silently suppressed by comparing base under candidate config (489-sol #3).
     # Only stage candidate config on initial bootstrap PRs where BASE_SHA predates pyrefly.toml.
     if [[ ! -f "${TMP_WT}/${CONFIG_FILE}" ]]; then
         echo "run_pyrefly.sh: bootstrap comparison — base ${BASE_SHA} lacks ${CONFIG_FILE}; staging candidate ${CONFIG_FILE}" >&2
         cp -f "${CONFIG_FILE}" "${TMP_WT}/${CONFIG_FILE}"
-    fi
-    if [[ "${ENV_CHANGED}" == "true" ]]; then
-        echo "run_pyrefly.sh: notice — lockfile/env changed (comparison=${COMPARISON_MODE}); base worktree uses base ${CONFIG_FILE} & repo stubs with candidate .venv, running full check" >&2
     fi
     BASE_GEN_RC=0
     if [[ "${TARGET_MODE}" == "scoped" && ${#SCOPED_FILES[@]} -gt 0 ]]; then
