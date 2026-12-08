@@ -9,6 +9,7 @@ import { EventType, IncrementalSource, eventWithTime } from 'posthog-js/rrweb-ty
 import { lemonToast } from '@posthog/lemon-ui'
 
 import { featureFlagLogic } from 'lib/logic/featureFlagLogic'
+import * as asyncUtils from 'lib/utils/async'
 import * as domUtils from 'lib/utils/dom'
 import { playerSettingsLogic } from 'scenes/session-recordings/player/playerSettingsLogic'
 import { sessionRecordingDataCoordinatorLogic } from 'scenes/session-recordings/player/sessionRecordingDataCoordinatorLogic'
@@ -1972,23 +1973,32 @@ describe('sessionRecordingPlayerLogic', () => {
                 description: 'exports the recording after a snapshot request that takes 20 s',
                 requestMs: 20000,
                 expected: 'exported',
+                expectedDownloads: 1,
+                expectedMinDelayMs: 20000,
             },
             {
                 description: 'fails when a snapshot request never answers',
                 requestMs: null,
                 expected: 'Timeout waiting for recording to load',
+                expectedDownloads: 0,
+                expectedMinDelayMs: 119000,
             },
-        ])('$description', async ({ requestMs, expected }) => {
+        ])('$description', async ({ requestMs, expected, expectedDownloads, expectedMinDelayMs }) => {
+            jest.useRealTimers()
+            let markSnapshotsRequested = (): void => {}
+            const snapshotsRequested = new Promise<void>((resolve) => {
+                markSnapshotsRequested = resolve
+            })
             let releaseSnapshots = (): void => {}
             const snapshotsReleased = new Promise<void>((resolve) => {
                 releaseSnapshots = resolve
             })
-            jest.useFakeTimers()
             logic.unmount()
             setupSessionRecordingTest({
                 getMocks: {
                     '/api/environments/:team_id/session_recordings/:id/snapshots': async ({ request }) => {
                         if (new URL(request.url).searchParams.get('source') === 'blob_v2') {
+                            markSnapshotsRequested()
                             await snapshotsReleased
                             return new HttpResponse(snapshotsAsJSONLines())
                         }
@@ -2012,30 +2022,42 @@ describe('sessionRecordingPlayerLogic', () => {
                     ],
                 },
             })
-            await jest.advanceTimersByTimeAsync(1000)
 
+            let elapsedDelayMs = 0
+            let released = false
+            const delaySpy = jest.spyOn(asyncUtils, 'delay').mockImplementation(async (ms: number) => {
+                elapsedDelayMs += ms
+                if (requestMs !== null && !released && elapsedDelayMs >= requestMs) {
+                    released = true
+                    releaseSnapshots()
+                }
+                if (released) {
+                    await new Promise<void>((resolve) => setTimeout(resolve, 0))
+                } else {
+                    await Promise.resolve()
+                }
+            })
             const downloadFileSpy = jest.spyOn(domUtils, 'downloadFile').mockImplementation(() => {})
             const toastSpy = jest.spyOn(lemonToast, 'promise').mockImplementation((promise) => promise.catch(() => {}))
             try {
                 // The mounted player component marks the player active, which allows snapshot loading.
                 logic.actions.setPlayerActive(true)
+                await snapshotsRequested
+
                 logic.actions.exportRecordingToFile()
                 const exportOutcome = (toastSpy.mock.calls[0][0] as Promise<void>).then(
                     () => 'exported',
                     (error: Error) => error.message
                 )
 
-                await jest.advanceTimersByTimeAsync(requestMs ?? 125000)
-                if (requestMs !== null) {
-                    releaseSnapshots()
-                }
-                await jest.advanceTimersByTimeAsync(5000)
-
                 expect(await exportOutcome).toBe(expected)
+                expect(downloadFileSpy).toHaveBeenCalledTimes(expectedDownloads)
+                expect(elapsedDelayMs).toBeGreaterThanOrEqual(expectedMinDelayMs)
             } finally {
+                releaseSnapshots()
+                delaySpy.mockRestore()
                 toastSpy.mockRestore()
                 downloadFileSpy.mockRestore()
-                jest.useRealTimers()
             }
         })
     })

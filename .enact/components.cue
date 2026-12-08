@@ -192,7 +192,7 @@ _productsFrontendInputs: [
 ]
 _jestFrontendIgnore: "--modulePathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --modulePathIgnorePatterns='/([.]turbo|__pycache__)(/|$)' --watchPathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --watchPathIgnorePatterns='/([.]turbo|__pycache__)(/|$)'"
 _mcpPrebuild: "pnpm exec tsx scripts/copy-instructions.ts"
-_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && bin/turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
+_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && bin/turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
 
 _buildOnceKey: [
 	"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
@@ -547,8 +547,9 @@ pipeline: schema.#Pipeline & {
 					services:         false
 					shards:           1
 					recorder:         "trace"
-					// Dedicated 4c/10G headroom keeps test_startup_import_budget.py's solo django.setup()
-					// timing check from tripping under host packing (peaked at 9.37 GiB in Attempt 5).
+					// Pin to uncontended GitHub-hosted ubuntu-26.04 VM so test_startup_import_budget.py's
+					// solo django.setup() timing check never trips under self-hosted packing (peaked at 9.37 GiB in Attempt 5).
+					worker:           "github"
 					resources:        {cpus: 4.0, memory_mb: 10240}
 					record_resources: resources
 					tasks: [{command: "PYTEST_NUM_WORKERS=$ENACT_SHARD_WORKERS ./showcase/scripts/repo_invariants.sh @{targets_file}"}]
@@ -1012,6 +1013,12 @@ pipeline: schema.#Pipeline & {
 							"ee/frontend/**", "services/mcp/src/ui-apps/**",
 							"showcase/scripts/build_hogvm.sh", "showcase/scripts/build_products.sh",
 						], _productsFrontendInputs, _buildOnceKey])
+						exclude: [
+							"**/*.test.*",
+							"**/*.spec.*",
+							"**/__snapshots__/**",
+							"**/*.stories.*",
+						]
 					}
 					needs: ["quill:build"]
 					tasks: [{command: _frontendBuild, timeout: "20m", env: GOMEMLIMIT: "6GiB"}]
@@ -1544,9 +1551,9 @@ pipeline: schema.#Pipeline & {
 					needs:            _mcpUiAppsNeeds
 					name:             "Test"
 					shards:           1
-					resources:        {cpus: 2.0, memory_mb: 3072}
 					// A24 hit 11,331 memory.max events at 7.88 GiB on l7's 8-GiB cap, throttling cli-catalog-load past 10s.
-					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while raising memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
+					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while sizing memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
+					resources:        {cpus: 2.0, memory_mb: 8192}
 					record_resources: {cpus: 2.0, memory_mb: 8192}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
