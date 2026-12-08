@@ -73,8 +73,8 @@ if [ "$use_built" -eq 1 ]; then
 else
     # "Build Storybook", once per source state of what it reads (.storybook/main.ts's stories and
     # static dirs, the workspace's manifests).
-    # quill and hogvm first, once for every job (build_quill.sh, build_hogvm.sh): turbo's
-    # prepare then restores them.
+    # quill and hogvm are already restored/built by build_quill.sh + build_hogvm.sh above
+    # (048-sol: skip redundant `turbo prepare`, which misses cold `.turbo/cache` and rebuilds all 6 Quill packages).
     showcase/scripts/build_quill.sh
     showcase/scripts/build_hogvm.sh
     # build:products too: storybook's build runs it, a no-op after this one (build_products.sh).
@@ -83,7 +83,7 @@ else
         frontend products common packages ee/frontend services/mcp/src/ui-apps \
         posthog/templates/replay_player_frame package.json pnpm-lock.yaml pnpm-workspace.yaml \
         turbo.json tsconfig.json patches -- \
-        bash -c 'rm -rf common/storybook/dist && bin/turbo --filter=@posthog/storybook prepare &&
+        bash -c 'rm -rf common/storybook/dist &&
             NODE_OPTIONS="--max-old-space-size=${STORYBOOK_BUILD_HEAP_MB:-8192}" pnpm --filter=@posthog/storybook build --test -c .storybook-enact'
     [ "${1:-}" != --build ] || exit 0
 fi

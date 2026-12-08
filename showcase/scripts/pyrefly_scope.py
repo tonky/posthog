@@ -3,9 +3,10 @@
 
 Computes the conservative scoped file set for `pyrefly check` on PR diffs:
 - Validates that `.enact/state/pyrefly-baseline/{baseline.json,meta.json}` matches
-  the exact merge-base commit SHA, Pyrefly version, config hash, and lockfile hash.
-  If missing or stale (`meta.base_sha != base_sha`), refuses the stale baseline
-  and falls back to `mode="full"` with `use_baseline=False`.
+  the exact merge-base commit SHA, Pyrefly version, and the merge-base commit's
+  config, lockfile, and manifest hashes (computed from `base_sha` in git, not
+  from the candidate working tree). If missing or stale (`meta.base_sha != base_sha`),
+  refuses the stale baseline and plans `mode="need_base_baseline"`.
 - Computes the static reverse-import closure from BOTH base and head of the diff
   (handling renames/deletions) and traverses multi-hop `__init__.py` re-export
   chains using a fast byte prefilter followed by exact `ast.parse()` verification.
@@ -183,6 +184,36 @@ def is_full_fallback_trigger(relpath: str) -> bool:
     return False
 
 
+def git_commit_exists(repo_root: Path, rev: str) -> bool:
+    try:
+        proc = subprocess.run(
+            ["git", "cat-file", "-e", f"{rev}^{{commit}}"],
+            cwd=repo_root,
+            capture_output=True,
+            check=False,
+        )
+        return proc.returncode == 0
+    except OSError:
+        return False
+
+
+def git_sha256_blob(repo_root: Path, rev: str, relpath: str) -> str | None:
+    """Return sha256 hex digest of `rev:relpath` in git, or None if absent at `rev`."""
+    rel = normalize_relpath(relpath)
+    try:
+        proc = subprocess.run(
+            ["git", "show", f"{rev}:{rel}"],
+            cwd=repo_root,
+            capture_output=True,
+            check=False,
+        )
+    except OSError:
+        return None
+    if proc.returncode != 0:
+        return None
+    return hashlib.sha256(proc.stdout).hexdigest()
+
+
 def validate_baseline(
     repo_root: Path,
     baseline_dir: Path,
@@ -214,17 +245,41 @@ def validate_baseline(
             f"baseline_version_mismatch(baseline={meta.get('pyrefly_version')},want={pyrefly_version})",
         )
 
-    expected_config = sha256_file(config_path)
-    if expected_config and meta.get("config_sha256") != expected_config:
-        return False, "baseline_config_sha_mismatch"
+    use_git_base = git_commit_exists(repo_root, base_sha)
+    try:
+        config_rel: str | None = config_path.resolve().relative_to(repo_root.resolve()).as_posix()
+    except ValueError:
+        config_rel = None
 
-    expected_lock = sha256_file(repo_root / "uv.lock")
-    if expected_lock and meta.get("lock_sha256") != expected_lock:
-        return False, "baseline_lock_sha_mismatch"
+    # Validate baseline metadata against the verified BASE commit's config, lockfile,
+    # and manifest (not the candidate working tree), so a valid preseeded base baseline
+    # is accepted even when the PR modifies pyrefly.toml, uv.lock, or pyproject.toml (003-sol).
+    if use_git_base and config_rel is not None:
+        expected_config = git_sha256_blob(repo_root, base_sha, config_rel)
+        if meta.get("config_sha256") != expected_config:
+            return False, "baseline_config_sha_mismatch"
+    else:
+        expected_config = sha256_file(config_path)
+        if expected_config and meta.get("config_sha256") != expected_config:
+            return False, "baseline_config_sha_mismatch"
 
-    expected_pyproject = sha256_file(repo_root / "pyproject.toml")
-    if expected_pyproject and meta.get("pyproject_sha256") != expected_pyproject:
-        return False, "baseline_pyproject_sha_mismatch"
+    if use_git_base:
+        expected_lock = git_sha256_blob(repo_root, base_sha, "uv.lock")
+        if meta.get("lock_sha256") != expected_lock:
+            return False, "baseline_lock_sha_mismatch"
+    else:
+        expected_lock = sha256_file(repo_root / "uv.lock")
+        if expected_lock and meta.get("lock_sha256") != expected_lock:
+            return False, "baseline_lock_sha_mismatch"
+
+    if use_git_base:
+        expected_pyproject = git_sha256_blob(repo_root, base_sha, "pyproject.toml")
+        if meta.get("pyproject_sha256") != expected_pyproject:
+            return False, "baseline_pyproject_sha_mismatch"
+    else:
+        expected_pyproject = sha256_file(repo_root / "pyproject.toml")
+        if expected_pyproject and meta.get("pyproject_sha256") != expected_pyproject:
+            return False, "baseline_pyproject_sha_mismatch"
 
     return True, "baseline_exact_match"
 
@@ -530,7 +585,7 @@ def plan_pyrefly_run(
         # Caller must build an exact baseline at merge-base B in a detached worktree
         # or fail loudly if merge-base B is unavailable.
         if env_changed:
-            comparison_mode = "env_changed_base_worktree_candidate_venv"
+            comparison_mode = "env_changed_base_worktree_base_venv"
         elif triggers:
             comparison_mode = "config_or_stub_changed_base_worktree"
         else:

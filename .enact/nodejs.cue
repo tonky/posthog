@@ -116,10 +116,16 @@ pipeline: components: {
 				{to: "nodejs_replay", tests: ["nodejs/src/common/kafka/consumer/consumer-v2.test.ts", "nodejs/src/common/utils/request-http2.test.ts"]},
 				{to: "nodejs_servers", tests: ["nodejs/src/common/api/router.test.ts"]},
 			]
-			not_run: [{
-				tests:  ["nodejs/src/common/personhog/personhog-postgres-parity.serial.test.ts"]
-				reason: "ci-nodejs.yml's postgres-parity step (continue-on-error, on an isolated persons database) isn't modeled"
-			}]
+			not_run: [
+				{
+					tests:  ["nodejs/src/common/personhog/personhog-postgres-parity.serial.test.ts"]
+					reason: "ci-nodejs.yml's postgres-parity step (continue-on-error, on an isolated persons database) isn't modeled"
+				},
+				{
+					tests:  ["nodejs/src/common/utils/geoip-live.test.ts"]
+					reason: "master-only live-database canary for bin/download-mmdb (describe.skip unless GEOIP_LIVE_TEST=1); PR tests use pinned fixture in jest.setup.env.ts (049-sol, 050-opus)"
+				},
+			]
 		}
 	}
 	"nodejs_ingestion_core": _nodejsArea & {

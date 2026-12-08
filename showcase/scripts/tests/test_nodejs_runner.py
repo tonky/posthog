@@ -417,7 +417,7 @@ class NodejsDefaultTargetTest(unittest.TestCase):
 def lane_arguments(lane: str) -> list[str]:
     match = re.search(rf'pnpm run {re.escape(lane)} (.*?)"\$@"', RUNNER.read_text())
     assert match, f"the runner runs no {lane} lane"
-    return shlex.split(match.group(1))
+    return [arg for arg in shlex.split(match.group(1)) if not arg.startswith("${")]
 
 
 @unittest.skipUnless(

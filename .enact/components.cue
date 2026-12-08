@@ -192,7 +192,7 @@ _productsFrontendInputs: [
 ]
 _jestFrontendIgnore: "--modulePathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --modulePathIgnorePatterns='/([.]turbo|__pycache__)(/|$)' --watchPathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --watchPathIgnorePatterns='/([.]turbo|__pycache__)(/|$)'"
 _mcpPrebuild: "pnpm exec tsx scripts/copy-instructions.ts"
-_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && bin/turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
+_frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
 
 _buildOnceKey: [
 	"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
@@ -433,7 +433,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"nodejs_harness": _harness & {
 			name: "nodejs_harness", title: "Node.js Jest runner", technology: "typescript"
-			watch_paths: ["showcase/scripts/run_nodejs_tests.sh"]
+			watch_paths: ["showcase/scripts/run_nodejs_tests.sh", "showcase/scripts/jest_clean_attempt_reporter.cjs"]
 		}
 		"plugin_transpiler": {
 			name:             "plugin_transpiler"
@@ -526,7 +526,7 @@ pipeline: schema.#Pipeline & {
 				"common/hogql_parser/**", "common/migration_utils/**",
 				"common/fixtures/**", "common/ingestion/**",
 				"packages/personhog-proto/**", "products/db_routing.yaml",
-				"common/hogvm/__init__.py", "common/hogvm/python/**",
+				"common/hogvm/__init__.py", "common/hogvm/python/*", "common/hogvm/python/[!t]*/**", "common/hogvm/python/t[!e]*/**",
 				"packages/owners-yaml/owners_yaml/**",
 				"tools/hogli-commands/hogli_commands/{__init__,change_detection,projections}.py",
 				"tools/hogli-commands/hogli_commands/{quarantine,product}/**",
@@ -1034,7 +1034,7 @@ pipeline: schema.#Pipeline & {
 					tasks: [
 						{
 							name:            "Build products"
-							command:         "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && pnpm exec turbo --filter=@posthog/frontend prepare && showcase/scripts/build_products.sh && git diff --exit-code -- frontend/src/products.tsx frontend/src/products.json"
+							command:         "showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && git diff --exit-code -- frontend/src/products.tsx frontend/src/products.json"
 							expect_no_drift: ["frontend/src/products.tsx", "frontend/src/products.json"]
 						},
 						{
