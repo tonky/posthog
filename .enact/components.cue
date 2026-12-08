@@ -623,8 +623,24 @@ pipeline: schema.#Pipeline & {
 					{match: _baseData, engine: "reach"},
 					{match: [".semgrep/**"], action: "ignore"},
 				]
-				tests:   [for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}]
-				exclude: ["posthog/user_scripts/**", "posthog/dags/**", "posthog/api/test/rust_integration/**", "posthog/test/repo_invariants/**"]
+				tests: [for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}]
+				exclude: [
+					"posthog/user_scripts/**",
+					"posthog/dags/**",
+					"posthog/api/test/rust_integration/**",
+					"posthog/test/repo_invariants/**",
+					// Non-test helpers, examples, migrations, and management commands matched by _pytestFiles (115-agy)
+					"posthog/async_migrations/examples/**",
+					"posthog/clickhouse/log_entries_v2_test.py",
+					"posthog/clickhouse/migrations/**",
+					"posthog/management/commands/**",
+					"posthog/models/ai_events/test_util.py",
+					"posthog/personhog_client/test_helpers.py",
+					"posthog/session_recordings/queries/test/listing_recordings/test_utils.py",
+					"posthog/temporal/common/test_utils.py",
+					"posthog/temporal/ingestion_acceptance_test/test_cases_discovery.py",
+					"posthog/test/test_journeys.py",
+				]
 				arch_exclusions: [{
 					arch:   "x86_64"
 					tests:  ["posthog/cdp/templates/reddit/**"]
@@ -722,6 +738,23 @@ pipeline: schema.#Pipeline & {
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
+				exclude: [
+					// Empty 0-byte scaffold files and non-test helpers matched by _pytestFiles (115-agy)
+					"products/access_control/backend/tests/test_logic.py",
+					"products/access_control/backend/tests/test_presentation.py",
+					"products/access_control/backend/tests/test_tasks.py",
+					"products/experiments/backend/temporal/recalculation/test_helpers.py",
+					"products/legal_documents/backend/tests/test_models.py",
+					"products/legal_documents/backend/tests/test_presentation.py",
+					"products/legal_documents/backend/tests/test_tasks.py",
+					"products/metrics/backend/tests/test_logic.py",
+					"products/metrics/backend/tests/test_models.py",
+					"products/metrics/backend/tests/test_presentation.py",
+					"products/metrics/backend/tests/test_tasks.py",
+					"products/tracing/backend/tests/test_presentation.py",
+					"products/tracing/backend/tests/test_tasks.py",
+					"products/warehouse_sources/backend/temporal/data_imports/pipelines/test_mocks.py",
+				]
 				arch_exclusions: [{
 					arch:   "x86_64"
 					tests:  ["products/cdp/backend/templates/reddit/**"]
@@ -744,6 +777,27 @@ pipeline: schema.#Pipeline & {
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/stripe/test_stripe_source.py",
 						]
 						reason: "O1 pin: upstream-failing assertions at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
+					},
+					{
+						tests: [
+							"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",
+							"products/batch_exports/backend/tests/destination_tests/test_databricks_destination_tests.py",
+							"products/batch_exports/backend/tests/destination_tests/test_snowflake_destination_tests.py",
+							"products/batch_exports/backend/tests/temporal/destinations/azure_blob/test_workflow_with_azure_account.py",
+							"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_workflow.py",
+							"products/batch_exports/backend/tests/temporal/destinations/databricks/test_workflow.py",
+							"products/batch_exports/backend/tests/temporal/destinations/file_download/test_file_download_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/redshift/test_copy_activity.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_gcs_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_role_assumption.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_gcs_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_s3_bucket.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_activity_e2e.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_client.py",
+							"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_workflow_e2e.py",
+						]
+						reason: "deselected at pytest collection time by conftest.py (`pytest.mark.requires_vendor_credentials`)"
 					},
 				]
 			}
@@ -840,6 +894,10 @@ pipeline: schema.#Pipeline & {
 					{match: _baseData, engine: "reach"},
 				]
 				tests: [for root in ["posthog/dags", "products/*/dags"] for f in _pytestFiles {"\(root)/**/\(f)"}]
+				not_run: [{
+					tests:  ["products/signals/dags/inbox_ranking/tests/test_multihead_network.py"]
+					reason: "skipped at pytest collection time via `pytest.importorskip(\"torch\")` / `onnxruntime` (optional ML deps not installed in CI)"
+				}]
 			}
 			record_resources: resources
 			uses: [
