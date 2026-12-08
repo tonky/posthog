@@ -429,7 +429,7 @@ pipeline: schema.#Pipeline & {
 		}
 		"frontend_harness": _harness & {
 			name: "frontend_harness", title: "Frontend Jest runner", technology: "typescript"
-			watch_paths: ["showcase/scripts/run_frontend_tests.sh"]
+			watch_paths: ["showcase/scripts/run_frontend_tests.sh", "showcase/scripts/jest_clean_attempt_reporter.cjs"]
 		}
 		"nodejs_harness": _harness & {
 			name: "nodejs_harness", title: "Node.js Jest runner", technology: "typescript"
@@ -838,11 +838,14 @@ pipeline: schema.#Pipeline & {
 				]
 				tests: [for f in _pytestFiles {"products/warehouse_sources/sources/**/\(f)"}]
 			}
-			test: {
-				command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
-				timeout:          "30m"
-				error_exit_codes: _pytestErrors
-				services:         []
+			jobs: test: {
+				pr_pass_reuse: true
+				tasks: [{
+					command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+					timeout:          "30m"
+					error_exit_codes: _pytestErrors
+					services:         []
+				}]
 			}
 		}
 		"dagster": _djangoSuite & {
@@ -866,8 +869,9 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					needs: ["test_db:template"]
-					tasks: [_pytestRunTask & {services: ["postgres", "clickhouse"]}]
+					needs:         ["test_db:template"]
+					pr_pass_reuse: true
+					tasks:         [_pytestRunTask & {services: ["postgres", "clickhouse"]}]
 				}
 			}
 			shards:    3
@@ -1137,6 +1141,7 @@ pipeline: schema.#Pipeline & {
 				test: {
 					environment_file: ".enact/env/js/enve.cue"
 					name:             "Test"
+					pr_pass_reuse:    true
 					shards:           12
 					max_shards:       12
 					// Measured 4.5–4.6 GiB peak RSS across 3 Jest workers on full-suite shards (OOM-killed on c3m5g in PR #22); 5120 + 2048 reserve quantizes to c3m7g.
@@ -1250,8 +1255,9 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					name:        "Test"
-					shards:      1
+					name:          "Test"
+					pr_pass_reuse: true
+					shards:        1
 					resources:   {cpus: 2.0, memory_mb: 6144}
 					recorder:    "own_linux"
 					recorded_by: ["enact-node"]
@@ -1369,6 +1375,7 @@ pipeline: schema.#Pipeline & {
 					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
+					pr_pass_reuse:    true
 					worker:           "mac1"
 					soft_placement:   false
 					shards:           4
@@ -1447,11 +1454,15 @@ pipeline: schema.#Pipeline & {
 			depends_on:       ["py-root", "js-root", "build_once"]
 			workspace_scope:  include: ["common/hogvm", "posthog", "bin"]
 			watch_paths:      ["common/hogvm/**", "posthog/hogql/**", "bin/hog", "bin/hoge", "showcase/scripts/build_hogvm.sh"]
-			test:             "uv run --no-sync pytest {relative_targets}"
 			recorder:         "trace"
 			record_resources: _recordPy
 			target_scope:     tests: ["common/hogvm/python/**/test_*.py"]
-			jobs: test_typescript: {
+			jobs: {
+				test: {
+					pr_pass_reuse: true
+					tasks: [{command: "uv run --no-sync pytest {relative_targets}"}]
+				}
+				test_typescript: {
 				name:             "Test (TypeScript)"
 				technology:       "typescript"
 				// hogvm is polyglot (typescript+python): RoleLockValidator::job checks component install_technology
@@ -1467,6 +1478,7 @@ pipeline: schema.#Pipeline & {
 				target_scope: {
 					tests: ["common/hogvm/typescript/src/**/*.test.ts"]
 				}
+				}
 			}
 		}
 		"livestream": _goModule & {
@@ -1477,7 +1489,7 @@ pipeline: schema.#Pipeline & {
 			root:             "livestream"
 			workspace_scope:  include: ["livestream", "products/web_analytics"]
 			lint:             _golangciLint
-			test:             "../showcase/scripts/run_go_tests.sh --all . {targets}"
+			jobs: test: tasks: [{command: "../showcase/scripts/run_go_tests.sh --all . {targets}"}]
 			target_scope: not_run: [{
 				tests:  ["livestream/*/**/*_test.go"]
 				reason: "ci-livestream.yml runs the root package's tests only (`go test -v`): events' TestSessionStats_CleanupEmptyCounters fails on every run (TTL eviction timing)"
@@ -1608,6 +1620,7 @@ pipeline: schema.#Pipeline & {
 					recorder:         "own_linux"
 					needs:            _mcpUiAppsNeeds
 					name:             "Test"
+					pr_pass_reuse:    true
 					shards:           1
 					// A24 hit 11,331 memory.max events at 7.88 GiB on l7's 8-GiB cap, throttling cli-catalog-load past 10s.
 					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while sizing memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
@@ -1619,7 +1632,8 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 				test_hono: _mcpVitestJob & {
-					name: "Test (Hono)"
+					name:          "Test (Hono)"
+					pr_pass_reuse: true
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --config vitest.hono.config.mts {relative_targets}"},
@@ -1768,6 +1782,7 @@ pipeline: schema.#Pipeline & {
 				test: {
 					recorder:         "own"
 					recorded_by:      ["live_footprint.py"]
+					pr_pass_reuse:    true
 					shards:           4
 					max_shards:       4
 					resources:        {cpus: 4, memory_mb: 10240}
@@ -1847,10 +1862,13 @@ pipeline: schema.#Pipeline & {
 				"bin/[!cde]*", "bin/e[!n]*", "bin/en[!av]*", "bin/c[!e]*", "bin/d[!o]*", "bin/do[!w]*",
 				"bin/download-[!m]*", "bin/{helpers,sandbox-shims,test}/**",
 			]
-			test: {
-				dir:          "."
-				isolate_home: true
-				command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -v {targets}"
+			jobs: test: {
+				pr_pass_reuse: true
+				tasks: [{
+					dir:          "."
+					isolate_home: true
+					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -v {targets}"
+				}]
 			}
 			recorder:         "trace"
 			record_resources: _recordPy

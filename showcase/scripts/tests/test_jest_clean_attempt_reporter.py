@@ -24,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 RUNNER = ROOT / "showcase/scripts/run_nodejs_tests.sh"
+FRONTEND_RUNNER = ROOT / "showcase/scripts/run_frontend_tests.sh"
 REPORTER = ROOT / "showcase/scripts/jest_clean_attempt_reporter.cjs"
 CLEAN_MARKER = "__ENACT_CLEAN_FIRST_ATTEMPT__"
 
@@ -109,10 +110,13 @@ def make_result(
     assertions: list[dict],
     *,
     skipped: bool = False,
-    success: bool = True,
+    success: bool = False,
     num_failed_suites: int = 0,
     num_runtime_error_suites: int = 0,
     test_exec_error: dict | None = None,
+    snapshot_failure: bool = False,
+    was_interrupted: bool = False,
+    run_exec_error: dict | None = None,
 ) -> dict:
     passed = sum(1 for a in assertions if a.get("status") == "passed")
     failed = sum(1 for a in assertions if a.get("status") == "failed")
@@ -126,6 +130,9 @@ def make_result(
         "numTodoTests": todo,
         "numFailedTestSuites": num_failed_suites,
         "numRuntimeErrorTestSuites": num_runtime_error_suites,
+        "snapshot": {"failure": snapshot_failure},
+        "wasInterrupted": was_interrupted,
+        "runExecError": run_exec_error,
         "success": success,
         "testResults": [
             {
@@ -361,6 +368,247 @@ class JestCleanAttemptReporterTest(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 1)
         self.assertNotIn(CLEAN_MARKER, result.stdout)
+
+    def test_jest30_on_run_complete_failure_indicators_suppress_marker(self) -> None:
+        # Real Jest 30 passes `success: false` into `onRunComplete` (success is computed afterwards),
+        # so the reporter must allow `success: false` when clean, while still rejecting snapshot
+        # failures, interrupted runs, and top-level runExecError.
+        for case_name, kwargs in (
+            ("snapshot_failure", {"snapshot_failure": True}),
+            ("was_interrupted", {"was_interrupted": True}),
+            ("run_exec_error", {"run_exec_error": {"message": "boom"}}),
+        ):
+            with self.subTest(case=case_name):
+                bad_parallel = make_result(
+                    "nodejs/src/a.test.ts",
+                    [{"fullName": "a passes", "status": "passed", "invocations": 1, "retryReasons": []}],
+                    **kwargs,
+                )
+                result, _calls = self._run_shard({"parallel": bad_parallel}, lanes="parallel")
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertNotIn(CLEAN_MARKER, result.stdout)
+                self.assertNotIn(CLEAN_MARKER, result.stderr)
+
+
+FRONTEND_JEST_STUB = r'''import json, os, subprocess, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+call_log = Path(os.environ["CALL_LOG"])
+idx = len(call_log.read_text(encoding="utf-8").splitlines()) if call_log.exists() else 0
+with call_log.open("a", encoding="utf-8") as f:
+    f.write(json.dumps({
+        "index": idx,
+        "args": args,
+        "report_path": os.environ.get("ENACT_JEST_ATTEMPT_REPORT"),
+    }) + "\n")
+
+fixture_path = Path(os.environ["FIXTURE_DIR"]) / f"inv-{idx}.json"
+if fixture_path.exists():
+    reporter_args = [a.split("=", 1)[1] for a in args if a.startswith("--reporters=")]
+    clean_reporters = [r for r in reporter_args if r.endswith("jest_clean_attempt_reporter.cjs")]
+    if clean_reporters:
+        node_script = (
+            "const fs = require('node:fs');"
+            "const Reporter = require(process.argv[1]);"
+            "const results = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));"
+            "const rep = new Reporter();"
+            "rep.onRunComplete(new Set(), results);"
+        )
+        res = subprocess.run(
+            [os.environ["NODE_BIN"], "-e", node_script, clean_reporters[0], str(fixture_path)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        sys.stdout.write(res.stdout)
+        sys.stderr.write(res.stderr)
+
+print(f"PASS frontend invocation {idx}")
+sys.exit(int(os.environ.get(f"EXIT_INV_{idx}", "0")))
+'''
+
+
+@unittest.skipUnless(NODE_BIN is not None, "needs node")
+class FrontendCleanAttemptReporterTest(unittest.TestCase):
+    def _run_frontend(
+        self,
+        fixtures: list[dict | None],
+        *,
+        targets: list[str] | None = None,
+        extra_env: dict[str, str] | None = None,
+    ) -> tuple[subprocess.CompletedProcess[str], list[dict]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            scripts = root / "showcase/scripts"
+            scripts.mkdir(parents=True)
+            runner = scripts / "run_frontend_tests.sh"
+            runner.write_text(FRONTEND_RUNNER.read_text(encoding="utf-8"), encoding="utf-8")
+            runner.chmod(0o755)
+            (scripts / "jest_clean_attempt_reporter.cjs").write_text(
+                REPORTER.read_text(encoding="utf-8"), encoding="utf-8"
+            )
+
+            frontend_dir = root / "frontend"
+            frontend_dir.mkdir(parents=True)
+            (frontend_dir / "jest.config.js").write_text("module.exports = {};\n", encoding="utf-8")
+
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            jest_stub = bin_dir / "jest"
+            jest_stub.write_text(f"#!{sys.executable}\n" + FRONTEND_JEST_STUB, encoding="utf-8")
+            jest_stub.chmod(0o755)
+
+            realpath_stub = bin_dir / "realpath"
+            realpath_stub.write_text('#!/usr/bin/env bash\necho "${!#}"\n', encoding="utf-8")
+            realpath_stub.chmod(0o755)
+
+            fake_enact = bin_dir / "fake-enact"
+            fake_enact.write_text(
+                "#!/usr/bin/env bash\n"
+                'while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do shift; done\n'
+                '[ "$#" -gt 0 ] && shift\n'
+                'exec "$@"\n',
+                encoding="utf-8",
+            )
+            fake_enact.chmod(0o755)
+
+            recorders_dir = root / "recorders/js"
+            recorders_dir.mkdir(parents=True)
+            (recorders_dir / "jest-attribution.cjs").write_text("", encoding="utf-8")
+            (recorders_dir / "jest-marker.cjs").write_text("", encoding="utf-8")
+
+            fixture_dir = root / "fixtures"
+            fixture_dir.mkdir()
+            for idx, payload in enumerate(fixtures):
+                if payload is not None:
+                    (fixture_dir / f"inv-{idx}.json").write_text(
+                        json.dumps(payload), encoding="utf-8"
+                    )
+
+            cmd = ["bash", str(runner)]
+            if targets is not None:
+                for rel in targets:
+                    p = root / rel
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text("test()\n", encoding="utf-8")
+                targets_file = root / "targets.txt"
+                targets_file.write_text("\n".join(targets) + "\n", encoding="utf-8")
+                cmd.append(f"@{targets_file}")
+
+            log = root / "calls.jsonl"
+            node_dir = str(Path(NODE_BIN).parent)
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("ENACT_", "ENVE_", "JEST_"))}
+            env.update(
+                PATH=f"{bin_dir}:{node_dir}:{env['PATH']}",
+                NODE_BIN=NODE_BIN,
+                CALL_LOG=str(log),
+                FIXTURE_DIR=str(fixture_dir),
+                ENACT_EXE=str(fake_enact),
+                ENACT_RECORDERS_DIR=str(root / "recorders"),
+            )
+            if extra_env:
+                for k, v in extra_env.items():
+                    if k == "ENACT_FOOTPRINT_DIR" and v == "__AUTO__":
+                        fp = root / "fp"
+                        fp.mkdir(exist_ok=True)
+                        env[k] = str(fp)
+                    else:
+                        env[k] = v
+
+            result = subprocess.run(
+                cmd,
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            calls = (
+                [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+                if log.exists()
+                else []
+            )
+            return result, calls
+
+    def test_frontend_clean_single_attempt_emits_marker_once(self) -> None:
+        clean = make_result(
+            "frontend/src/a.test.tsx",
+            [{"fullName": "renders", "status": "passed", "invocations": 1, "retryReasons": []}],
+        )
+        result, calls = self._run_frontend([clean], targets=["frontend/src/a.test.tsx"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertIn("--reporters=default", calls[0]["args"])
+        self.assertEqual(result.stdout.count(CLEAN_MARKER), 1, result.stdout)
+        self.assertNotIn(CLEAN_MARKER, result.stderr)
+
+    def test_frontend_retry_suppresses_marker(self) -> None:
+        retried = make_result(
+            "frontend/src/flaky.test.tsx",
+            [{"fullName": "flaky recovers", "status": "passed", "invocations": 2, "retryReasons": []}],
+        )
+        result, calls = self._run_frontend([retried], targets=["frontend/src/flaky.test.tsx"])
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertNotIn(CLEAN_MARKER, result.stdout)
+        self.assertNotIn(CLEAN_MARKER, result.stderr)
+
+    def test_frontend_traced_plus_batched_shard_aggregates_all_invocations(self) -> None:
+        clean_0 = make_result(
+            "frontend/src/t0.test.tsx",
+            [{"fullName": "t0", "status": "passed", "invocations": 1, "retryReasons": []}],
+        )
+        clean_1 = make_result(
+            "frontend/src/t1.test.tsx",
+            [{"fullName": "t1", "status": "passed", "invocations": 1, "retryReasons": []}],
+        )
+        env = {
+            "ENACT_FOOTPRINT_DIR": "__AUTO__",
+            "ENACT_FRONTEND_FORCE_TRACE": "Linux",
+            "ENACT_RECORD": "auto",
+            "ENACT_MAX_AUTO_TRACE_FILES": "1",
+        }
+        result, calls = self._run_frontend(
+            [clean_0, clean_1],
+            targets=["frontend/src/t0.test.tsx", "frontend/src/t1.test.tsx"],
+            extra_env=env,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(calls), 2, calls)
+        self.assertNotEqual(calls[0]["report_path"], calls[1]["report_path"])
+        self.assertEqual(result.stdout.count(CLEAN_MARKER), 1, result.stdout)
+
+        # If the batched second invocation retried, marker must be suppressed across the shard.
+        retried_1 = make_result(
+            "frontend/src/t1.test.tsx",
+            [{"fullName": "t1 flaky", "status": "passed", "invocations": 2, "retryReasons": []}],
+        )
+        result2, calls2 = self._run_frontend(
+            [clean_0, retried_1],
+            targets=["frontend/src/t0.test.tsx", "frontend/src/t1.test.tsx"],
+            extra_env=env,
+        )
+        self.assertEqual(result2.returncode, 0, result2.stdout + result2.stderr)
+        self.assertEqual(len(calls2), 2, calls2)
+        self.assertNotIn(CLEAN_MARKER, result2.stdout)
+
+    def test_frontend_batched_marker_mode_emits_marker_when_clean(self) -> None:
+        clean = make_result(
+            "frontend/src/t0.test.tsx",
+            [{"fullName": "t0", "status": "passed", "invocations": 1, "retryReasons": []}],
+        )
+        result, calls = self._run_frontend(
+            [clean],
+            targets=["frontend/src/t0.test.tsx"],
+            extra_env={
+                "ENACT_FOOTPRINT_DIR": "__AUTO__",
+                "ENACT_FRONTEND_FORCE_TRACE": "Linux",
+                "ENACT_JEST_BATCHED_MARKER": "1",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertEqual(result.stdout.count(CLEAN_MARKER), 1, result.stdout)
 
 
 if __name__ == "__main__":

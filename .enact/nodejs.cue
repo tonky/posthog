@@ -38,7 +38,8 @@ _nodejsArea: {
 		default_target?: string
 	}
 	jobs: test: {
-		needs: ["test_db:template"]
+		needs:         ["test_db:template"]
+		pr_pass_reuse: true
 		tasks: [{
 			command: [
 				if target_scope != _|_ && target_scope.default_target != _|_ {
@@ -82,7 +83,6 @@ pipeline: components: {
 		title:            "PostHog Node.js shared core (common, helpers, configs)"
 		environment_file: ".enact/env/nodejs/enve.cue"
 		depends_on:       ["nodejs_env"]
-		jobs: test: pr_pass_reuse: true
 		watch_paths: [
 			"nodejs/*",
 			"nodejs/{assets,bin,sql}/**",
@@ -133,7 +133,6 @@ pipeline: components: {
 		title:            "PostHog Node.js ingestion framework & common steps"
 		environment_file: ".enact/env/nodejs/enve.cue"
 		depends_on:       ["nodejs_base"]
-		jobs: test: pr_pass_reuse: true
 		watch_paths: [
 			"nodejs/src/ingestion/{framework,common}/**",
 			"nodejs/src/ingestion/config.ts",
@@ -159,7 +158,6 @@ pipeline: components: {
 		title:            "PostHog Node.js event ingestion pipelines"
 		environment_file: ".enact/env/nodejs/enve.cue"
 		depends_on:       ["nodejs_ingestion_core"]
-		jobs: test: pr_pass_reuse: true
 		watch_paths: [
 			"nodejs/src/ingestion/*.ts",
 			"nodejs/src/ingestion/{__snapshots__,api,doctor}/**",
