@@ -890,7 +890,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m8g
+    - tonky-ci-c6m7g
     timeout-minutes: 10
     outputs:
       builds_deltalite__build: ${{ steps.diff.outputs.builds_deltalite__build }}
@@ -951,10 +951,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1548,7 +1548,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73\",\"x86_64-linux\":\"sha256:8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279\",\"x86_64-linux\":\"sha256:feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1680,10 +1680,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2060,7 +2060,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73\",\"x86_64-linux\":\"sha256:8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279\",\"x86_64-linux\":\"sha256:feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2131,7 +2131,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m5g
+    - tonky-ci-c6m4g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches
@@ -2156,10 +2156,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2303,7 +2303,7 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":4096,\"runtime_reserve_mb\":1024}"
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2440,7 +2440,7 @@ jobs:
         ENACT_PR_RECEIPT_SCOPE: stage-preflight
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":5120,\"runtime_reserve_mb\":2048}"
+        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":4096,\"runtime_reserve_mb\":1024}"
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2574,10 +2574,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2883,10 +2883,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3496,10 +3496,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c537927b03d2753ac8b470857280df7a154dd5852cbea9b99734dcbfee158e73"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="8bf93f0fe5b112f1ef1bb59055ac5d9d3d988e5683cf0f970613a2675e1cd7d0"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="5844c5e844411cb7b7320102ac8753bdeb9c7bd204374a505a4556bb393dabdb" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
         esac
-        tag="enact-bin-b484ca2240b71af0"
+        tag="enact-bin-50ad2e8678c9d1b5"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

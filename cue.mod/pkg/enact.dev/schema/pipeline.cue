@@ -9,13 +9,14 @@ package schema
 // Single job node within the execution DAG.
 #ForecastResources: {cpus: number & >0, memory_mb: int & >0}
 #ResourceForecastPolicy: {
-	mode:           *"advisory" | "upward_only" | "bounded"
+	mode:           *"advisory" | "upward_only" | "bounded" | "off"
 	min?:           #ForecastResources
 	max?:           #ForecastResources
 	min_attempts:   *3 | (int & >=2)
 	max_age_secs:   *604800 | (int & >0)
 	min_confidence: *0.95 | (number & >=0 & <=1)
-	memory_margin:  *1.2 | (number & >=1)
+	memory_margin:  *1.1 | (number & >=1)
+	cpu_margin:     *1.25 | (number & >=1)
 	if mode == "bounded" {min: #ForecastResources, max: #ForecastResources}
 }
 
@@ -279,6 +280,8 @@ package schema
 	plan_artifact?:       bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
+	row_fleet_label?:   string & !=""
+	row_fleet_replace?: string & !=""
 
 	// Global concurrency limits across the pipeline
 	concurrency?: {
@@ -694,6 +697,9 @@ package schema
 
 	// Dependency conventions and Python test selection
 	analysis?: #Analysis
+
+	// Pipeline-wide default resource forecasting policy inherited by components and jobs
+	resource_forecast?: #ResourceForecastPolicy
 
 	// Dynamic component discovery command (optional)
 	components_discovery?: string | [...string]
