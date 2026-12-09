@@ -217,6 +217,11 @@ pipeline: components: {
 		title:             "PostHog Developer CLI"
 		description:       "PostHog Developer CLI in Rust"
 		root:              "cli"
+		// Static Cargo build-graph provenance (matches funnel_udf): cli/src/lib.rs unit tests
+		// perform zero runtime repo reads, which otherwise fails eBPF empty-footprint checks
+		// and prevents per-target pruning on cli/tests/*.rs edits.
+		recorder:          "own"
+		recorded_by:       ["rust_footprint.py"]
 		watch_paths: [
 			".enact/env/rust/**", ".enact/env/cli/**",
 			"cli/**",
@@ -227,17 +232,21 @@ pipeline: components: {
 			fmt: {
 				direct:    true
 				services:  false
-				resources: {cpus: 1.0, memory_mb: 2048}
+				// Measured 24.6 MB peak / 0.76c on PR #143 (48394466386).
+				resources: {cpus: 1.0, memory_mb: 512}
 				tasks: [{command: "cargo fmt --check"}]
 			}
 			lint: {
-				direct:    true
-				services:  false
-				resources: {cpus: 3.0, memory_mb: 3072}
+				direct:        true
+				services:      false
+				pr_pass_reuse: true
+				// Measured 720 MB peak / 1,098 MiB nonreclaim / 1.80c on PR #143 (48394466386).
+				resources:     {cpus: 2.0, memory_mb: 2048}
 				tasks: [{command: "cargo clippy --all-targets --all-features -- -D warnings", timeout: "30m"}]
 			}
 			test: {
 				environment_file: ".enact/env/cli/enve.cue"
+				pr_pass_reuse:    true
 				tasks: [{command: "../showcase/scripts/run_cargo_tests.sh cli --all-features -- {targets}"}]
 			}
 		}

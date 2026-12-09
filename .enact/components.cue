@@ -1648,8 +1648,8 @@ pipeline: schema.#Pipeline & {
 				"frontend/src/queries/schema.json",
 				"showcase/scripts/check_mcp_ui_apps.sh", "showcase/scripts/build_mcp_ui_apps.sh",
 			]
-			fmt:  "pnpm exec oxfmt --check \"./**/*.{md,mdx}\" \"./**/*.{yaml,yml}\""
-			lint: "pnpm exec oxlint --quiet . && pnpm exec markdownlint-cli2 --config ../../.config/.markdownlint-cli2.jsonc \"./**/*.{md,mdx}\""
+			// Explicit jobs.fmt / jobs.lint below replace shorthand defaults so declared resources
+			// match measured peak (600 MB / 4.9c for fmt; 566 MB / 2.2c for lint) without >2x warnings.
 			_mcpScopeRules: [
 				{
 					match: [
@@ -1701,16 +1701,30 @@ pipeline: schema.#Pipeline & {
 				}]
 			}
 			jobs: {
+				fmt: {
+					name:      "Format"
+					direct:    true
+					services:  false
+					resources: {cpus: 3.0, memory_mb: 1024}
+					tasks: [{command: "pnpm exec oxfmt --check \"./**/*.{md,mdx}\" \"./**/*.{yaml,yml}\""}]
+				}
+				lint: {
+					name:      "Lint"
+					direct:    true
+					services:  false
+					resources: {cpus: 2.0, memory_mb: 1024}
+					tasks: [{command: "pnpm exec oxlint --quiet . && pnpm exec markdownlint-cli2 --config ../../.config/.markdownlint-cli2.jsonc \"./**/*.{md,mdx}\""}]
+				}
 				test: {
 					recorder:         "own_linux"
 					needs:            _mcpUiAppsNeeds
 					name:             "Test"
 					pr_pass_reuse:    true
 					shards:           1
-					// A24 hit 11,331 memory.max events at 7.88 GiB on l7's 8-GiB cap, throttling cli-catalog-load past 10s.
-					// Keep 2 CPUs (so Vitest's --maxWorkers stays fixed) while sizing memory to 8192 MiB (+2048 reserve -> 10 GiB class off l7).
-					resources:        {cpus: 2.0, memory_mb: 8192}
-					record_resources: {cpus: 2.0, memory_mb: 8192}
+					// Full-suite #133 peaked at 4,928 MB (3,012 MB avg); 6144 MB (+1024 reserve -> 7 GiB slot) unlocks l7
+					// while keeping full-suite headroom (narrow PRs use ~694 MB and will scale down further with Gate 115).
+					resources:        {cpus: 2.0, memory_mb: 6144}
+					record_resources: {cpus: 2.0, memory_mb: 6144}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}"},
