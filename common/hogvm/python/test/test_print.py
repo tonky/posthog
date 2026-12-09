@@ -1,3 +1,4 @@
+# canary/hogvm-gate111
 from parameterized import parameterized
 
 from posthog.hogql import ast
