@@ -1,3 +1,4 @@
+// Tier-4 nodejs_replay canary
 import sodium from 'libsodium-wrappers'
 
 import { BlockLocation, blockRefEncoder, decodeBlockRef } from './block-refs'
