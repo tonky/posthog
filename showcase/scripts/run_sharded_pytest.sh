@@ -32,4 +32,26 @@ if [ "${1:-}" = "--provision-db" ]; then
     exit 0
 fi
 
+if [ "${1:-}" = "--provision-xdist-db" ]; then
+    _out_json="${2:?missing env output path}"
+    _shard="${3:-1}"
+    _num_workers="${4:-3}"
+    if [ -f "$_SCRIPTS_DIR/snapshot_root.sh" ]; then
+        # shellcheck source=snapshot_root.sh
+        source "$_SCRIPTS_DIR/snapshot_root.sh"
+    fi
+    # shellcheck source=test_databases.sh
+    source "$_SCRIPTS_DIR/test_databases.sh"
+    if [ -f "$_SCRIPTS_DIR/template_lock.sh" ]; then
+        # shellcheck source=template_lock.sh
+        source "$_SCRIPTS_DIR/template_lock.sh"
+    fi
+    WORKER_ID="$(test_xdist_base_name "$_shard")"
+    prepare_xdist_worker_databases "$WORKER_ID" "$_num_workers"
+    unset PYTEST_XDIST_WORKER CLICKHOUSE_DATABASE
+    export ENACT_WORKER_ID="$WORKER_ID"
+    python3 -c 'import json, os, pathlib, sys; pathlib.Path(sys.argv[1]).write_text(json.dumps(dict(os.environ)), encoding="utf-8")' "$_out_json"
+    exit 0
+fi
+
 exec python3 "$_SCRIPTS_DIR/run_sharded_pytest.py" "$@"

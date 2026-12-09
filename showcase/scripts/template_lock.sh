@@ -127,18 +127,24 @@ print(json.dumps(payload, sort_keys=True, separators=(",", ":")))
 PY
 }
 
-# On exact-key miss (e.g. hosted x64 consumer reusing an ARM64 `mac1` producer's
-# `arch_independent: true` pg_dump artifact), seed ONLY a verified sibling key from
-# `.enact/state/pg-templates/v3/*` whose v2 `seed-inputs.json` matches the consumer's
-# `template_seed_inputs_json` identically. Fails closed when `seed-inputs.json` is absent
-# or differs in any field (Postgres/Python/sqlx version, uv.lock/enve.lock, migrations, or env).
-seed_base_snapshots_from_artifact() {
+# On exact-key miss (e.g. x86_64 consumer reusing an aarch64 `test_db:template`
+# `arch_independent: true` pg_dump artifact), promote a verified sibling key from
+# `.enact/state/pg-templates/v3/*` directly into `$SNAPSHOT_DIR` (`$SNAPSHOT_ROOT/v3/$TEMPLATE_KEY`)
+# when BOTH:
+#   1. Its v2 `seed-inputs.json` matches the consumer's `template_seed_inputs_json` identically
+#      (Postgres/Python/sqlx versions, uv.lock/enve.lock, migrations_sha256, schema files, env).
+#   2. Its `manifest` verifies against `snapshot_manifest "enact-test-template-v3:$key"`
+#      (Postgres major version and SHA-256 of postgres.dump, persons.dump, migrations.json).
+# Re-stamps `manifest` with `$TEMPLATE_FORMAT` so `restore_from_snapshots` gets an immediate
+# 0s cache hit instead of running `bootstrap_templates` forward migration.
+# Must be called while holding `flock -x 8` on `publish.lock`.
+seed_snapshot_from_verified_sibling() {
     local artifact_root=".enact/state/pg-templates/v3"
     [ -d "$artifact_root" ] || return 1
     local expected_inputs
     expected_inputs=$(template_seed_inputs_json) || return 1
     [ -n "$expected_inputs" ] || return 1
-    local seeded=1 entry key dest lock_path sibling_inputs
+    local entry key sibling_inputs gen fname missing expected_manifest actual_manifest stage_dir pointer
     for entry in "$artifact_root"/*; do
         [ -d "$entry" ] || continue
         key=$(basename "$entry")
@@ -152,19 +158,52 @@ seed_base_snapshots_from_artifact() {
             echo "test_db:template consumer rejected sibling TEMPLATE_KEY=$key (seed-inputs.json mismatch)" >&2
             continue
         fi
-        dest="${SNAPSHOT_ROOT%/}/v3/$key"
-        [ -f "$dest/current-v3" ] && { seeded=0; continue; }
-        lock_path="${SNAPSHOT_ROOT%/}/locks/v3/$key/publish.lock"
-        mkdir -p "$(dirname "$lock_path")" || continue
-        if (
-            flock -n 7 || exit 1
-            [ -f "$dest/current-v3" ] && exit 0
-            _seed_artifact_key "$key" "$dest"
-        ) 7>>"$lock_path"; then
-            seeded=0
+        [ -f "$entry/current-v3" ] || continue
+        gen=$(cat "$entry/current-v3") || continue
+        [[ "$gen" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || continue
+        [ -d "$entry/$gen" ] || continue
+        missing=0
+        for fname in manifest postgres.dump persons.dump migrations.json; do
+            if [ ! -s "$entry/$gen/$fname" ]; then
+                missing=1
+                break
+            fi
+        done
+        [ "$missing" -eq 0 ] || continue
+        expected_manifest=$(cat "$entry/$gen/manifest") || continue
+        actual_manifest=$(cd "$entry/$gen" && snapshot_manifest "enact-test-template-v3:$key") || continue
+        if [ "$expected_manifest" != "$actual_manifest" ]; then
+            echo "test_db:template consumer rejected sibling TEMPLATE_KEY=$key (manifest mismatch)" >&2
+            continue
         fi
+        mkdir -p "$SNAPSHOT_DIR" || return 1
+        stage_dir=$(mktemp -d "$SNAPSHOT_DIR/.seed.XXXXXXXX") || return 1
+        pointer="$SNAPSHOT_DIR/$gen.pointer.$$"
+        if ! cp -a "$entry/$gen/postgres.dump" "$entry/$gen/persons.dump" "$entry/$gen/migrations.json" "$stage_dir/"; then
+            rm -rf "$stage_dir"
+            return 1
+        fi
+        if ! (cd "$stage_dir" && snapshot_manifest "$TEMPLATE_FORMAT") > "$stage_dir/manifest"; then
+            rm -rf "$stage_dir"
+            return 1
+        fi
+        rm -rf "${SNAPSHOT_DIR:?}/$gen"
+        if ! mv "$stage_dir" "$SNAPSHOT_DIR/$gen"; then
+            rm -rf "$stage_dir"
+            return 1
+        fi
+        if ! printf '%s\n' "$gen" > "$pointer"; then
+            rm -f "$pointer"
+            return 1
+        fi
+        if ! mv -f "$pointer" "$SNAPSHOT_DIR/current-v3"; then
+            rm -f "$pointer"
+            return 1
+        fi
+        echo "test_db:template consumer promoted verified sibling TEMPLATE_KEY=$key -> $TEMPLATE_KEY ($gen) from $entry" >&2
+        return 0
     done
-    return "$seeded"
+    return 1
 }
 
 with_templates() { # <command...>
@@ -195,13 +234,17 @@ with_templates() { # <command...>
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1
+                elif seed_snapshot_from_verified_sibling; then
+                    # Promoted a verified cross-arch/cross-host sibling artifact directly
+                    # into $SNAPSHOT_DIR: downgrade to shared and restore (0s forward migration).
+                    flock -s 8 || exit 1
+                    restore_from_snapshots || exit 1
                 elif rehydrate_from_protected_snapshots; then
                     # Rehydrated $SNAPSHOT_DIR from protected backend-templates snapshot:
                     # downgrade to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
                     restore_from_snapshots || exit 1
                 else
-                    seed_base_snapshots_from_artifact || true
                     bootstrap_templates || exit 1
                 fi
             fi

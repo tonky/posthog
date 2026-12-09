@@ -496,6 +496,87 @@ prepare_worker_databases() { # <worker>
     export CLICKHOUSE_DATABASE="$ch_db"
 }
 
+# Short base worker tag for pytest-xdist shards (<= 22 chars) so Postgres identifiers
+# `test_posthog_<base>_gw<N>_<product>` (e.g. `_warehouse_sources_queue`, 24 chars)
+# never exceed Postgres's 63-byte NAMEDATALEN limit (13 + 22 + 4 + 24 = 63).
+XDIST_WORKER_BASE_MAX=22
+test_xdist_base_name() { # <shard>
+    local base="p_s${1:-1}"
+    base=$(printf '%s' "$base" | tr 'A-Z' 'a-z')
+    base="${base//[^a-z0-9_]/_}"
+    if [ "${#base}" -gt "$XDIST_WORKER_BASE_MAX" ]; then
+        base="${base:0:$XDIST_WORKER_BASE_MAX}"
+    fi
+    echo "$base"
+}
+
+clone_xdist_worker_databases() { # <base> <num_workers>
+    local base="$1" num_workers="$2" i w ch_w posthog_db db
+    pg -d postgres -c "DROP DATABASE IF EXISTS posthog_${base} WITH (FORCE);" >/dev/null || return 1
+    pg -d postgres -c "CREATE DATABASE posthog_${base};" >/dev/null || return 1
+    for ((i = 0; i < num_workers; i++)); do
+        w="${base}_gw${i}"
+        ch_w="gw${i}"
+        posthog_db="test_posthog_${w}"
+        for db in "posthog_${w}" "${posthog_db}_persons" "test_dagster_${w}" $(product_databases | sed "s/^/${posthog_db}_/"); do
+            pg -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE);" >/dev/null || return 1
+        done
+        clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "DROP DATABASE IF EXISTS posthog_test_${ch_w} SYNC;" >/dev/null || return 1
+        fresh_django_clone "$posthog_db" || return 1
+        clone_database "${posthog_db}_persons" "$TEMPLATE_PERSONS_DB" || return 1
+        pg -d postgres -c "CREATE DATABASE posthog_${w};" >/dev/null || return 1
+        pg -d postgres -c "CREATE DATABASE test_dagster_${w};" >/dev/null || return 1
+        clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "CREATE DATABASE IF NOT EXISTS posthog_test_${ch_w};" >/dev/null || return 1
+    done
+}
+
+# Pre-provisions Postgres clones, Kafka topics, and ClickHouse schemas for pytest-xdist
+# workers gw0..gw{N-1} on an isolated per-shard service stack.
+prepare_xdist_worker_databases() { # <base> <num_workers>
+    local base="$1" num_workers="$2"
+    [[ "$base" =~ ^[a-z0-9_]+$ ]] && [ "${#base}" -le "$XDIST_WORKER_BASE_MAX" ] || {
+        echo "Invalid xdist base worker name: $base" >&2
+        return 1
+    }
+    [[ "$num_workers" =~ ^[0-9]+$ ]] && [ "$num_workers" -ge 1 ] && [ "$num_workers" -le 15 ] || {
+        echo "Invalid xdist worker count: $num_workers" >&2
+        return 1
+    }
+    with_templates clone_xdist_worker_databases "$base" "$num_workers" || return 1
+
+    # Base Redis DBs 16 (app) and 32 (AI gateway); pytest_snapshot_worker.py shifts each
+    # xdist worker gwN by +N (16+N and 32+N) at import time before django.setup().
+    export REDIS_URL="redis://${REDIS_HOST:-127.0.0.1}:${REDIS_PORT:?the env redis port}/16"
+    export AI_GATEWAY_TEST_REDIS_DB=32
+
+    export_worker_database "$base"
+    export ENACT_XDIST_BASE_WORKER="$base"
+    unset PYTEST_XDIST_WORKER CLICKHOUSE_DATABASE PERSONS_DATABASE_URL PERSONS_DB_WRITER_URL DAGSTER_TEST_POSTGRES_URL
+
+    local pids=() i rc=0
+    for ((i = 0; i < num_workers; i++)); do
+        (
+            if [ "${KAFKA_HOSTS:-}" != "127.0.0.1:" ] && [ "${ENACT_COMPONENT:-}" != "dagster" ]; then
+                [ -f "showcase/scripts/create_test_kafka_topics.py" ] && [ -x ".venv/bin/python" ] || {
+                    echo "Kafka preparation requires showcase/scripts/create_test_kafka_topics.py and .venv/bin/python. Provision the backend environment and rerun." >&2
+                    exit 1
+                }
+                .venv/bin/python showcase/scripts/create_test_kafka_topics.py --worker "gw${i}" || exit 1
+            fi
+            if [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
+                PYTEST_XDIST_WORKER="gw${i}" CLICKHOUSE_DATABASE="posthog_test_gw${i}" \
+                    TEST=1 .venv/bin/python manage.py setup_test_environment --only-clickhouse || exit 1
+            fi
+        ) &
+        pids+=("$!")
+    done
+    local pid
+    for pid in "${pids[@]}"; do
+        wait "$pid" || rc=1
+    done
+    [ "$rc" -eq 0 ] || return 1
+}
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     mkdir -p "$(dirname "$TEST_DB_LOCK")" || exit 1
     exec 9>"$TEST_DB_LOCK"

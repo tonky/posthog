@@ -363,42 +363,100 @@ restore_from_snapshots() {
         self.assertEqual("keep-live\n", live_sentinel.read_text(encoding="utf-8"))
         self.assertEqual("keep-ch\n", ch_sentinel.read_text(encoding="utf-8"))
 
-    def test_sibling_key_artifact_seeded_only_on_matching_seed_inputs(self) -> None:
-        # Simulate hosted x64 consumer (KEY_B) receiving self-hosted x64 producer artifact (KEY_A)
-        # whose normalized `seed-inputs.json` matches identically (only store-root prefix differs).
+    def test_sibling_key_artifact_promoted_directly_on_matching_seed_inputs(self) -> None:
+        # Simulate x64 consumer (KEY_B) receiving aarch64 producer artifact (KEY_A)
+        # whose portable v2 `seed-inputs.json` and `manifest` both verify identically.
+        # Must promote directly into $SNAPSHOT_DIR (KEY_B) with re-stamped manifest and
+        # hit `restore_from_snapshots` under `flock -s` with 0s forward migration.
+        import hashlib
+
         repo_dir = Path(self.tmp.name) / "repo-sibling"
         gen = "v3.abcd5678"
         art_gen = repo_dir / ".enact" / "state" / "pg-templates" / "v3" / KEY_A / gen
         art_gen.mkdir(parents=True)
-        for fname in ("manifest", "postgres.dump", "persons.dump", "migrations.json"):
-            (art_gen / fname).write_text(f"artifact:{KEY_A}:{gen}:{fname}\n", encoding="utf-8")
+        digest_lines = []
+        for fname in ("postgres.dump", "persons.dump", "migrations.json"):
+            payload = f"artifact:{KEY_A}:{gen}:{fname}\n".encode("utf-8")
+            (art_gen / fname).write_bytes(payload)
+            digest_lines.append(f"{hashlib.sha256(payload).hexdigest()}  {fname}")
+        (art_gen / "manifest").write_text(
+            f"enact-test-template-v3:{KEY_A} pg17\n" + "\n".join(digest_lines) + "\n",
+            encoding="utf-8",
+        )
         (art_gen.parent / "current-v3").write_text(f"{gen}\n", encoding="utf-8")
-        matching_inputs = '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_store_rel":"hash-python3/bin/python3","python_version":"3.14","server_version":"150008","sqlx_version":"sqlx-cli 0.8.6","version":1}'
+        matching_inputs = '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_version":"3.14.7","server_version":"170005","sqlx_version":"sqlx-cli 0.8.6","version":2}'
         (art_gen.parent / "seed-inputs.json").write_text(matching_inputs + "\n", encoding="utf-8")
 
         consumer_body = f"""
 cd "$REPO_CWD"
+pg() {{ printf '170005\\n'; }}
 template_seed_inputs_json() {{
     printf '%s\\n' '{matching_inputs}'
 }}
 bootstrap_templates() {{
-    local sibling="$SNAPSHOT_ROOT/v3/{KEY_A}/current-v3"
-    if [ ! -f "$sibling" ]; then
-        echo "ERROR: expected sibling base snapshot at $sibling before bootstrap_templates" >&2
+    echo "ERROR: verified sibling must promote directly and never call bootstrap_templates" >&2
+    return 1
+}}
+restore_from_snapshots() {{
+    local key_lock
+    key_lock=$(template_key_lock_path)
+    if flock -x -n "$key_lock" true 2>/dev/null; then
+        echo "ERROR: exclusive lock succeeded while shared lock should be held after sibling promote" >&2
         return 1
     fi
-    cat "$sibling" > "$SYNC_DIR/sibling.gen"
+    if ! flock -s -n "$key_lock" true 2>/dev/null; then
+        echo "ERROR: shared lock failed; exclusive lock was not downgraded to flock -s" >&2
+        return 1
+    fi
+    cat "$SNAPSHOT_DIR/current-v3" > "$SYNC_DIR/promoted.gen"
+    echo "Test database cache hit: $TEMPLATE_KEY" >&2
 }}
 """
         proc = self._spawn_worker("seed-sib", KEY_B, consumer_body, {"REPO_CWD": str(repo_dir)})
         rc, out, err = self._finish(proc)
         self.assertEqual(0, rc, f"seed-sib failed: out={out!r} err={err!r}")
-        self.assertIn(f"test_db:template consumer seeded TEMPLATE_KEY={KEY_A}", err)
-        self.assertEqual(gen, (self.sync_dir / "sibling.gen").read_text(encoding="utf-8").strip())
+        self.assertIn(f"test_db:template consumer promoted verified sibling TEMPLATE_KEY={KEY_A} -> {KEY_B}", err)
+        self.assertIn(f"Test database cache hit: {KEY_B}", err)
+        self.assertEqual(gen, (self.sync_dir / "promoted.gen").read_text(encoding="utf-8").strip())
         self.assertEqual(
             {"current-v3", gen},
-            {p.name for p in (self.snapshots / "v3" / KEY_A).iterdir()},
+            {p.name for p in (self.snapshots / "v3" / KEY_B).iterdir()},
         )
+        promoted_manifest = (self.snapshots / "v3" / KEY_B / gen / "manifest").read_text(encoding="utf-8")
+        self.assertTrue(
+            promoted_manifest.startswith(f"enact-test-template-v3:{KEY_B} pg17\n"),
+            f"unexpected promoted manifest: {promoted_manifest!r}",
+        )
+        self.assertFalse((self.snapshots / "v3" / KEY_A).exists())
+
+    def test_sibling_key_artifact_rejected_when_manifest_corrupt(self) -> None:
+        # Matching seed-inputs.json but corrupted manifest must fail closed to bootstrap_templates.
+        repo_dir = Path(self.tmp.name) / "repo-sibling-bad-manifest"
+        gen = "v3.deadbeef"
+        art_gen = repo_dir / ".enact" / "state" / "pg-templates" / "v3" / KEY_A / gen
+        art_gen.mkdir(parents=True)
+        for fname in ("manifest", "postgres.dump", "persons.dump", "migrations.json"):
+            (art_gen / fname).write_text(f"tampered:{fname}\n", encoding="utf-8")
+        (art_gen.parent / "current-v3").write_text(f"{gen}\n", encoding="utf-8")
+        matching_inputs = '{"bootstrap_test":"t","env":{},"files":{},"migrations_sha256":"aaa","python_version":"3.14.7","server_version":"170005","sqlx_version":"sqlx-cli 0.8.6","version":2}'
+        (art_gen.parent / "seed-inputs.json").write_text(matching_inputs + "\n", encoding="utf-8")
+
+        consumer_body = f"""
+cd "$REPO_CWD"
+pg() {{ printf '170005\\n'; }}
+template_seed_inputs_json() {{
+    printf '%s\\n' '{matching_inputs}'
+}}
+bootstrap_templates() {{
+    echo "fell-back" > "$SYNC_DIR/fallback.flag"
+}}
+"""
+        proc = self._spawn_worker("seed-bad-manifest", KEY_B, consumer_body, {"REPO_CWD": str(repo_dir)})
+        rc, out, err = self._finish(proc)
+        self.assertEqual(0, rc, f"seed-bad-manifest failed: out={out!r} err={err!r}")
+        self.assertIn(f"rejected sibling TEMPLATE_KEY={KEY_A} (manifest mismatch)", err)
+        self.assertEqual("fell-back", (self.sync_dir / "fallback.flag").read_text(encoding="utf-8").strip())
+        self.assertFalse((self.snapshots / "v3" / KEY_B).exists())
 
     def test_sibling_key_artifact_rejected_when_seed_inputs_missing_or_mismatched(self) -> None:
         # KEY_A has no seed-inputs.json; KEY_C has a mismatched server_version. Both must fail closed.

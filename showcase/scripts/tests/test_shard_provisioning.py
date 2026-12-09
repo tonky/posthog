@@ -248,5 +248,47 @@ class ShardProvisioningTest(unittest.TestCase):
         self.assertFalse((hosted_cache / "work").exists())
 
 
+class TestParallelWorkerArgPartitioning(unittest.TestCase):
+    def test_preserves_flag_values_when_partitioning_parallel_workers(self) -> None:
+        from showcase.scripts import run_sharded_pytest as mod
+
+        args = [
+            "-v",
+            "--tb=short",
+            "--force-reruns",
+            "1",
+            "--reruns-delay",
+            "1",
+            "-c",
+            "../../pytest.ini",
+            "--rootdir",
+            "../..",
+            "products/a/tests/test_one.py::test_x",
+            "products/a/tests/test_one.py::test_y",
+            "products/b/tests/test_two.py",
+            "products/c/tests/test_three.py",
+        ]
+        buckets = mod._partition_args_for_parallel_workers(args, 3)
+        self.assertEqual(len(buckets), 3)
+        expected_flags = (
+            "-v",
+            "--tb=short",
+            "--force-reruns",
+            "1",
+            "--reruns-delay",
+            "1",
+            "-c",
+            "../../pytest.ini",
+            "--rootdir",
+            "../..",
+        )
+        self.assertEqual(
+            buckets[0],
+            (*expected_flags, "products/a/tests/test_one.py::test_x", "products/a/tests/test_one.py::test_y"),
+        )
+        self.assertEqual(buckets[1], (*expected_flags, "products/b/tests/test_two.py"))
+        self.assertEqual(buckets[2], (*expected_flags, "products/c/tests/test_three.py"))
+
+
 if __name__ == "__main__":
     unittest.main()

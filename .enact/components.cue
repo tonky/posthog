@@ -324,7 +324,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*.cue", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -338,6 +338,7 @@ pipeline: schema.#Pipeline & {
 			name: "js-root", title: "pnpm workspace root", technology: "typescript"
 			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
+				".enact/env/js/**",
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 				"tsconfig.json", "tsconfig.*.json", ".oxfmtrc.json", ".oxlintrc.json",
 				".prettierignore", ".stylelintrc.js", ".stylelintignore", ".nvmrc", "patches/**",
@@ -351,7 +352,7 @@ pipeline: schema.#Pipeline & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
 			environment_file: ".enact/env/py-lite/enve.cue"
 			workspace_scope: include: _py_cone
-			watch_paths: ["pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
+			watch_paths: [".enact/env/py/**", ".enact/env/py-lite/**", "pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
 		}
 		"pytest_plugins": _harness & {
 			name: "pytest_plugins", title: "pytest plugins", technology: "python"
@@ -446,7 +447,7 @@ pipeline: schema.#Pipeline & {
 			root:             "common/plugin_transpiler"
 			depends_on:      ["root", "build_once"]
 			workspace_scope: include: ["common/esbuilder", "bin"]
-			watch_paths:     ["common/plugin_transpiler/**", "showcase/scripts/build_plugin_transpiler.sh"]
+			watch_paths:     [".enact/env/js/**", "common/plugin_transpiler/**", "showcase/scripts/build_plugin_transpiler.sh"]
 			jobs: build: {
 				services: false
 				builds:   true
@@ -674,7 +675,8 @@ pipeline: schema.#Pipeline & {
 					// Keep out of PR pass reuse while ENACT_PYREFLY_MODE=advisory so advisory `would_fail`
 					// (exit 0) is never published to or consumed from the authoritative pass cache (499-sol).
 					pr_pass_reuse:    false
-					resources:        {cpus: 2.0, memory_mb: 8192}
+					// Measured 290 MiB nonreclaim peak on PR #133 (48353882589); 2048 MB gives >7x headroom.
+					resources:        {cpus: 2.0, memory_mb: 2048}
 					tasks: [{
 						command: "bash showcase/scripts/run_pyrefly.sh"
 						filter: {
@@ -705,8 +707,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// Measured 2.1-3.3 GiB peak RSS across shards; 3 CPUs prevent Kafka JVM healthcheck starvation under 7 services, and 4096 + 2048 reserve quantizes to c3m6g.
-			resources:        {cpus: 3.0, memory_mb: 4096}
+			// 2 parallel pytest workers + 7 services (~7.0-7.5 GiB peak, ~1.4-1.7c avg CPU);
+			// 5120M + services + 1024M reserve quantizes to 9 GiB (c2m9g on mac1/ibp8/gh-hosted).
+			resources:        {cpus: 2.0, memory_mb: 5120}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]
@@ -772,10 +775,11 @@ pipeline: schema.#Pipeline & {
 				not_run: [
 					{
 						tests: [
+							"products/tasks/backend/tests/test_agentsh_docker.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_end_to_end.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_mysql_source.py",
 						]
-						reason: "uses docker-py / Testcontainers (`DockerException`); enact CI is daemonless and zero-Docker"
+						reason: "requires Docker daemon (DockerSandbox / docker-py / Testcontainers); enact CI is daemonless and zero-Docker"
 					},
 					{
 						tests: [
@@ -941,8 +945,8 @@ pipeline: schema.#Pipeline & {
 			jobs: lint: {
 				direct:   true
 				services: false
-				// Measured 5,184 MB peak (6,482 MB calibrated) on Attempt 4; own matrix job sized at 7 GiB.
-				resources: {cpus: 1.0, memory_mb: 7168}
+				// Measured 2,638 MiB nonreclaim peak (3,399 MiB peak) on PR #133; 5120 MB fits comfortably.
+				resources: {cpus: 1.0, memory_mb: 5120}
 				// Run hoglint against a disposable hardlinked view without overlay-owned showcase/ so
 				// the checkout is never mutated in place (even on SIGKILL/OOM) and hoglint.toml's
 				// ledger-pinned policy hash stays untouched.
@@ -1299,6 +1303,7 @@ pipeline: schema.#Pipeline & {
 			// affected-services' integration tests parse the image list (load_test_fixtures).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([[
+				".enact/env/rust/**",
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
@@ -1323,11 +1328,10 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					builds:           true
 					services:         false
-					worker:           "standard"
-					soft_placement:   false
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives once on persistent self-hosted x86_64 (ibp8, warm /cache/repo/cargo + /cache/repo/sccache + mold) for x86_64 rust_services test consumers"
-					resources:        {cpus: 6, memory_mb: 11264}
+					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives on GitHub-hosted ubuntu-26.04 with R2 sccache for x86_64 rust_services test consumers (avoids 40 Mbit/s home-uplink archive upload bottleneck)"
+					resources:        {cpus: 4, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
@@ -1365,6 +1369,7 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					direct:           true
 					services:         false
+					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
 						select_in_job: true
@@ -1378,11 +1383,14 @@ pipeline: schema.#Pipeline & {
 				}
 				test: {
 					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
 					environment_file: "enve.cue"
+					technology:       "rust"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows all shards to burst onto hosted ubuntu-26.04 in parallel"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 in parallel without self-hosted ibp8 queueing"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
@@ -1466,8 +1474,9 @@ pipeline: schema.#Pipeline & {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows bursting onto hosted ubuntu-26.04"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
@@ -1481,10 +1490,9 @@ pipeline: schema.#Pipeline & {
 				build: {
 					environment_file: ".enact/env/rust/enve.cue"
 					technology:       "rust"
-					worker:           "standard"
-					soft_placement:   false
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Compiles Rust release binaries on persistent self-hosted x86_64 (ibp8) with warm host Cargo target cache instead of 54m cold ephemeral hosted compiles"
+					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
 					shards:           1
 					services:         false
 					resources:        {cpus: 4, memory_mb: 8192}
@@ -1763,7 +1771,7 @@ pipeline: schema.#Pipeline & {
 			title:       "Playwright E2E runner"
 			technology:  ["python", "typescript"]
 			depends_on:  ["live_harness", "build_once"]
-			watch_paths: ["showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
+			watch_paths: [".enact/env/e2e/**", "showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
 		}
 		"e2e_build": {
 			name:             "e2e_build"

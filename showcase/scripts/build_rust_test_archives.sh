@@ -51,6 +51,10 @@ mkdir -p "$out_dir"
 
 arch_tag="$(uname -s)-$(uname -m)"
 printf '%s\n' "$arch_tag" > "$out_dir/arch.txt"
+# Pre-materialize workspace member metadata once on the producer so downstream archive-backed
+# shards never invoke `cargo metadata` (which would otherwise update the crates.io index and
+# download ~1,200 crates on cold GitHub-hosted runners just to map target files to binary IDs).
+cargo metadata --no-deps --format-version 1 > "$out_dir/workspace-metadata.json"
 
 archive_count=0
 if [ "$#" -gt 0 ]; then

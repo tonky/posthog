@@ -13,6 +13,7 @@ Core Python orchestration for `run_sharded_pytest.sh`:
 
 from __future__ import annotations
 
+import concurrent.futures
 import dataclasses
 import fcntl
 import glob
@@ -586,6 +587,39 @@ def _bootstrap_postgres_if_unmanaged(env: Mapping[str, str]) -> None:
             break
 
 
+DEFAULT_PRODUCTS_XDIST_WORKERS = 2
+
+
+def resolve_xdist_workers(env: Mapping[str, str]) -> int:
+    """Resolve parallel worker count for this shard.
+
+    - Always serial (`0`) for `--collect-only`.
+    - Honors explicit `ENACT_PYTEST_XDIST_WORKERS` when set (values <= 1 disable parallelism).
+    - Defaults to `2` for isolated per-shard CI `products:test` runs (`GITHUB_ACTIONS=true`),
+      avoiding cgroup thrashing/OOMs on 9 GiB self-hosted containers (3 workers hit 9.1+ GiB),
+      falling back to serial (`0`) on local hosts where shards share one ClickHouse instance.
+    - When `ENACT_FOOTPRINT_DIR` is set, `execute_planned_runs` fans out across `N` parallel
+      standalone `pytest` workers (`gw0..gw{N-1}`) over disjoint file partitions so
+      `pytest_footprint` records complete per-file footprints without xdist split-file issues.
+    """
+    if env.get("ENACT_COLLECT_ONLY", "0") == "1":
+        return 0
+    explicit = env.get("ENACT_PYTEST_XDIST_WORKERS", "").strip()
+    if explicit:
+        try:
+            count = int(explicit)
+        except ValueError:
+            return 0
+        return count if count > 1 else 0
+    if (
+        env.get("GITHUB_ACTIONS") == "true"
+        and env.get("ENACT_COMPONENT") == "products"
+        and env.get("ENACT_JOB", "test") == "test"
+    ):
+        return DEFAULT_PRODUCTS_XDIST_WORKERS
+    return 0
+
+
 def provision_worker_databases(
     root: Path,
     env: dict[str, str],
@@ -611,6 +645,39 @@ def provision_worker_databases(
             subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
+        return env["ENACT_WORKER_ID"]
+
+
+def provision_xdist_databases(
+    root: Path,
+    env: dict[str, str],
+    shard: str,
+    num_workers: int,
+    *,
+    provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
+) -> str:
+    """Provision per-xdist-worker databases (`gw0..gw{N-1}`) via `--provision-xdist-db`."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        out_json = Path(tmp_dir) / "xdist-db-env.json"
+        cmd = [
+            "bash",
+            str(root / "showcase" / "scripts" / "run_sharded_pytest.sh"),
+            "--provision-xdist-db",
+            str(out_json),
+            shard,
+            str(num_workers),
+        ]
+        if provision_runner is not None:
+            res = provision_runner(cmd, root, env)
+            if res.returncode != 0:
+                raise subprocess.CalledProcessError(res.returncode, cmd)
+        else:
+            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+        exported = json.loads(out_json.read_text(encoding="utf-8"))
+        env.update({k: str(v) for k, v in exported.items()})
+        # Keep controller unset so pytest-xdist workers set gw0..gw{N-1} cleanly.
+        env.pop("PYTEST_XDIST_WORKER", None)
+        env.pop("CLICKHOUSE_DATABASE", None)
         return env["ENACT_WORKER_ID"]
 
 
@@ -1018,10 +1085,12 @@ def build_pytest_command(
     plugins: Sequence[str],
     left_out: Sequence[str],
     reuse_db_arg: Sequence[str],
+    xdist_workers: int = 0,
     python_exe: str = "python3",
 ) -> list[str]:
     base = [python_exe, "showcase/scripts/backend_runtime.py", "exec", "uv", "run", "--no-sync"]
-    tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *run.args]
+    xdist_args = ["-n", str(xdist_workers), "--dist=load"] if xdist_workers > 1 and run.group != "signals" else []
+    tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *xdist_args, *run.args]
     if run.directory == ".":
         deselects = [
             f"--deselect={node_id}"
@@ -1032,6 +1101,68 @@ def build_pytest_command(
     if run.group == "signals":
         return [*base, "--directory", run.directory, "python", "-c", SIGNALS_PRELOAD_SNIPPET, *tail]
     return [*base, "--directory", run.directory, "pytest", *tail]
+
+
+def _configure_worker_db_env(run_env: dict[str, str], worker_name: str) -> None:
+    """Bind a standalone pytest process to pre-provisioned `gwN` Postgres/ClickHouse/Kafka DBs."""
+    run_env["PYTEST_XDIST_WORKER"] = worker_name
+    run_env["CLICKHOUSE_DATABASE"] = f"posthog_test_{worker_name}"
+    xdist_base = run_env.get("ENACT_XDIST_BASE_WORKER", "")
+    if xdist_base:
+        pg_user = run_env.get("PGUSER", "posthog")
+        pg_pass = run_env.get("PGPASSWORD", pg_user)
+        pg_host = run_env.get("PGHOST", "127.0.0.1")
+        pg_port = run_env.get("PGPORT", "5432")
+        run_env["PGDATABASE"] = f"posthog_{xdist_base}_{worker_name}"
+        run_env["DATABASE_URL"] = (
+            f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/posthog_{xdist_base}_{worker_name}"
+        )
+
+
+_PYTEST_FLAG_TAKES_VALUE = frozenset(
+    {
+        "-c",
+        "--rootdir",
+        "-m",
+        "-k",
+        "-p",
+        "-o",
+        "--override-ini",
+        "--reruns",
+        "--force-reruns",
+        "--reruns-delay",
+    }
+)
+
+
+def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) -> list[tuple[str, ...]]:
+    """Partition pytest operands into `<= num_workers` disjoint file-grouped buckets for parallel recording."""
+    if num_workers <= 1:
+        return [tuple(args)]
+    flags: list[str] = []
+    by_file: dict[str, list[str]] = {}
+    file_order: list[str] = []
+    value_next = False
+    for arg in args:
+        if value_next:
+            flags.append(arg)
+            value_next = False
+        elif arg.startswith("-"):
+            flags.append(arg)
+            value_next = arg in _PYTEST_FLAG_TAKES_VALUE
+        else:
+            file_key = arg.split("::", 1)[0]
+            if file_key not in by_file:
+                by_file[file_key] = []
+                file_order.append(file_key)
+            by_file[file_key].append(arg)
+    if len(file_order) <= 1:
+        return [tuple(args)]
+    bucket_count = min(num_workers, len(file_order))
+    buckets: list[list[str]] = [[] for _ in range(bucket_count)]
+    for i, file_key in enumerate(file_order):
+        buckets[i % bucket_count].extend(by_file[file_key])
+    return [(*flags, *bucket) for bucket in buckets if bucket]
 
 
 def execute_planned_runs(
@@ -1045,62 +1176,199 @@ def execute_planned_runs(
     services_active: bool,
     tz_ld_preload: str,
     product_endpoint: str,
+    xdist_workers: int = 0,
     run_cmd_fn: Callable[[list[str], Path, Mapping[str, str]], int] | None = None,
     early_failure_annotation_limit: int = EARLY_FAILURE_ANNOTATION_LIMIT,
 ) -> int:
-    """Execute planned pytest runs sequentially and propagate exit codes cleanly."""
+    """Execute planned pytest runs (with parallel recording fan-out when applicable) and propagate exit codes."""
 
     def _default_run_cmd(cmd: list[str], cwd: Path, env: Mapping[str, str]) -> int:
         return subprocess.run(cmd, cwd=str(cwd), env=dict(env), close_fds=True, check=False).returncode
+
+    def _run_captured(cmd: list[str], cwd: Path, env: Mapping[str, str], out_path: Path, err_path: Path) -> int:
+        with out_path.open("wb") as out_f, err_path.open("wb") as err_f:
+            return subprocess.run(
+                cmd,
+                cwd=str(cwd),
+                env=dict(env),
+                stdout=out_f,
+                stderr=err_f,
+                close_fds=True,
+                check=False,
+            ).returncode
+
+    def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
+        results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
+        if not results_dir:
+            return None
+        try:
+            shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
+        except ValueError:
+            shard_num = 1
+        timings_name = f"timings-shard-{shard_num}" + (f"-{group}" if group else "") + ".json"
+        tpath = Path(results_dir) / timings_name
+        try:
+            tpath.unlink()
+        except OSError:
+            pass
+        return tpath
 
     runner = run_cmd_fn or _default_run_cmd
     overall = 0
     emitted_early_failures = 0
     with tempfile.TemporaryDirectory(prefix="enact-pytest-disp-") as disp_dir:
+        def _handle_result(
+            target_run: PlannedRun,
+            code: int,
+            run_env: Mapping[str, str],
+            disposition_path: Path,
+            timings_path: Path | None,
+            timings_run_id: str,
+        ) -> int:
+            nonlocal emitted_early_failures
+            if code == 0 and timings_path is not None:
+                emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
+            failure_detail = ""
+            if code == 5:
+                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
+                if disp.accepted:
+                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
+                    print(
+                        f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
+                        f"(collected={disp.collected}, selected={disp.selected}, "
+                        f"deselected={disp.deselected}, reasons={reasons_summary})",
+                        flush=True,
+                    )
+                    code = 0
+                else:
+                    detail = (
+                        f" (disposition={disp.disposition}, collected={disp.collected}, "
+                        f"selected={disp.selected}, deselected={disp.deselected}, "
+                        f"unexplained={disp.unexplained_deselected})"
+                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
+                        else ""
+                    )
+                    failure_detail = f"collected no tests from its targets{detail}"
+                    print(
+                        f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
+                        file=sys.stderr,
+                    )
+            if code != 0 and emitted_early_failures < early_failure_annotation_limit:
+                emit_early_group_failure(
+                    target_run,
+                    exit_code=code,
+                    env=run_env,
+                    timings_path=timings_path,
+                    expected_run_id=timings_run_id,
+                    detail=failure_detail,
+                )
+                emitted_early_failures += 1
+            return code
+
         for idx, run in enumerate(runs):
+            run_env = dict(base_env)
+            if tz_ld_preload:
+                run_env["LD_PRELOAD"] = tz_ld_preload
+            if (run.directory != "." or run.group == "products") and product_endpoint:
+                run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
+
+            # Parallel recording fan-out: when ENACT_FOOTPRINT_DIR is set and xdist_workers > 1,
+            # run N standalone single-process pytest workers (gw0..gw{N-1}) over disjoint file
+            # partitions instead of `pytest -n N`. Each worker records complete per-file footprints
+            # into ENACT_FOOTPRINT_DIR under a distinct ENACT_PYTEST_GROUP without xdist controller
+            # suppression or split-file incomplete marks.
+            if xdist_workers > 1 and run.group != "signals" and run_env.get("ENACT_FOOTPRINT_DIR"):
+                buckets = _partition_args_for_parallel_workers(run.args, xdist_workers)
+                if len(buckets) > 1:
+                    print(
+                        f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments across {len(buckets)} parallel recording workers (gw0..gw{len(buckets) - 1})",
+                        flush=True,
+                    )
+                    worker_specs: list[tuple[PlannedRun, list[str], dict[str, str], Path, Path | None, str, Path, Path]] = []
+                    for w_idx, bucket_args in enumerate(buckets):
+                        worker_name = f"gw{w_idx}"
+                        w_group = f"{run.group}-{worker_name}" if run.group else worker_name
+                        w_run = PlannedRun(w_group, run.directory, bucket_args)
+                        w_env = dict(run_env)
+                        w_env["ENACT_PYTEST_GROUP"] = w_group
+                        w_disp = Path(disp_dir) / f"group-{idx}-{worker_name}.json"
+                        w_tid = uuid.uuid4().hex
+                        w_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(w_disp)
+                        w_env["ENACT_TIMINGS_RUN_ID"] = w_tid
+                        _configure_worker_db_env(w_env, worker_name)
+                        w_timings = _prepare_timings_path(w_env, w_group)
+                        w_cmd = build_pytest_command(
+                            w_run,
+                            plugins=plugins,
+                            left_out=left_out,
+                            reuse_db_arg=reuse_db_arg,
+                            xdist_workers=0,
+                        )
+                        w_out = Path(disp_dir) / f"group-{idx}-{worker_name}.stdout"
+                        w_err = Path(disp_dir) / f"group-{idx}-{worker_name}.stderr"
+                        worker_specs.append((w_run, w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err))
+
+                    fatal_code = 0
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=len(worker_specs)) as pool:
+                        futures = {}
+                        for spec in worker_specs:
+                            w_run, w_cmd, w_env, _w_disp, _w_timings, _w_tid, w_out, w_err = spec
+                            if run_cmd_fn is not None:
+                                fut = pool.submit(run_cmd_fn, w_cmd, root, w_env)
+                            else:
+                                fut = pool.submit(_run_captured, w_cmd, root, w_env, w_out, w_err)
+                            futures[fut] = spec
+                        for fut in concurrent.futures.as_completed(futures):
+                            w_run, _w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err = futures[fut]
+                            code = fut.result()
+                            if run_cmd_fn is None:
+                                if w_out.is_file() and w_out.stat().st_size > 0:
+                                    sys.stdout.flush()
+                                    sys.stdout.buffer.write(w_out.read_bytes())
+                                    sys.stdout.buffer.flush()
+                                if w_err.is_file() and w_err.stat().st_size > 0:
+                                    sys.stderr.flush()
+                                    sys.stderr.buffer.write(w_err.read_bytes())
+                                    sys.stderr.buffer.flush()
+                            code = _handle_result(w_run, code, w_env, w_disp, w_timings, w_tid)
+                            if code in (2, 3, 4) and fatal_code == 0:
+                                fatal_code = code
+                            elif code != 0:
+                                overall = code
+                    if fatal_code:
+                        return fatal_code
+                    continue
+                # Single-file shard in recording mode: run standalone on pre-provisioned gw0 DBs.
+                _configure_worker_db_env(run_env, "gw0")
+                effective_xdist = 0
+            else:
+                effective_xdist = xdist_workers
+
             if len(runs) > 1:
                 print(f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments", flush=True)
             disposition_path = Path(disp_dir) / f"group-{idx}.json"
             timings_run_id = uuid.uuid4().hex
-            run_env = dict(base_env)
             run_env["ENACT_PYTEST_GROUP"] = run.group
             run_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(disposition_path)
             run_env["ENACT_TIMINGS_RUN_ID"] = timings_run_id
-            if tz_ld_preload:
-                run_env["LD_PRELOAD"] = tz_ld_preload
-            if run.directory != ".":
-                if product_endpoint:
-                    run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
-                if run.group == "signals":
-                    existing_pp = run_env.get("PYTHONPATH", "")
-                    run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+            if run.directory != "." and run.group == "signals":
+                existing_pp = run_env.get("PYTHONPATH", "")
+                run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+                if xdist_workers > 1:
+                    # signals runs serially for SIGNALS_PRELOAD_SNIPPET; reuse pre-provisioned gw0 DBs.
+                    _configure_worker_db_env(run_env, "gw0")
 
-            results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
-            timings_path: Path | None = None
-            if results_dir:
-                try:
-                    shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
-                except ValueError:
-                    shard_num = 1
-                timings_name = f"timings-shard-{shard_num}" + (f"-{run.group}" if run.group else "") + ".json"
-                timings_path = Path(results_dir) / timings_name
-                try:
-                    timings_path.unlink()
-                except OSError:
-                    pass
-
+            timings_path = _prepare_timings_path(run_env, run.group)
             cmd = build_pytest_command(
                 run,
                 plugins=plugins,
                 left_out=left_out,
                 reuse_db_arg=reuse_db_arg,
+                xdist_workers=effective_xdist,
             )
             code = runner(cmd, root, run_env)
 
-            if code == 0 and timings_path is not None:
-                emit_clean_target_ms(timings_path, run.directory, expected_run_id=timings_run_id)
-
-            if services_active and len(runs) > 1:
+            if services_active and len(runs) > 1 and xdist_workers <= 1:
                 ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
                 baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
                 if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:
@@ -1125,41 +1393,7 @@ def execute_planned_runs(
                         file=sys.stderr,
                     )
 
-            failure_detail = ""
-            if code == 5:
-                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=run.group)
-                if disp.accepted:
-                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
-                    print(
-                        f"⊘ pytest [{run.group}] in {run.directory}: expected CI exclusion "
-                        f"(collected={disp.collected}, selected={disp.selected}, "
-                        f"deselected={disp.deselected}, reasons={reasons_summary})",
-                        flush=True,
-                    )
-                    code = 0
-                else:
-                    detail = (
-                        f" (disposition={disp.disposition}, collected={disp.collected}, "
-                        f"selected={disp.selected}, deselected={disp.deselected}, "
-                        f"unexplained={disp.unexplained_deselected})"
-                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
-                        else ""
-                    )
-                    failure_detail = f"collected no tests from its targets{detail}"
-                    print(
-                        f"✗ pytest [{run.group}] in {run.directory} {failure_detail}",
-                        file=sys.stderr,
-                    )
-            if code != 0 and emitted_early_failures < early_failure_annotation_limit:
-                emit_early_group_failure(
-                    run,
-                    exit_code=code,
-                    env=run_env,
-                    timings_path=timings_path,
-                    expected_run_id=timings_run_id,
-                    detail=failure_detail,
-                )
-                emitted_early_failures += 1
+            code = _handle_result(run, code, run_env, disposition_path, timings_path, timings_run_id)
             if code in (2, 3, 4):
                 return code
             if code != 0:
@@ -1213,15 +1447,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     ensure_needed_files(root, env)
 
+    xdist_workers = resolve_xdist_workers(env)
+
     if services_active:
-        worker_id = provision_worker_databases(root, env, shard)
-        baseline_file = root / ".enact" / "state" / f"ch-mat-baseline-{worker_id}.json"
-        env["ENACT_CH_MAT_BASELINE_FILE"] = str(baseline_file)
-        baseline_file.unlink(missing_ok=True)
-        env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
-            f"postgres://{env['PGUSER']}:{env.get('PGPASSWORD', 'posthog')}"
-            f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
-        )
+        if xdist_workers > 1:
+            provision_xdist_databases(root, env, shard, xdist_workers)
+        else:
+            worker_id = provision_worker_databases(root, env, shard)
+            baseline_file = root / ".enact" / "state" / f"ch-mat-baseline-{worker_id}.json"
+            env["ENACT_CH_MAT_BASELINE_FILE"] = str(baseline_file)
+            baseline_file.unlink(missing_ok=True)
+            env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
+                f"postgres://{env['PGUSER']}:{env.get('PGPASSWORD', 'posthog')}"
+                f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
+            )
         _maybe_generate_shard_rsa_keys(root, env)
 
     env.pop("LD_PRELOAD", None)
@@ -1314,6 +1553,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         services_active=services_active,
         tz_ld_preload=tz_ld_preload,
         product_endpoint=product_endpoint,
+        xdist_workers=xdist_workers,
     )
 
 

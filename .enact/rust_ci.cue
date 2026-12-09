@@ -62,6 +62,7 @@ pipeline: components: {
 		watch_paths: list.Concat([
 			_liveFlagsRust,
 			[
+				".enact/env/rust/**",
 				"proto/**",
 				"showcase/scripts/live_stage_rust.sh",
 				"showcase/scripts/rust_ci_env.sh",

@@ -167,6 +167,8 @@ def _atomic_write_json(path: Path, payload: dict) -> None:
 
 
 def pytest_sessionfinish(session, exitstatus):
+    if hasattr(getattr(session, "config", None), "workerinput"):
+        return
     _report.pop("collection_started", None)
     _report["pid"] = os.getpid()
     run_id = os.environ.get("ENACT_TIMINGS_RUN_ID", "")

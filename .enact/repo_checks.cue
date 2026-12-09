@@ -83,6 +83,7 @@ pipeline: components: {
 			"playwright", "posthog", "products", "services", "tools", ".semgrep",
 		]
 		watch_paths: [
+			".enact/env/py-lite/**",
 			"bin/lint_duplication.py",
 			"bin/lint-duplication.limits.json",
 			".github/scripts/post-duplication-section.mjs",

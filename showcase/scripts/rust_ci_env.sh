@@ -16,11 +16,17 @@ done < <(enve cue export -q -e profiles.dev.environment enve.cue | jq -r 'keys[]
 # A CI build edits nothing to recompile incrementally, and the workspace's incremental state
 # is half its target dir (28G of 65G on the Mac). The jobs share one target dir.
 export CARGO_INCREMENTAL=0
-# No debuginfo (upstream's dev default is full): the workspace's ~330 test executables hold
-# a copy of it each (~60G of target with it on Linux, 31G without). A panic still names its
-# file and line (its Location is compiled in); backtrace frames name functions only. Every
-# job building in the workspace's target dir sets the same, or each builds its own copies.
+# No debuginfo and strip debuginfo sections from linked test/dev binaries (upstream's dev
+# default is full): the workspace's ~330 test executables otherwise hold a copy of DWARF
+# debuginfo each (including from libstd and C/C++ static libs like rocksdb/rdkafka/aws-lc-sys,
+# bloating the nextest archive to ~3.7 GB). A panic still names its file and line (its Location
+# is compiled in); `strip = "debuginfo"` keeps `.symtab` so backtrace frames still name
+# functions. Every job building in the workspace's target dir sets the same, or each builds its
+# own copies.
 export CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_PROFILE_DEV_STRIP=debuginfo
+export CARGO_PROFILE_TEST_DEBUG=0
+export CARGO_PROFILE_TEST_STRIP=debuginfo
 export RUST_BACKTRACE=1
 # x86_64 Linux links through the environment's compiler wrapper (mold when available, else GNU
 # ld), as aarch64 does. Keeping gcc as the linker driver preserves enve's RUNPATH for OpenSSL
@@ -39,19 +45,36 @@ export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap
 unset _linux_ld
 
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
-# In CI with R2 credentials, prefer the shared R2 S3 backend (`sccache/posthog/`, 14-day TTL).
-# sccache >= 0.21.0 automatically falls back to read-only when PUT `.sccache_check` returns 403,
-# and probing `--start-server` here fails open to local disk `SCCACHE_DIR` if R2 GET is denied
-# or unreachable so PR builds never fail on cache storage errors. Local dev stays on local disk.
+# In CI with R2 credentials, prefer the writable PR R2 bucket (`ENACT_PR_R2_*`, injected on
+# same-repo PRs) so PR builds both read and populate `sccache/posthog/` instead of hitting
+# 403 write errors against the read-only main token (`ENACT_R2_BUCKET` + `AWS_*`), falling
+# back to `ENACT_R2_BUCKET` when PR R2 creds are absent. Credentials are scoped to
+# `sccache --start-server` so the shell's own `AWS_*` stay untouched. Probing `--start-server`
+# fails open to local disk `SCCACHE_DIR` if R2 is denied or unreachable so PR builds never
+# fail on cache storage errors. Local dev stays on local disk.
 if command -v sccache >/dev/null 2>&1; then
     _sccache_remote=0
     _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
-    if [ "${GITHUB_ACTIONS:-}" = "true" ] \
-        && [ -n "${ENACT_R2_BUCKET:-}" ] \
-        && [ -n "$_sccache_endpoint" ] \
+    _sccache_bucket=""
+    _sccache_ak=""
+    _sccache_sk=""
+    if [ -n "${ENACT_PR_R2_BUCKET:-}" ] \
+        && [ -n "${ENACT_PR_R2_ACCESS_KEY_ID:-}" ] \
+        && [ -n "${ENACT_PR_R2_SECRET_ACCESS_KEY:-}" ]; then
+        _sccache_bucket="$ENACT_PR_R2_BUCKET"
+        _sccache_ak="$ENACT_PR_R2_ACCESS_KEY_ID"
+        _sccache_sk="$ENACT_PR_R2_SECRET_ACCESS_KEY"
+    elif [ -n "${ENACT_R2_BUCKET:-}" ] \
         && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
         && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
-        export SCCACHE_BUCKET="$ENACT_R2_BUCKET"
+        _sccache_bucket="$ENACT_R2_BUCKET"
+        _sccache_ak="$AWS_ACCESS_KEY_ID"
+        _sccache_sk="$AWS_SECRET_ACCESS_KEY"
+    fi
+    if [ "${GITHUB_ACTIONS:-}" = "true" ] \
+        && [ -n "$_sccache_bucket" ] \
+        && [ -n "$_sccache_endpoint" ]; then
+        export SCCACHE_BUCKET="$_sccache_bucket"
         export SCCACHE_ENDPOINT="$_sccache_endpoint"
         export SCCACHE_REGION="auto"
         export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
@@ -59,11 +82,13 @@ if command -v sccache >/dev/null 2>&1; then
         export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
         export SCCACHE_BASEDIRS="$PWD"
         unset SCCACHE_DIR SCCACHE_CACHE_SIZE
-        if sccache --show-stats >/dev/null 2>&1 || sccache --start-server >/dev/null 2>&1; then
+        if AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1 \
+            && sccache rustc -vV >/dev/null 2>&1; then
             export RUSTC_WRAPPER=sccache
             _sccache_remote=1
         else
-            echo "rust_ci_env.sh: R2 sccache backend unavailable; falling back to local SCCACHE_DIR" >&2
+            echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
+            sccache --stop-server >/dev/null 2>&1 || true
             unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_CACHE_READ_TIMEOUT_SECS
         fi
     fi
@@ -82,7 +107,7 @@ if command -v sccache >/dev/null 2>&1; then
         fi
         unset _sccache_dir
     fi
-    unset _sccache_remote _sccache_endpoint
+    unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk
 fi
 
 # Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.
@@ -92,6 +117,24 @@ rust_sccache_stats() {
         sccache --show-stats >&2 || true
     fi
 }
+
+# Reclaim unused preinstalled SDKs on GitHub-hosted runners when workspace free space is < 35 GiB
+# so large Rust workspace builds/archives never run out of disk.
+rust_ensure_hosted_disk_space() {
+    [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ] || return 0
+    [ -z "${ENACT_RUST_DISK_CHECKED:-}" ] || return 0
+    export ENACT_RUST_DISK_CHECKED=1
+    echo "=== hosted runner disk space ===" >&2
+    df -h . /tmp >&2 || true
+    local avail_gb
+    avail_gb="$(df -Pk . 2>/dev/null | awk 'NR==2 {print int($4 / 1048576)}')" || avail_gb=""
+    if [[ "$avail_gb" =~ ^[0-9]+$ ]] && [ "$avail_gb" -lt 35 ]; then
+        echo "rust_ci_env.sh: workspace free space is ${avail_gb} GiB (< 35 GiB); reclaiming unused hosted SDKs" >&2
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+        df -h . >&2 || true
+    fi
+}
+rust_ensure_hosted_disk_space
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
 if [ -z "${LIBCLANG_PATH:-}" ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then

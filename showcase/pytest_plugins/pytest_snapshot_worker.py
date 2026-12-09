@@ -40,6 +40,49 @@ try:
 except ImportError:
     pytest = None
 
+
+def _configure_xdist_worker_env(env=os.environ) -> None:
+    """Shift per-worker Redis DBs (and per-worker PG URLs when xdist base tag is set)
+    for pytest-xdist workers (`PYTEST_XDIST_WORKER=gwN`) at import time before `django.setup()`."""
+    worker = env.get("PYTEST_XDIST_WORKER", "")
+    if not (worker.startswith("gw") and worker[2:].isdigit()):
+        return
+    if env.get("_ENACT_XDIST_ENV_CONFIGURED") == worker:
+        return
+    idx = int(worker[2:])
+    redis_url = env.get("REDIS_URL", "")
+    if redis_url:
+        m = re.match(r"^(redis://[^/]+)(?:/(\d+))?$", redis_url)
+        if m:
+            base_url = m.group(1)
+            base_db = int(m.group(2)) if m.group(2) is not None else 16
+            env["REDIS_URL"] = f"{base_url}/{base_db + idx}"
+    ai_gw_raw = env.get("AI_GATEWAY_TEST_REDIS_DB", "")
+    if ai_gw_raw.isdigit():
+        env["AI_GATEWAY_TEST_REDIS_DB"] = str(int(ai_gw_raw) + idx)
+    elif redis_url:
+        env["AI_GATEWAY_TEST_REDIS_DB"] = str(32 + idx)
+
+    xdist_base = env.get("ENACT_XDIST_BASE_WORKER", "")
+    if xdist_base:
+        pg_user = env.get("PGUSER", "posthog")
+        pg_pass = env.get("PGPASSWORD", pg_user)
+        pg_host = env.get("PGHOST", "127.0.0.1")
+        pg_port = env.get("PGPORT", "5432")
+        worker_tag = f"{xdist_base}_{worker}"
+        persons_db = f"test_posthog_{worker_tag}_persons"
+        dagster_db = f"test_dagster_{worker_tag}"
+        env["PERSONS_DATABASE_URL"] = f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{persons_db}"
+        env["PERSONS_DB_WRITER_URL"] = f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{persons_db}"
+        env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
+            f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/test_posthog_{worker_tag}"
+        )
+        env["DAGSTER_TEST_POSTGRES_URL"] = f"postgresql://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/{dagster_db}"
+    env["_ENACT_XDIST_ENV_CONFIGURED"] = worker
+
+
+_configure_xdist_worker_env()
+
 _ORDER_BY_START_TIME_RE = re.compile(r"\s+order\s+by\s+StartTime\s+asc\b", re.IGNORECASE)
 _MAT_TABLES = ("events", "sharded_events", "person", "groups")
 _DATA_TABLES = ("sharded_events", "person", "groups")
