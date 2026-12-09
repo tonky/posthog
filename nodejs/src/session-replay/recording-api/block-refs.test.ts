@@ -48,3 +48,5 @@ describe('block refs', () => {
         expect(decode(blockRefEncoder(sessionKey)(location))).toBeNull()
     })
 })
+
+// canary: nodejs_replay Gates 116+117 re-proof
