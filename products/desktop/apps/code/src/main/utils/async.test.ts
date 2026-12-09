@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// tier3 desktop canary
 const warn = vi.hoisted(() => vi.fn());
 
 vi.mock("./logger", () => ({
