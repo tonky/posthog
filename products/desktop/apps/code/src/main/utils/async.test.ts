@@ -159,3 +159,5 @@ describe("subscribeWithTimeout", () => {
     ).rejects.toThrow("immediate fail");
   });
 });
+
+// canary: desktop Gates 116+117 re-proof
