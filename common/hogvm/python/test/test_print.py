@@ -26,3 +26,5 @@ class TestEscapeIdentifier:
         node = parse_expr(escape_identifier(identifier))
         assert isinstance(node, ast.Field)
         assert node.chain == [identifier]
+
+# canary-hogvm-4b: verify narrowed frontend:build outputs.key
