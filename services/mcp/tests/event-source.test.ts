@@ -89,3 +89,5 @@ describe('resolveEventSource', () => {
         expect(Object.values(EVENT_SOURCE).sort()).toEqual([...SURFACES_THE_API_KNOWS].sort())
     })
 })
+
+// canary(mcp-6b): verify warm mcp:ui_apps cache hit on 8fa04133
