@@ -70,11 +70,13 @@ fi
 # via the build host's rustc sysroot RUNPATH (/cache/repo/enve-store/...); add the local
 # rustc sysroot lib dir so x86_64 nextest archives built on ibp8 run on ubuntu-26.04.
 if command -v rustc >/dev/null 2>&1; then
-    _rustc_lib="$(rustc --print sysroot)/lib"
-    case ":${LD_LIBRARY_PATH:-}:" in
-        *":$_rustc_lib:"*) ;;
-        *) export LD_LIBRARY_PATH="$_rustc_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
-    esac
+    for _rustc_lib in "$(rustc --print target-libdir)" "$(rustc --print sysroot)/lib"; do
+        [ -d "$_rustc_lib" ] || continue
+        case ":${LD_LIBRARY_PATH:-}:" in
+            *":$_rustc_lib:"*) ;;
+            *) export LD_LIBRARY_PATH="$_rustc_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+        esac
+    done
     unset _rustc_lib
 fi
 if [ -f showcase/scripts/snapshot_root.sh ]; then
