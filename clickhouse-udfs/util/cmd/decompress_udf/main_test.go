@@ -348,3 +348,5 @@ func BenchmarkDecompress(b *testing.B) {
 		}
 	}
 }
+
+// canary clickhouse_udfs leaf check
