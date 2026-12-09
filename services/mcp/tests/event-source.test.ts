@@ -89,3 +89,5 @@ describe('resolveEventSource', () => {
         expect(Object.values(EVENT_SOURCE).sort()).toEqual([...SURFACES_THE_API_KNOWS].sort())
     })
 })
+
+// canary(mcp-6): re-prove a8f36f0 mcp:ui_apps cache hit + right-sized slots
