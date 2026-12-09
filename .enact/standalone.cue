@@ -272,10 +272,13 @@ pipeline: components: {
 		}
 	}
 	"clickhouse_udfs": _goModule & {
-		name:        "clickhouse_udfs"
-		title:       "PostHog ClickHouse UDFs"
-		description: "PostHog ClickHouse User Defined Functions in Go"
-		root:        "clickhouse-udfs"
+		name:             "clickhouse_udfs"
+		title:            "PostHog ClickHouse UDFs"
+		description:      "PostHog ClickHouse User Defined Functions in Go"
+		root:             "clickhouse-udfs"
+		// Measured 123 MB task peak (496 MiB nonreclaim, 0.68c avg) on PR #145 (48400072161).
+		resources:        {cpus: 1.0, memory_mb: 1024}
+		record_resources: {cpus: 1.0, memory_mb: 1024}
 		jobs: test: tasks: [{command: "../showcase/scripts/run_go_tests.sh --module util --bench {targets}"}]
 	}
 	"terraform": {
