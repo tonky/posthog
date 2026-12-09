@@ -945,8 +945,8 @@ pipeline: schema.#Pipeline & {
 			jobs: lint: {
 				direct:   true
 				services: false
-				// Measured 2,638 MiB nonreclaim peak (3,399 MiB peak) on PR #133; 5120 MB fits comfortably.
-				resources: {cpus: 1.0, memory_mb: 5120}
+				// Measured 2,298 MB peak on hogvm-4b (48387612478); 3072 MB (+1024 reserve -> 4G slot) fits cleanly.
+				resources: {cpus: 1.0, memory_mb: 3072}
 				// Run hoglint against a disposable hardlinked view without overlay-owned showcase/ so
 				// the checkout is never mutated in place (even on SIGKILL/OOM) and hoglint.toml's
 				// ledger-pinned policy hash stays untouched.
@@ -1530,11 +1530,12 @@ pipeline: schema.#Pipeline & {
 			workspace_scope:  include: ["common/hogvm", "posthog", "bin"]
 			watch_paths:      ["common/hogvm/**", "posthog/hogql/**", "bin/hog", "bin/hoge", "showcase/scripts/build_hogvm.sh"]
 			recorder:         "trace"
-			record_resources: _recordPy
 			target_scope:     tests: ["common/hogvm/python/**/test_*.py"]
 			jobs: {
 				test: {
-					pr_pass_reuse: true
+					pr_pass_reuse:    true
+					resources:        {cpus: 2.0, memory_mb: 1024}
+					record_resources: {cpus: 2.0, memory_mb: 1024}
 					tasks: [{command: "uv run --no-sync pytest {relative_targets}"}]
 				}
 				test_typescript: {
@@ -1732,14 +1733,15 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
 					pr_pass_reuse:    true
-					resources: {cpus: 2.0, memory_mb: 4096}
+					resources: {cpus: 2.0, memory_mb: 3072}
 					needs:     _mcpUiAppsNeeds
 					tasks: [{command: "pnpm exec tsx scripts/copy-instructions.ts && pnpm typecheck"}]
 				}
 				ui_apps: {
 					services:  false
 					needs:     ["quill:build"]
-					resources: {cpus: 2.0, memory_mb: 8192}
+					// Measured 3,351 MB peak on PR #140 (48388723635); 5120 MB (+1024 reserve -> 6G slot) unlocks l7.
+					resources: {cpus: 2.0, memory_mb: 5120}
 					outputs: {
 						arch_independent: true
 						paths: ["services/mcp/public/ui-apps"]
@@ -1747,6 +1749,14 @@ pipeline: schema.#Pipeline & {
 							"services/mcp/**", "packages/quill/**",
 							"common/mosaic/**", "showcase/scripts/build_mcp_ui_apps.sh",
 						], _productsFrontendInputs, _buildOnceKey])
+						exclude: [
+							"services/mcp/tests/**",
+							"**/*.test.*",
+							"**/*.spec.*",
+							"**/__snapshots__/**",
+							"**/*.md",
+							"**/*.mdx",
+						]
 					}
 					tasks: [{command: "../../showcase/scripts/build_mcp_ui_apps.sh"}]
 				}
