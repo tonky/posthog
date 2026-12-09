@@ -177,3 +177,4 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod e2e_tests;
+// tier3 funnel_udf canary
