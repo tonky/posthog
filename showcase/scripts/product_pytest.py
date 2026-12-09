@@ -75,8 +75,22 @@ CORE_SEGMENTS = [
 RETRY_FLAGS = ["--force-reruns", "1", "--reruns-delay", "1"]
 
 # Flags a root run's group adds before its targets: the Django legs' retry, ci-dagster.yml's
-# `--reruns 2 --reruns-delay 1`; the repo invariants' job runs its guards once.
-GROUP_FLAGS = {"core": RETRY_FLAGS, "temporal": RETRY_FLAGS, "dags": ["--reruns", "2", "--reruns-delay", "1"]}
+# `--reruns 2 --reruns-delay 1`, and the collapsed `products` run's `--tb=short` + retry;
+# the repo invariants' job runs its guards once.
+GROUP_FLAGS = {
+    "core": RETRY_FLAGS,
+    "temporal": RETRY_FLAGS,
+    "dags": ["--reruns", "2", "--reruns-delay", "1"],
+    "products": ["--tb=short", *RETRY_FLAGS],
+}
+
+# Products that must stay in their own isolated pytest processes from their product directory
+# rather than collapsing into the root `products` invocation:
+# - business_knowledge: package.json clears addopts, requiring `-p no:tach`.
+# - warehouse_sources (+ warehouse_sources_catalog): custom `-m` / `--reruns` and catalog isolation.
+# - signals: requires `SIGNALS_PRELOAD_SNIPPET` and repo-root `PYTHONPATH`.
+# (tasks_temporal and batch_exports_temporal are also isolated by path prefix below.)
+ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals"})
 
 
 # Full-catalog `warehouse_sources` tests call `SourceRegistry.get_all_sources()`,
@@ -138,7 +152,9 @@ def group_of(target: str) -> tuple[str, str]:
             return "batch_exports_temporal", "products/batch_exports"
         if parts[1] == "warehouse_sources" and _is_warehouse_sources_catalog(target):
             return "warehouse_sources_catalog", "products/warehouse_sources"
-        return parts[1], "/".join(parts[:2])
+        if parts[1] in ISOLATED_PRODUCTS:
+            return parts[1], "/".join(parts[:2])
+        return "products", "."
     for prefix, group in CORE_SEGMENTS:
         if target.startswith(prefix):
             return group, "."
@@ -155,6 +171,31 @@ def _operand_sort_key(target: str) -> tuple[tuple[str, ...], str, str]:
     return (dir_parts, name, selector)
 
 
+# Keep each pytest invocation safely below macOS's 1 MiB ARG_MAX even if a huge
+# node-ID argfile (>10k targets) collapses into a single root group.
+MAX_RUN_ARG_BYTES = 512 * 1024
+
+
+def _chunk_targets(targets: list[str], max_bytes: int = MAX_RUN_ARG_BYTES) -> list[list[str]]:
+    if not targets:
+        return []
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    current_bytes = 0
+    for target in targets:
+        t_bytes = len(target.encode("utf-8")) + 1
+        if current and current_bytes + t_bytes > max_bytes:
+            chunks.append(current)
+            current = [target]
+            current_bytes = t_bytes
+        else:
+            current.append(target)
+            current_bytes += t_bytes
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 def runs(targets: list[str]) -> list[tuple[str, str, list[str]]]:
     groups: dict[tuple[str, str], list[str]] = {}
     for target in targets:
@@ -163,11 +204,14 @@ def runs(targets: list[str]) -> list[tuple[str, str, list[str]]]:
     for (group, directory), members in groups.items():
         ordered = sorted(members, key=_operand_sort_key)
         if directory == ".":
-            out.append((group, directory, ["-v", *GROUP_FLAGS.get(group, []), *ordered]))
+            prefix = ["-v", *GROUP_FLAGS.get(group, [])]
+            for chunk in _chunk_targets(ordered):
+                out.append((group, directory, [*prefix, *chunk]))
         else:
             relative = [t[len(directory) + 1 :] for t in ordered]
             flags = [*script_flags(Path(directory)), *OVERLAY_FLAGS.get(group, []), *RETRY_FLAGS]
-            out.append((group, directory, [*flags, *relative]))
+            for chunk in _chunk_targets(relative):
+                out.append((group, directory, [*flags, *chunk]))
     return out
 
 

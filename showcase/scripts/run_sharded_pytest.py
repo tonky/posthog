@@ -586,6 +586,35 @@ def _bootstrap_postgres_if_unmanaged(env: Mapping[str, str]) -> None:
             break
 
 
+DEFAULT_PRODUCTS_XDIST_WORKERS = 3
+
+
+def resolve_xdist_workers(env: Mapping[str, str]) -> int:
+    """Resolve pytest-xdist worker count for this shard.
+
+    - Always serial (`0`) when recording (`ENACT_FOOTPRINT_DIR` set) or `--collect-only`.
+    - Honors explicit `ENACT_PYTEST_XDIST_WORKERS` when set (values <= 1 disable xdist).
+    - Defaults to `3` for isolated per-shard CI `products:test` runs (`GITHUB_ACTIONS=true`),
+      falling back to serial (`0`) on local hosts where shards share one ClickHouse instance.
+    """
+    if env.get("ENACT_FOOTPRINT_DIR") or env.get("ENACT_COLLECT_ONLY", "0") == "1":
+        return 0
+    explicit = env.get("ENACT_PYTEST_XDIST_WORKERS", "").strip()
+    if explicit:
+        try:
+            count = int(explicit)
+        except ValueError:
+            return 0
+        return count if count > 1 else 0
+    if (
+        env.get("GITHUB_ACTIONS") == "true"
+        and env.get("ENACT_COMPONENT") == "products"
+        and env.get("ENACT_JOB", "test") == "test"
+    ):
+        return DEFAULT_PRODUCTS_XDIST_WORKERS
+    return 0
+
+
 def provision_worker_databases(
     root: Path,
     env: dict[str, str],
@@ -611,6 +640,39 @@ def provision_worker_databases(
             subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
+        return env["ENACT_WORKER_ID"]
+
+
+def provision_xdist_databases(
+    root: Path,
+    env: dict[str, str],
+    shard: str,
+    num_workers: int,
+    *,
+    provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
+) -> str:
+    """Provision per-xdist-worker databases (`gw0..gw{N-1}`) via `--provision-xdist-db`."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        out_json = Path(tmp_dir) / "xdist-db-env.json"
+        cmd = [
+            "bash",
+            str(root / "showcase" / "scripts" / "run_sharded_pytest.sh"),
+            "--provision-xdist-db",
+            str(out_json),
+            shard,
+            str(num_workers),
+        ]
+        if provision_runner is not None:
+            res = provision_runner(cmd, root, env)
+            if res.returncode != 0:
+                raise subprocess.CalledProcessError(res.returncode, cmd)
+        else:
+            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+        exported = json.loads(out_json.read_text(encoding="utf-8"))
+        env.update({k: str(v) for k, v in exported.items()})
+        # Keep controller unset so pytest-xdist workers set gw0..gw{N-1} cleanly.
+        env.pop("PYTEST_XDIST_WORKER", None)
+        env.pop("CLICKHOUSE_DATABASE", None)
         return env["ENACT_WORKER_ID"]
 
 
@@ -1018,10 +1080,12 @@ def build_pytest_command(
     plugins: Sequence[str],
     left_out: Sequence[str],
     reuse_db_arg: Sequence[str],
+    xdist_workers: int = 0,
     python_exe: str = "python3",
 ) -> list[str]:
     base = [python_exe, "showcase/scripts/backend_runtime.py", "exec", "uv", "run", "--no-sync"]
-    tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *run.args]
+    xdist_args = ["-n", str(xdist_workers), "--dist=load"] if xdist_workers > 1 and run.group != "signals" else []
+    tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *xdist_args, *run.args]
     if run.directory == ".":
         deselects = [
             f"--deselect={node_id}"
@@ -1045,6 +1109,7 @@ def execute_planned_runs(
     services_active: bool,
     tz_ld_preload: str,
     product_endpoint: str,
+    xdist_workers: int = 0,
     run_cmd_fn: Callable[[list[str], Path, Mapping[str, str]], int] | None = None,
     early_failure_annotation_limit: int = EARLY_FAILURE_ANNOTATION_LIMIT,
 ) -> int:
@@ -1068,12 +1133,25 @@ def execute_planned_runs(
             run_env["ENACT_TIMINGS_RUN_ID"] = timings_run_id
             if tz_ld_preload:
                 run_env["LD_PRELOAD"] = tz_ld_preload
-            if run.directory != ".":
-                if product_endpoint:
-                    run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
-                if run.group == "signals":
-                    existing_pp = run_env.get("PYTHONPATH", "")
-                    run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+            if (run.directory != "." or run.group == "products") and product_endpoint:
+                run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
+            if run.directory != "." and run.group == "signals":
+                existing_pp = run_env.get("PYTHONPATH", "")
+                run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+                if xdist_workers > 1:
+                    # signals runs serially for SIGNALS_PRELOAD_SNIPPET; reuse pre-provisioned gw0 DBs.
+                    run_env["PYTEST_XDIST_WORKER"] = "gw0"
+                    run_env["CLICKHOUSE_DATABASE"] = "posthog_test_gw0"
+                    xdist_base = run_env.get("ENACT_XDIST_BASE_WORKER", "")
+                    if xdist_base:
+                        pg_user = run_env.get("PGUSER", "posthog")
+                        pg_pass = run_env.get("PGPASSWORD", pg_user)
+                        pg_host = run_env.get("PGHOST", "127.0.0.1")
+                        pg_port = run_env.get("PGPORT", "5432")
+                        run_env["PGDATABASE"] = f"posthog_{xdist_base}_gw0"
+                        run_env["DATABASE_URL"] = (
+                            f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/posthog_{xdist_base}_gw0"
+                        )
 
             results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
             timings_path: Path | None = None
@@ -1094,13 +1172,14 @@ def execute_planned_runs(
                 plugins=plugins,
                 left_out=left_out,
                 reuse_db_arg=reuse_db_arg,
+                xdist_workers=xdist_workers,
             )
             code = runner(cmd, root, run_env)
 
             if code == 0 and timings_path is not None:
                 emit_clean_target_ms(timings_path, run.directory, expected_run_id=timings_run_id)
 
-            if services_active and len(runs) > 1:
+            if services_active and len(runs) > 1 and xdist_workers <= 1:
                 ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
                 baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
                 if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:
@@ -1213,15 +1292,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     ensure_needed_files(root, env)
 
+    xdist_workers = resolve_xdist_workers(env)
+
     if services_active:
-        worker_id = provision_worker_databases(root, env, shard)
-        baseline_file = root / ".enact" / "state" / f"ch-mat-baseline-{worker_id}.json"
-        env["ENACT_CH_MAT_BASELINE_FILE"] = str(baseline_file)
-        baseline_file.unlink(missing_ok=True)
-        env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
-            f"postgres://{env['PGUSER']}:{env.get('PGPASSWORD', 'posthog')}"
-            f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
-        )
+        if xdist_workers > 1:
+            provision_xdist_databases(root, env, shard, xdist_workers)
+        else:
+            worker_id = provision_worker_databases(root, env, shard)
+            baseline_file = root / ".enact" / "state" / f"ch-mat-baseline-{worker_id}.json"
+            env["ENACT_CH_MAT_BASELINE_FILE"] = str(baseline_file)
+            baseline_file.unlink(missing_ok=True)
+            env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
+                f"postgres://{env['PGUSER']}:{env.get('PGPASSWORD', 'posthog')}"
+                f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
+            )
         _maybe_generate_shard_rsa_keys(root, env)
 
     env.pop("LD_PRELOAD", None)
@@ -1314,6 +1398,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         services_active=services_active,
         tz_ld_preload=tz_ld_preload,
         product_endpoint=product_endpoint,
+        xdist_workers=xdist_workers,
     )
 
 

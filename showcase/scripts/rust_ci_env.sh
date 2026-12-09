@@ -92,6 +92,24 @@ rust_sccache_stats() {
         sccache --show-stats >&2 || true
     fi
 }
+
+# Reclaim unused preinstalled SDKs on GitHub-hosted runners when workspace free space is < 35 GiB
+# so large Rust workspace builds/archives never run out of disk.
+rust_ensure_hosted_disk_space() {
+    [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ] || return 0
+    [ -z "${ENACT_RUST_DISK_CHECKED:-}" ] || return 0
+    export ENACT_RUST_DISK_CHECKED=1
+    echo "=== hosted runner disk space ===" >&2
+    df -h . /tmp >&2 || true
+    local avail_gb
+    avail_gb="$(df -Pk . 2>/dev/null | awk 'NR==2 {print int($4 / 1048576)}')" || avail_gb=""
+    if [[ "$avail_gb" =~ ^[0-9]+$ ]] && [ "$avail_gb" -lt 35 ]; then
+        echo "rust_ci_env.sh: workspace free space is ${avail_gb} GiB (< 35 GiB); reclaiming unused hosted SDKs" >&2
+        sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL 2>/dev/null || true
+        df -h . >&2 || true
+    fi
+}
+rust_ensure_hosted_disk_space
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
 if [ -z "${LIBCLANG_PATH:-}" ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then

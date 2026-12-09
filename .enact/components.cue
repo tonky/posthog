@@ -1323,11 +1323,10 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					builds:           true
 					services:         false
-					worker:           "standard"
-					soft_placement:   false
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives once on persistent self-hosted x86_64 (ibp8, warm /cache/repo/cargo + /cache/repo/sccache + mold) for x86_64 rust_services test consumers"
-					resources:        {cpus: 6, memory_mb: 11264}
+					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives on GitHub-hosted ubuntu-26.04 with R2 sccache for x86_64 rust_services test consumers (avoids 40 Mbit/s home-uplink archive upload bottleneck)"
+					resources:        {cpus: 4, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
@@ -1365,6 +1364,7 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					direct:           true
 					services:         false
+					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
 						select_in_job: true
@@ -1381,8 +1381,9 @@ pipeline: schema.#Pipeline & {
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows all shards to burst onto hosted ubuntu-26.04 in parallel"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 in parallel without self-hosted ibp8 queueing"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
@@ -1466,8 +1467,9 @@ pipeline: schema.#Pipeline & {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows bursting onto hosted ubuntu-26.04"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
@@ -1481,10 +1483,9 @@ pipeline: schema.#Pipeline & {
 				build: {
 					environment_file: ".enact/env/rust/enve.cue"
 					technology:       "rust"
-					worker:           "standard"
-					soft_placement:   false
+					worker:           "github"
 					arch:             "x86_64"
-					arch_reason:      "Compiles Rust release binaries on persistent self-hosted x86_64 (ibp8) with warm host Cargo target cache instead of 54m cold ephemeral hosted compiles"
+					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
 					shards:           1
 					services:         false
 					resources:        {cpus: 4, memory_mb: 8192}

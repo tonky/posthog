@@ -1184,5 +1184,234 @@ class EarlyGroupFailureAnnotationTest(unittest.TestCase):
             idx = pos + 3
 
 
+class XdistProductsUpgradeTest(unittest.TestCase):
+    def test_resolve_xdist_workers_matrix(self) -> None:
+        # Isolated per-shard CI products:test defaults to 3.
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {"GITHUB_ACTIONS": "true", "ENACT_COMPONENT": "products", "ENACT_JOB": "test"}
+            ),
+            3,
+        )
+        # Recording mode always forces serial (0), even with explicit override.
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "ENACT_COMPONENT": "products",
+                    "ENACT_JOB": "test",
+                    "ENACT_FOOTPRINT_DIR": "/tmp/fp",
+                    "ENACT_PYTEST_XDIST_WORKERS": "3",
+                }
+            ),
+            0,
+        )
+        # Local multi-shard host (no GITHUB_ACTIONS) defaults to serial (0).
+        self.assertEqual(
+            rsp.resolve_xdist_workers({"ENACT_COMPONENT": "products", "ENACT_JOB": "test"}),
+            0,
+        )
+        # Non-products jobs (e.g. base:test) default to serial (0).
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {"GITHUB_ACTIONS": "true", "ENACT_COMPONENT": "base", "ENACT_JOB": "test"}
+            ),
+            0,
+        )
+        # Explicit override enables or disables xdist cleanly.
+        self.assertEqual(rsp.resolve_xdist_workers({"ENACT_PYTEST_XDIST_WORKERS": "4"}), 4)
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "ENACT_COMPONENT": "products",
+                    "ENACT_JOB": "test",
+                    "ENACT_PYTEST_XDIST_WORKERS": "1",
+                }
+            ),
+            0,
+        )
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "ENACT_COMPONENT": "products",
+                    "ENACT_JOB": "test",
+                    "ENACT_PYTEST_XDIST_WORKERS": "0",
+                }
+            ),
+            0,
+        )
+
+    def test_build_pytest_command_xdist_load_and_signals_carveout(self) -> None:
+        products_cmd = rsp.build_pytest_command(
+            rsp.PlannedRun("products", ".", ("-v", "--tb=short", "products/alpha/backend/tests/test_a.py")),
+            plugins=["-p", "pytest_timings"],
+            left_out=[],
+            reuse_db_arg=["--reuse-db"],
+            xdist_workers=3,
+        )
+        n_idx = products_cmd.index("-n")
+        self.assertEqual(products_cmd[n_idx : n_idx + 3], ["-n", "3", "--dist=load"])
+        self.assertNotIn("--dist=loadfile", products_cmd)
+
+        # signals stays serial so SIGNALS_PRELOAD_SNIPPET runs in-process.
+        signals_cmd = rsp.build_pytest_command(
+            rsp.PlannedRun("signals", "products/signals", ("backend/test/test_s.py",)),
+            plugins=["-p", "pytest_timings"],
+            left_out=[],
+            reuse_db_arg=["--reuse-db"],
+            xdist_workers=3,
+        )
+        self.assertNotIn("-n", signals_cmd)
+        self.assertIn(rsp.SIGNALS_PRELOAD_SNIPPET, signals_cmd)
+
+    def test_provision_xdist_databases_unsets_controller_worker_and_ch_db(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            env: dict[str, str] = {
+                "ENACT_COMPONENT": "products",
+                "ENACT_JOB": "test",
+                "PYTEST_XDIST_WORKER": "stale_worker",
+                "CLICKHOUSE_DATABASE": "test_posthog",
+            }
+            captured_cmd: list[str] = []
+
+            def fake_provision(cmd: list[str], _cwd: Path, _env) -> subprocess.CompletedProcess[str]:
+                captured_cmd.extend(cmd)
+                out_json = Path(cmd[3])
+                out_json.write_text(
+                    json.dumps(
+                        {
+                            "ENACT_WORKER_ID": "p_s7",
+                            "ENACT_XDIST_BASE_WORKER": "p_s7",
+                            "PGDATABASE": "posthog_p_s7",
+                            "REDIS_URL": "redis://127.0.0.1:6379/16",
+                            "AI_GATEWAY_TEST_REDIS_DB": "32",
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                return subprocess.CompletedProcess(cmd, 0)
+
+            worker_id = rsp.provision_xdist_databases(root, env, "7", 3, provision_runner=fake_provision)
+            self.assertEqual(worker_id, "p_s7")
+            self.assertEqual(captured_cmd[2], "--provision-xdist-db")
+            self.assertEqual(captured_cmd[4], "7")
+            self.assertEqual(captured_cmd[5], "3")
+            self.assertNotIn("PYTEST_XDIST_WORKER", env)
+            self.assertNotIn("CLICKHOUSE_DATABASE", env)
+            self.assertEqual(env["PGDATABASE"], "posthog_p_s7")
+
+    def test_execute_planned_runs_rewrites_endpoint_for_collapsed_products_group(self) -> None:
+        runs = [
+            rsp.PlannedRun("core", ".", ("posthog/test_a.py",)),
+            rsp.PlannedRun("products", ".", ("products/alpha/backend/tests/test_a.py",)),
+            rsp.PlannedRun("signals", "products/signals", ("backend/test/test_s.py",)),
+        ]
+        seen: list[tuple[str, dict[str, str]]] = []
+
+        def fake_run(_cmd, _cwd, env):
+            seen.append((env["ENACT_PYTEST_GROUP"], dict(env)))
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = rsp.execute_planned_runs(
+                runs,
+                root=Path(tmp),
+                base_env={
+                    "OBJECT_STORAGE_ENDPOINT": "http://localhost:19000",
+                    "ENACT_XDIST_BASE_WORKER": "p_s2",
+                    "PGUSER": "posthog",
+                    "PGPASSWORD": "posthog",
+                    "PGHOST": "127.0.0.1",
+                    "PGPORT": "5432",
+                },
+                plugins=[],
+                left_out=[],
+                reuse_db_arg=["--reuse-db"],
+                services_active=True,
+                tz_ld_preload="",
+                product_endpoint="http://localhost.:19000",
+                xdist_workers=3,
+                run_cmd_fn=fake_run,
+            )
+        self.assertEqual(rc, 0)
+        by_group = dict(seen)
+        self.assertEqual(by_group["core"]["OBJECT_STORAGE_ENDPOINT"], "http://localhost:19000")
+        self.assertEqual(by_group["products"]["OBJECT_STORAGE_ENDPOINT"], "http://localhost.:19000")
+        self.assertEqual(by_group["signals"]["OBJECT_STORAGE_ENDPOINT"], "http://localhost.:19000")
+        self.assertEqual(by_group["signals"]["PYTEST_XDIST_WORKER"], "gw0")
+        self.assertEqual(by_group["signals"]["CLICKHOUSE_DATABASE"], "posthog_test_gw0")
+        self.assertEqual(by_group["signals"]["PGDATABASE"], "posthog_p_s2_gw0")
+
+    def test_pytest_timings_worker_guard_skips_writing_on_xdist_workers(self) -> None:
+        spec = importlib.util.spec_from_file_location("pytest_timings_under_test", PLUGINS / "pytest_timings.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp) / "results"
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "ENACT_REPLAY_RESULTS": str(results_dir),
+                    "ENACT_SHARD_INDEX": "4",
+                    "ENACT_PYTEST_GROUP": "products",
+                },
+                clear=False,
+            ):
+                worker_session = types.SimpleNamespace(config=types.SimpleNamespace(workerinput={"workerid": "gw0"}))
+                mod.pytest_sessionstart(worker_session)
+                mod.pytest_sessionfinish(worker_session, 0)
+                self.assertFalse(results_dir.exists(), "xdist worker must not write timings-shard-N.json")
+
+                controller_session = types.SimpleNamespace(config=types.SimpleNamespace())
+                mod.pytest_sessionstart(controller_session)
+                mod.pytest_sessionfinish(controller_session, 0)
+                timings_file = results_dir / "timings-shard-4-products.json"
+                self.assertTrue(timings_file.is_file(), "controller must write timings-shard-4-products.json")
+
+    def test_pytest_snapshot_worker_shifts_redis_and_pg_env_for_xdist_workers(self) -> None:
+        spec = importlib.util.spec_from_file_location(
+            "pytest_snapshot_worker_under_test", PLUGINS / "pytest_snapshot_worker.py"
+        )
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # gw2 shifts Redis 16 -> 18, AI_GATEWAY_TEST_REDIS_DB 32 -> 34, and PG URLs to p_s3_gw2.
+        env = {
+            "PYTEST_XDIST_WORKER": "gw2",
+            "REDIS_URL": "redis://127.0.0.1:6379/16",
+            "AI_GATEWAY_TEST_REDIS_DB": "32",
+            "ENACT_XDIST_BASE_WORKER": "p_s3",
+            "PGUSER": "posthog",
+            "PGPASSWORD": "posthog",
+            "PGHOST": "127.0.0.1",
+            "PGPORT": "5432",
+        }
+        mod._configure_xdist_worker_env(env)
+        self.assertEqual(env["REDIS_URL"], "redis://127.0.0.1:6379/18")
+        self.assertEqual(env["AI_GATEWAY_TEST_REDIS_DB"], "34")
+        self.assertTrue(env["PERSONS_DATABASE_URL"].endswith("/test_posthog_p_s3_gw2_persons"))
+        self.assertTrue(env["WAREHOUSE_SOURCES_DATABASE_URL"].endswith("/test_posthog_p_s3_gw2"))
+        # Idempotent on repeat invocation.
+        mod._configure_xdist_worker_env(env)
+        self.assertEqual(env["REDIS_URL"], "redis://127.0.0.1:6379/18")
+        self.assertEqual(env["AI_GATEWAY_TEST_REDIS_DB"], "34")
+
+        # Serial worker names (non-gwN) are untouched.
+        serial_env = {
+            "PYTEST_XDIST_WORKER": "products_test_shard1",
+            "REDIS_URL": "redis://127.0.0.1:6379/17",
+            "AI_GATEWAY_TEST_REDIS_DB": "33",
+        }
+        mod._configure_xdist_worker_env(serial_env)
+        self.assertEqual(serial_env["REDIS_URL"], "redis://127.0.0.1:6379/17")
+        self.assertEqual(serial_env["AI_GATEWAY_TEST_REDIS_DB"], "33")
+
+
 if __name__ == "__main__":
     unittest.main()

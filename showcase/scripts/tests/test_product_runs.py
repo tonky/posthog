@@ -103,44 +103,77 @@ class ProductRunsTest(unittest.TestCase):
         runs = [line.split("|", 2) for line in log.read_text().splitlines()] if log.exists() else []
         return done.returncode, runs
 
-    def test_two_products_run_as_two_pytest_processes_from_their_directories(self) -> None:
+    def test_standard_products_collapse_into_single_root_invocation(self) -> None:
         code, runs = self.run_shard(
-            "products/alpha/backend/tests/test_a.py",
             "products/beta/backend/test_b.py",
             "products/alpha/backend/tests/test_c.py::TestC",
+            "products/alpha/backend/tests/test_a.py",
         )
         self.assertEqual(0, code)
-        self.assertEqual(
-            [str(self.repo / "products/alpha"), str(self.repo / "products/beta")], [cwd for cwd, _, _ in runs]
-        )
-        self.assertEqual(["alpha", "beta"], [group for _, group, _ in runs])
-        alpha, beta = (args for _, _, args in runs)
+        self.assertEqual([str(self.repo)], [cwd for cwd, _, _ in runs])
+        self.assertEqual(["products"], [group for _, group, _ in runs])
+        (args,) = (a for _, _, a in runs)
         self.assertTrue(
-            alpha.startswith(
-                "pytest -p pytest_timings -p pytest_snapshot_worker -p pytest_fail_early"
+            args.startswith(
+                "python -m pytest -p pytest_timings -p pytest_snapshot_worker -p pytest_fail_early"
                 " -p pytest_empty_operand_guard -p pytest_unmarked_db_setup -p pytest_query_tags"
                 " -o pythonhashseed=0 "
             ),
-            alpha,
+            args,
         )
         self.assertTrue(
-            alpha.endswith(
-                "-c ../../pytest.ini --rootdir ../.. -v --tb=short --force-reruns 1 --reruns-delay 1 "
-                "backend/tests/test_a.py backend/tests/test_c.py::TestC"
+            args.endswith(
+                "-v --tb=short --force-reruns 1 --reruns-delay 1 "
+                "products/alpha/backend/tests/test_a.py "
+                "products/alpha/backend/tests/test_c.py::TestC "
+                "products/beta/backend/test_b.py"
             ),
-            alpha,
+            args,
         )
-        # The product's own flags (its marker filter, its reruns), its paths replaced by the shard's,
-        # and ci-backend.yml's retry.
-        self.assertTrue(
-            beta.endswith(
-                "-c ../../pytest.ini --rootdir ../.. -m not async_migrations --reruns=2 -v --tb=short "
-                "--force-reruns 1 --reruns-delay 1 backend/test_b.py"
-            ),
-            beta,
+        self.assertNotIn("--import-mode", args)  # pytest's default, as upstream
+
+    def test_isolated_product_groups_carve_out_from_collapsed_products(self) -> None:
+        for prod in ("business_knowledge", "warehouse_sources", "signals", "tasks", "batch_exports"):
+            self.write(
+                f"products/{prod}/package.json",
+                json.dumps({"scripts": {"backend:test": "pytest -c ../../pytest.ini --rootdir ../.. backend/ -v --tb=short"}}),
+            )
+        code, runs = self.run_shard(
+            "products/alpha/backend/tests/test_a.py",
+            "products/business_knowledge/backend/tests/test_bk.py",
+            "products/warehouse_sources/sources/stripe/tests/test_stripe.py",
+            "products/warehouse_sources/backend/migration/catalog/tests/test_catalog.py",
+            "products/tasks/backend/temporal/workflows/tests/test_wf.py",
+            "products/batch_exports/backend/tests/temporal/destinations/s3/test_wf.py",
+            "products/signals/backend/test/test_sig.py",
+            "products/beta/backend/test_b.py",
         )
-        for _, _, args in runs:
-            self.assertNotIn("--import-mode", args)  # pytest's default, as upstream
+        self.assertEqual(0, code)
+        self.assertEqual(
+            [
+                "products",
+                "business_knowledge",
+                "warehouse_sources",
+                "warehouse_sources_catalog",
+                "tasks_temporal",
+                "batch_exports_temporal",
+                "signals",
+            ],
+            [group for _, group, _ in runs],
+        )
+        self.assertEqual(
+            [
+                str(self.repo),
+                str(self.repo / "products/business_knowledge"),
+                str(self.repo / "products/warehouse_sources"),
+                str(self.repo / "products/warehouse_sources"),
+                str(self.repo / "products/tasks"),
+                str(self.repo / "products/batch_exports"),
+                str(self.repo / "products/signals"),
+            ],
+            [cwd for cwd, _, _ in runs],
+        )
+        self.assertIn("products/alpha/backend/tests/test_a.py products/beta/backend/test_b.py", runs[0][2])
 
     def test_business_knowledge_runs_with_tach_off(self) -> None:
         # Its script clears addopts, the root pytest.ini's `-p no:tach` with them: tach's plugin
@@ -173,7 +206,8 @@ class ProductRunsTest(unittest.TestCase):
     def test_core_targets_are_one_run_from_the_root(self) -> None:
         code, runs = self.run_shard("posthog/api/test/test_x.py", "products/alpha/backend/tests/test_a.py", "ee/test_y.py")
         self.assertEqual(0, code)
-        self.assertEqual([str(self.repo), str(self.repo / "products/alpha")], [cwd for cwd, _, _ in runs])
+        self.assertEqual([str(self.repo), str(self.repo)], [cwd for cwd, _, _ in runs])
+        self.assertEqual(["core", "products"], [group for _, group, _ in runs])
         self.assertTrue(runs[0][2].endswith("-v --force-reruns 1 --reruns-delay 1 ee/test_y.py posthog/api/test/test_x.py"), runs[0][2])
         self.assertIn("-m pytest", runs[0][2])
 
@@ -210,8 +244,8 @@ class ProductRunsTest(unittest.TestCase):
             "products/alpha/backend/tests/test_a.py",
         )
         self.assertEqual(0, code)
-        self.assertEqual(["dags", "alpha"], [group for _, group, _ in runs])
-        self.assertEqual([str(self.repo), str(self.repo / "products/alpha")], [cwd for cwd, _, _ in runs])
+        self.assertEqual(["dags", "products"], [group for _, group, _ in runs])
+        self.assertEqual([str(self.repo), str(self.repo)], [cwd for cwd, _, _ in runs])
         self.assertTrue(
             runs[0][2].endswith(
                 "-v --reruns 2 --reruns-delay 1 posthog/dags/tests/test_d.py products/alpha/dags/tests/test_e.py"
@@ -233,22 +267,26 @@ class ProductRunsTest(unittest.TestCase):
         )
         self.assertEqual(0, code)
         self.assertEqual(
-            ["core|http://localhost:23492", "alpha|http://localhost.:23492", "dags|http://localhost:23492"],
+            ["core|http://localhost:23492", "products|http://localhost.:23492", "dags|http://localhost:23492"],
             endpoints.read_text().splitlines(),
         )
         # Another endpoint, or none, passes through as it is.
         endpoints.unlink()
         self.run_shard("products/alpha/backend/tests/test_a.py", env={"OBJECT_STORAGE_ENDPOINT": "http://127.0.0.1:9"})
         self.run_shard("products/alpha/backend/tests/test_a.py", env={"OBJECT_STORAGE_ENDPOINT": None})
-        self.assertEqual(["alpha|http://127.0.0.1:9", "alpha|unset"], endpoints.read_text().splitlines())
+        self.assertEqual(["products|http://127.0.0.1:9", "products|unset"], endpoints.read_text().splitlines())
 
     def test_a_failing_product_fails_the_shard_after_every_product_ran(self) -> None:
+        self.write(
+            "products/business_knowledge/package.json",
+            json.dumps({"scripts": {"backend:test": "pytest -c ../../pytest.ini --rootdir ../.. backend/ -v"}}),
+        )
         code, runs = self.run_shard(
             "products/alpha/backend/tests/test_fails.py",
-            "products/beta/backend/test_b.py",
+            "products/business_knowledge/backend/test_b.py",
         )
         self.assertEqual(1, code)
-        self.assertEqual(["alpha", "beta"], [group for _, group, _ in runs])
+        self.assertEqual(["products", "business_knowledge"], [group for _, group, _ in runs])
 
     def test_a_product_collecting_nothing_fails(self) -> None:
         # pytest's 5 (no tests collected): the targets were selected as tests, so none ran.
@@ -272,7 +310,7 @@ class ProductRunsTest(unittest.TestCase):
         code, runs = self.run_shard(left_out)
         self.assertEqual(0, code)
         self.assertNotIn("--ignore", runs[-1][2])
-        self.assertTrue(runs[-1][2].endswith(" backend/hogql_queries/external/test/test_summary_query_runner.py"))
+        self.assertTrue(runs[-1][2].endswith(f" {left_out}"))
 
     def test_a_shard_with_no_targets_fails_without_running_pytest(self) -> None:
         # It once printed "Skipping pytest" and passed: a whole-suite call with no targets
@@ -300,7 +338,8 @@ class ProductRunsTest(unittest.TestCase):
         self.write("large-targets.txt", payload)
         code, runs = self.run_shard("@large-targets.txt")
         self.assertEqual(0, code)
-        self.assertEqual(40, len(runs))
+        self.assertGreaterEqual(len(runs), 2)
+        self.assertTrue(all(group == "products" for _, group, _ in runs))
 
     def test_tasks_and_batch_exports_temporal_split_into_their_own_pytest_groups(self) -> None:
         for prod in ("tasks", "batch_exports"):
@@ -316,18 +355,27 @@ class ProductRunsTest(unittest.TestCase):
         )
         self.assertEqual(0, code)
         self.assertEqual(
-            [str(self.repo / "products/tasks")] * 2 + [str(self.repo / "products/batch_exports")] * 2,
+            [
+                str(self.repo / "products/tasks"),
+                str(self.repo),
+                str(self.repo / "products/batch_exports"),
+            ],
             [cwd for cwd, _, _ in runs],
         )
         self.assertEqual(
-            ["tasks_temporal", "tasks", "batch_exports_temporal", "batch_exports"],
+            ["tasks_temporal", "products", "batch_exports_temporal"],
             [group for _, group, _ in runs],
         )
-        tasks_temp, tasks_api, be_temp, be_mgmt = (args for _, _, args in runs)
+        tasks_temp, collapsed_products, be_temp = (args for _, _, args in runs)
         self.assertTrue(tasks_temp.endswith("backend/temporal/workflows/tests/test_wf.py"), tasks_temp)
-        self.assertTrue(tasks_api.endswith("backend/tests/test_api.py"), tasks_api)
+        self.assertTrue(
+            collapsed_products.endswith(
+                "products/batch_exports/backend/tests/management/test_update_batch_export_schedules.py "
+                "products/tasks/backend/tests/test_api.py"
+            ),
+            collapsed_products,
+        )
         self.assertTrue(be_temp.endswith("backend/tests/temporal/destinations/s3/test_workflow.py"), be_temp)
-        self.assertTrue(be_mgmt.endswith("backend/tests/management/test_update_batch_export_schedules.py"), be_mgmt)
 
     def test_warehouse_sources_catalog_tests_isolate_from_vendor_tests(self) -> None:
         self.write(
