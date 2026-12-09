@@ -89,3 +89,5 @@ describe('resolveEventSource', () => {
         expect(Object.values(EVENT_SOURCE).sort()).toEqual([...SURFACES_THE_API_KNOWS].sort())
     })
 })
+
+// canary-mcp-5: Tier-2 canary for mcp
