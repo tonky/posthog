@@ -36,8 +36,26 @@ _djangoMigrations: [
 	"posthog/management/commands/setup_test_environment.py",
 ]
 
-_liveIngestionNode: [
-	"nodejs/src/**", "nodejs/assets/**", "nodejs/package.json", "nodejs/tsconfig.json",
+// Non-test files under `nodejs/src/**`: excludes `*.test.ts` and `*.snap` so Node.js unit
+// test edits do not trigger `nodejs:build`, `nodejs:rust_ingestion_e2e`, `e2e_build`, or
+// `plugin_transpiler:build`. ScopePatterns rejects `!` negation, so express the complement
+// with separator-safe character classes (matching `_agentNonTest` in `standalone.cue`).
+_nodejsSrcNonTest: list.Concat([
+	[
+		"nodejs/src/**/*[!sp/]",
+		"nodejs/src/**/*[!t/]s",
+		"nodejs/src/**/*[!./]ts",
+		"nodejs/src/**/*[!a/]p",
+		"nodejs/src/**/*[!n/]ap",
+		"nodejs/src/**/*[!s/]nap",
+		"nodejs/src/**/*[!./]snap",
+	],
+	[for short in ["[!/]", "[!/][!/]", "[!/][!/][!/]", "[!/][!/][!/][!/]"] {"nodejs/src/**/\(short).ts"}],
+	[for suf in ["[!t/]", "[!s/]t", "[!e/]st", "[!t/]est", "[!./]test"] {"nodejs/src/**/*\(suf).ts"}],
+])
+
+_liveIngestionNodeCommon: [
+	"nodejs/assets/**", "nodejs/package.json", "nodejs/tsconfig.json",
 	"common/hogvm/typescript/src/**",
 	"common/hogvm/typescript/{package.json,tsconfig.json,tsconfig.build.json,.parcelrc}",
 	"common/replay-headless/src/**", "common/replay-headless/{package.json,tsconfig.json,build.mjs}",
@@ -45,6 +63,8 @@ _liveIngestionNode: [
 	"rust/common/hogvm/**", "rust/replay-anonymizer/**", "rust/replay-anonymizer-node/**",
 	"rust/ai-research/replay-core-v4/**", "rust/ai-research/replay-core-v4-node/**",
 ]
+_liveIngestionNode:    list.Concat([_nodejsSrcNonTest, _liveIngestionNodeCommon])
+_liveIngestionNodeKey: list.Concat([["nodejs/src/**"], _liveIngestionNodeCommon])
 _liveIngestionNodeTests: [
 	"nodejs/src/**/*.test.ts", "nodejs/src/**/__snapshots__/**", "nodejs/src/**/__tests__/**",
 	"common/hogvm/typescript/src/**/*.test.ts", "common/hogvm/typescript/src/**/__snapshots__/**", "common/hogvm/typescript/src/**/__tests__/**",
@@ -1853,7 +1873,7 @@ pipeline: schema.#Pipeline & {
 						".enact/state/live-bin/e2e",
 					]
 					key: list.Concat([
-						_liveCaptureRust, _liveIngestionNode, _buildOnceKey,
+						_liveCaptureRust, _liveIngestionNodeKey, _buildOnceKey,
 						[
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",

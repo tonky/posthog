@@ -195,10 +195,9 @@ pipeline: components: {
 	"nodejs_replay": _nodejsArea & {
 		name:             "nodejs_replay"
 		title:            "PostHog Node.js session replay"
-		// Deliberate root: compiles rust/replay-anonymizer-node via Cargo alongside _nodejsServices.
+		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
 		environment_file: "enve.cue"
-		cargo: workspace: "rust"
-		depends_on: ["nodejs_ingestion_core"]
+		depends_on:       ["nodejs_ingestion_core"]
 		watch_paths: [
 			"nodejs/src/session-replay/**",
 			"nodejs/src/ingestion/pipelines/sessionreplay/**",
@@ -206,7 +205,9 @@ pipeline: components: {
 			"nodejs/tests/ingestion/pipelines/sessionreplay/**",
 			"nodejs/tests/helpers/ml-mirror-staged-batch.ts",
 		]
-		shards: 2
+		shards:    2
+		// Measured 4.01 GiB nonreclaim peak (1.65 GB task peak) on PR #150; 2048 MB + services quantizes to c3m8g, unlocking l7.
+		resources: {cpus: 3, memory_mb: 2048}
 		target_scope: {
 			tests: [
 				"nodejs/src/session-replay/**/*.test.ts",
@@ -277,10 +278,9 @@ pipeline: components: {
 	"nodejs_servers": _nodejsArea & {
 		name:             "nodejs_servers"
 		title:            "PostHog Node.js servers & ingestion e2e"
-		// Deliberate root: compiles rust/common/hogvm/node via Cargo alongside _nodejsServices.
+		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
 		environment_file: "enve.cue"
-		cargo: workspace: "rust"
-		depends_on:  ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay"]
+		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay"]
 		watch_paths: [
 			"nodejs/src/servers/**",
 			"nodejs/src/{index,server}.ts",
@@ -331,18 +331,21 @@ pipeline: components: {
 		name:             "nodejs"
 		title:            "PostHog Node.js Ingestion & Plugin Server"
 		technology:       ["typescript", "python", "rust"]
-		// Deliberate root: build and rust_ingestion_e2e compile Rust crates (hogvm/node, ingestion-consumer) with Node and _nodejsServices.
+		// Deliberate root: rust_ingestion_e2e compiles rust/ingestion-consumer with Node and _nodejsServices.
+		// Keep `root: "."` (all `nodejs/**` files are owned by `nodejs_lint`) so `nodejs/**/*.test.ts`
+		// edits in `nodejs_*` suites do not directly trigger `nodejs:build` or `nodejs:rust_ingestion_e2e`.
 		environment_file: "enve.cue"
-		root:             "nodejs"
+		root:             "."
 		cargo: workspace: "rust"
 		depends_on:       ["nodejs_servers", "proto", "test_db"]
 		workspace_scope: include: list.Concat([_nodejsCone, [".github/workflows/update-ai-costs.yml"]])
-		watch_paths: [
+		watch_paths: list.Concat([_nodejsSrcNonTest, [
+			"nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts",
 			"rust/ingestion-consumer/**",
 			"rust/ingestion-worker-proto/**",
 			"rust/common/{alloc,continuous_profiling,k8s-awareness,kafka-consumer,lifecycle,liveness}/**",
 			"showcase/scripts/rust_ci_env.sh",
-		]
+		]])
 		jobs: {
 			rust_ingestion_e2e: {
 				shards:           1
@@ -351,12 +354,13 @@ pipeline: components: {
 				recorder:         "own_linux"
 				record_resources: resources
 				needs:            ["test_db:template"]
-				tasks: [{command: "../showcase/scripts/run_nodejs_tests.sh --rust-ingestion-e2e {targets}", timeout: "45m"}]
+				tasks: [{command: "showcase/scripts/run_nodejs_tests.sh --rust-ingestion-e2e {targets}", timeout: "45m"}]
 			}
 			build: {
-				technology: ["typescript", "rust"]
-				services:   false
-				resources:  {cpus: 4, memory_mb: 6144}
+				technology:        ["typescript", "rust"]
+				services:          false
+				cargo_target_cache: false
+				resources:         {cpus: 4, memory_mb: 6144}
 				tasks: [{
 					name:    "Build Package"
 					dir:     "."

@@ -192,7 +192,7 @@ pipeline: components: {
 				pr_pass_reuse: true
 				resources:     {cpus: 3.0, memory_mb: 7168}
 				tasks: [
-					_install,
+					_installLint,
 					{
 						name:    "Typecheck"
 						command: "pnpm build:agent && pnpm --dir ../../packages/agent exec turbo typecheck --concurrency=2 && pnpm exec turbo typecheck --concurrency=2"
@@ -202,16 +202,17 @@ pipeline: components: {
 				]
 			}
 			test: {
-				name:          "Test"
-				pr_pass_reuse: true
-				shards:        1
-				// Measured 3,414 MiB nonreclaim peak (32,880 memory.events.max) & 5.82c avg on PR #148 (48413310021).
-				resources:     {cpus: 6.0, memory_mb: 6144}
+				name:             "Test"
+				pr_pass_reuse:    true
+				shards:           1
+				// Measured 4.25 GiB nonreclaim peak on PR #149; explicit record_resources avoids 2x RECORD_FACTOR (c6m13g).
+				resources:        {cpus: 6.0, memory_mb: 6144}
+				record_resources: {cpus: 6.0, memory_mb: 6144}
 				tasks: [
 					_install,
 					{
 						name:      "Run Tests"
-						command:   "node scripts/rebuild-better-sqlite3-node.mjs && pnpm test"
+						command:   "node scripts/rebuild-better-sqlite3-node.mjs && pnpm build:agent && pnpm --dir ../../packages/agent exec turbo test --concurrency=2 -- --maxWorkers=3 && pnpm exec turbo test --concurrency=2 -- --maxWorkers=3"
 						unset_env: ["GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"]
 						timeout:   "30m"
 					},

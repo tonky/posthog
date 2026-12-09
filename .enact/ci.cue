@@ -55,8 +55,6 @@ _hogvmNativeInputs: [
 	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/run_nodejs_tests.sh",
 	"showcase/scripts/build_hogvm.sh", "showcase/scripts/rust_ci_env.sh",
 ]
-_hogvmNativeKey: "hogvm-native-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _hogvmNativeInputs {"'\(file)'"}], ", ") + ") }}"
-
 _replayAnonymizerInputs: [
 	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/replay-anonymizer/Cargo.toml", "rust/replay-anonymizer/src/**",
@@ -65,7 +63,6 @@ _replayAnonymizerInputs: [
 	"rust/replay-anonymizer-node/turbo.json", "turbo.json", "showcase/scripts/build_e2e.sh",
 	"showcase/scripts/run_nodejs_tests.sh", "showcase/scripts/rust_ci_env.sh",
 ]
-_replayAnonymizerKey: "replay-anonymizer-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _replayAnonymizerInputs {"'\(file)'"}], ", ") + ") }}"
 
 _replayCoreV4Inputs: [
 	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
@@ -173,33 +170,10 @@ pipeline: schema.#Pipeline & {
 			key:          [_nativeAddonOutputsKey]
 			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
 			seed: {
-				worker:         "github"
-				install:        ["node"]
-				restore_caches: ["hogvm-native", "replay-anonymizer-native"]
-				command:        "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
+				worker:  "github"
+				install: ["node"]
+				command: "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
 			}
-			used_by: {
-				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
-				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
-			}
-		}
-		"hogvm-native": {
-			name:         "Standalone HogVM native target"
-			paths:        ["rust/common/hogvm/node/target"]
-			scope:        "shared"
-			key:          [_hogvmNativeKey]
-			restore_keys: [_hogvmNativeKey]
-			used_by: {
-				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
-				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
-			}
-		}
-		"replay-anonymizer-native": {
-			name:         "Replay anonymizer native release target"
-			paths:        ["rust/target/release"]
-			scope:        "shared"
-			key:          [_replayAnonymizerKey]
-			restore_keys: [_replayAnonymizerKey]
 			used_by: {
 				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
 				jobs:       [J.build, J.test, J.rust_ingestion_e2e]
@@ -398,10 +372,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="363140276842ad15050397e6aee78983d443454577677672286481c575241347"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="2d830264609d9f8b7f77d624b94368a7bec7d617f62635a17c44a5e40d81acc1" ;;
-				  *) P=linux-x86_64; S_enact="71600321e8d7c8100cf4f2adee02abca5b16c4e4399a09b263926ec979e8bde2"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="cf7ad1dae93b01ef6c7765f61bc3cf9d35a7e11d3524d2ff09d24d664d708cc9" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="eef512d4c26b9f2bc279ffaffcfd9cf517c5a48b23aca8189e4a4bbf40ab5e62"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="d54c8f5845433f0ad80588242eb700ba7e638f0e155f68a129620b0657343b5a" ;;
+				  *) P=linux-x86_64; S_enact="1b8e132f8a3b5a61dd0329699aad8cf1d345024e03fcb205819367b654ac9182"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="a1aa06a6fbfde097f52bcedf3fc22dfe34469dad7dc2f38fc9e679e2999e167f" ;;
 				esac
-				tag="enact-bin-7bc733677cad2430"
+				tag="enact-bin-627a3734ed59c8fc"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
