@@ -4,6 +4,7 @@ import pytest
 
 from hogli_commands.prechecks import should_warn_about_worktree_disk
 
+# canary: tooling gate111
 _GIB = 1024**3
 
 
