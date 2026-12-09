@@ -389,6 +389,8 @@ if sys.argv[1:] == ["--start-server"]:
             "AWS_SECRET_ACCESS_KEY": os.environ.get("AWS_SECRET_ACCESS_KEY"),
         }}, fh)
     sys.exit(0)
+if sys.argv[1:] == ["rustc", "-vV"]:
+    sys.exit(0)
 sys.exit(1)
 """
             )

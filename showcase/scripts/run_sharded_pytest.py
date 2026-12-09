@@ -1118,6 +1118,22 @@ def _configure_worker_db_env(run_env: dict[str, str], worker_name: str) -> None:
         )
 
 
+_PYTEST_FLAG_TAKES_VALUE = frozenset(
+    {
+        "-c",
+        "--rootdir",
+        "-m",
+        "-k",
+        "-p",
+        "-o",
+        "--override-ini",
+        "--reruns",
+        "--force-reruns",
+        "--reruns-delay",
+    }
+)
+
+
 def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) -> list[tuple[str, ...]]:
     """Partition pytest operands into `<= num_workers` disjoint file-grouped buckets for parallel recording."""
     if num_workers <= 1:
@@ -1125,9 +1141,14 @@ def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) 
     flags: list[str] = []
     by_file: dict[str, list[str]] = {}
     file_order: list[str] = []
+    value_next = False
     for arg in args:
-        if arg.startswith("-"):
+        if value_next:
             flags.append(arg)
+            value_next = False
+        elif arg.startswith("-"):
+            flags.append(arg)
+            value_next = arg in _PYTEST_FLAG_TAKES_VALUE
         else:
             file_key = arg.split("::", 1)[0]
             if file_key not in by_file:
