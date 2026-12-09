@@ -82,12 +82,13 @@ if command -v sccache >/dev/null 2>&1; then
         export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
         export SCCACHE_BASEDIRS="$PWD"
         unset SCCACHE_DIR SCCACHE_CACHE_SIZE
-        if sccache --show-stats >/dev/null 2>&1 \
-            || AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1; then
+        if AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1 \
+            && sccache rustc -vV >/dev/null 2>&1; then
             export RUSTC_WRAPPER=sccache
             _sccache_remote=1
         else
-            echo "rust_ci_env.sh: R2 sccache backend unavailable; falling back to local SCCACHE_DIR" >&2
+            echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
+            sccache --stop-server >/dev/null 2>&1 || true
             unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_CACHE_READ_TIMEOUT_SECS
         fi
     fi
