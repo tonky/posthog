@@ -7,6 +7,7 @@ import {
   withTurnTraceId,
 } from "./acp-extensions";
 
+// Canary #2 (agent, Gate 111) — harmless comment to trigger agent component CI.
 describe("isNotification", () => {
   it("matches the exact notification name", () => {
     expect(
