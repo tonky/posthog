@@ -84,6 +84,14 @@ if command -v sccache >/dev/null 2>&1; then
     fi
     unset _sccache_remote _sccache_endpoint
 fi
+
+# Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.
+rust_sccache_stats() {
+    if [ "${RUSTC_WRAPPER:-}" = "sccache" ] && command -v sccache >/dev/null 2>&1; then
+        echo "=== sccache stats ===" >&2
+        sccache --show-stats >&2 || true
+    fi
+}
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
 if [ -z "${LIBCLANG_PATH:-}" ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then

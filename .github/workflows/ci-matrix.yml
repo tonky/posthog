@@ -299,10 +299,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0742be52a6456f54c56fade146d9dbe537fa03269650a2c5cfbb11ba265d2e51"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="f28d70a02e8e5be1da3d9a09e84d5087bee8a0be9f326df6177f9a1103ecdb84"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="85015b9040d653e416971087266fd80d658621bdc9419bf4f66c477881a8258e" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8142533edb29d148d71ee618d6e47d3e7f9fd825ccc8a17f8dce704eeb9a53bb"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ea2a6c5cc68c5c9550bc30f92808e8a1b7fd1681ceaf9e7a788de6c77dae697f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d3e5f5800a67933725524bc7ec7eaa24684ddd0c300f2a51b9a1de3acf3981cb" ;;
         esac
-        tag="enact-bin-3d8f662d066b511a"
+        tag="enact-bin-24fdc8c785ace929"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

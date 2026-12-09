@@ -43,5 +43,7 @@ export CARGO_PROFILE_RELEASE_LTO=off
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
 export CARGO_PROFILE_RELEASE_DEBUG=0
 
+trap 'declare -F rust_sccache_stats >/dev/null && rust_sccache_stats || true' EXIT
+
 cd rust
-exec env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo build "${packages[@]}" --locked --release
+env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo build "${packages[@]}" --locked --release

@@ -1372,7 +1372,7 @@ pipeline: schema.#Pipeline & {
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
+						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
 						timeout: "45m"
 					}]
 				}
@@ -1403,6 +1403,61 @@ pipeline: schema.#Pipeline & {
 							{
 								tests:  ["rust/feature-flags/src/bin/flags_cache_builder.rs", "rust/feature-flags/src/bin/warm-flags-cache.rs"]
 								reason: "built only with its required feature, which ci-rust.yml's test job doesn't enable: cargo builds no test binary of it"
+							},
+							{
+								tests: [
+									"rust/affected-services/src/main.rs",
+									"rust/batch-import-worker/src/main.rs",
+									"rust/capture-apm-metrics/src/main.rs",
+									"rust/capture-logs/src/main.rs",
+									"rust/capture/src/main.rs",
+									"rust/cohort-event-shuffler/src/main.rs",
+									"rust/cohort-seeder/src/main.rs",
+									"rust/cohort-stream-processor/src/main.rs",
+									"rust/common/alloc/src/lib.rs",
+									"rust/common/continuous_profiling/src/lib.rs",
+									"rust/common/hogvm/src/bin/debug_rule.rs",
+									"rust/common/hogvm/src/bin/run.rs",
+									"rust/common/hogvm/src/bin/stl_dump.rs",
+									"rust/common/lifecycle/src/lib.rs",
+									"rust/common/liveness/src/lib.rs",
+									"rust/common/profiler/src/lib.rs",
+									"rust/common/serve_metrics/src/lib.rs",
+									"rust/common/symbol_data/src/lib.rs",
+									"rust/cymbal-proto/src/lib.rs",
+									"rust/cymbal/src/bin/hermes.rs",
+									"rust/cymbal/src/main.rs",
+									"rust/cymbal/tests/utils.rs",
+									"rust/deltalite/python/src/lib.rs",
+									"rust/embedding-worker/src/main.rs",
+									"rust/feature-flags/src/main.rs",
+									"rust/flags-consumer/src/main.rs",
+									"rust/hypercache-server/src/main.rs",
+									"rust/ingestion-consumer/src/main.rs",
+									"rust/ingestion-control-plane/src/main.rs",
+									"rust/ingestion-worker-proto/src/lib.rs",
+									"rust/kafka-assigner-proto/src/lib.rs",
+									"rust/kafka-assigner/src/main.rs",
+									"rust/kafka-deduplicator/src/main.rs",
+									"rust/logs-ingestion/src/bin/logs-ingestion-bench.rs",
+									"rust/logs-ingestion/src/bin/logs-ingestion.rs",
+									"rust/personhog-changelog-relay/src/main.rs",
+									"rust/personhog-identity/src/bin/publisher.rs",
+									"rust/personhog-identity/src/main.rs",
+									"rust/personhog-leader/src/main.rs",
+									"rust/personhog-parity-monitor/src/main.rs",
+									"rust/personhog-proto/src/lib.rs",
+									"rust/personhog-replica/src/main.rs",
+									"rust/personhog-stateright/src/lib.rs",
+									"rust/personhog-stateright/src/main.rs",
+									"rust/personhog-writer/src/main.rs",
+									"rust/prometheus-rw-proto/src/lib.rs",
+									"rust/property-defs-rs/src/main.rs",
+									"rust/property-vals-rs/src/main.rs",
+									"rust/usage-ingestion-proto/src/lib.rs",
+									"rust/usage-ingestion/src/main.rs",
+								]
+								reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
 							},
 						]
 					}
