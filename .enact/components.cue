@@ -1174,7 +1174,8 @@ pipeline: schema.#Pipeline & {
 			}
 			target_scope: {
 				fallback:         "none"
-				incidental_reads: ["**/package.json"]
+				// jest.quarantine.test.ts scans products/desktop/**; exclude desktop from frontend reach.
+				incidental_reads: ["**/package.json", "products/desktop/**"]
 				rules: [
 					{
 						match: [
@@ -1197,7 +1198,7 @@ pipeline: schema.#Pipeline & {
 						engine: "reach"
 					},
 					{
-						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml"]
+						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml", "products/desktop/**"]
 						action: "ignore"
 					},
 				]

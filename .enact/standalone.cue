@@ -45,7 +45,7 @@ _rustCargoCrate: {
 	depends_on:       ["root"]
 	resources:        {cpus: number, memory_mb: int} | *_recordCargo
 	recorder:         string | *"own_linux"
-	record_resources: _recordCargo
+	record_resources: {cpus: number, memory_mb: int} | *_recordCargo
 }
 
 // Non-test files under `packages/agent/**`: excludes `*.test.{ts,tsx}` so agent test-only
@@ -159,6 +159,12 @@ pipeline: components: {
 			}
 			command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/desktop-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; showcase/scripts/build_once.sh desktop-node-modules products/desktop/node_modules/.enact-build-key products/desktop/package.json products/desktop/pnpm-lock.yaml products/desktop/pnpm-workspace.yaml packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml -- bash -c 'SKIP_ELECTRON_REBUILD=1 pnpm --dir products/desktop install --frozen-lockfile && showcase/scripts/exclusive.sh agent-node-modules node products/desktop/scripts/build-agent-workspace.mjs'"
 		}
+		_installLint: {
+			name:    "Install (no postinstall downloads)"
+			dir:     "."
+			timeout: "30m"
+			command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/desktop-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; SKIP_ELECTRON_REBUILD=1 pnpm --dir products/desktop install --frozen-lockfile --ignore-scripts && pnpm --dir packages/agent install --frozen-lockfile --ignore-scripts"
+		}
 		name:             "desktop"
 		title:            "PostHog desktop app"
 		technology:       "typescript"
@@ -173,7 +179,7 @@ pipeline: components: {
 				name:      "Lint"
 				resources: {cpus: 3.0, memory_mb: 3072}
 				tasks: [
-					_install,
+					_installLint,
 					{name: "Lint", command: "pnpm exec biome ci . && pnpm --dir ../../packages/agent exec biome ci . && node scripts/check-host-boundaries.mjs"},
 				]
 			}
@@ -199,7 +205,8 @@ pipeline: components: {
 				name:          "Test"
 				pr_pass_reuse: true
 				shards:        1
-				resources:     {cpus: 4.0, memory_mb: 4096}
+				// Measured 3,414 MiB nonreclaim peak (32,880 memory.events.max) & 5.82c avg on PR #148 (48413310021).
+				resources:     {cpus: 6.0, memory_mb: 6144}
 				tasks: [
 					_install,
 					{
@@ -262,9 +269,12 @@ pipeline: components: {
 		// Single-target Rust binary whose unit tests perform zero runtime repo reads (no sibling trace
 		// to borrow enact-trace from); pin static Cargo build-graph provenance until per-invocation
 		// healthy-empty tracer health lands in the post-rollout engine batch (662-sol, 663-opus, 664-sol).
-		recorder:    "own"
-		recorded_by: ["rust_footprint.py"]
-		watch_paths: [".enact/env/rust/**", "funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
+		recorder:         "own"
+		recorded_by:      ["rust_footprint.py"]
+		// Measured 135.7 MB task peak (482 MiB nonreclaim, 1.09c avg) on PR #147 (48412515476).
+		resources:        {cpus: 2.0, memory_mb: 1024}
+		record_resources: {cpus: 2.0, memory_mb: 1024}
+		watch_paths:      [".enact/env/rust/**", "funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
 		test:        "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"
 		target_scope: {
 			tests: ["funnel-udf/src/main.rs"]
