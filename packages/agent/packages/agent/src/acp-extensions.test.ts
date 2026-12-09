@@ -1,3 +1,4 @@
+// Canary verification (post-leaf-opt): verify agent test-only skips desktop & uses c2m4g
 import { describe, expect, it } from "vitest";
 import {
   isMethod,
