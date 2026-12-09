@@ -324,7 +324,7 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*", ".enact/env/**", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*.cue", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -338,6 +338,7 @@ pipeline: schema.#Pipeline & {
 			name: "js-root", title: "pnpm workspace root", technology: "typescript"
 			environment_file: ".enact/env/js/enve.cue"
 			watch_paths: [
+				".enact/env/js/**",
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 				"tsconfig.json", "tsconfig.*.json", ".oxfmtrc.json", ".oxlintrc.json",
 				".prettierignore", ".stylelintrc.js", ".stylelintignore", ".nvmrc", "patches/**",
@@ -351,7 +352,7 @@ pipeline: schema.#Pipeline & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
 			environment_file: ".enact/env/py-lite/enve.cue"
 			workspace_scope: include: _py_cone
-			watch_paths: ["pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
+			watch_paths: [".enact/env/py/**", ".enact/env/py-lite/**", "pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
 		}
 		"pytest_plugins": _harness & {
 			name: "pytest_plugins", title: "pytest plugins", technology: "python"
@@ -446,7 +447,7 @@ pipeline: schema.#Pipeline & {
 			root:             "common/plugin_transpiler"
 			depends_on:      ["root", "build_once"]
 			workspace_scope: include: ["common/esbuilder", "bin"]
-			watch_paths:     ["common/plugin_transpiler/**", "showcase/scripts/build_plugin_transpiler.sh"]
+			watch_paths:     [".enact/env/js/**", "common/plugin_transpiler/**", "showcase/scripts/build_plugin_transpiler.sh"]
 			jobs: build: {
 				services: false
 				builds:   true
@@ -705,8 +706,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// Measured 2.1-3.3 GiB peak RSS across shards; 3 CPUs prevent Kafka JVM healthcheck starvation under 7 services, and 4096 + 2048 reserve quantizes to c3m6g.
-			resources:        {cpus: 3.0, memory_mb: 4096}
+			// 3 parallel pytest workers + 7 services OOM-killed ClickHouse at l7's 8 GiB cap;
+			// 5120M + services + 1024M reserve quantizes to 9-10 GiB (routes to mac1/ibp8/gh-hosted).
+			resources:        {cpus: 3.0, memory_mb: 5120}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]
@@ -772,10 +774,11 @@ pipeline: schema.#Pipeline & {
 				not_run: [
 					{
 						tests: [
+							"products/tasks/backend/tests/test_agentsh_docker.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_end_to_end.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_mysql_source.py",
 						]
-						reason: "uses docker-py / Testcontainers (`DockerException`); enact CI is daemonless and zero-Docker"
+						reason: "requires Docker daemon (DockerSandbox / docker-py / Testcontainers); enact CI is daemonless and zero-Docker"
 					},
 					{
 						tests: [
@@ -1299,6 +1302,7 @@ pipeline: schema.#Pipeline & {
 			// affected-services' integration tests parse the image list (load_test_fixtures).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([[
+				".enact/env/rust/**",
 				"rust/**", "posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
@@ -1378,7 +1382,9 @@ pipeline: schema.#Pipeline & {
 				}
 				test: {
 					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
 					environment_file: "enve.cue"
+					technology:       "rust"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
 					worker:           "github"
@@ -1764,7 +1770,7 @@ pipeline: schema.#Pipeline & {
 			title:       "Playwright E2E runner"
 			technology:  ["python", "typescript"]
 			depends_on:  ["live_harness", "build_once"]
-			watch_paths: ["showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
+			watch_paths: [".enact/env/e2e/**", "showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
 		}
 		"e2e_build": {
 			name:             "e2e_build"

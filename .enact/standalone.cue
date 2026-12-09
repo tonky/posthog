@@ -29,7 +29,7 @@ _goModule: {
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
 	depends_on:       ["root"]
-	watch_paths:      ["\(root)/**", "showcase/scripts/run_go_tests.sh"]
+	watch_paths:      ["\(root)/**", "showcase/scripts/run_go_tests.sh", ".enact/env/go/**"]
 	jobs: test: pr_pass_reuse: true
 	recorder:         "trace"
 	record_resources: _recordGo
@@ -150,7 +150,7 @@ pipeline: components: {
 		depends_on:      ["root", "build_once"]
 		// Contract tests read backend files they mirror (model costs, task kinds, canvas SDK).
 		workspace_scope: include: ["packages/agent", "products/tasks/backend/models.py", "products/canvas/packages/canvas_builder/manifest.json", "products/canvas/packages/canvas_builder/canvas-sdk.mjs", "products/canvas/backend/sandbox"]
-		watch_paths:     ["products/desktop/**", "packages/agent/**"]
+		watch_paths:     [".enact/env/js/**", "products/desktop/**", "packages/agent/**"]
 		jobs: {
 			lint: {
 				name: "Lint"
@@ -200,6 +200,7 @@ pipeline: components: {
 		description:       "PostHog Developer CLI in Rust"
 		root:              "cli"
 		watch_paths: [
+			".enact/env/rust/**", ".enact/env/cli/**",
 			"cli/**",
 			"cli/CHANGELOG.md", "cli/.sampo/README.md", "cli/README.md", "cli/src/experimental/logs/README.md",
 			"dist-workspace.toml", "clippy.toml", "showcase/scripts/run_cargo_tests.sh", "rust/cymbal/tests/static/native/**",
@@ -236,7 +237,7 @@ pipeline: components: {
 		// healthy-empty tracer health lands in the post-rollout engine batch (662-sol, 663-opus, 664-sol).
 		recorder:    "own"
 		recorded_by: ["rust_footprint.py"]
-		watch_paths: ["funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
+		watch_paths: [".enact/env/rust/**", "funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
 		test:        "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"
 		target_scope: {
 			tests: ["funnel-udf/src/main.rs"]
@@ -259,7 +260,7 @@ pipeline: components: {
 		name: "deltalite", title: "Deltalite Python parity tests", technology: "python"
 		root: "rust/deltalite/python", depends_on: ["py-root", "build_once"]
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
-		watch_paths:     ["rust/deltalite/**"]
+		watch_paths:     [".enact/env/rust/**", "rust/deltalite/**"]
 		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
 		jobs: {
 			build: {

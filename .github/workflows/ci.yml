@@ -104,6 +104,9 @@ env:
     .config
     .config/.markdownlint-cli2.jsonc
     .depot
+    .enact/env/cli
+    .enact/env/go
+    .enact/env/rust
     .github/scripts/flatten-parallel-steps-for-actionlint.awk
     .semgrep
     CLAUDE.md
@@ -951,10 +954,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1022,6 +1025,18 @@ jobs:
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
+    - name: Verify Pipeline Contracts (enact check --contracts)
+      run: |-
+        ENACT_BIN=""
+        if command -v enact >/dev/null 2>&1; then
+          ENACT_BIN="enact"
+        elif [ -x "bin/enact" ]; then
+          ENACT_BIN="bin/enact"
+        fi
+        if [ -n "$ENACT_BIN" ]; then
+          echo "🔬 Running enact check --contracts..."
+          $ENACT_BIN check --contracts --pipeline .enact --workflow ci
+        fi
     - name: Restore Pinned Control Inputs
       id: control_restore
       if: ${{ github.event_name == 'workflow_dispatch' && inputs.control_pin_required == 'true' }}
@@ -1548,7 +1563,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70\",\"x86_64-linux\":\"sha256:be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd\",\"x86_64-linux\":\"sha256:eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1680,10 +1695,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1732,7 +1747,7 @@ jobs:
       run: |
         set -eu
         if [ -z "${ENACT_GATE_STAGES+set}" ]; then
-          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-deltalite--build","kind":"matrix","detect_output":"builds_deltalite__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-live_flags_rust--build","kind":"matrix","detect_output":"builds_live_flags_rust__build","is_build_producer":true},{"idx":4,"job_key":"build-outputs-plugin_transpiler--build","kind":"matrix","detect_output":"builds_plugin_transpiler__build","is_build_producer":true},{"idx":5,"job_key":"build-outputs-quill--build","kind":"matrix","detect_output":"builds_quill__build","is_build_producer":true},{"idx":6,"job_key":"build-outputs-rust_services--test_build","kind":"matrix","detect_output":"builds_rust_services__test_build","is_build_producer":true},{"idx":7,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":8,"job_key":"build-outputs-e2e_build--build","kind":"matrix","detect_output":"builds_e2e_build__build","is_build_producer":true},{"idx":9,"job_key":"build-outputs-frontend--build","kind":"matrix","detect_output":"builds_frontend__build","is_build_producer":true},{"idx":10,"job_key":"build-outputs-mcp--ui_apps","kind":"matrix","detect_output":"builds_mcp__ui_apps","is_build_producer":true},{"idx":11,"job_key":"build-outputs-storybook--build","kind":"matrix","detect_output":"builds_storybook__build","is_build_producer":true},{"idx":12,"job_key":"test-built-deltalite--build","kind":"matrix","detect_output":"built_deltalite__build"},{"idx":13,"job_key":"test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517","kind":"matrix","detect_output":"built_e2e_build__build_frontend__build_plugin_transpiler___10f56517"},{"idx":14,"job_key":"test-built-live_flags_rust--build-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_live_flags_rust__build_mcp__ui_apps_quill__build"},{"idx":15,"job_key":"test-built-live_flags_rust--build-test_db--template","kind":"matrix","detect_output":"built_live_flags_rust__build_test_db__template"},{"idx":16,"job_key":"test-built-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_mcp__ui_apps_quill__build"},{"idx":17,"job_key":"test-built-plugin_transpiler--build-test_db--template","kind":"matrix","detect_output":"built_plugin_transpiler__build_test_db__template"},{"idx":18,"job_key":"test-built-quill--build","kind":"matrix","detect_output":"built_quill__build"},{"idx":19,"job_key":"test-built-quill--build-storybook--build","kind":"matrix","detect_output":"built_quill__build_storybook__build"},{"idx":20,"job_key":"test-built-rust_services--test_build-test_db--template","kind":"matrix","detect_output":"built_rust_services__test_build_test_db__template"},{"idx":21,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
+          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-deltalite--build","kind":"matrix","detect_output":"builds_deltalite__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-live_flags_rust--build","kind":"matrix","detect_output":"builds_live_flags_rust__build","is_build_producer":true},{"idx":4,"job_key":"build-outputs-plugin_transpiler--build","kind":"matrix","detect_output":"builds_plugin_transpiler__build","is_build_producer":true},{"idx":5,"job_key":"build-outputs-quill--build","kind":"matrix","detect_output":"builds_quill__build","is_build_producer":true},{"idx":6,"job_key":"build-outputs-rust_services--test_build","kind":"matrix","detect_output":"builds_rust_services__test_build","is_build_producer":true},{"idx":7,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":8,"job_key":"build-outputs-e2e_build--build","kind":"matrix","detect_output":"builds_e2e_build__build","is_build_producer":true},{"idx":9,"job_key":"build-outputs-frontend--build","kind":"matrix","detect_output":"builds_frontend__build","is_build_producer":true},{"idx":10,"job_key":"build-outputs-mcp--ui_apps","kind":"matrix","detect_output":"builds_mcp__ui_apps","is_build_producer":true},{"idx":11,"job_key":"build-outputs-storybook--build","kind":"matrix","detect_output":"builds_storybook__build","is_build_producer":true},{"idx":12,"job_key":"test-built-deltalite--build","kind":"matrix","detect_output":"built_deltalite__build"},{"idx":13,"job_key":"test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517","kind":"matrix","detect_output":"built_e2e_build__build_frontend__build_plugin_transpiler___10f56517"},{"idx":14,"job_key":"test-built-live_flags_rust--build-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_live_flags_rust__build_mcp__ui_apps_quill__build"},{"idx":15,"job_key":"test-built-live_flags_rust--build-test_db--template","kind":"matrix","detect_output":"built_live_flags_rust__build_test_db__template"},{"idx":16,"job_key":"test-built-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_mcp__ui_apps_quill__build"},{"idx":17,"job_key":"test-built-plugin_transpiler--build-test_db--template","kind":"matrix","detect_output":"built_plugin_transpiler__build_test_db__template"},{"idx":18,"job_key":"test-built-quill--build","kind":"matrix","detect_output":"built_quill__build"},{"idx":19,"job_key":"test-built-quill--build-storybook--build","kind":"matrix","detect_output":"built_quill__build_storybook__build"},{"idx":20,"job_key":"test-built-rust_services--test_build-test_db--template","kind":"matrix","detect_output":"built_rust_services__test_build_test_db__template"},{"idx":21,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
         fi
         stage_eval_json=$(enact ci gate-verify --eval-stages --stages-spec-json "$ENACT_GATE_STAGES") || exit 1
         fail=$(printf '%s' "$stage_eval_json" | jq -r '.fail')
@@ -2060,7 +2075,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70\",\"x86_64-linux\":\"sha256:be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd\",\"x86_64-linux\":\"sha256:eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2094,6 +2109,7 @@ jobs:
         ENACT_GATE_STAGE_7_RESULT: ${{ needs.build-outputs-test_db--template.result }}
         ENACT_GATE_STAGE_8_RESULT: ${{ needs.build-outputs-e2e_build--build.result }}
         ENACT_GATE_STAGE_9_RESULT: ${{ needs.build-outputs-frontend--build.result }}
+        ENACT_GATE_STAGE_WORK: ${{ needs.detect.outputs.stage_work }}
         ENACT_GATE_TESTED_COMMIT_SHA: ${{ github.sha }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         GH_TOKEN: ${{ github.token }}
@@ -2126,12 +2142,8 @@ jobs:
       contents: read
     needs:
     - detect
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c6m4g
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
+    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m4g"]') }}
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches
@@ -2156,10 +2168,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2261,9 +2273,13 @@ jobs:
             echo "stage_needs_node=${ENACT_DETECT_STAGE_NEEDS_NODE:-false}"
             echo "stage_needs_python=${ENACT_DETECT_STAGE_NEEDS_PYTHON:-false}"
           } >> "$GITHUB_OUTPUT"
+          if [ -n "${ENACT_DETECT_STAGE_CAP_SRC:-}" ]; then
+            echo "Stage sizing for [preflight]: cap_src=${ENACT_DETECT_STAGE_CAP_SRC} cpus=${ENACT_DETECT_STAGE_CPUS:-unknown} memory_mb=${ENACT_DETECT_STAGE_MEMORY_MB:-unknown}"
+          fi
           echo "Reused detect stage plan for [preflight]"
           exit 0
         fi
+        echo "Stage sizing for [preflight]: cap_src=static_fallback (detect stage_work unavailable)"
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
         PLAN_ARGS=()
@@ -2282,7 +2298,10 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch || 'master' }}
+        ENACT_DETECT_STAGE_CAP_SRC: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].cap_src || '' }}
+        ENACT_DETECT_STAGE_CPUS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].cpus || '' }}
         ENACT_DETECT_STAGE_HAS_WORK: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].has_work || '' }}
+        ENACT_DETECT_STAGE_MEMORY_MB: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].memory_mb || '' }}
         ENACT_DETECT_STAGE_NEEDS_NODE: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].needs_node || '' }}
         ENACT_DETECT_STAGE_NEEDS_PYTHON: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].needs_python || '' }}
         ENACT_DETECT_STAGE_WORK: ${{ needs.detect.outputs.stage_work != '' && toJson(fromJson(needs.detect.outputs.stage_work)['preflight']) || '' }}
@@ -2303,7 +2322,7 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":4096,\"runtime_reserve_mb\":1024}"
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":4096,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2390,18 +2409,6 @@ jobs:
         ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
         UV_HTTP_RETRIES: "5"
         UV_HTTP_TIMEOUT: "120"
-    - name: Verify Pipeline Contracts (enact check --contracts)
-      run: |-
-        ENACT_BIN=""
-        if command -v enact >/dev/null 2>&1; then
-          ENACT_BIN="enact"
-        elif [ -x "bin/enact" ]; then
-          ENACT_BIN="bin/enact"
-        fi
-        if [ -n "$ENACT_BIN" ]; then
-          echo "🔬 Running enact check --contracts..."
-          $ENACT_BIN check --contracts --pipeline .enact --workflow ci
-        fi
     - name: Execute Stage [Preflight]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: |-
@@ -2440,7 +2447,7 @@ jobs:
         ENACT_PR_RECEIPT_SCOPE: stage-preflight
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: "{\"cpus\":6.0,\"memory_mb\":4096,\"runtime_reserve_mb\":1024}"
+        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":4096,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2574,10 +2581,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2883,10 +2890,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3360,6 +3367,7 @@ jobs:
       ENACT_JOB_SPARSE_CONE: |-
         .depot/actions
         .enact
+        .enact/env/py-lite
         .enact/env/py-lite/enve.cue
         .flox/env/on-activate.sh
         .github
@@ -3496,10 +3504,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d225b273bab85f2ea24dbbdb2e8095effc9a0eb5f9bb808f6f2c421000b97e70"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="be7bed621761267b52f44a15b621159860be32b06f391eec143d16ff919eca8d"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="443a11e7ed9c3ada928acdc2a6adf1f0f13cffbce8a14809f3690e01bd293d15" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="983851f8925a4fd82c280b287e4a2e9cc4fa155cfa093eb425e34aa948f1bfbd"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="eec407b9ef3cfbf40f6452d497725500be31783e7d6f50a3e68f94896cef9891"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="ee5ff744273e17cc971f5cb33d57ff5ec79f1268b938fe98fd5f86e1a5558d39" ;;
         esac
-        tag="enact-bin-e9fa9d4b856b23c2"
+        tag="enact-bin-df41028eb92ee564"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

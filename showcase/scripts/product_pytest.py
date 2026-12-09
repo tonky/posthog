@@ -196,6 +196,51 @@ def _chunk_targets(targets: list[str], max_bytes: int = MAX_RUN_ARG_BYTES) -> li
     return chunks
 
 
+def _pytest_module_name(file_path: str) -> str:
+    """Compute the Python module name pytest's default `prepend` import mode assigns to `file_path`."""
+    p = Path(file_path)
+    parts = [p.stem]
+    cur = p.parent
+    while str(cur) not in ("", ".") and (cur / "__init__.py").is_file():
+        parts.append(cur.name)
+        cur = cur.parent
+    return ".".join(reversed(parts))
+
+
+def _partition_collision_free(ordered: list[str]) -> list[list[str]]:
+    """Greedy bin-pack targets so no two distinct files with the same pytest module name share a run.
+
+    Prevents pytest `import file mismatch` errors when collapsing multiple products whose test
+    directories lack `__init__.py` (e.g. `test_access.py`, `test_facade_api.py`).
+    """
+    if not ordered:
+        return []
+    by_file: dict[str, list[str]] = {}
+    file_order: list[str] = []
+    for target in ordered:
+        file_path = target.split("::", 1)[0]
+        if file_path not in by_file:
+            by_file[file_path] = []
+            file_order.append(file_path)
+        by_file[file_path].append(target)
+
+    batches: list[list[str]] = []
+    batch_mods: list[set[str]] = []
+    for file_path in file_order:
+        mod_name = _pytest_module_name(file_path)
+        placed = False
+        for batch, mods in zip(batches, batch_mods):
+            if mod_name not in mods:
+                batch.extend(by_file[file_path])
+                mods.add(mod_name)
+                placed = True
+                break
+        if not placed:
+            batches.append(list(by_file[file_path]))
+            batch_mods.append({mod_name})
+    return batches
+
+
 def runs(targets: list[str]) -> list[tuple[str, str, list[str]]]:
     groups: dict[tuple[str, str], list[str]] = {}
     for target in targets:
@@ -205,8 +250,10 @@ def runs(targets: list[str]) -> list[tuple[str, str, list[str]]]:
         ordered = sorted(members, key=_operand_sort_key)
         if directory == ".":
             prefix = ["-v", *GROUP_FLAGS.get(group, [])]
-            for chunk in _chunk_targets(ordered):
-                out.append((group, directory, [*prefix, *chunk]))
+            batches = _partition_collision_free(ordered) if group == "products" else [ordered]
+            for batch in batches:
+                for chunk in _chunk_targets(batch):
+                    out.append((group, directory, [*prefix, *chunk]))
         else:
             relative = [t[len(directory) + 1 :] for t in ordered]
             flags = [*script_flags(Path(directory)), *OVERLAY_FLAGS.get(group, []), *RETRY_FLAGS]

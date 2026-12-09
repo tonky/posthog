@@ -507,6 +507,48 @@ class ProductRunsTest(unittest.TestCase):
                 f"stale WAREHOUSE_SOURCES_CATALOG_* entries in {upstream_dir}",
             )
 
+    def test_colliding_product_basenames_without_init_split_into_separate_batches(self) -> None:
+        import importlib.util
+        import os
+
+        spec = importlib.util.spec_from_file_location("product_pytest", SCRIPTS / "product_pytest.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Two products sharing `test_access.py` in directories without `__init__.py` must be
+        # split across batches to avoid pytest `import file mismatch`, while a third unique file
+        # stays packed into batch 1 and node IDs of the same file stay together.
+        self.write("products/autoresearch/backend/tests/test_access.py", "")
+        self.write("products/dashboards/backend/test/test_access.py", "")
+        self.write("products/dashboards/backend/test/test_other.py", "")
+        old_cwd = Path.cwd()
+        try:
+            os.chdir(self.repo)
+            planned = mod.runs(
+                [
+                    "products/autoresearch/backend/tests/test_access.py::test_a",
+                    "products/autoresearch/backend/tests/test_access.py::test_b",
+                    "products/dashboards/backend/test/test_access.py",
+                    "products/dashboards/backend/test/test_other.py",
+                ]
+            )
+        finally:
+            os.chdir(old_cwd)
+        self.assertEqual(len(planned), 2)
+        self.assertEqual([g for g, _d, _a in planned], ["products", "products"])
+        batch0_targets = [a for a in planned[0][2] if a.startswith("products/")]
+        batch1_targets = [a for a in planned[1][2] if a.startswith("products/")]
+        self.assertEqual(
+            batch0_targets,
+            [
+                "products/autoresearch/backend/tests/test_access.py::test_a",
+                "products/autoresearch/backend/tests/test_access.py::test_b",
+                "products/dashboards/backend/test/test_other.py",
+            ],
+        )
+        self.assertEqual(batch1_targets, ["products/dashboards/backend/test/test_access.py"])
+
 
 if __name__ == "__main__":
     unittest.main()

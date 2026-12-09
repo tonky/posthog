@@ -354,6 +354,208 @@ class RustReleaseBuildTest(unittest.TestCase):
         self.assertEqual(self.argv.read_text().splitlines()[1:], ["build", "--workspace", "--locked", "--release"])
 
 
+class RustArchiveBatchingTest(unittest.TestCase):
+    """Verifies debuginfo stripping in rust_ci_env.sh and zero-cargo batched archive execution in run_rust_tests.sh."""
+
+    def test_rust_ci_env_strips_dev_and_test_debuginfo(self) -> None:
+        text = (Path(__file__).resolve().parent.parent / "rust_ci_env.sh").read_text()
+        for line in (
+            "export CARGO_PROFILE_DEV_DEBUG=0",
+            "export CARGO_PROFILE_DEV_STRIP=debuginfo",
+            "export CARGO_PROFILE_TEST_DEBUG=0",
+            "export CARGO_PROFILE_TEST_STRIP=debuginfo",
+        ):
+            self.assertIn(line, text)
+
+    def test_rust_ci_env_prefers_writable_pr_r2_bucket_for_sccache_without_clobbering_aws_env(self) -> None:
+        scripts_src = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            sccache_env_log = root / "sccache-env.json"
+            (fake_bin / "enve").write_text("#!/usr/bin/env bash\necho '{\"TZ\":\"UTC\",\"DUMMY_APP\":\"1\"}'\n")
+            (fake_bin / "enve").chmod(0o755)
+            (fake_bin / "sccache").write_text(
+                f"""#!/usr/bin/env python3
+import json, os, sys
+if sys.argv[1:] == ["--show-stats"]:
+    sys.exit(1)
+if sys.argv[1:] == ["--start-server"]:
+    with open({str(sccache_env_log)!r}, "w") as fh:
+        json.dump({{
+            "SCCACHE_BUCKET": os.environ.get("SCCACHE_BUCKET"),
+            "AWS_ACCESS_KEY_ID": os.environ.get("AWS_ACCESS_KEY_ID"),
+            "AWS_SECRET_ACCESS_KEY": os.environ.get("AWS_SECRET_ACCESS_KEY"),
+        }}, fh)
+    sys.exit(0)
+sys.exit(1)
+"""
+            )
+            (fake_bin / "sccache").chmod(0o755)
+            (root / "enve.cue").write_text("")
+            env = {
+                **os.environ,
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                "GITHUB_ACTIONS": "true",
+                "ENACT_RUST_DISK_CHECKED": "1",
+                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
+                "ENACT_R2_BUCKET": "main-ro-bucket",
+                "AWS_ACCESS_KEY_ID": "ro-key",
+                "AWS_SECRET_ACCESS_KEY": "ro-secret",
+                "ENACT_PR_R2_BUCKET": "pr-rw-bucket",
+                "ENACT_PR_R2_ACCESS_KEY_ID": "pr-rw-key",
+                "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-rw-secret",
+            }
+            res = subprocess.run(
+                [
+                    "bash",
+                    "-c",
+                    f"source {str(scripts_src / 'rust_ci_env.sh')!r} && printf '%s|%s|%s|%s' \"$RUSTC_WRAPPER\" \"$SCCACHE_BUCKET\" \"$AWS_ACCESS_KEY_ID\" \"$AWS_SECRET_ACCESS_KEY\"",
+                ],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertEqual(res.stdout, "sccache|pr-rw-bucket|ro-key|ro-secret")
+            daemon_env = json.loads(sccache_env_log.read_text())
+            self.assertEqual(
+                daemon_env,
+                {
+                    "SCCACHE_BUCKET": "pr-rw-bucket",
+                    "AWS_ACCESS_KEY_ID": "pr-rw-key",
+                    "AWS_SECRET_ACCESS_KEY": "pr-rw-secret",
+                },
+            )
+
+    def test_archive_mode_skips_cargo_and_batches_workspace_binaries(self) -> None:
+        scripts_src = Path(__file__).resolve().parent.parent
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scripts = root / "showcase" / "scripts"
+            scripts.mkdir(parents=True)
+            shutil.copy2(scripts_src / "run_rust_tests.sh", scripts / "run_rust_tests.sh")
+            shutil.copy2(scripts_src / "rust_nextest.toml", scripts / "rust_nextest.toml")
+            (scripts / "rust_ci_env.sh").write_text("unset_args=(-u DUMMY_UNSET)\n")
+            (scripts / "test_databases.sh").write_text("with_templates() { :; }\n")
+            (scripts / "exclusive.sh").write_text("#!/usr/bin/env bash\nexit 0\n")
+            (scripts / "exclusive.sh").chmod(0o755)
+
+            (root / "rust").mkdir()
+            ws_root = "/fake/producer/rust"
+            pkgs = [
+                ("alpha", f"{ws_root}/alpha/src/lib.rs", ["lib"]),
+                ("beta", f"{ws_root}/beta/src/lib.rs", ["lib"]),
+                ("batch-import-worker", f"{ws_root}/batch-import-worker/src/lib.rs", ["lib"]),
+                ("cohort-core", f"{ws_root}/cohort-core/src/lib.rs", ["lib"]),
+                ("capture", f"{ws_root}/capture/src/lib.rs", ["lib"]),
+            ]
+            for name, _src, _kind in pkgs:
+                (root / "rust" / name / "src").mkdir(parents=True)
+                (root / "rust" / name / "src" / "lib.rs").write_text("")
+
+            meta = {
+                "workspace_root": ws_root,
+                "workspace_members": [f"{name} 0.1.0" for name, _, _ in pkgs],
+                "packages": [
+                    {
+                        "id": f"{name} 0.1.0",
+                        "name": name,
+                        "targets": [{"name": name, "kind": kind, "src_path": src, "test": True}],
+                    }
+                    for name, src, kind in pkgs
+                ],
+            }
+            arch_tag = subprocess.check_output(["uname", "-s"], text=True).strip() + "-" + subprocess.check_output(["uname", "-m"], text=True).strip()
+            arch_dir = root / ".enact" / "state" / "rust-test-archives"
+            arch_dir.mkdir(parents=True)
+            (arch_dir / "arch.txt").write_text(arch_tag + "\n")
+            (arch_dir / "workspace-metadata.json").write_text(json.dumps(meta))
+            (arch_dir / "workspace.tar.zst").write_text("fake")
+            (arch_dir / "capture.tar.zst").write_text("fake")
+            (arch_dir / "doctests-passed.txt").write_text("ok\n")
+
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            calls_log = root / "nextest-calls.jsonl"
+            # Stub cargo that fails loudly if invoked at all.
+            (fake_bin / "cargo").write_text("#!/usr/bin/env bash\necho 'UNEXPECTED CARGO CALL:' \"$@\" >&2\nexit 99\n")
+            (fake_bin / "cargo").chmod(0o755)
+            (fake_bin / "sqlx").write_text("#!/usr/bin/env bash\nexit 0\n")
+            (fake_bin / "sqlx").chmod(0o755)
+            (fake_bin / "cargo-nextest").write_text(
+                f"""#!/usr/bin/env python3
+import json, os, pathlib, sys
+args = sys.argv[1:]
+if len(args) >= 2 and args[0] == "nextest" and args[1] == "list":
+    dest = pathlib.Path(args[args.index("--extract-to") + 1]) / "target" / "nextest"
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / "binaries-metadata.json").write_text("{{}}")
+    (dest / "cargo-metadata.json").write_text("{{}}")
+    sys.exit(0)
+if len(args) >= 2 and args[0] == "nextest" and args[1] == "run":
+    entry = {{
+        "filter": args[args.index("-E") + 1],
+        "target_dir": args[args.index("--target-dir-remap") + 1],
+        "database_url": os.environ.get("DATABASE_URL", ""),
+    }}
+    with open({str(calls_log)!r}, "a") as fh:
+        fh.write(json.dumps(entry) + "\\n")
+    sys.exit(0)
+sys.exit(1)
+"""
+            )
+            (fake_bin / "cargo-nextest").chmod(0o755)
+
+            env = {
+                **os.environ,
+                "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
+                "PGUSER": "posthog",
+                "PGPASSWORD": "posthog",
+                "PGHOST": "127.0.0.1",
+                "PGPORT": "5432",
+                "ENVE_SERVICE_REDIS_PORT": "6379",
+                "ENVE_SERVICE_KAFKA_PORT": "9092",
+                "ENVE_SERVICE_SEAWEEDFS_PORT": "19000",
+                "ENVE_SERVICE_SEAWEEDFS_OPEN_PORT": "8333",
+                "ENVE_SERVICE_ETCD_PORT": "2379",
+            }
+            env.pop("ENACT_FOOTPRINT_DIR", None)
+            res = subprocess.run(
+                [
+                    "bash",
+                    str(scripts / "run_rust_tests.sh"),
+                    "rust/alpha/src/lib.rs",
+                    "rust/beta/src/lib.rs",
+                    "rust/batch-import-worker/src/lib.rs",
+                    "rust/cohort-core/src/lib.rs",
+                    "rust/capture/src/lib.rs",
+                ],
+                cwd=root,
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            calls = [json.loads(line) for line in calls_log.read_text().splitlines()]
+            # Exactly 3 invocations: 1 isolated (capture), 1 default workspace batch (alpha|beta),
+            # 1 TEST_DATABASE_URL workspace batch (batch-import-worker|cohort-core).
+            self.assertEqual(len(calls), 3, calls)
+            by_filter = {c["filter"]: c for c in calls}
+            self.assertIn("binary_id(=alpha) | binary_id(=beta)", by_filter)
+            self.assertTrue(by_filter["binary_id(=alpha) | binary_id(=beta)"]["target_dir"].endswith("/workspace/target"))
+            self.assertTrue(by_filter["binary_id(=alpha) | binary_id(=beta)"]["database_url"].endswith("/posthog"))
+            self.assertIn("binary_id(=batch-import-worker) | binary_id(=cohort-core)", by_filter)
+            self.assertTrue(
+                by_filter["binary_id(=batch-import-worker) | binary_id(=cohort-core)"]["database_url"].endswith(
+                    "/test_posthog_rust"
+                )
+            )
+            self.assertIn("binary_id(=capture)", by_filter)
+            self.assertTrue(by_filter["binary_id(=capture)"]["target_dir"].endswith("/capture/target"))
+
 
 if __name__ == "__main__":
     unittest.main()

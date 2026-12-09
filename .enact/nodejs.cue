@@ -62,6 +62,7 @@ pipeline: components: {
 		depends_on:      ["js-root", "test_env", "test_db", "test_quarantine", "build_once", "nodejs_harness"]
 		workspace_scope: include: _nodejsCone
 		watch_paths: list.Concat([[
+			".enact/env/nodejs/**",
 			"common/replay-headless/**",
 			"common/replay-shared/src/**",
 			"common/replay-shared/package.json",

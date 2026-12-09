@@ -1193,7 +1193,8 @@ class XdistProductsUpgradeTest(unittest.TestCase):
             ),
             3,
         )
-        # Recording mode always forces serial (0), even with explicit override.
+        # Recording mode in PR CI keeps parallel workers active (3 standalone workers over
+        # disjoint file partitions) so products:test stays fast while recording complete footprints.
         self.assertEqual(
             rsp.resolve_xdist_workers(
                 {
@@ -1201,6 +1202,30 @@ class XdistProductsUpgradeTest(unittest.TestCase):
                     "ENACT_COMPONENT": "products",
                     "ENACT_JOB": "test",
                     "ENACT_FOOTPRINT_DIR": "/tmp/fp",
+                }
+            ),
+            3,
+        )
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "ENACT_COMPONENT": "products",
+                    "ENACT_JOB": "test",
+                    "ENACT_FOOTPRINT_DIR": "/tmp/fp",
+                    "ENACT_PYTEST_XDIST_WORKERS": "3",
+                }
+            ),
+            3,
+        )
+        # --collect-only always forces serial (0).
+        self.assertEqual(
+            rsp.resolve_xdist_workers(
+                {
+                    "GITHUB_ACTIONS": "true",
+                    "ENACT_COMPONENT": "products",
+                    "ENACT_JOB": "test",
+                    "ENACT_COLLECT_ONLY": "1",
                     "ENACT_PYTEST_XDIST_WORKERS": "3",
                 }
             ),
@@ -1411,6 +1436,85 @@ class XdistProductsUpgradeTest(unittest.TestCase):
         mod._configure_xdist_worker_env(serial_env)
         self.assertEqual(serial_env["REDIS_URL"], "redis://127.0.0.1:6379/17")
         self.assertEqual(serial_env["AI_GATEWAY_TEST_REDIS_DB"], "33")
+
+    def test_execute_planned_runs_parallel_recording_fanout_disjoint_workers(self) -> None:
+        runs = [
+            rsp.PlannedRun(
+                "products",
+                ".",
+                (
+                    "-v",
+                    "products/a/backend/tests/test_1.py",
+                    "products/b/backend/tests/test_2.py::TestX::test_one",
+                    "products/b/backend/tests/test_2.py::TestX::test_two",
+                    "products/c/backend/tests/test_3.py",
+                    "products/d/backend/tests/test_4.py",
+                ),
+            ),
+        ]
+        captured: list[tuple[list[str], dict[str, str]]] = []
+
+        def fake_run(cmd: list[str], _cwd: Path, env: dict[str, str]) -> int:
+            captured.append((list(cmd), dict(env)))
+            return 0
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fp_dir = Path(tmp) / "fp"
+            fp_dir.mkdir()
+            rc = rsp.execute_planned_runs(
+                runs,
+                root=Path(tmp),
+                base_env={
+                    "ENACT_FOOTPRINT_DIR": str(fp_dir),
+                    "ENACT_XDIST_BASE_WORKER": "p_s5",
+                    "PGUSER": "posthog",
+                    "PGPASSWORD": "posthog",
+                    "PGHOST": "127.0.0.1",
+                    "PGPORT": "5432",
+                },
+                plugins=["-p", "pytest_footprint"],
+                left_out=[],
+                reuse_db_arg=["--reuse-db"],
+                services_active=True,
+                tz_ld_preload="",
+                product_endpoint="http://localhost.:19000",
+                xdist_workers=3,
+                run_cmd_fn=fake_run,
+            )
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(captured), 3)
+        by_worker = {env["PYTEST_XDIST_WORKER"]: (cmd, env) for cmd, env in captured}
+        self.assertEqual(set(by_worker.keys()), {"gw0", "gw1", "gw2"})
+        all_targets: list[str] = []
+        for worker, (cmd, env) in by_worker.items():
+            # Each worker is a standalone single-process pytest (no -n) with its own DBs & group.
+            self.assertNotIn("-n", cmd)
+            self.assertIn("-p", cmd)
+            self.assertIn("pytest_footprint", cmd)
+            self.assertIn("-v", cmd)
+            self.assertEqual(env["ENACT_PYTEST_GROUP"], f"products-{worker}")
+            self.assertEqual(env["CLICKHOUSE_DATABASE"], f"posthog_test_{worker}")
+            self.assertEqual(env["PGDATABASE"], f"posthog_p_s5_{worker}")
+            self.assertTrue(env["DATABASE_URL"].endswith(f"/posthog_p_s5_{worker}"))
+            self.assertEqual(env["ENACT_FOOTPRINT_DIR"], str(fp_dir))
+            worker_targets = [a for a in cmd if a.startswith("products/")]
+            self.assertTrue(worker_targets)
+            all_targets.extend(worker_targets)
+        # All 5 operands covered disjointly, and both node IDs of test_2.py stayed on the same worker.
+        self.assertEqual(
+            sorted(all_targets),
+            [
+                "products/a/backend/tests/test_1.py",
+                "products/b/backend/tests/test_2.py::TestX::test_one",
+                "products/b/backend/tests/test_2.py::TestX::test_two",
+                "products/c/backend/tests/test_3.py",
+                "products/d/backend/tests/test_4.py",
+            ],
+        )
+        test_2_workers = [
+            w for w, (cmd, _env) in by_worker.items() if any("test_2.py" in a for a in cmd)
+        ]
+        self.assertEqual(len(test_2_workers), 1)
 
 
 if __name__ == "__main__":

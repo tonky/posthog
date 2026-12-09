@@ -25,6 +25,7 @@ pipeline: components: {
 		technology: "typescript"
 		depends_on: ["js-root", "build_once"]
 		watch_paths: [
+			".enact/env/storybook/**",
 			".enact/storybook-runner/**",
 			"common/storybook/.storybook-enact/**",
 			"common/storybook/.storybook-enact-runner/**",

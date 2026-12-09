@@ -160,18 +160,84 @@ not_run=(
 cd rust
 # The overlay's scheduling over upstream's nextest config (rust_nextest.toml says why).
 tool_config="posthog-overlay:$(cd ../showcase/scripts && pwd)/rust_nextest.toml"
+repo="$(cd .. && pwd)"
+
+# Recording: the binaries to trace, on Linux only (enact's tracer is eBPF).
+record=0
+if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "$(uname -s)" = Linux ]; then
+    record=1
+fi
+
+traces=""
+extracted_archives=""
+_cleanup_rust_tests() {
+    [ -n "$traces" ] && rm -rf "$traces" || true
+    [ -n "$extracted_archives" ] && rm -rf "$extracted_archives" || true
+}
+trap _cleanup_rust_tests EXIT
+
+# Optional prebuilt nextest archives materialized by `rust_services:test_build`
+# (`.enact/state/rust-test-archives/{workspace,<package>}.tar.zst`). Verified against
+# `$(uname -s)-$(uname -m)` so an archive built on one architecture can never be
+# executed on another. In recording mode (`$record -eq 1`), archives are used whenever
+# precomputed `static-footprints/rust_passed.json` is also present, avoiding redundant
+# per-crate Cargo compilation on downstream shards.
+archive_dir="$repo/.enact/state/rust-test-archives"
+host_arch_tag="$(uname -s)-$(uname -m)"
+use_archives=0
+if [ -d "$archive_dir" ]; then
+    if [ ! -f "$archive_dir/arch.txt" ]; then
+        echo "✗ run_rust_tests.sh: $archive_dir missing arch.txt; refusing untrusted archive" >&2
+        exit 1
+    fi
+    archive_arch_tag="$(cat "$archive_dir/arch.txt")"
+    if [ "$archive_arch_tag" != "$host_arch_tag" ]; then
+        echo "✗ run_rust_tests.sh: archive arch '$archive_arch_tag' does not match host '$host_arch_tag'" >&2
+        exit 1
+    fi
+    if [ "$record" -eq 0 ] || [ -f "$archive_dir/static-footprints/rust_passed.json" ]; then
+        use_archives=1
+        extracted_archives="$(mktemp -d)"
+    fi
+fi
+
+# Extract each `.tar.zst` archive at most once per shard via `cargo-nextest nextest list`
+# so running or tracing dozens of test targets reuses the unpacked binaries directly without
+# re-extracting a multi-hundred-MiB archive on every target.
+ensure_extracted_archive() {
+    local name="$1" archive_file="$2"
+    local dest="$extracted_archives/$name"
+    if [ ! -f "$dest/target/nextest/binaries-metadata.json" ]; then
+        mkdir -p "$dest"
+        cargo-nextest nextest list \
+            --archive-file "$archive_file" \
+            --extract-to "$dest" \
+            --extract-overwrite \
+            --list-type binaries-only >/dev/null
+    fi
+}
 
 # Every workspace member's test binaries (`cargo metadata`'s targets cargo tests), by root
-# file, with its package and nextest binary id. A target needing a feature the build doesn't
-# enable builds no test binary (components.cue's not_run). Plain arrays, and empty ones
-# expanded as ${a[@]+...}: the overlay's tests run this with macOS's bash 3.
-repo="$(cd .. && pwd)"
-metadata="$(cargo metadata --no-deps --format-version 1)"
+# file, with its package and nextest binary id. When prebuilt archives are present, read the
+# producer's precomputed `workspace-metadata.json` (or the extracted archive's embedded
+# `cargo-metadata.json`) so archive-backed shards never invoke `cargo metadata` (which would
+# update the crates.io index and download ~1,200 crates on cold runners). Plain arrays, and
+# empty ones expanded as ${a[@]+...}: the overlay's tests run this with macOS's bash 3.
+if [ "$use_archives" -eq 1 ] && [ -f "$archive_dir/workspace-metadata.json" ]; then
+    metadata="$(cat "$archive_dir/workspace-metadata.json")"
+elif [ "$use_archives" -eq 1 ] && [ -f "$archive_dir/workspace.tar.zst" ]; then
+    ensure_extracted_archive "workspace" "$archive_dir/workspace.tar.zst"
+    metadata="$(cat "$extracted_archives/workspace/target/nextest/cargo-metadata.json")"
+else
+    metadata="$(cargo metadata --no-deps --format-version 1)"
+fi
 members=() files=() packages=() binary_ids=() doctests=()
-while IFS= read -r package; do members+=("$package"); done < <(jq -r '.packages[].name' <<<"$metadata" | sort)
+while IFS= read -r package; do members+=("$package"); done < <(jq -r '(.workspace_members | map({(.): true}) | add) as $wm | .packages[] | select($wm[.id]) | .name' <<<"$metadata" | sort)
 while IFS=$'\t' read -r file package binary doc; do
     files+=("$file") packages+=("$package") binary_ids+=("$binary") doctests+=("$doc")
-done < <(jq -r '(.workspace_root + "/") as $ws | .packages[] | .name as $p | .targets[]
+done < <(jq -r '(.workspace_root + "/") as $ws
+    | (.workspace_members | map({(.): true}) | add) as $wm
+    | .packages[] | select($wm[.id]) | .name as $p | .targets[]
     | select(.test and ((."required-features" // []) | length == 0))
     | ["rust/" + (.src_path | ltrimstr($ws)), $p,
        (if .kind[0] == "bin" then "\($p)::bin/\(.name)" elif .kind[0] == "test" then "\($p)::\(.name)" else $p end),
@@ -212,69 +278,21 @@ own_build() {
     if [ "$1" = cohort-seeder ]; then own+=(--features "pg-test-support,ch-test-support"); fi
 }
 
-# Recording: the binaries to trace, on Linux only (enact's tracer is eBPF): those
-# $ENACT_FOOTPRINT_TARGETS lists, else every one that runs.
-record=0 wanted_list=""
-if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "$(uname -s)" = Linux ]; then
-    record=1
+# Recording target list: those $ENACT_FOOTPRINT_TARGETS names, else every one that runs.
+wanted_list=""
+if [ "$record" -eq 1 ]; then
     if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ]; then
         wanted_list="$(cat "$ENACT_FOOTPRINT_TARGETS")"
     else
         for target in ${run_targets[@]+"${run_targets[@]}"}; do wanted_list+="$target"$'\n'; done
     fi
     traces="$(mktemp -d)"
-    trap 'rm -rf "$traces"' EXIT
     mkdir "$traces/build"
-    cargo metadata --format-version 1 >"$traces/build/metadata.json"
+    if [ "$use_archives" -eq 0 ]; then
+        cargo metadata --format-version 1 >"$traces/build/metadata.json"
+    fi
 fi
 wanted() { case $'\n'"$wanted_list"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
-
-# Optional prebuilt nextest archives materialized by `rust_services:test_build`
-# (`.enact/state/rust-test-archives/{workspace,<package>}.tar.zst`). Verified against
-# `$(uname -s)-$(uname -m)` so an archive built on one architecture can never be
-# executed on another. In recording mode (`$record -eq 1`), archives are used whenever
-# precomputed `static-footprints/rust_passed.json` is also present, avoiding redundant
-# per-crate Cargo compilation on downstream shards.
-archive_dir="$repo/.enact/state/rust-test-archives"
-host_arch_tag="$(uname -s)-$(uname -m)"
-use_archives=0
-extracted_archives=""
-if [ -d "$archive_dir" ]; then
-    if [ ! -f "$archive_dir/arch.txt" ]; then
-        echo "✗ run_rust_tests.sh: $archive_dir missing arch.txt; refusing untrusted archive" >&2
-        exit 1
-    fi
-    archive_arch_tag="$(cat "$archive_dir/arch.txt")"
-    if [ "$archive_arch_tag" != "$host_arch_tag" ]; then
-        echo "✗ run_rust_tests.sh: archive arch '$archive_arch_tag' does not match host '$host_arch_tag'" >&2
-        exit 1
-    fi
-    if [ "$record" -eq 0 ] || [ -f "$archive_dir/static-footprints/rust_passed.json" ]; then
-        use_archives=1
-        extracted_archives="$(mktemp -d)"
-        if [ -n "${traces:-}" ]; then
-            trap 'rm -rf "$traces" "$extracted_archives"' EXIT
-        else
-            trap 'rm -rf "$extracted_archives"' EXIT
-        fi
-    fi
-fi
-
-# Extract each `.tar.zst` archive at most once per shard via `cargo-nextest nextest list`
-# so tracing dozens of test targets reuses the unpacked binaries directly without
-# re-extracting a multi-hundred-MiB archive on every target.
-ensure_extracted_archive() {
-    local name="$1" archive_file="$2"
-    local dest="$extracted_archives/$name"
-    if [ ! -f "$dest/target/nextest/binaries-metadata.json" ]; then
-        mkdir -p "$dest"
-        cargo-nextest nextest list \
-            --archive-file "$archive_file" \
-            --extract-to "$dest" \
-            --extract-overwrite \
-            --list-type binaries-only >/dev/null
-    fi
-}
 
 status=0 passed=()
 # <package> <filter> [command prefix...]: the package's run, as ci-rust.yml's. With $prebuilt
@@ -349,8 +367,37 @@ nextest() {
     "$@" "${run[@]}" "${nextest[@]}" "${args[@]}"
 }
 
-# As ci-rust.yml's test job: each package on its own and every one of them (a failure doesn't
-# skip the packages after it); a recorded binary in a run of its own, traced.
+# Runs a batch of non-ignored workspace-archive binaries in a single `cargo-nextest` invocation
+# so `workspace.tar.zst` metadata is parsed once and all assigned binaries schedule in parallel
+# across the runner's CPUs. Preserves `PASS [...] <binary_id> <test_name>` lines for Gate 93
+# receipt binding (`outcomes/rust_test.rs`).
+nextest_workspace_batch() {
+    local filter="$1"
+    shift
+    ensure_extracted_archive "workspace" "$archive_dir/workspace.tar.zst"
+    local dest="$extracted_archives/workspace"
+    local nextest=(cargo-nextest nextest run
+        --binaries-metadata "$dest/target/nextest/binaries-metadata.json"
+        --cargo-metadata "$dest/target/nextest/cargo-metadata.json"
+        --target-dir-remap "$dest/target"
+        --workspace-remap "$PWD")
+    local args=(--profile ci --tool-config-file "$tool_config" --no-tests=pass -E "$filter")
+    local run=(env "${unset_args[@]}" "${endpoints[@]}" "$@")
+    "${run[@]}" "${nextest[@]}" "${args[@]}"
+}
+
+# As ci-rust.yml's test job: every package runs (a failure doesn't skip the packages after it);
+# a recorded binary runs alone, traced. When running non-ignored tests from prebuilt archives
+# (`use_archives=1`, `ignored=0`), group all non-recording `workspace.tar.zst` binaries with
+# identical env/threading into a single `cargo-nextest` invocation to eliminate ~1.3s/package
+# startup overhead and allow cross-crate parallel scheduling.
+batch_ws_plain=0
+if [ "$use_archives" -eq 1 ] && [ "$ignored" -eq 0 ] && [ -f "$archive_dir/workspace.tar.zst" ]; then
+    batch_ws_plain=1
+fi
+ws_default_filter=""
+ws_testdb_filter=""
+
 for package in "${members[@]}"; do
     plain=() traced=()
     for k in ${run_ix[@]+"${!run_ix[@]}"}; do
@@ -362,9 +409,22 @@ for package in "${members[@]}"; do
     tests=""
     if [ "$ignored" -eq 1 ]; then tests="$(ignored_filter "$package")"; fi
     if [ "${#plain[@]}" -gt 0 ]; then
-        filter=""
-        for k in ${plain[@]+"${plain[@]}"}; do filter+="${filter:+ | }binary_id(=${binary_ids[${run_ix[$k]}]})"; done
-        nextest "$package" "$(with_tests "$filter")" || status=1
+        if [ "$batch_ws_plain" -eq 1 ] && [ ! -f "$archive_dir/$package.tar.zst" ] && [ "$package" != "property-defs-rs" ]; then
+            for k in ${plain[@]+"${plain[@]}"}; do
+                case "$package" in
+                    batch-import-worker | cohort-core | common-cohort-team-access)
+                        ws_testdb_filter+="${ws_testdb_filter:+ | }binary_id(=${binary_ids[${run_ix[$k]}]})"
+                        ;;
+                    *)
+                        ws_default_filter+="${ws_default_filter:+ | }binary_id(=${binary_ids[${run_ix[$k]}]})"
+                        ;;
+                esac
+            done
+        else
+            filter=""
+            for k in ${plain[@]+"${plain[@]}"}; do filter+="${filter:+ | }binary_id(=${binary_ids[${run_ix[$k]}]})"; done
+            nextest "$package" "$(with_tests "$filter")" || status=1
+        fi
     fi
     [ "${#traced[@]}" -gt 0 ] || continue
     # The traced binaries: when prebuilt archives + static footprints are available, run
@@ -393,6 +453,13 @@ for package in "${members[@]}"; do
     done
     prebuilt=""
 done
+
+if [ -n "$ws_default_filter" ]; then
+    nextest_workspace_batch "$ws_default_filter" || status=1
+fi
+if [ -n "$ws_testdb_filter" ]; then
+    nextest_workspace_batch "$ws_testdb_filter" DATABASE_URL="$TEST_DATABASE_URL" || status=1
+fi
 
 if [ "$record" -eq 1 ] && { compgen -G "$traces/rust_*.json" >/dev/null || [ "${#passed[@]}" -gt 0 ]; }; then
     # A target named by the file declaring its tests (--ignored) takes its binary's.
