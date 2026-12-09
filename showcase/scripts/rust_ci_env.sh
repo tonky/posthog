@@ -22,15 +22,76 @@ export CARGO_INCREMENTAL=0
 # job building in the workspace's target dir sets the same, or each builds its own copies.
 export CARGO_PROFILE_DEV_DEBUG=0
 export RUST_BACKTRACE=1
-# x86_64 Linux links through the environment's compiler wrapper (GNU ld), as aarch64 does.
-# Since Rust 1.90 rustc links that target with its own lld, which records no RUNPATH: what
-# links the env's openssl (sqlx's macros, ingestion-consumer) loaded the host's libssl.so.3,
-# which upstream's Ubuntu runners have and tonky-ci's x86_64 runners don't. A target's
-# rustflags replace rust/.cargo/config.toml's [build] ones, so its tokio_unstable is repeated.
+# x86_64 Linux links through the environment's compiler wrapper (mold when available, else GNU
+# ld), as aarch64 does. Keeping gcc as the linker driver preserves enve's RUNPATH for OpenSSL
+# (since Rust 1.90 rustc's bundled lld records no RUNPATH, causing libssl.so.3 load failures on
+# tonky-ci's x86_64 runners). A target's rustflags replace rust/.cargo/config.toml's [build] /
+# [target.*] ones, so tokio_unstable and macOS's lld are repeated alongside --remap-path-prefix.
+_linux_ld=bfd
+if command -v mold >/dev/null 2>&1; then
+    _linux_ld=mold
+fi
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=gcc
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable -C linker-features=-lld -C link-arg=-fuse-ld=bfd"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 -C link-arg=-fuse-ld=bfd"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=$_linux_ld"
+export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
+unset _linux_ld
+
+# Compilation cache across worktrees/runs when sccache is provided by the environment.
+# In CI with R2 credentials, prefer the shared R2 S3 backend (`sccache/posthog/`, 14-day TTL).
+# sccache >= 0.21.0 automatically falls back to read-only when PUT `.sccache_check` returns 403,
+# and probing `--start-server` here fails open to local disk `SCCACHE_DIR` if R2 GET is denied
+# or unreachable so PR builds never fail on cache storage errors. Local dev stays on local disk.
+if command -v sccache >/dev/null 2>&1; then
+    _sccache_remote=0
+    _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
+    if [ "${GITHUB_ACTIONS:-}" = "true" ] \
+        && [ -n "${ENACT_R2_BUCKET:-}" ] \
+        && [ -n "$_sccache_endpoint" ] \
+        && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
+        && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+        export SCCACHE_BUCKET="$ENACT_R2_BUCKET"
+        export SCCACHE_ENDPOINT="$_sccache_endpoint"
+        export SCCACHE_REGION="auto"
+        export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
+        export SCCACHE_S3_USE_SSL="true"
+        export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
+        export SCCACHE_BASEDIRS="$PWD"
+        unset SCCACHE_DIR SCCACHE_CACHE_SIZE
+        if sccache --show-stats >/dev/null 2>&1 || sccache --start-server >/dev/null 2>&1; then
+            export RUSTC_WRAPPER=sccache
+            _sccache_remote=1
+        else
+            echo "rust_ci_env.sh: R2 sccache backend unavailable; falling back to local SCCACHE_DIR" >&2
+            unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_CACHE_READ_TIMEOUT_SECS
+        fi
+    fi
+    if [ "$_sccache_remote" -eq 0 ]; then
+        _sccache_dir="$PWD/.enact/state/sccache"
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
+            _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
+        else
+            mkdir -p "$_sccache_dir" 2>/dev/null || true
+        fi
+        if [ -w "$_sccache_dir" ]; then
+            export RUSTC_WRAPPER=sccache
+            export SCCACHE_DIR="$_sccache_dir"
+            export SCCACHE_CACHE_SIZE="10G"
+            export SCCACHE_BASEDIRS="$PWD"
+        fi
+        unset _sccache_dir
+    fi
+    unset _sccache_remote _sccache_endpoint
+fi
+
+# Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.
+rust_sccache_stats() {
+    if [ "${RUSTC_WRAPPER:-}" = "sccache" ] && command -v sccache >/dev/null 2>&1; then
+        echo "=== sccache stats ===" >&2
+        sccache --show-stats >&2 || true
+    fi
+}
 # bindgen (librocksdb-sys) loads libclang via clang-sys, which scans system LLVM dirs
 # before LD_LIBRARY_PATH; on Fedora runners that picks up host libclang without its libLLVM.
 if [ -z "${LIBCLANG_PATH:-}" ] && [ -n "${LD_LIBRARY_PATH:-}" ]; then

@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
-        "inventory_sha256": "d240dd8e4a1353c6df22201acc3adb3e073b92f0d61320c1ab2f393c0cb01806",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "f11fa7d580497cdc1f4f474fde194c3b495a5deef6497f7e5a76c36e60b712ee",
         "profile": null,
         "version": 2
       },
@@ -645,6 +645,9 @@
             "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
             "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1"
           ]
+        },
+        {
+          "hash_name": "hj4dgl9254vp3a93yf89irwiajk38zjy-sccache-0.21.0"
         },
         {
           "hash_name": "hm8sqfxn0a0h3nbkhfvjikickxl5vvgw-lld-23.1.3",
@@ -1409,6 +1412,40 @@
             49,
             25
           ],
+          "sccache": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
           "uv": [
             209,
             114,
@@ -2028,7 +2065,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -2441,6 +2478,50 @@
           "closure": "cry61fcy2f3474yd713v5fjdl1zfkicz-rust-1.91.1",
           "version": "1.91.1"
         },
+        "sccache": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "rp24rai9i94b9lzzfnafh83fhy336vr7-findutils-4.11.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "hj4dgl9254vp3a93yf89irwiajk38zjy-sccache-0.21.0",
+          "version": "0.21.0"
+        },
         "util-linux": {
           "closure": "cs6639hb4vvnmc829afcpcprpq7smlvg-util-linux-2.42.3-bin",
           "outputs": [
@@ -2504,8 +2585,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
-        "inventory_sha256": "c93eb3a46f75308072baa2c7cd201570f1481a8cfb84722c8d5be2c1e29be37c",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "69cf4152c17e8596aa81bf8374f33c0af8acfe7a5dcc04a5fa87f179995f5392",
         "profile": null,
         "version": 2
       },
@@ -2781,6 +2862,17 @@
           "references": [
             "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "5w5f7iipyn8866ig6n8lslyr07yh5bgh-onetbb-2022.3.0",
+          "nar_hash": "sha256:00rq1rh6gx9adfl3zmlm4d8zpavfwijxb7dx3yqlirl7620xq9aa",
+          "nar_size": 626040,
+          "references": [
+            "5w5f7iipyn8866ig6n8lslyr07yh5bgh-onetbb-2022.3.0",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
+            "pbhyg0053568fcbry719czyckxsrzkzw-hwloc-2.14.0-lib"
           ]
         },
         {
@@ -3155,6 +3247,15 @@
           ]
         },
         {
+          "hash_name": "cmsnz2wy84w00da3bfbkhcvmnl6mzjqb-mimalloc-3.5.3",
+          "nar_hash": "sha256:012d76jzi384b0qr4596w541s62qnlvnh6ld9kpyfx64w4c0q6fj",
+          "nar_size": 1196584,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
+          ]
+        },
+        {
           "hash_name": "d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0",
           "nar_hash": "sha256:0y2f0icxw65j1p284xy8nj2r1x8xmlmazpf0wsdqlpl6yi65kxzp",
           "nar_size": 1329192,
@@ -3307,6 +3408,21 @@
           ]
         },
         {
+          "hash_name": "gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1",
+          "nar_hash": "sha256:1lcs9bwqwkkrds8c39p8qs7mbqf8h34c1ixjfxlfm7qjzqcjh55i",
+          "nar_size": 41552,
+          "references": [
+            "7cymsp67cnp84xwa7nigdd1hrnqmh0cy-glibc-2.44-25-dev",
+            "7ds55fbsssa9ybbmp9i5z87ssalf27y6-glibc-2.44-25-bin",
+            "ag5rqywsrxpcr3dnpjrm40k0za1g5n6g-expand-response-params",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1",
+            "hk9zccsxxk6g5jxxh5zwcb1fh3c706iq-mold-unwrapped-2.42.1",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15"
+          ]
+        },
+        {
           "hash_name": "gg00qwxck8ddxr98x2yizdsw8m540p42-brotli-1.2.0-lib",
           "nar_hash": "sha256:07g83mlha0n82yhjxzl2kmbsfjgql3vciaw6z74vn5f0s343wn5y",
           "nar_size": 1145312,
@@ -3369,6 +3485,20 @@
             "5i9z8yspjvj17lbf4jip3sgdh42dqq1v-abseil-cpp-20260817.0",
             "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
             "hg64psdc3cc5dlrhh8kyksjk3q97g3bk-protobuf-36.2-lib",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
+          ]
+        },
+        {
+          "hash_name": "hk9zccsxxk6g5jxxh5zwcb1fh3c706iq-mold-unwrapped-2.42.1",
+          "nar_hash": "sha256:15kcdph656s7rppa77n68jypz6wmf00q167qhlr2rgpmihdn9yvr",
+          "nar_size": 51681688,
+          "references": [
+            "37pj113a0sm14a3c8mymvfrm6msfcy82-zstd-1.5.7",
+            "5w5f7iipyn8866ig6n8lslyr07yh5bgh-onetbb-2022.3.0",
+            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
+            "cmsnz2wy84w00da3bfbkhcvmnl6mzjqb-mimalloc-3.5.3",
+            "hk9zccsxxk6g5jxxh5zwcb1fh3c706iq-mold-unwrapped-2.42.1",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
           ]
@@ -3796,6 +3926,15 @@
           ]
         },
         {
+          "hash_name": "pbhyg0053568fcbry719czyckxsrzkzw-hwloc-2.14.0-lib",
+          "nar_hash": "sha256:0yrkz2nyb9lvp9sa179i9ckazf4shfwhcywvmvkyi5ig1v069jzp",
+          "nar_size": 438472,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "pbhyg0053568fcbry719czyckxsrzkzw-hwloc-2.14.0-lib"
+          ]
+        },
+        {
           "hash_name": "pdg96ir8cllr5g92zk0sp08yfy1zykgh-perl5.42.3-HTTP-CookieJar-0.014",
           "nar_hash": "sha256:12h9j6j97bm3vi9zarjzrg8k1ms5nklpd31bl5s8kffwspi0jbn6",
           "nar_size": 26104,
@@ -3811,6 +3950,9 @@
           "references": [
             "pdkd2d93yvskx95q7hhdhkfm29j22vq2-perl5.42.3-Test-Needs-0.002010"
           ]
+        },
+        {
+          "hash_name": "phq4jfjvdmx4y1bdnd7pdkg8bfh1f4mr-sccache-0.21.0"
         },
         {
           "hash_name": "q07jxvck60qgrg4p1ywypddh5zz6i9s2-gnumake-4.4.1",
@@ -4088,6 +4230,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "sccache": [
             209,
             114,
             217,
@@ -4678,6 +4854,34 @@
             },
             {
               "constraint": {
+                "attr": "mold",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "mold",
+                "name": "mold-unwrapped-wrapper",
+                "origin": {
+                  "Channel": {
+                    "build": 347162097,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "out": "/nix/store/gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1"
+                ],
+                "version": "2.42.1"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "openssl",
                 "context": "profiles.dev",
                 "output": "dev",
@@ -4933,7 +5137,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/f8n589x4ylycnji497pldwhcfhmf3kvz-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8/lib",
@@ -5213,6 +5417,21 @@
           },
           "version": "21.1.8"
         },
+        "mold": {
+          "closure": "gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1",
+          "outputs": [
+            "gbq334xbibaz4gn184j7gs58m2spgwi7-mold-unwrapped-wrapper-2.42.1"
+          ],
+          "source": {
+            "attr": "mold",
+            "build": 347162097,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.42.1"
+        },
         "openssl": {
           "closure": "bj6g7wwnxl0cyy0815myddqd5pgfmpf1-openssl-3.5.8-dev",
           "outputs": [
@@ -5385,6 +5604,50 @@
           "closure": "zlz95jf79ppmnapj07y3savxvlz77rz8-rust-1.91.1",
           "version": "1.91.1"
         },
+        "sccache": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "phq4jfjvdmx4y1bdnd7pdkg8bfh1f4mr-sccache-0.21.0",
+          "version": "0.21.0"
+        },
         "util-linux": {
           "closure": "ni2yax04sskgrz0nb0y9n578rn6qc467-util-linux-2.42.3-bin",
           "outputs": [
@@ -5448,8 +5711,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "081d5d6275484b8f93decc3dfa4b57e269db146db917851204e11912ab7f2864",
-        "inventory_sha256": "59de5d57b8f322ffa158bf44424119854d6f51873c136e8a5f6933b28d9eb773",
+        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
+        "inventory_sha256": "828fb5424d5741d1248723eecfa4e2aad004b8033cc723678a0eb35a36a2c42c",
         "profile": null,
         "version": 2
       },
@@ -5764,6 +6027,15 @@
           ]
         },
         {
+          "hash_name": "79gla9ngzx8y4qz2wk612jshwyi4mgqj-mimalloc-3.5.3",
+          "nar_hash": "sha256:1psk2hhf741xp3vsn2sdh38cw98grxg83iidbi2lqipjswvj08ap",
+          "nar_size": 1077144,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib"
+          ]
+        },
+        {
           "hash_name": "7fjvn38n3dnv092jbmb4m87ik5qvmj7g-brotli-1.2.0-lib",
           "nar_hash": "sha256:1y2b4ij7inv2zhkmf9hwmm1ps1q0q1pyp53ilb17bss50h8f43f6",
           "nar_size": 997256,
@@ -5909,6 +6181,21 @@
           "references": [
             "90i8qh25nix3q2i6ysfbmakyc7awzm31-perl5.42.3-Clone-0.46",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1",
+          "nar_hash": "sha256:1l1yd4w39xxgkjgy6xygs41lzl08h8ipprl4i8d7yf6ddf0h40vh",
+          "nar_size": 41496,
+          "references": [
+            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "i4a125l0m5bv4xg1zm6rv9mnqggycwq7-expand-response-params",
+            "m38wglsqnh1mrmj2cmqa3pjb6w4yjxdi-glibc-2.44-25-dev",
+            "sii7533lggl0sjp27s1zj5m42qhapysb-mold-unwrapped-2.42.1",
+            "srvyqaf88njyqsrs1ajz3hznvdqq8hlw-glibc-2.44-25-bin"
           ]
         },
         {
@@ -6075,6 +6362,9 @@
             "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46",
             "w8av21sbpvrvib4vyml8j28y8w8ij097-python3-3.14.7-env"
           ]
+        },
+        {
+          "hash_name": "dw1ykrga3lnws11jq6aayjc36ghp9f1y-sccache-0.21.0"
         },
         {
           "hash_name": "f294xy3n5bn3r9qv6a2ab7fkkmv7g5cp-audit-4.2.1-lib",
@@ -6493,6 +6783,17 @@
           "references": []
         },
         {
+          "hash_name": "nmd0za0hz4xx58pak3xxwb6l01nqgbb5-onetbb-2022.3.0",
+          "nar_hash": "sha256:1q7m0cigjrgbvqz52ir49w0was5x79v7ahv19l4ly80gk8xkjfpb",
+          "nar_size": 649400,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "nmd0za0hz4xx58pak3xxwb6l01nqgbb5-onetbb-2022.3.0",
+            "vp7v4g2kdbwk3vz0x85i2v6lxlykjp3i-hwloc-2.14.0-lib"
+          ]
+        },
+        {
           "hash_name": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9"
         },
         {
@@ -6666,6 +6967,20 @@
           ]
         },
         {
+          "hash_name": "sii7533lggl0sjp27s1zj5m42qhapysb-mold-unwrapped-2.42.1",
+          "nar_hash": "sha256:04vbmw5h1kw5p9kyqpwrmycsiayb8bs88z9kfrlycz3w6009isq4",
+          "nar_size": 53706816,
+          "references": [
+            "79gla9ngzx8y4qz2wk612jshwyi4mgqj-mimalloc-3.5.3",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "nmd0za0hz4xx58pak3xxwb6l01nqgbb5-onetbb-2022.3.0",
+            "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
+            "sii7533lggl0sjp27s1zj5m42qhapysb-mold-unwrapped-2.42.1",
+            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
+          ]
+        },
+        {
           "hash_name": "sky8mslz50n51np0z4vhdq61jba12fh2-nghttp2-1.70.0-lib",
           "nar_hash": "sha256:158c1kmf2qrrlvxj9vibq9r4izmmv21lic3drc8jxgfl273irsgj",
           "nar_size": 235392,
@@ -6737,6 +7052,15 @@
             "7v8b5idfzwfl06hx6n0cvd5ikd5p0sbg-pcre2-10.48",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib"
+          ]
+        },
+        {
+          "hash_name": "vp7v4g2kdbwk3vz0x85i2v6lxlykjp3i-hwloc-2.14.0-lib",
+          "nar_hash": "sha256:1k0knfhcy88zw4zpk9jzvyab81c9ii5wi04pj3pcql9ajhkbzssw",
+          "nar_size": 486440,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "vp7v4g2kdbwk3vz0x85i2v6lxlykjp3i-hwloc-2.14.0-lib"
           ]
         },
         {
@@ -7032,6 +7356,40 @@
             25
           ],
           "rust": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "sccache": [
             209,
             114,
             217,
@@ -7622,6 +7980,34 @@
             },
             {
               "constraint": {
+                "attr": "mold",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "mold",
+                "name": "mold-unwrapped-wrapper",
+                "origin": {
+                  "Channel": {
+                    "build": 347162098,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "out": "/nix/store/9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1"
+                ],
+                "version": "2.42.1"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "openssl",
                 "context": "profiles.dev",
                 "output": "dev",
@@ -7877,7 +8263,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "b112f6973410c384fea4cead557d5f018a01e590ab7c8004e75faea553f8e78c"
+        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/adr7l6vazpqqjy2wab0v27pzp17c4sq6-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8/lib",
@@ -8157,6 +8543,21 @@
           },
           "version": "21.1.8"
         },
+        "mold": {
+          "closure": "9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1",
+          "outputs": [
+            "9dcddrfxlfl9n3wfibi5jkmp22bjkvkh-mold-unwrapped-wrapper-2.42.1"
+          ],
+          "source": {
+            "attr": "mold",
+            "build": 347162098,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.42.1"
+        },
         "openssl": {
           "closure": "hc6mxys4iyawmwiyaixkcl9izjrqmr2q-openssl-3.5.8-dev",
           "outputs": [
@@ -8328,6 +8729,50 @@
           ],
           "closure": "brgyjakf1qcj15wq0j54j9mpjmj1v0j0-rust-1.91.1",
           "version": "1.91.1"
+        },
+        "sccache": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
+            "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ],
+          "closure": "dw1ykrga3lnws11jq6aayjc36ghp9f1y-sccache-0.21.0",
+          "version": "0.21.0"
         },
         "util-linux": {
           "closure": "vhz3kzcdznprs2wflg44szkbrfji9z3v-util-linux-2.42.3-bin",

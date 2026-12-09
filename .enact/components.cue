@@ -1323,17 +1323,18 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					builds:           true
 					services:         false
-					worker:           "mac1"
+					worker:           "standard"
 					soft_placement:   false
-					arch:             "aarch64"
-					arch_reason:      "Compiles native Linux-ARM64 cargo-nextest test archives once on mac1 (warm /cache/repo) for mac1 rust_services test consumers"
+					arch:             "x86_64"
+					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives once on persistent self-hosted x86_64 (ibp8, warm /cache/repo/cargo + /cache/repo/sccache + mold) for x86_64 rust_services test consumers"
 					resources:        {cpus: 6, memory_mb: 11264}
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
-						// `${{ runner.os }}-${{ runner.arch }}` (Linux-ARM64 on mac1).
+						// `${{ runner.os }}-${{ runner.arch }}` (Linux-X64 on standard/ibp8).
 						// Both `rust_services:test` and `rust_services:test_ignored` are pinned
-						// to `worker: "mac1"` so an ARM64 archive is never handed to x86_64.
+						// to `arch: "x86_64"` (without a worker pin) so an x86_64 archive is
+						// never handed to aarch64 while shards burst onto hosted ubuntu-26.04.
 						paths: [".enact/state/rust-test-archives"]
 						key: [
 							"enve.cue",
@@ -1364,14 +1365,14 @@ pipeline: schema.#Pipeline & {
 					technology:       "rust"
 					direct:           true
 					services:         false
-					resources:        {cpus: 2.0, memory_mb: 6000}
+					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
 						select_in_job: true
 						tests:         _rustCrates
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
+						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
 						timeout: "45m"
 					}]
 				}
@@ -1380,12 +1381,12 @@ pipeline: schema.#Pipeline & {
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
-					worker:           "mac1"
-					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows all shards to burst onto hosted ubuntu-26.04 in parallel"
 					shards:           4
 					max_shards:       4
 					recorder:         "own_linux"
-					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services = 9728M <= 11264M usable on mac1.
+					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services fits x86_64 hosted/self-hosted runners.
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
 					tasks: [{command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
@@ -1403,6 +1404,61 @@ pipeline: schema.#Pipeline & {
 								tests:  ["rust/feature-flags/src/bin/flags_cache_builder.rs", "rust/feature-flags/src/bin/warm-flags-cache.rs"]
 								reason: "built only with its required feature, which ci-rust.yml's test job doesn't enable: cargo builds no test binary of it"
 							},
+							{
+								tests: [
+									"rust/affected-services/src/main.rs",
+									"rust/batch-import-worker/src/main.rs",
+									"rust/capture-apm-metrics/src/main.rs",
+									"rust/capture-logs/src/main.rs",
+									"rust/capture/src/main.rs",
+									"rust/cohort-event-shuffler/src/main.rs",
+									"rust/cohort-seeder/src/main.rs",
+									"rust/cohort-stream-processor/src/main.rs",
+									"rust/common/alloc/src/lib.rs",
+									"rust/common/continuous_profiling/src/lib.rs",
+									"rust/common/hogvm/src/bin/debug_rule.rs",
+									"rust/common/hogvm/src/bin/run.rs",
+									"rust/common/hogvm/src/bin/stl_dump.rs",
+									"rust/common/lifecycle/src/lib.rs",
+									"rust/common/liveness/src/lib.rs",
+									"rust/common/profiler/src/lib.rs",
+									"rust/common/serve_metrics/src/lib.rs",
+									"rust/common/symbol_data/src/lib.rs",
+									"rust/cymbal-proto/src/lib.rs",
+									"rust/cymbal/src/bin/hermes.rs",
+									"rust/cymbal/src/main.rs",
+									"rust/cymbal/tests/utils.rs",
+									"rust/deltalite/python/src/lib.rs",
+									"rust/embedding-worker/src/main.rs",
+									"rust/feature-flags/src/main.rs",
+									"rust/flags-consumer/src/main.rs",
+									"rust/hypercache-server/src/main.rs",
+									"rust/ingestion-consumer/src/main.rs",
+									"rust/ingestion-control-plane/src/main.rs",
+									"rust/ingestion-worker-proto/src/lib.rs",
+									"rust/kafka-assigner-proto/src/lib.rs",
+									"rust/kafka-assigner/src/main.rs",
+									"rust/kafka-deduplicator/src/main.rs",
+									"rust/logs-ingestion/src/bin/logs-ingestion-bench.rs",
+									"rust/logs-ingestion/src/bin/logs-ingestion.rs",
+									"rust/personhog-changelog-relay/src/main.rs",
+									"rust/personhog-identity/src/bin/publisher.rs",
+									"rust/personhog-identity/src/main.rs",
+									"rust/personhog-leader/src/main.rs",
+									"rust/personhog-parity-monitor/src/main.rs",
+									"rust/personhog-proto/src/lib.rs",
+									"rust/personhog-replica/src/main.rs",
+									"rust/personhog-stateright/src/lib.rs",
+									"rust/personhog-stateright/src/main.rs",
+									"rust/personhog-writer/src/main.rs",
+									"rust/prometheus-rw-proto/src/lib.rs",
+									"rust/property-defs-rs/src/main.rs",
+									"rust/property-vals-rs/src/main.rs",
+									"rust/usage-ingestion-proto/src/lib.rs",
+									"rust/usage-ingestion/src/main.rs",
+								]
+								reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+							},
 						]
 					}
 				}
@@ -1410,8 +1466,8 @@ pipeline: schema.#Pipeline & {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					environment_file: "enve.cue"
 					needs:            ["test_db:template", "rust_services:test_build"]
-					worker:           "mac1"
-					soft_placement:   false
+					arch:             "x86_64"
+					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build; unpinned worker allows bursting onto hosted ubuntu-26.04"
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
@@ -1683,7 +1739,7 @@ pipeline: schema.#Pipeline & {
 					services:      false
 					pr_pass_reuse: true
 					needs:         _mcpUiAppsNeeds
-					resources:     {cpus: 2.0, memory_mb: 8192}
+					resources:     {cpus: 1.0, memory_mb: 2048}
 					tasks: [{command: "../../showcase/scripts/check_mcp_ui_apps.sh", filter: include: _mcpUiAppsFiles}]
 				}
 			}

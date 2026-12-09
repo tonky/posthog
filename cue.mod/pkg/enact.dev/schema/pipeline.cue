@@ -221,7 +221,7 @@ package schema
 	workflow:     string & !=""
 	max_runs:     int & >=1 & <=8 | *8
 	max_age_days: int & >=1 & <=14 | *14
-	max_bytes:    int & >=1 & <=4194304 | *4194304
+	max_bytes:    int & >=1 & <=16777216 | *16777216
 }
 
 // Optional runner sizing and worker preference for the `detect` job

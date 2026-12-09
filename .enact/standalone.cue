@@ -20,7 +20,7 @@ _tsVitest: {
 		tasks: [{command: "pnpm exec vitest run {relative_targets}"}]
 	}
 	recorder:         "trace"
-	record_resources: _recordJs
+	record_resources: {cpus: number, memory_mb: int} | *_recordJs
 	target_scope: tests: [...string] | *["\(root)/tests/**/*.test.ts"]
 }
 
@@ -166,7 +166,7 @@ pipeline: components: {
 			typecheck: {
 				name:          "Typecheck"
 				pr_pass_reuse: true
-				resources:     {cpus: 4.0, memory_mb: 9216}
+				resources:     {cpus: 3.0, memory_mb: 7168}
 				tasks: [
 					_install,
 					{
@@ -181,7 +181,7 @@ pipeline: components: {
 				name:          "Test"
 				pr_pass_reuse: true
 				shards:        1
-				resources:     {cpus: 4.0, memory_mb: 8192}
+				resources:     {cpus: 4.0, memory_mb: 4096}
 				tasks: [
 					_install,
 					{
@@ -321,6 +321,7 @@ pipeline: components: {
 	}
 	"agent_proxy": _tsVitest & {
 		name: "agent_proxy", title: "Agent proxy", root: "services/agent-proxy"
+		record_resources: {cpus: 2, memory_mb: 1024}
 		workspace_scope: include: ["ee/hogai/sandbox"]
 		watch_paths:     ["services/agent-proxy/**", "ee/hogai/sandbox/turn_event_contract.json"]
 		fmt:             "pnpm exec oxfmt --check 'src/**/*.ts' 'tests/**/*.ts' 'scripts/**/*.ts'"
@@ -438,7 +439,7 @@ pipeline: components: {
 			test: {
 				recorder:         "own"
 				recorded_by:      ["live_footprint.py"]
-				resources:        {cpus: 2, memory_mb: 8192}
+				resources:        {cpus: 2, memory_mb: 6144}
 				record_resources: resources
 				needs:            list.Concat([_mcpUiAppsNeeds, ["live_flags_rust:build"]])
 				tasks: [

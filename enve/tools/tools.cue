@@ -222,6 +222,31 @@ CargoShear: schema.#ArchiveBuildSpec & {
 		"""
 }
 
+// Pinned sccache 0.21.0 (adds SCCACHE_BASEDIRS with OUT_DIR stripping, .rmeta pipelining,
+// local dep-info generation, and explicit SCCACHE_S3_RW_MODE; nixpkgs is still on 0.19.0).
+Sccache: schema.#ArchiveBuildSpec & {
+	pname:   "sccache"
+	version: "0.21.0"
+	src: {
+		"aarch64-darwin": "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-apple-darwin.tar.gz"
+		"aarch64-linux":  "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-aarch64-unknown-linux-musl.tar.gz"
+		"x86_64-linux":   "https://github.com/mozilla/sccache/releases/download/v0.21.0/sccache-v0.21.0-x86_64-unknown-linux-musl.tar.gz"
+	}
+	sha256: {
+		"aarch64-darwin": "64d017986906adbec6cadbae46d3c43ede9ce9a330c5a79fc4f00aaa80abecb1"
+		"aarch64-linux":  "3665b29aa28a6bf40eb13cbc559a0597822d3cf6c868015de1dacd8372266918"
+		"x86_64-linux":   "178e37c0b0d48f8f95f72b6ea9e1f2c1327be93822dc98de36d25c851dc65c80"
+	}
+	buildInputs: [{pname: "findutils"}]
+	installPhase: """
+		set -eu
+		mkdir -p "$out/bin"
+		cp "$(find "$src" -type f -name sccache | head -n 1)" "$out/bin/sccache"
+		chmod 0755 "$out/bin/sccache"
+		"$out/bin/sccache" --version
+		"""
+}
+
 // amazon/dynamodb-local:3.3.1 on Zulu JDK 21 (dated v3.x archive with multi-platform sqlite4java).
 DynamoDbLocal: schema.#ArchiveBuildSpec & {
 	pname:   "dynamodb-local"

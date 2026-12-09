@@ -152,7 +152,7 @@ pipeline: components: {
 			"showcase/scripts/rust_ci_env.sh",
 			"showcase/scripts/rust_footprint.py",
 		], _liveFlagsRust])
-		resources:        {cpus: 2, memory_mb: 6144}
+		resources:        {cpus: 2, memory_mb: 4096}
 		recorder:         "own_linux"
 		record_resources: resources
 		jobs: test: {

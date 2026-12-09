@@ -299,10 +299,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="58273b8e8d2886661fdc40f8bedd4f9a7be85af5cb133ee8996dd5f227619279"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
-          *) P=linux-x86_64; S_enact="feb56b49a17fe730853157bf41766c8a041b03b8bbb22fb34a2d185fcfd6bafd"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="336208139849c808d019b9789b1b90aead2b2fa4c6c5b79da47129c3c29da23f" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8142533edb29d148d71ee618d6e47d3e7f9fd825ccc8a17f8dce704eeb9a53bb"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44c8ad37bbf888e130d43bc135ab731ce3f283ab13aa90f53d46a93f3fff66e3" ;;
+          *) P=linux-x86_64; S_enact="ea2a6c5cc68c5c9550bc30f92808e8a1b7fd1681ceaf9e7a788de6c77dae697f"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="d3e5f5800a67933725524bc7ec7eaa24684ddd0c300f2a51b9a1de3acf3981cb" ;;
         esac
-        tag="enact-bin-50ad2e8678c9d1b5"
+        tag="enact-bin-24fdc8c785ace929"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -407,7 +407,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Look Up Built Outputs
       id: outputs-lookup
-      if: ${{ steps.plan.outputs.output_key != '' && (steps.runner_caches.outputs.host == '' || steps.plan.outputs.output_slug != 'rust_services--test_build') }}
+      if: ${{ steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -1966,7 +1966,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Copy Host-Cached Outputs for GitHub's Cache
       id: outputs-publish
-      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' && steps.plan.outputs.output_slug != 'rust_services--test_build' || (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true') && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' || (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true') && steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       run: enact ci host-outputs restore-build
       env:
@@ -1974,7 +1974,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Cache Built Outputs
       id: cache_outputs
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (steps.runner_caches.outputs.host == '' || steps.plan.outputs.output_slug != 'rust_services--test_build') && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1982,7 +1982,7 @@ jobs:
         path: ${{ steps.plan.outputs.output_paths }}
     - name: Verify Built Outputs Cached
       id: outputs_cached
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (steps.runner_caches.outputs.host == '' || steps.plan.outputs.output_slug != 'rust_services--test_build') && steps.cache_outputs.outcome == 'success' && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_outputs.outcome == 'success' && steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -2005,7 +2005,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Pack Built Outputs Artifact
       id: outputs-pack-artifact
-      if: ${{ (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || steps.plan.outputs.output_slug != 'rust_services--test_build') && success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       run: enact ci host-outputs pack-artifact
       env:
@@ -2013,7 +2013,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Upload Built Outputs Artifact
       id: outputs-upload-artifact
-      if: ${{ (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || steps.plan.outputs.output_slug != 'rust_services--test_build') && success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.outputs-pack-artifact.outcome == 'success' && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.outputs-pack-artifact.outcome == 'success' && steps.plan.outputs.output_key != '' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -2025,7 +2025,7 @@ jobs:
         retention-days: "1"
     - name: Require Cross-Host Built Outputs
       id: outputs-require-cross-host
-      if: ${{ success() && (steps.runner_caches.outputs.host == '' || steps.outputs-host-lookup.outputs.cache-hit != 'true' && (steps.outputs-host-save.outcome != 'success' || steps.outputs-host-save.outputs.saved != 'true') || steps.plan.outputs.output_slug != 'rust_services--test_build') && (steps.runner_caches.outputs.host != '' && steps.plan.outputs.output_slug == 'rust_services--test_build' || !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true')) && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && steps.plan.outputs.output_key != '' }}
       run: |-
         echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
         exit 1

@@ -20,6 +20,13 @@ cd "$root"
 # shellcheck source=rust_ci_env.sh
 source showcase/scripts/rust_ci_env.sh
 
+tmp_fp=""
+_cleanup() {
+    [ -n "$tmp_fp" ] && rm -rf "$tmp_fp" || true
+    declare -F rust_sccache_stats >/dev/null && rust_sccache_stats || true
+}
+trap _cleanup EXIT
+
 cd rust
 
 # Packages archived individually with their own feature resolution:
@@ -82,7 +89,6 @@ else
     # and `.d` dep-info files are warm on disk) so downstream recording shards can run
     # `cargo-nextest --archive-file` under `enact trace run` with zero Cargo invocations.
     tmp_fp="$(mktemp -d)"
-    trap 'rm -rf "$tmp_fp"' EXIT
     cargo metadata --format-version 1 > "$tmp_fp/metadata.json"
     : > "$tmp_fp/artifacts.jsonl"
     echo "rust_services:test_build emitting static cargo-footprint build graph" >&2

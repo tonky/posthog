@@ -10,7 +10,8 @@ _storybookTestJob: {
 	technology: "shell"
 	services:   false
 	needs:      ["build", "quill:build"]
-	resources:        *{cpus: 2.0, memory_mb: 4096} | _
+	// Measured 5.12 GiB nonreclaimable peak on #132 shard 8/8 (oom_kill=2 at 5.0 GiB); 5120 -> c2m6g.
+	resources:        *{cpus: 2.0, memory_mb: 5120} | _
 	_args:            string | *""
 	tasks: [
 		{name: "Run Tests", command: "showcase/scripts/run_storybook_tests.sh --use-built \(_args){shard_index} {shard_total} @{targets_file}", timeout: "45m"},
