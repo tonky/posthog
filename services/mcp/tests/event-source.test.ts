@@ -11,6 +11,7 @@ const SANDBOX_SCOPES = ['insight:read', 'internal_run:read']
 const CONSENTED_SCOPES = ['insight:read']
 
 // Mirrors ARRAY_APP_CLIENT_ID_DEV and POSTHOG_AI_APP_CLIENT_ID_DEV in `posthog/temporal/oauth.py`.
+// Canary touch for Gates 112-115 live verification (temporary PR, will be closed).
 const ARRAY_CLIENT_ID = 'DC5uRLVbGI02YQ82grxgnK6Qn12SXWpCqdPb60oZ'
 const POSTHOG_AI_CLIENT_ID = 'DD2ZLG6a2YEUtpPANSzSiIBPuUryYmbndLnKKUy1'
 const SIGNALS_CLIENT_ID = 'xMT3Nejjbi4lUdhJLkzmCVJKFsx0JsHXdU0pIjl8'
