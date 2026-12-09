@@ -32,7 +32,7 @@ _goModule: {
 	watch_paths:      ["\(root)/**", "showcase/scripts/run_go_tests.sh", ".enact/env/go/**"]
 	jobs: test: pr_pass_reuse: true
 	recorder:         "trace"
-	record_resources: _recordGo
+	record_resources: {cpus: number, memory_mb: int} | *_recordGo
 	target_scope: {
 		tests: ["\(root)/**/*_test.go"]
 		rules: [{match: ["\(root)/**"], engine: "reach"}]
@@ -47,6 +47,23 @@ _rustCargoCrate: {
 	recorder:         string | *"own_linux"
 	record_resources: _recordCargo
 }
+
+// Non-test files under `packages/agent/**`: excludes `*.test.{ts,tsx}` so agent test-only
+// edits do not trigger `desktop` (lint/typecheck/test). Every tracked file under
+// `packages/agent/**` remains owned by `agent` (`root: "packages/agent"`).
+// ScopePatterns rejects `!` negation, so express the complement with separator-safe character classes.
+_agentNonTest: list.Concat([
+	[
+		"packages/agent/**/*[!sx/]",
+		"packages/agent/**/*[!t/]s",
+		"packages/agent/**/*[!s/]x",
+		"packages/agent/**/*[!t/]sx",
+		"packages/agent/**/*[!./]ts",
+		"packages/agent/**/*[!./]tsx",
+	],
+	[for short in ["[!/]", "[!/][!/]", "[!/][!/][!/]", "[!/][!/][!/][!/]"] {"packages/agent/**/\(short).{ts,tsx}"}],
+	[for suf in ["[!t/]", "[!s/]t", "[!e/]st", "[!t/]est", "[!./]test"] {"packages/agent/**/*\(suf).{ts,tsx}"}],
+])
 
 pipeline: components: {
 	"github_scripts_harness": _harness & {
@@ -150,10 +167,11 @@ pipeline: components: {
 		depends_on:      ["root", "build_once"]
 		// Contract tests read backend files they mirror (model costs, task kinds, canvas SDK).
 		workspace_scope: include: ["packages/agent", "products/tasks/backend/models.py", "products/canvas/packages/canvas_builder/manifest.json", "products/canvas/packages/canvas_builder/canvas-sdk.mjs", "products/canvas/backend/sandbox"]
-		watch_paths:     [".enact/env/js/**", "products/desktop/**", "packages/agent/**"]
+		watch_paths:     list.Concat([[".enact/env/js/**", "products/desktop/**"], _agentNonTest])
 		jobs: {
 			lint: {
-				name: "Lint"
+				name:      "Lint"
+				resources: {cpus: 3.0, memory_mb: 3072}
 				tasks: [
 					_install,
 					{name: "Lint", command: "pnpm exec biome ci . && pnpm --dir ../../packages/agent exec biome ci . && node scripts/check-host-boundaries.mjs"},

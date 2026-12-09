@@ -1256,19 +1256,20 @@ pipeline: schema.#Pipeline & {
 				build: {
 					services:  false
 					builds:    true
-					resources: {cpus: 2.0, memory_mb: 4096}
+					resources: {cpus: 2.0, memory_mb: 2560}
 					tasks: [{
 						lock:    "agent-node-modules"
 						command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$(cd ../.. && pwd)/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; pnpm install --frozen-lockfile && pnpm run build"
 					}]
 				}
 				test: {
-					name:          "Test"
-					pr_pass_reuse: true
-					shards:        1
-					resources:   {cpus: 2.0, memory_mb: 6144}
-					recorder:    "own_linux"
-					recorded_by: ["enact-node"]
+					name:             "Test"
+					pr_pass_reuse:    true
+					shards:           1
+					resources:        {cpus: 2.0, memory_mb: 3072}
+					record_resources: {cpus: 2.0, memory_mb: 3072}
+					recorder:         "own_linux"
+					recorded_by:      ["enact-node"]
 					tasks: [
 						{
 							name: "Build"
@@ -1556,8 +1557,17 @@ pipeline: schema.#Pipeline & {
 			domain:           "ingestion"
 			root:             "livestream"
 			workspace_scope:  include: ["livestream", "products/web_analytics"]
-			lint:             _golangciLint
-			jobs: test: tasks: [{command: "../showcase/scripts/run_go_tests.sh --all . {targets}"}]
+			record_resources: {cpus: 2.0, memory_mb: 1024}
+			jobs: {
+				lint: {
+					resources: {cpus: 4.0, memory_mb: 1024}
+					tasks: [{command: _golangciLint}]
+				}
+				test: {
+					resources: {cpus: 2.0, memory_mb: 1024}
+					tasks: [{command: "../showcase/scripts/run_go_tests.sh --all . {targets}"}]
+				}
+			}
 			target_scope: not_run: [{
 				tests:  ["livestream/*/**/*_test.go"]
 				reason: "ci-livestream.yml runs the root package's tests only (`go test -v`): events' TestSessionStats_CleanupEmptyCounters fails on every run (TTL eviction timing)"
@@ -1932,15 +1942,22 @@ pipeline: schema.#Pipeline & {
 			]
 			jobs: test: {
 				pr_pass_reuse: true
+				resources:     {cpus: 1.0, memory_mb: 1024}
 				tasks: [{
 					dir:          "."
 					isolate_home: true
-					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -v {targets}"
+					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -p no:django -o 'addopts=' -o 'DJANGO_SETTINGS_MODULE=' -v {targets}"
 				}]
 			}
 			recorder:         "trace"
-			record_resources: _recordPy
+			record_resources: {cpus: 1.0, memory_mb: 1024}
 			target_scope: {
+				incidental_reads: [
+					"livestream/**/*.go", "packages/agent/**/*.{ts,tsx}", "frontend/**/*.{ts,tsx}",
+					"nodejs/**/*.{ts,tsx}", "rust/**/*.rs", "cli/**/*.rs", "funnel-udf/**/*.rs",
+					"services/**/*.{ts,tsx,py}", "playwright/**/*.ts", "products/**/*.py",
+					"posthog/**/*.py", "ee/**/*.py",
+				]
 				tests:          ["tools/hogli-commands/hogli_commands/tests/**/test_*.py"]
 				default_target: "tools/hogli-commands/hogli_commands/tests"
 			}
