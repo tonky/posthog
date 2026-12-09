@@ -66,6 +66,17 @@ cd "$root"
 if [ "$root" = "/home/runner/work/posthog/posthog" ] && [ ! -e /home/runner/_work ] && [ -d /home/runner/work ]; then
     ln -s /home/runner/work /home/runner/_work 2>/dev/null || true
 fi
+# Prebuilt proc-macro test binaries (e.g. common-sqlx-macros) dynamically link libstd-*.so
+# via the build host's rustc sysroot RUNPATH (/cache/repo/enve-store/...); add the local
+# rustc sysroot lib dir so x86_64 nextest archives built on ibp8 run on ubuntu-26.04.
+if command -v rustc >/dev/null 2>&1; then
+    _rustc_lib="$(rustc --print sysroot)/lib"
+    case ":${LD_LIBRARY_PATH:-}:" in
+        *":$_rustc_lib:"*) ;;
+        *) export LD_LIBRARY_PATH="$_rustc_lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ;;
+    esac
+    unset _rustc_lib
+fi
 if [ -f showcase/scripts/snapshot_root.sh ]; then
     # shellcheck source=snapshot_root.sh
     source showcase/scripts/snapshot_root.sh
