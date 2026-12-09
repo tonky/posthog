@@ -627,3 +627,5 @@ fn test_get_git_info_from_github_env() {
         Some("https://github.com/PostHog/posthog.git")
     );
 }
+
+// canary(cli-1): leaf canary for cli component
