@@ -1775,7 +1775,9 @@ pipeline: schema.#Pipeline & {
 					tasks: [{command: "../../showcase/scripts/build_mcp_ui_apps.sh"}]
 				}
 				schema_check: {
-					services: false
+					services:  false
+					// Measured 477 MB peak / 2.3c sustained on PR #146 (48407140892); declare 3.0c to avoid >2x warning.
+					resources: {cpus: 3.0, memory_mb: 1024}
 					tasks: [
 						{name: "Check MCP schema is up to date", command: "pnpm exec tsx scripts/generate-tool-schema.ts && pnpm exec oxfmt schema/tool-inputs.json && git diff --exit-code schema/tool-inputs.json", expect_no_drift: ["services/mcp/schema/tool-inputs.json"]},
 						{name: "Check generated UI apps are up to date", command: "pnpm run generate:ui-apps && git diff --exit-code -- src/ui-apps/apps/generated/ src/resources/ui-apps.generated.ts", expect_no_drift: ["services/mcp/src/ui-apps/apps/generated/**", "services/mcp/src/resources/ui-apps.generated.ts"]},
