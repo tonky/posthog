@@ -100,12 +100,23 @@ pipeline: components: {
 						"common/hogvm/typescript/dist", "frontend/.cache/products.hash",
 					]
 					key: list.Concat([[
-						"frontend/**", "common/**", "packages/**", "ee/frontend/**",
+						"frontend/**",
+						"common/storybook/**", "common/esbuilder/**", "common/tailwind/**",
+						"common/replay-shared/**", "common/replay-headless/**",
+						"common/plugin_transpiler/**", "common/hogvm/typescript/**",
+						"packages/**", "ee/frontend/**",
 						"services/mcp/src/ui-apps/**", "posthog/templates/replay_player_frame/**",
 						"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 						"tsconfig.json", "patches/**",
 						"showcase/scripts/{run_storybook_tests.sh,build_once.sh,build_quill.sh,build_hogvm.sh,build_products.sh,exclusive.sh}",
 					], _productsFrontendInputs])
+					exclude: [
+						"**/*.test.*",
+						"**/*.spec.*",
+						"**/__snapshots__/**",
+						"**/test_*.py",
+						"**/*_test.py",
+					]
 				}
 				tasks: [{name: "Build Storybook", command: "showcase/scripts/run_storybook_tests.sh --build", timeout: "30m"}]
 			}

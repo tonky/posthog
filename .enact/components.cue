@@ -1079,7 +1079,11 @@ pipeline: schema.#Pipeline & {
 						arch_independent: true
 						paths: ["frontend/dist"]
 						key: list.Concat([[
-							"frontend/**", "common/**", "packages/**",
+							"frontend/**",
+							"common/esbuilder/**", "common/tailwind/**", "common/replay-shared/**",
+							"common/replay-headless/**", "common/plugin_transpiler/**",
+							"common/hogvm/typescript/**",
+							"packages/**",
 							"ee/frontend/**", "services/mcp/src/ui-apps/**",
 							"showcase/scripts/build_hogvm.sh", "showcase/scripts/build_products.sh",
 						], _productsFrontendInputs, _buildOnceKey])
@@ -1088,6 +1092,8 @@ pipeline: schema.#Pipeline & {
 							"**/*.spec.*",
 							"**/__snapshots__/**",
 							"**/*.stories.*",
+							"**/test_*.py",
+							"**/*_test.py",
 						]
 					}
 					needs: ["quill:build"]
