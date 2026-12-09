@@ -1,3 +1,4 @@
+// Tier-3 desktop canary re-proof
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const warn = vi.hoisted(() => vi.fn());
