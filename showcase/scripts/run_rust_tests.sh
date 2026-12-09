@@ -59,6 +59,13 @@ if [ "$ignored" -eq 1 ] && [ "$#" -eq 0 ]; then
     for row in "${ignored_tests[@]}"; do set -- "$@" "${row%% *}"; done
 fi
 cd "$root"
+# Self-hosted rust_services:test_build compiles under /home/runner/_work/posthog/posthog,
+# while GitHub-hosted ubuntu-26.04 checks out under /home/runner/work/posthog/posthog.
+# Bridge compile-time env!("CARGO_MANIFEST_DIR") lookups (common-geoip, capture parity)
+# so prebuilt x86_64 nextest archives run identically on hosted runners.
+if [ "$root" = "/home/runner/work/posthog/posthog" ] && [ ! -e /home/runner/_work ] && [ -d /home/runner/work ]; then
+    ln -s /home/runner/work /home/runner/_work 2>/dev/null || true
+fi
 if [ -f showcase/scripts/snapshot_root.sh ]; then
     # shellcheck source=snapshot_root.sh
     source showcase/scripts/snapshot_root.sh

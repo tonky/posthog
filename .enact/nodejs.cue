@@ -32,7 +32,7 @@ _nodejsArea: {
 	shards:      int | *1
 	recorder:         "own_linux"
 	recorded_by:      ["enact-node"]
-	resources:        {cpus: 3, memory_mb: 3072}
+	resources:        {cpus: 3, memory_mb: int | *3072}
 	record_resources: resources
 	target_scope?: {
 		default_target?: string
@@ -238,7 +238,8 @@ pipeline: components: {
 			"nodejs/tests/helpers/cdp.ts",
 			"nodejs/tests/helpers/mocks/job-queue.mock.ts",
 		]
-		shards: 2
+		shards:    2
+		resources: {cpus: 3, memory_mb: 4096}
 		target_scope: {
 			tests:   ["nodejs/src/{cdp,ai-observability}/**/*.test.ts"]
 			handoff: [{to: "nodejs_servers", tests: [
