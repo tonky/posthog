@@ -493,6 +493,12 @@ case "${ENACT_COMPONENT:-}" in
     nodejs_replay)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
         ;;
+    nodejs_cdp)
+        nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,valkey-cluster,maildev"
+        ;;
+    nodejs_servers)
+        nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,maildev"
+        ;;
     nodejs_logs)
         nodejs_services="postgres,redis,clickhouse,kafka"
         ;;

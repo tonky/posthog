@@ -302,7 +302,7 @@ pipeline: components: {
 		root: "rust/deltalite/python", depends_on: ["py-root", "build_once"]
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
 		watch_paths:     [".enact/env/rust/**", "rust/deltalite/**"]
-		recorder:        "trace", record_resources: {cpus: 4.0, memory_mb: 8192}
+		recorder:        "trace"
 		jobs: {
 			build: {
 				environment_file: ".enact/env/rust/enve.cue"
@@ -313,8 +313,8 @@ pipeline: components: {
 				outputs: {
 					paths: ["rust/deltalite/python/dist"]
 					key: [
-						"enve.cue",
-						"enve.lock",
+						".enact/env/rust/enve.cue",
+						".enact/env/rust/enve.lock",
 						"pyproject.toml",
 						"rust/Cargo.toml",
 						"rust/Cargo.lock",
@@ -337,7 +337,9 @@ pipeline: components: {
 				name:             "Test"
 				environment_file: ".enact/env/py-lite/enve.cue"
 				needs:            ["build"]
+				pr_pass_reuse:    true
 				resources:        {cpus: 2.0, memory_mb: 4096}
+				record_resources: resources
 				tasks: [
 					{
 						name:    "Install wheel & test deps"

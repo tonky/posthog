@@ -22,6 +22,16 @@ _nodejsReplayServices: list.Concat([_nodejsLogsServices, [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.dynamodb},
 ]])
 
+_nodejsCdpServices: list.Concat([_nodejsLogsServices, [
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
+]])
+
+_nodejsServerServices: list.Concat([_nodejsCdpServices, [
+	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
+]])
+
 _nodejsServices: list.Concat([_nodejsReplayServices, [
 	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
@@ -305,8 +315,9 @@ pipeline: components: {
 			"nodejs/tests/helpers/mocks/job-queue.mock.ts",
 		]
 		shards: 2
-		// Measured 2.78 GiB nonreclaim peak (1897.4 MB task peak); 2048 MB heap + container sizing avoids c3m9g over-provisioning and unlocks x86_64 dedicated fleet (ibp8/l7).
+		// Measured 3.17 GiB nonreclaim peak (1897.4 MB task peak); 7 CDP services (drops replay-only seaweedfs-open & dynamodb) quantize to c3m8g even under the uncalibrated multi-service floor (3584 + 6*512 + 1024 = 7680M -> 8G), unlocking l7.
 		resources: {cpus: 3, memory_mb: 2048}
+		uses:      _nodejsCdpServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
 			tests: _nodejsCdpTests
@@ -380,8 +391,9 @@ pipeline: components: {
 			"nodejs/tests/scenarios/**",
 			".flox/env/on-activate.sh",
 		]
-		// Measured 3.35 GiB nonreclaim_peak_sampled (events.max=0) on PR #162; 2048 MB heap + container sizing right-sizes c3m9g -> c3m8g, unlocking l7.
+		// Measured 3.14 GiB nonreclaim peak on PR #162; 8 server services (drops replay-only dynamodb) quantize to c3m8g even under the uncalibrated multi-service floor (3584 + 7*512 + 1024 = 8192M -> 8G), unlocking l7.
 		resources: {cpus: 3, memory_mb: 2048}
+		uses:      _nodejsServerServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
 			tests: _nodejsServersTests

@@ -121,10 +121,11 @@ pipeline: components: {
 				tasks: [{name: "Build Storybook", command: "showcase/scripts/run_storybook_tests.sh --build", timeout: "30m"}]
 			}
 			test: _storybookTestJob & {
-				name:        "Test"
-				shards:      8
-				recorder:    "own"
-				recorded_by: ["storybook_footprint.mjs"]
+				name:          "Test"
+				pr_pass_reuse: true
+				shards:        8
+				recorder:      "own"
+				recorded_by:   ["storybook_footprint.mjs"]
 				// 8-way Storybook peaked at 6.26 GiB nonreclaimable / 9-12 GiB total in A25 (699-sol, 706-sol, 707-sol);
 				// preserve the proven 4c/12g class (10240 + 2048 reserve -> c4m12g) until a matched smaller-class canary.
 				record_resources: {cpus: 4.0, memory_mb: 10240}

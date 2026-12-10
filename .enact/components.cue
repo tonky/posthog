@@ -668,7 +668,8 @@ pipeline: schema.#Pipeline & {
 					reason: "STPyV8 has no linux aarch64 wheel (usecases/posthog/LEARNINGS.md, platform row): the reddit pixel templates need x86_64"
 				}]
 			}
-			uses: _backendServices
+			// Azurite is only exercised by products/batch_exports; skip starting it across base:test shards.
+			uses: _liveServices
 		}
 		"products": _djangoSuite & {
 			name:            "products"
@@ -894,7 +895,8 @@ pipeline: schema.#Pipeline & {
 					direct:           true
 					services:         false
 					pr_pass_reuse:    false
-					resources:        {cpus: 2.0, memory_mb: 4096}
+					// Consistent with products:typecheck (measured 290 MiB peak on PR #133).
+					resources:        {cpus: 2.0, memory_mb: 2048}
 					tasks: [{
 						command: "bash showcase/scripts/run_pyrefly.sh --scope dagster {changed_files}"
 						filter:  include: ["posthog/dags/**/*.py", "posthog/dags/**/*.pyi"]
