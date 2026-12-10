@@ -61,3 +61,5 @@ describe('batch metrics', () => {
         expect(await eventSecondsInFlight()).toBe(408)
     })
 })
+
+// canary: gate158 nodejs_ingestion eBPF+hardlink A/B
