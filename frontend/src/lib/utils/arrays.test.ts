@@ -1,5 +1,6 @@
 import { chunk, range } from 'lib/utils/arrays'
 
+// Canary: frontend 4-fix re-proof (test-only edit)
 describe('arrays utils', () => {
     describe('range', () => {
         it('creates simple range', () => {
