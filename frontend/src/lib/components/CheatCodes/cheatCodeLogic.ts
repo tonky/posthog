@@ -29,7 +29,7 @@ export type cheatCodeLogicType = MakeLogicType<cheatCodeLogicValues, cheatCodeLo
 export const cheatCodeLogic = kea<cheatCodeLogicType>([
     path(['lib', 'components', 'CheatCodes', 'cheatCodeLogic']),
     actions({
-        setClaimOutcome: (campaignSlug: string, outcome: CheatCodeClaimOutcome) => ({ campaignSlug, outcome }),
+        setClaimOutcome: (campaignSlug: string, outcome: CheatCodeClaimOutcome, extraRequiredFlag: boolean) => ({ campaignSlug, outcome, extraRequiredFlag }),
     }),
     reducers({
         claimOutcomes: [
