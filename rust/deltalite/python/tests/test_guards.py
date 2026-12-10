@@ -118,6 +118,7 @@ def run_scenario_with_multipart(scenario, tmp_path):
 
 
 def test_invalid_prune_strategy_raises_typed_error(tmp_path):
+    # canary: deltalite 64c427d re-proof
     import deltalite
 
     uri = str(tmp_path / "badstrategy")
