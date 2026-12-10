@@ -549,6 +549,71 @@ class ProductRunsTest(unittest.TestCase):
         )
         self.assertEqual(batch1_targets, ["products/dashboards/backend/test/test_access.py"])
 
+    def test_colliding_top_level_package_origins_split_while_same_origin_stays_grouped(self) -> None:
+        import importlib.util
+        import os
+
+        spec = importlib.util.spec_from_file_location("product_pytest", SCRIPTS / "product_pytest.py")
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Product A (`alpha`) has `tests/api/__init__.py` with two test files (+ nested subpackage).
+        # Product B (`data_warehouse`) also has `tests/api/__init__.py` with distinct test names.
+        # Product C (`dashboards`) has standalone non-packaged test files.
+        self.write("products/alpha/backend/tests/api/__init__.py", "")
+        self.write("products/alpha/backend/tests/api/test_alpha.py", "")
+        self.write("products/alpha/backend/tests/api/test_alpha_extra.py", "")
+        self.write("products/alpha/backend/tests/api/sub/__init__.py", "")
+        self.write("products/alpha/backend/tests/api/sub/test_nested.py", "")
+        self.write("products/data_warehouse/backend/tests/api/__init__.py", "")
+        self.write("products/data_warehouse/backend/tests/api/test_beta.py", "")
+        self.write("products/data_warehouse/backend/tests/api/test_gamma.py", "")
+        self.write("products/dashboards/backend/tests/test_standalone_a.py", "")
+        self.write("products/dashboards/backend/tests/test_standalone_b.py", "")
+
+        old_cwd = Path.cwd()
+        try:
+            os.chdir(self.repo)
+            planned = mod.runs(
+                [
+                    "products/alpha/backend/tests/api/test_alpha.py",
+                    "products/alpha/backend/tests/api/test_alpha_extra.py",
+                    "products/alpha/backend/tests/api/sub/test_nested.py",
+                    "products/data_warehouse/backend/tests/api/test_beta.py",
+                    "products/data_warehouse/backend/tests/api/test_gamma.py",
+                    "products/dashboards/backend/tests/test_standalone_a.py",
+                    "products/dashboards/backend/tests/test_standalone_b.py",
+                ]
+            )
+        finally:
+            os.chdir(old_cwd)
+
+        self.assertEqual(len(planned), 2)
+        self.assertEqual([g for g, _d, _a in planned], ["products", "products"])
+        batch0_targets = [a for a in planned[0][2] if a.startswith("products/")]
+        batch1_targets = [a for a in planned[1][2] if a.startswith("products/")]
+        # Same `api/__init__.py` origin (alpha) + non-colliding standalone files stay in batch 0.
+        self.assertEqual(
+            batch0_targets,
+            [
+                "products/alpha/backend/tests/api/test_alpha.py",
+                "products/alpha/backend/tests/api/test_alpha_extra.py",
+                "products/alpha/backend/tests/api/sub/test_nested.py",
+                "products/dashboards/backend/tests/test_standalone_a.py",
+                "products/dashboards/backend/tests/test_standalone_b.py",
+            ],
+        )
+        # Distinct `api/__init__.py` origin (data_warehouse) is partitioned into batch 1,
+        # with all of data_warehouse's own `api` tests kept together.
+        self.assertEqual(
+            batch1_targets,
+            [
+                "products/data_warehouse/backend/tests/api/test_beta.py",
+                "products/data_warehouse/backend/tests/api/test_gamma.py",
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

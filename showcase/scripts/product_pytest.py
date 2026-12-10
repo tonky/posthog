@@ -196,22 +196,34 @@ def _chunk_targets(targets: list[str], max_bytes: int = MAX_RUN_ARG_BYTES) -> li
     return chunks
 
 
-def _pytest_module_name(file_path: str) -> str:
-    """Compute the Python module name pytest's default `prepend` import mode assigns to `file_path`."""
+def _pytest_module_identity(file_path: str) -> tuple[str, str, str]:
+    """Compute `(full_module_name, top_level_name, top_level_origin)` under pytest's `prepend` import mode.
+
+    In `prepend` mode, pytest walks up parent directories containing `__init__.py` to form the
+    dotted module name and prepends the directory above the topmost package to `sys.path`.
+    Two distinct files cannot share a pytest process if they resolve to the same full module name
+    (`import file mismatch`) or if they claim the same top-level `sys.modules` entry from
+    different filesystem origins (e.g. two products each defining `tests/api/__init__.py`, where
+    the first `api` package shadows the second and causes `ModuleNotFoundError: No module named 'api.test_*'`).
+    """
     p = Path(file_path)
     parts = [p.stem]
     cur = p.parent
     while str(cur) not in ("", ".") and (cur / "__init__.py").is_file():
         parts.append(cur.name)
         cur = cur.parent
-    return ".".join(reversed(parts))
+    full_name = ".".join(reversed(parts))
+    top_name = parts[-1]
+    top_origin = str(cur / top_name) if len(parts) > 1 else str(p)
+    return full_name, top_name, top_origin
 
 
 def _partition_collision_free(ordered: list[str]) -> list[list[str]]:
-    """Greedy bin-pack targets so no two distinct files with the same pytest module name share a run.
+    """Greedy bin-pack targets so no two distinct files collide on module name or top-level package origin.
 
-    Prevents pytest `import file mismatch` errors when collapsing multiple products whose test
-    directories lack `__init__.py` (e.g. `test_access.py`, `test_facade_api.py`).
+    Prevents pytest `import file mismatch` (same full module name across products) and
+    `ModuleNotFoundError` (two products defining distinct `<pkg>/__init__.py` trees that claim the
+    same top-level package name in `sys.modules` under pytest's default `prepend` import mode).
     """
     if not ordered:
         return []
@@ -226,18 +238,22 @@ def _partition_collision_free(ordered: list[str]) -> list[list[str]]:
 
     batches: list[list[str]] = []
     batch_mods: list[set[str]] = []
+    batch_top_origins: list[dict[str, str]] = []
     for file_path in file_order:
-        mod_name = _pytest_module_name(file_path)
+        mod_name, top_name, top_origin = _pytest_module_identity(file_path)
         placed = False
-        for batch, mods in zip(batches, batch_mods):
-            if mod_name not in mods:
+        for batch, mods, top_origins in zip(batches, batch_mods, batch_top_origins):
+            existing_origin = top_origins.get(top_name)
+            if mod_name not in mods and (existing_origin is None or existing_origin == top_origin):
                 batch.extend(by_file[file_path])
                 mods.add(mod_name)
+                top_origins[top_name] = top_origin
                 placed = True
                 break
         if not placed:
             batches.append(list(by_file[file_path]))
             batch_mods.append({mod_name})
+            batch_top_origins.append({top_name: top_origin})
     return batches
 
 
