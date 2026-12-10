@@ -51,3 +51,5 @@ describe('encodeLogAttributeValue', () => {
         expect(encodeLogAttributeValue(input)).toBe(expected)
     })
 })
+
+// Gate 120 + 0491ec5 nodejs_logs leaf canary
