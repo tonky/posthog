@@ -231,13 +231,58 @@ jobs:
             ' "$plan_file"
         } >> "$GITHUB_OUTPUT"
         
+        write_gha_heredoc() {
+            local target_file="$1"
+            local key="$2"
+            local value="$3"
+            local mode="${4:-multiline}"
+        
+            if [ "$mode" = "single-line" ]; then
+                case "$value" in
+                    *$'\n'*|*$'\r'*)
+                        echo "::error::Refusing to export $key: value contains newline" >&2
+                        exit 1
+                        ;;
+                esac
+                if printf '%s' "$value" | LC_ALL=C grep -q '[[:cntrl:]]'; then
+                    echo "::error::Refusing to export $key: value contains control characters" >&2
+                    exit 1
+                fi
+            fi
+        
+            local delim=""
+            local attempt=0
+            while [ "$attempt" -lt 8 ]; do
+                attempt=$((attempt + 1))
+                local rand=""
+                if [ -r /dev/urandom ] && command -v od >/dev/null 2>&1; then
+                    rand=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n\r\t')
+                elif command -v uuidgen >/dev/null 2>&1; then
+                    rand=$(uuidgen | tr -d '-\n\r')
+                else
+                    rand="${$}-${RANDOM:-0}-${attempt}-$(date +%s 2>/dev/null || echo 0)"
+                fi
+                delim="ENACT_EOF_${rand}"
+                case "$value" in
+                    *"$delim"*) delim="" ;;
+                    *) break ;;
+                esac
+            done
+            if [ -z "$delim" ]; then
+                echo "::error::Failed to generate collision-free heredoc delimiter for $key" >&2
+                exit 1
+            fi
+        
+            {
+                printf '%s<<%s\n' "$key" "$delim"
+                printf '%s\n' "$value"
+                printf '%s\n' "$delim"
+            } >> "$target_file"
+        }
+        
         output_paths=$(jq -r --arg id "$task_id" '.tasks[$id].output_paths // ""' "$plan_file")
         if [ -n "$output_paths" ]; then
-            {
-                printf 'output_paths<<ENACT_PLAN_OUTPUT_PATHS_EOF\n'
-                printf '%s\n' "$output_paths"
-                printf 'ENACT_PLAN_OUTPUT_PATHS_EOF\n'
-            } >> "$GITHUB_OUTPUT"
+            write_gha_heredoc "$GITHUB_OUTPUT" "output_paths" "$output_paths" "multiline"
         else
             printf 'output_paths=\n' >> "$GITHUB_OUTPUT"
         fi
@@ -249,11 +294,12 @@ jobs:
         
         pr_unit_bindings=$(jq -r --arg id "$task_id" '.tasks[$id].env.ENACT_PR_UNIT_BINDINGS // ""' "$plan_file")
         if [ -n "${GITHUB_ENV:-}" ] && [ -n "$pr_unit_bindings" ]; then
-            {
-                printf 'ENACT_PR_UNIT_BINDINGS<<ENACT_PLAN_PR_UNIT_BINDINGS_EOF\n'
-                printf '%s\n' "$pr_unit_bindings"
-                printf 'ENACT_PLAN_PR_UNIT_BINDINGS_EOF\n'
-            } >> "$GITHUB_ENV"
+            write_gha_heredoc "$GITHUB_ENV" "ENACT_PR_UNIT_BINDINGS" "$pr_unit_bindings" "single-line"
+        fi
+        
+        output_scope_value=$(jq -r --arg id "$task_id" '.tasks[$id].output_scope_value // ""' "$plan_file")
+        if [ -n "${GITHUB_ENV:-}" ] && [ -n "$output_scope_value" ]; then
+            write_gha_heredoc "$GITHUB_ENV" "ENACT_OUTPUT_SCOPE_VALUE" "$output_scope_value" "single-line"
         fi
       env:
         ENACT_PLAN_ARTIFACT_ID: ${{ inputs.plan_artifact_id }}
@@ -302,10 +348,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="62b8cdcab241e8297f8f8de9e69d6587e35df87f1cf54602286965b7c98b7839"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="427e6d20b9e9a4de365ff8f391d02827140f15fafa56ca817b893829a34c753d" ;;
-          *) P=linux-x86_64; S_enact="c83232c35f18b4d03b0722df75432db90190f62ec3af0b4fd6840d83569f9887"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="8b01d4049c8955e1a83c954291c8b696aaa8246cf43af745013ddde519ce3e14" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="20aee79692a54bde988fe30516aba9955cee61f570b4d7b75571bacef0c6d90f"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f40066924796c0aecb3b628375be8580eaf1222518fa7295306a8d8020dadb6b" ;;
+          *) P=linux-x86_64; S_enact="5dcfdee44f353bd06c723624d94cafc0ca2fa34d642846f9f9cf8f294ad20d3d"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="53d5af7b758a45db123dc3aa467f2eba6e867da09aa320e337fe63ae501895ed" ;;
         esac
-        tag="enact-bin-f071aeba26687c75-cb-9c566929b171"
+        tag="enact-bin-6342cf011ed4555d-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1498,6 +1544,8 @@ jobs:
         ENACT_MATRIX_COMMAND_FILE: ${{ runner.temp }}/enact-plan/command.sh
         ENACT_MAX_PARALLEL: ${{ steps.plan.outputs.max_parallel }}
         ENACT_NO_DELTA_SCOPE: ${{ matrix.task_id }}
+        ENACT_OUTPUTS_NEEDED: ${{ steps.plan.outputs.output_keys }}
+        ENACT_OUTPUT_KEY: ${{ steps.plan.outputs.output_key }}
         ENACT_PREEMPTION_NOTICE_SEC: ${{ steps.plan.outputs.preemption_notice_sec }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}

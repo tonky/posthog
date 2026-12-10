@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -24,6 +25,9 @@ RUNNER_LOCK = RUNNER_DIR / "pnpm-lock.yaml"
 RUNNER_PATCH = RUNNER_DIR / "patches/jest-junit@16.0.0.patch"
 RUNNER_MAIN = REPO_ROOT / "common/storybook/.storybook-enact-runner/main.ts"
 SETUP_SCRIPT = REPO_ROOT / "showcase/scripts/setup_storybook_runner.sh"
+RUN_STORYBOOK_SCRIPT = REPO_ROOT / "showcase/scripts/run_storybook_tests.sh"
+BUILD_ONCE_SCRIPT = REPO_ROOT / "showcase/scripts/build_once.sh"
+EXCLUSIVE_SCRIPT = REPO_ROOT / "showcase/scripts/exclusive.sh"
 
 UPSTREAM_LOCK = REPO_ROOT / "pnpm-lock.yaml"
 UPSTREAM_PATCH = REPO_ROOT / "patches/jest-junit@16.0.0.patch"
@@ -169,6 +173,180 @@ class StorybookRunnerParityTest(unittest.TestCase):
                 "../../../products/replay/frontend/Player.stories.tsx",
             ],
         )
+
+
+class StorybookBuildScopeTest(unittest.TestCase):
+    """Gate 148 / 263-sol: build_once.sh key/argv isolation across full and subset STORYBOOK_STORIES."""
+
+    def _seed_build_repo(self) -> Path:
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo)
+        scripts = repo / "showcase" / "scripts"
+        scripts.mkdir(parents=True)
+        shutil.copy2(RUN_STORYBOOK_SCRIPT, scripts / "run_storybook_tests.sh")
+        for helper in ("build_quill.sh", "build_hogvm.sh", "build_products.sh"):
+            stub = scripts / helper
+            stub.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            stub.chmod(0o755)
+        for rel in (
+            "frontend/src/A.stories.tsx",
+            "frontend/src/B.stories.tsx",
+            "products/replay/frontend/P.stories.tsx",
+            "common/storybook/.storybook-enact/main.ts",
+            "packages/quill/index.ts",
+            "ee/frontend/index.ts",
+            "services/mcp/src/ui-apps/index.ts",
+            "posthog/templates/replay_player_frame/index.html",
+            "package.json",
+            "pnpm-lock.yaml",
+            "pnpm-workspace.yaml",
+            "turbo.json",
+            "tsconfig.json",
+            "patches/jest-junit@16.0.0.patch",
+        ):
+            p = repo / rel
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"// {rel}\n", encoding="utf-8")
+        (repo / ".gitignore").write_text("common/storybook/dist/\n.enact/\n", encoding="utf-8")
+        return repo
+
+    def test_build_once_argv_strictly_separates_full_and_subset_scopes(self) -> None:
+        repo = self._seed_build_repo()
+        capture_file = repo / "captured_argv.json"
+        build_once_stub = repo / "showcase" / "scripts" / "build_once.sh"
+        build_once_stub.write_text(
+            "#!/usr/bin/env python3\n"
+            "import json, sys\n"
+            f"open({str(capture_file)!r}, 'w').write(json.dumps(sys.argv[1:]))\n",
+            encoding="utf-8",
+        )
+        build_once_stub.chmod(0o755)
+
+        def capture_cmd(stories: str | None) -> list[str]:
+            env = {k: v for k, v in os.environ.items() if k != "STORYBOOK_STORIES"}
+            if stories is not None:
+                env["STORYBOOK_STORIES"] = stories
+            subprocess.run(
+                ["bash", "showcase/scripts/run_storybook_tests.sh", "--build"],
+                cwd=repo,
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            argv: list[str] = json.loads(capture_file.read_text(encoding="utf-8"))
+            sep = argv.index("--")
+            return argv[sep + 1 :]
+
+        cmd_unset = capture_cmd(None)
+        cmd_empty = capture_cmd("")
+        cmd_a = capture_cmd("frontend/src/A.stories.tsx")
+        cmd_b = capture_cmd("frontend/src/B.stories.tsx")
+        cmd_literal_full = capture_cmd("full")
+
+        self.assertEqual(cmd_unset, cmd_empty)
+        self.assertEqual(cmd_unset[-1], "STORYBOOK_STORIES=full")
+        self.assertEqual(cmd_a[-1], "STORYBOOK_STORIES=subset:frontend/src/A.stories.tsx")
+        self.assertEqual(cmd_b[-1], "STORYBOOK_STORIES=subset:frontend/src/B.stories.tsx")
+        self.assertEqual(cmd_literal_full[-1], "STORYBOOK_STORIES=subset:full")
+        self.assertEqual(len({tuple(c) for c in (cmd_unset, cmd_a, cmd_b, cmd_literal_full)}), 4)
+        self.assertIn("rm -rf common/storybook/dist", " ".join(cmd_unset))
+
+    @unittest.skipUnless(
+        os.environ.get("ENACT_EXE") or os.environ.get("ENACT_BIN") or shutil.which("enact"),
+        "needs enact",
+    )
+    def test_build_once_a_to_b_to_a_stamp_isolation(self) -> None:
+        repo = self._seed_build_repo()
+        scripts = repo / "showcase" / "scripts"
+        shutil.copy2(BUILD_ONCE_SCRIPT, scripts / "build_once.sh")
+        shutil.copy2(EXCLUSIVE_SCRIPT, scripts / "exclusive.sh")
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        subprocess.run(["git", "add", "."], cwd=repo, check=True)
+        subprocess.run(
+            ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init"],
+            cwd=repo,
+            check=True,
+        )
+
+        # Stub pnpm to simulate Storybook build writing dist/index.json and a scope-specific marker.
+        shim_dir = repo / ".test-bin"
+        shim_dir.mkdir()
+        build_log = repo / ".enact-build-count"
+        pnpm_stub = shim_dir / "pnpm"
+        pnpm_stub.write_text(
+            "#!/usr/bin/env bash\n"
+            "set -euo pipefail\n"
+            "mkdir -p common/storybook/dist\n"
+            'scope="${STORYBOOK_STORIES:-__FULL__}"\n'
+            'tag="$(printf "%s" "$scope" | tr "/:, " "____")"\n'
+            'printf \'{"scope":"%s"}\\n\' "$scope" > common/storybook/dist/index.json\n'
+            'printf "%s\\n" "$scope" > "common/storybook/dist/marker-${tag}"\n'
+            f'echo "$scope" >> {str(build_log)!r}\n',
+            encoding="utf-8",
+        )
+        pnpm_stub.chmod(0o755)
+
+        dist = repo / "common" / "storybook" / "dist"
+        stamp_file = dist / ".enact-build-key"
+
+        def run_build(stories: str | None) -> tuple[int, str, str, list[str]]:
+            env = {k: v for k, v in os.environ.items() if k != "STORYBOOK_STORIES"}
+            env["PATH"] = f"{shim_dir}:{env.get('PATH', '')}"
+            if stories is not None:
+                env["STORYBOOK_STORIES"] = stories
+            subprocess.run(
+                ["bash", "showcase/scripts/run_storybook_tests.sh", "--build"],
+                cwd=repo,
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            builds = len(build_log.read_text(encoding="utf-8").splitlines())
+            stamp = stamp_file.read_text(encoding="utf-8").strip()
+            index_scope = json.loads((dist / "index.json").read_text(encoding="utf-8"))["scope"]
+            markers = sorted(p.name for p in dist.glob("marker-*"))
+            return builds, stamp, index_scope, markers
+
+        subset_a = "frontend/src/A.stories.tsx"
+        subset_b = "frontend/src/B.stories.tsx"
+
+        # 1. Full build -> cache miss
+        b1, k_full, s1, m1 = run_build(None)
+        self.assertEqual((b1, s1, m1), (1, "__FULL__", ["marker-__FULL__"]))
+
+        # 2. Full repeat -> cache hit (no rebuild)
+        b2, k_full2, s2, m2 = run_build(None)
+        self.assertEqual((b2, k_full2, s2, m2), (1, k_full, "__FULL__", ["marker-__FULL__"]))
+
+        # 3. Full -> Subset A -> cache miss, dist wiped so no stale full marker/index remains
+        b3, k_a, s3, m3 = run_build(subset_a)
+        self.assertEqual(b3, 2)
+        self.assertNotEqual(k_a, k_full)
+        self.assertEqual(s3, subset_a)
+        self.assertEqual(len(m3), 1)
+        self.assertNotIn("marker-__FULL__", m3)
+
+        # 4. Subset A repeat -> cache hit
+        b4, k_a2, s4, m4 = run_build(subset_a)
+        self.assertEqual((b4, k_a2, s4, m4), (2, k_a, subset_a, m3))
+
+        # 5. Subset A -> Subset B -> cache miss, dist wiped
+        b5, k_b, s5, m5 = run_build(subset_b)
+        self.assertEqual(b5, 3)
+        self.assertEqual(len({k_full, k_a, k_b}), 3)
+        self.assertEqual(s5, subset_b)
+        self.assertEqual(len(m5), 1)
+        self.assertNotEqual(m5, m3)
+
+        # 6. Subset B -> Subset A (A -> B -> A) -> cache miss, wipes B, restores A cleanly
+        b6, k_a3, s6, m6 = run_build(subset_a)
+        self.assertEqual((b6, k_a3, s6, m6), (4, k_a, subset_a, m3))
+
+        # 7. Subset A -> Full -> cache miss, wipes A, restores full cleanly
+        b7, k_full3, s7, m7 = run_build(None)
+        self.assertEqual((b7, k_full3, s7, m7), (5, k_full, "__FULL__", ["marker-__FULL__"]))
 
 
 if __name__ == "__main__":

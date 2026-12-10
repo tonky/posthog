@@ -95,6 +95,13 @@ pipeline: components: {
 				resources: {cpus: 4.0, memory_mb: 12288}
 				outputs: {
 					arch_independent: true
+					consumer_scope: {
+						env:                         "STORYBOOK_STORIES"
+						consumers:                   ["storybook:test"]
+						max_targets:                 40
+						max_percent:                 25
+						fallback_if_target_contains: ["@storybook/addon-links"]
+					}
 					paths: [
 						"common/storybook/dist",
 						"common/hogvm/typescript/dist", "frontend/.cache/products.hash",

@@ -31,18 +31,24 @@ export RUST_BACKTRACE=1
 # x86_64 Linux links through the environment's compiler wrapper (mold when available, else GNU
 # ld), as aarch64 does. Keeping gcc as the linker driver preserves enve's RUNPATH for OpenSSL
 # (since Rust 1.90 rustc's bundled lld records no RUNPATH, causing libssl.so.3 load failures on
-# tonky-ci's x86_64 runners). A target's rustflags replace rust/.cargo/config.toml's [build] /
-# [target.*] ones, so tokio_unstable and macOS's lld are repeated alongside --remap-path-prefix.
+# tonky-ci's x86_64 runners). Unlike GNU ld, host mold ignores LD_RUN_PATH, so when mold is
+# selected and LD_RUN_PATH is non-empty we forward it explicitly via -Wl,-rpath. A target's
+# rustflags replace rust/.cargo/config.toml's [build] / [target.*] ones, so tokio_unstable and
+# macOS's lld are repeated alongside --remap-path-prefix.
 _linux_ld=bfd
+_linux_rpath=""
 if command -v mold >/dev/null 2>&1; then
     _linux_ld=mold
+    if [ -n "${LD_RUN_PATH:-}" ]; then
+        _linux_rpath=" -C link-arg=-Wl,-rpath,${LD_RUN_PATH}"
+    fi
 fi
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=gcc
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=$_linux_ld"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
-unset _linux_ld
+unset _linux_ld _linux_rpath
 
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
 # In CI with R2 credentials, prefer the writable PR R2 bucket (`ENACT_PR_R2_*`, injected on

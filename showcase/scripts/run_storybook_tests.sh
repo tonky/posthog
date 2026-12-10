@@ -79,12 +79,20 @@ else
     showcase/scripts/build_hogvm.sh
     # build:products too: storybook's build runs it, a no-op after this one (build_products.sh).
     showcase/scripts/build_products.sh
+    # Include the canonical STORYBOOK_STORIES scope in build_once.sh's command argv so full
+    # vs subset A vs subset B produce strictly disjoint build-once keys and A -> B -> A on a
+    # shared checkout never reuses a stale common/storybook/dist/index.json (263-sol).
+    storybook_scope="full"
+    if [ -n "${STORYBOOK_STORIES:-}" ]; then
+        storybook_scope="subset:${STORYBOOK_STORIES}"
+    fi
     showcase/scripts/build_once.sh storybook-build common/storybook/dist/.enact-build-key \
         frontend products common packages ee/frontend services/mcp/src/ui-apps \
         posthog/templates/replay_player_frame package.json pnpm-lock.yaml pnpm-workspace.yaml \
         turbo.json tsconfig.json patches -- \
         bash -c 'rm -rf common/storybook/dist &&
-            NODE_OPTIONS="--max-old-space-size=${STORYBOOK_BUILD_HEAP_MB:-8192}" pnpm --filter=@posthog/storybook build --test -c .storybook-enact'
+            NODE_OPTIONS="--max-old-space-size=${STORYBOOK_BUILD_HEAP_MB:-8192}" pnpm --filter=@posthog/storybook build --test -c .storybook-enact' \
+        _ "STORYBOOK_STORIES=${storybook_scope}"
     [ "${1:-}" != --build ] || exit 0
 fi
 
