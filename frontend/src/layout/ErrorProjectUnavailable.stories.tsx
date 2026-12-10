@@ -1,3 +1,4 @@
+// Storybook Tier-5 leaf canary
 import { Meta, StoryObj } from '@storybook/react'
 import { useActions } from 'kea'
 import { useEffect } from 'react'
