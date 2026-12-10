@@ -51,3 +51,5 @@ describe('encodeLogAttributeValue', () => {
         expect(encodeLogAttributeValue(input)).toBe(expected)
     })
 })
+
+// reproof gate123 nodejs_logs (skip @posthog/replay-headless:build)
