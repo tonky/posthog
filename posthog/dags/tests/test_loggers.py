@@ -77,6 +77,7 @@ def test_importing_the_package_does_not_silence_existing_loggers():
 
 
 def test_locations_export_single_shared_logger_instance():
+    # Ensure all Dagster code locations share the canonical structlog console logger.
     assert loggers == {"console": structlog_console_logger}
 
 
