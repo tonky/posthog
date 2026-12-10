@@ -32,3 +32,5 @@ describe('arrays utils', () => {
         })
     })
 })
+
+// proof: kea-typegen fast (no --show-ts-errors + GOMEMLIMIT=8GiB + c4m13g)
