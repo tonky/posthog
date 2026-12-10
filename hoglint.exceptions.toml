@@ -5,3 +5,4 @@ schema = 1
 
 # Gate 126 live re-proof: product_structure (needs_reach=false skip + warm hoglint pack-memo)
 # Gate 126 live re-proof Run 2: warm binary + warm hoglint pack-memo
+# Gate 126 live re-proof Run 3: all 3 hosts warm
