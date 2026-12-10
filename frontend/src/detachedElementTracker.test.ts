@@ -263,3 +263,5 @@ describe('measureDetachedPersistence', () => {
         expect(Object.fromEntries(scan.persistedComponents)).toEqual({})
     })
 })
+
+// Gate 161 frontend leaf quill:build R2 CAS elision proof
