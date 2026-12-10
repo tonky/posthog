@@ -38,6 +38,7 @@ from products.warehouse_sources.sources.sdk.testing import (
 )
 
 # RESTClient builds its session via make_tracked_session in the rest_client module.
+# canary: warehouse_sources Tier-5 leaf proof
 CLIENT_SESSION_PATCH = "products.warehouse_sources.backend.temporal.data_imports.sources.common.rest_source.rest_client.make_tracked_session"
 # Webhook management builds its session through a module-level helper in the postmark module.
 POSTMARK_LOGGER_PATCH = "products.warehouse_sources.sources.postmark.postmark.logger"
