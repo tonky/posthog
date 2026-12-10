@@ -31,6 +31,7 @@ describe('deploy requirements manifest v1', () => {
             '"schema_version": 2'
         )
 
+        // Gate 125 canary: verify schema version rejection
         expect(() => parseManifest(text)).toThrow(ManifestError)
     })
 })
