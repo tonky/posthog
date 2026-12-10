@@ -159,3 +159,5 @@ describe("subscribeWithTimeout", () => {
     ).rejects.toThrow("immediate fail");
   });
 });
+
+// canary: Gate 118+119 desktop re-proof
