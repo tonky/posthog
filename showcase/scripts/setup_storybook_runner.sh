@@ -36,6 +36,8 @@ if [ ! -x "$runner_dir/node_modules/.bin/test-storybook" ]; then
     else
         pnpm --dir "$runner_dir" install --frozen-lockfile --prefer-offline --store-dir "$store_dir"
     fi
+    # Strip pnpm v11+ ephemeral external GC symlinks before host-cache snapshots the store (209-sol).
+    rm -rf "$store_dir"/v*/projects
 fi
 
 # Node's native ESM resolver (test-runner-jest-environment.mjs) walks up from `common/storybook/`,
