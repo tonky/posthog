@@ -34,3 +34,5 @@ describe('deploy requirements manifest v1', () => {
         expect(() => parseManifest(text)).toThrow(ManifestError)
     })
 })
+
+// canary: verify nodejs_servers c3m8g + l7 eligibility + 8 services without dynamodb
