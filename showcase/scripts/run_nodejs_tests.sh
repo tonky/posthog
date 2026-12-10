@@ -158,10 +158,12 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     export CLICKHOUSE_DATABASE=posthog_test
     # The CDP's Valkey cluster (CI's valkey-cluster on :6390), the instance's. Without one its
     # shadow client's reconnects end in killGracefully(): a SIGTERM to the jest process.
-    export CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="${ENVE_SERVICE_VALKEY_CLUSTER_PORT:?the instance valkey-cluster port}"
-    export CDP_FREQUENCY_CAP_VALKEY_HOST=127.0.0.1 CDP_FREQUENCY_CAP_VALKEY_PORT="$CDP_VALKEY_PORT"
-    export CDP_EMAIL_ATTACHMENTS_VALKEY_HOST=127.0.0.1 CDP_EMAIL_ATTACHMENTS_VALKEY_PORT="$CDP_VALKEY_PORT"
-    export SES_RATE_LIMITER_VALKEY_HOST=127.0.0.1 SES_RATE_LIMITER_VALKEY_PORT="$CDP_VALKEY_PORT"
+    if [ -n "${ENVE_SERVICE_VALKEY_CLUSTER_PORT:-}" ]; then
+        export CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="$ENVE_SERVICE_VALKEY_CLUSTER_PORT"
+        export CDP_FREQUENCY_CAP_VALKEY_HOST=127.0.0.1 CDP_FREQUENCY_CAP_VALKEY_PORT="$CDP_VALKEY_PORT"
+        export CDP_EMAIL_ATTACHMENTS_VALKEY_HOST=127.0.0.1 CDP_EMAIL_ATTACHMENTS_VALKEY_PORT="$CDP_VALKEY_PORT"
+        export SES_RATE_LIMITER_VALKEY_HOST=127.0.0.1 SES_RATE_LIMITER_VALKEY_PORT="$CDP_VALKEY_PORT"
+    fi
     # Session replay's (and the AI blob store's) S3, CI's seaweedfs on :8333: the instance's.
     export SESSION_RECORDING_V2_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:?the instance open seaweedfs port}"
     if [ -n "${ENVE_SERVICE_SEAWEEDFS_PORT:-}" ]; then
@@ -172,8 +174,10 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # patches/0001) and maildev on :1025 (SMTP) and :1080 (its /email API; the CDP's email
     # tests, which read these names themselves): the instance's.
     export DYNAMODB_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_DYNAMODB_PORT:?the instance dynamodb port}"
-    export MAILDEV_PORT="${ENVE_SERVICE_MAILDEV_PORT_SMTP:?the instance maildev SMTP port}"
-    export MAILDEV_WEB_PORT="${ENVE_SERVICE_MAILDEV_PORT:?the instance maildev web port}"
+    if [ -n "${ENVE_SERVICE_MAILDEV_PORT_SMTP:-}" ]; then
+        export MAILDEV_PORT="$ENVE_SERVICE_MAILDEV_PORT_SMTP"
+        export MAILDEV_WEB_PORT="${ENVE_SERVICE_MAILDEV_PORT:?the instance maildev web port}"
+    fi
     # CI's runner resolves `kafka` to its broker on 9092 (/etc/hosts), the default of every
     # Kafka client the suite configures no broker for: the producers' and consumers' broker
     # lists, read from env by name (KAFKA_<target>_METADATA_BROKER_LIST, the
@@ -389,7 +393,7 @@ django_db="test_posthog_nodejs_slot${ENACT_SERVICE_SLOT:-$shard_index}"
 [ "$suite" = jest ] || django_db="test_posthog_nodejs_rust_e2e"
 with_templates fresh_django_clone "$django_db"
 export NODEJS_DJANGO_DATABASE_URL="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}/$django_db"
-export NODE_OPTIONS="${NODE_OPTIONS:---max_old_space_size=4096}"
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=3072}"
 unset PYTEST_XDIST_WORKER TOX_PARALLEL_ENV
 
 # A managed node prepare already installed this checkout; do not reinstall or take its
@@ -470,8 +474,12 @@ if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n
 fi
 env_flag=()
 [ -z "${ENACT_ENVIRONMENT_FILE:-}" ] || env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
+nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev"
+if [ "${ENACT_COMPONENT:-}" = "nodejs_replay" ]; then
+    nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
+fi
 NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
-    enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services=postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev \
+    enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services="$nodejs_services" \
     -- bash showcase/scripts/run_nodejs_tests.sh "$@" 3>&1 4>&2 >"$log" 2>&1 || status=$?
 if [ "$status" -ne 0 ]; then
     echo "[$shard] failed ($status); complete instance $instance service log: $log" >&2

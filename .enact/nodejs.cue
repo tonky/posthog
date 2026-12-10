@@ -9,16 +9,28 @@ import (
 // nodejs/tests/scenarios/cloud/host-bootstrap.sh reads .flox/env/on-activate.sh for POSTHOG_HOSTS.
 _nodejsCone: list.Concat([_djangoTree, ["nodejs", "rust", "proto", "frontend/public/services", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs", ".flox/env/on-activate.sh", "docker", "infra", "tools/deploy-requirements"]])
 
-_nodejsServices: [
+_nodejsReplayServices: [
 	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
 	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
 	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
 	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
-	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.dynamodb},
+]
+
+_nodejsServices: list.Concat([_nodejsReplayServices, [
+	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
+]])
+
+_nodejsOtherSuiteTests: [
+	"nodejs/src/**/*.test.ts",
+	"nodejs/tests/ingestion/**/*.test.ts",
+	"nodejs/tests/logs/**/*.test.ts",
+	"nodejs/tests/scenarios/**/*.test.ts",
+	"nodejs/tests/session-replay/**/*.test.ts",
+	"nodejs/tests/*.test.ts",
 ]
 
 _nodejsSuites: [
@@ -50,7 +62,7 @@ _nodejsArea: {
 			timeout: "90m"
 		}]
 	}
-	uses: _nodejsServices
+	uses: [..._] | *_nodejsServices
 }
 
 pipeline: components: {
@@ -206,8 +218,10 @@ pipeline: components: {
 			"nodejs/tests/helpers/ml-mirror-staged-batch.ts",
 		]
 		shards:    2
-		// Measured 4.01 GiB nonreclaim peak (1.65 GB task peak) on PR #150; 2048 MB + services quantizes to c3m8g, unlocking l7.
+		// Measured 3.00 GiB nonreclaim peak (1.85 GB task peak) on PR #151; 7 replay services (drops CDP-only valkey-cluster & maildev) quantize to c3m8g even under the uncalibrated multi-service floor, unlocking l7.
 		resources: {cpus: 3, memory_mb: 2048}
+		uses:      _nodejsReplayServices
+		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
 			tests: [
 				"nodejs/src/session-replay/**/*.test.ts",
@@ -242,6 +256,7 @@ pipeline: components: {
 		]
 		shards:    2
 		resources: {cpus: 3, memory_mb: 4096}
+		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=4096"}]
 		target_scope: {
 			tests:   ["nodejs/src/{cdp,ai-observability}/**/*.test.ts"]
 			handoff: [{to: "nodejs_servers", tests: [
@@ -348,8 +363,17 @@ pipeline: components: {
 		]])
 		jobs: {
 			rust_ingestion_e2e: {
-				shards:           1
-				target_scope:     tests: ["nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts"]
+				shards: 1
+				target_scope: {
+					tests: ["nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts"]
+					// Jest's HasteMap crawl reads unrelated Node.js test files; ignore them so
+					// test-only edits in other nodejs_* suites never trigger rust_ingestion_e2e.
+					incidental_reads: _nodejsOtherSuiteTests
+					rules: [
+						{match: _nodejsOtherSuiteTests, action: "ignore"},
+						{match: ["**"], engine: "reach"},
+					]
+				}
 				resources:        {cpus: 4, memory_mb: 8192}
 				recorder:         "own_linux"
 				record_resources: resources
