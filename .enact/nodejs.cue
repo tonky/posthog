@@ -36,6 +36,49 @@ _nodejsOtherSuiteTests: [
 	"nodejs/tests/*.test.ts",
 ]
 
+// Per-suite test globs used to declare sibling-suite `incidental_reads` so Jest's HasteMap
+// crawl does not pull unrelated Node.js suites into reach attribution or `read_inputs` hashing.
+_nodejsBaseCommonTests: ["nodejs/src/common/**/*.test.ts"]
+_nodejsBaseMiscTests: [
+	"nodejs/tests/{config,utils}.test.ts",
+	"nodejs/tests/{helpers,utils}/**/*.test.ts",
+]
+_nodejsBaseTests: list.Concat([_nodejsBaseCommonTests, _nodejsBaseMiscTests])
+_nodejsIngestionCoreTests: [
+	"nodejs/src/ingestion/{framework,common}/**/*.test.ts",
+	"nodejs/tests/ingestion/{framework,common}/**/*.test.ts",
+]
+_nodejsIngestionTests: [
+	"nodejs/src/ingestion/*.test.ts",
+	"nodejs/src/ingestion/{api,doctor}/**/*.test.ts",
+	"nodejs/src/ingestion/pipelines/{ai,analytics,clientwarnings,errortracking,heatmaps,metrics}/**/*.test.ts",
+	"nodejs/tests/ingestion/*.test.ts",
+	"nodejs/tests/ingestion/pipelines/{clientwarnings,heatmaps}/**/*.test.ts",
+	"nodejs/tests/service-e2e/personhog-shadow-parity.serial.test.ts",
+]
+_nodejsReplayTests: [
+	"nodejs/src/session-replay/**/*.test.ts",
+	"nodejs/src/ingestion/pipelines/sessionreplay/**/*.test.ts",
+	"nodejs/tests/session-replay/**/*.test.ts",
+	"nodejs/tests/ingestion/pipelines/sessionreplay/**/*.test.ts",
+]
+_nodejsCdpTests: [
+	"nodejs/src/{cdp,ai-observability}/**/*.test.ts",
+]
+_nodejsLogsTests: [
+	"nodejs/{src,tests}/logs/**/*.test.ts",
+]
+_nodejsServersTests: [
+	"nodejs/src/servers/**/*.test.ts",
+	"nodejs/src/messaging/**/*.test.ts",
+	"nodejs/src/schema-check/**/*.test.ts",
+	"nodejs/tests/*.serial.test.ts",
+	"nodejs/tests/scenarios/**/*.test.ts",
+]
+_nodejsRustE2eTests: [
+	"nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts",
+]
+
 _nodejsSuites: [
 	"nodejs", "nodejs_base", "nodejs_ingestion_core", "nodejs_ingestion",
 	"nodejs_replay", "nodejs_cdp", "nodejs_logs", "nodejs_servers",
@@ -226,12 +269,18 @@ pipeline: components: {
 		uses:      _nodejsReplayServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
-			tests: [
-				"nodejs/src/session-replay/**/*.test.ts",
-				"nodejs/src/ingestion/pipelines/sessionreplay/**/*.test.ts",
-				"nodejs/tests/session-replay/**/*.test.ts",
-				"nodejs/tests/ingestion/pipelines/sessionreplay/**/*.test.ts",
-			]
+			tests: _nodejsReplayTests
+			// Jest's HasteMap crawl reads unrelated Node.js test files; exclude sibling suites
+			// (keeping nodejs_replay's own tests and nodejs_base handoffs under nodejs/src/common/).
+			incidental_reads: list.Concat([
+				_nodejsBaseMiscTests,
+				_nodejsIngestionCoreTests,
+				_nodejsIngestionTests,
+				_nodejsCdpTests,
+				_nodejsLogsTests,
+				_nodejsServersTests,
+				_nodejsRustE2eTests,
+			])
 			handoff: [{to: "nodejs_servers", tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ai-research/image-fetch-v4/v4-lane.test.ts"]}]
 			not_run: [{
 				tests:  ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/**"]
@@ -260,7 +309,17 @@ pipeline: components: {
 		resources: {cpus: 3, memory_mb: 2048}
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
-			tests:   ["nodejs/src/{cdp,ai-observability}/**/*.test.ts"]
+			tests: _nodejsCdpTests
+			// Jest's HasteMap crawl reads unrelated Node.js test files; exclude sibling suites.
+			incidental_reads: list.Concat([
+				_nodejsBaseTests,
+				_nodejsIngestionCoreTests,
+				_nodejsIngestionTests,
+				_nodejsReplayTests,
+				_nodejsLogsTests,
+				_nodejsServersTests,
+				_nodejsRustE2eTests,
+			])
 			handoff: [{to: "nodejs_servers", tests: [
 				"nodejs/src/cdp/cdp-api.serial.test.ts",
 				"nodejs/src/cdp/consumers/cdp-cyclotron-worker-email.consumer.serial.test.ts",
@@ -292,7 +351,17 @@ pipeline: components: {
 		uses:      _nodejsLogsServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
-			tests:          ["nodejs/{src,tests}/logs/**/*.test.ts"]
+			tests: _nodejsLogsTests
+			// Jest's HasteMap crawl reads unrelated Node.js test files; exclude sibling suites.
+			incidental_reads: list.Concat([
+				_nodejsBaseTests,
+				_nodejsIngestionCoreTests,
+				_nodejsIngestionTests,
+				_nodejsReplayTests,
+				_nodejsCdpTests,
+				_nodejsServersTests,
+				_nodejsRustE2eTests,
+			])
 			default_target: "nodejs/src/logs nodejs/tests/logs"
 		}
 	}
@@ -311,14 +380,30 @@ pipeline: components: {
 			"nodejs/tests/scenarios/**",
 			".flox/env/on-activate.sh",
 		]
+		// Measured 3.35 GiB nonreclaim_peak_sampled (events.max=0) on PR #162; 2048 MB heap + container sizing right-sizes c3m9g -> c3m8g, unlocking l7.
+		resources: {cpus: 3, memory_mb: 2048}
+		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
-			tests: [
-				"nodejs/src/servers/**/*.test.ts",
-				"nodejs/src/messaging/**/*.test.ts",
-				"nodejs/src/schema-check/**/*.test.ts",
-				"nodejs/tests/*.serial.test.ts",
-				"nodejs/tests/scenarios/**/*.test.ts",
-			]
+			tests: _nodejsServersTests
+			// Jest's HasteMap crawl reads unrelated Node.js test files; exclude sibling suites
+			// without matching any test handed off to nodejs_servers.
+			incidental_reads: list.Concat([
+				_nodejsBaseMiscTests,
+				[
+					"nodejs/src/ingestion/framework/**/*.test.ts",
+					"nodejs/tests/ingestion/{framework,common}/**/*.test.ts",
+					"nodejs/src/ingestion/{api,doctor}/**/*.test.ts",
+					"nodejs/src/ingestion/pipelines/{ai,analytics,clientwarnings,errortracking,heatmaps,metrics}/**/*.test.ts",
+					"nodejs/tests/ingestion/pipelines/{clientwarnings,heatmaps}/**/*.test.ts",
+					"nodejs/tests/service-e2e/personhog-shadow-parity.serial.test.ts",
+					"nodejs/src/session-replay/**/*.test.ts",
+					"nodejs/tests/session-replay/**/*.test.ts",
+					"nodejs/tests/ingestion/pipelines/sessionreplay/**/*.test.ts",
+					"nodejs/src/ai-observability/**/*.test.ts",
+				],
+				_nodejsLogsTests,
+				_nodejsRustE2eTests,
+			])
 			not_run: [{
 				tests: [
 					"nodejs/tests/scenarios/cloud/host-pooler.test.ts",
@@ -344,6 +429,8 @@ pipeline: components: {
 			}
 			lint: {
 				services: false
+				// Measured 1019 MB peak, 4.0c sustained vs 1.0c default on PR #162.
+				resources: {cpus: 4, memory_mb: 2048}
 				tasks: [{command: "pnpm exec eslint {relative_changed_files} && pnpm exec oxlint -c .oxlintrc.nodejs.json --no-error-on-unmatched-pattern {relative_changed_files}", filter: include: ["nodejs/**/*.{ts,tsx,js,mjs,cjs}"]}]
 			}
 		}

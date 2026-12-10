@@ -416,6 +416,14 @@ case "${ENACT_COMPONENT:-}" in
     nodejs_logs)
         # nodejs_logs neither builds native Rust napi addons nor uses @posthog/replay-headless.
         ;;
+    nodejs_servers)
+        # nodejs_servers uses native Rust napi addons (via native_addon_cache.py) but never @posthog/replay-headless.
+        if [ -f showcase/scripts/native_addon_cache.py ]; then
+            showcase/scripts/exclusive.sh nodejs-build python3 showcase/scripts/native_addon_cache.py ensure
+        else
+            showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
+        fi
+        ;;
     nodejs_base | nodejs_ingestion_core | nodejs_ingestion)
         # Pure JS/TS lanes don't provision a Cargo cache or build native Rust napi addons.
         showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build
