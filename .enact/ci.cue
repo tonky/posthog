@@ -154,6 +154,7 @@ pipeline: schema.#Pipeline & {
 			paths:            [".enact/state/storybook-runner-pnpm-store"]
 			version:          "1"
 			scope:            "shared"
+			host:             true
 			arch_independent: true
 			key: [
 				".enact/env/storybook/enve.lock",
@@ -380,10 +381,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="de6f71467b9adbd9d763ef563e1078e80b66e252fb3ac7400db4b65f7fe5b809"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="bcce9a939f02a6f62c8bdfd93553520d6feabf2929e983bf21879e5a252f1bc3" ;;
-				  *) P=linux-x86_64; S_enact="7c5d8eadd0d0a8a678999cfc851c7015aac1a397cd7b8cf6c61ce5f5015a42bf"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="81adeee62c161347ab181e49f084ad60104186589995cfd2d6e01df3e892cf18" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+				  *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
 				esac
-				tag="enact-bin-6130c1d057125b05-cb-9c566929b171"
+				tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

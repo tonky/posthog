@@ -617,6 +617,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_deltalite__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -645,6 +646,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_e2e_build__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -673,6 +675,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_frontend__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -700,6 +703,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_live_flags_rust__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -728,6 +732,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_mcp__ui_apps }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -755,6 +760,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_plugin_transpiler__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -782,6 +788,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_quill__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -809,6 +816,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_rust_services__test_build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -837,6 +845,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_storybook__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -864,6 +873,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -923,6 +933,7 @@ jobs:
       gate_expected: ${{ steps.diff.outputs.gate_expected }}
       gate_packed_members: ${{ steps.diff.outputs.gate_packed_members }}
       history_input_artifact: ${{ steps.history_restore.outputs.artifact }}
+      history_manifest_sha256: ${{ steps.diff.outputs.history_manifest_sha256 }}
       matrix: ${{ steps.diff.outputs.matrix }}
       plan_artifact_id: ${{ steps.upload_plan.outputs.artifact-id }}
       plan_artifact_name: ${{ steps.diff.outputs.plan_artifact_name }}
@@ -956,10 +967,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1228,7 +1239,9 @@ jobs:
       id: history_restore
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
-        printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
+        export ENACT_HISTORY_INPUT_DIR="$RUNNER_TEMP/enact-history-input"
+        export ENACT_HISTORY_HANDOFF_DIR="$RUNNER_TEMP/enact-history-handoff"
+        printf 'ENACT_HISTORY_DIR=%s\nENACT_HISTORY_INPUT_DIR=%s\nENACT_HISTORY_HANDOFF_DIR=%s\n' "$ENACT_HISTORY_DIR" "$ENACT_HISTORY_INPUT_DIR" "$ENACT_HISTORY_HANDOFF_DIR" >> "$GITHUB_ENV"
         if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
           if [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.json" ] || [ ! -f "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" ]; then
             echo "::error::control restore history snapshot missing before import" >&2
@@ -1236,7 +1249,7 @@ jobs:
           fi
           enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR"
         else
-          enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --max-runs 8 --max-age-days 14 --max-bytes 16777216
+          enact ci history restore --pipeline "$ENACT_HISTORY_PIPELINE" --repo "$GITHUB_REPOSITORY" --workflow "$ENACT_HISTORY_WORKFLOW" --head "$ENACT_HISTORY_HEAD" --default-branch "$ENACT_HISTORY_DEFAULT_BRANCH" --output "$RUNNER_TEMP/enact-history-input/snapshot.json" --import-output "$ENACT_HISTORY_DIR" --defer-cohorts --max-runs 8 --max-age-days 14 --max-bytes 16777216
         fi
         printf 'artifact=enact-history-input-v1-%s\n' "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       env:
@@ -1246,21 +1259,6 @@ jobs:
         ENACT_HISTORY_PIPELINE: .enact
         ENACT_HISTORY_WORKFLOW: .github/workflows/ci.yml
         GH_TOKEN: ${{ github.token }}
-    - name: Cache history Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != ''
-      continue-on-error: true
-      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
-      env:
-        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
-    - name: Hand CI History to the Jobs
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: error
-        name: enact-history-input-v1-${{ github.run_attempt }}
-        path: |-
-          ${{ runner.temp }}/enact-history-input/snapshot.json
-          ${{ runner.temp }}/enact-history-input/snapshot.manifest.json
-        retention-days: "14"
     - name: Seed PR Recording Reach Map
       id: pr-reach-seed
       if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.id == github.repository_id }}
@@ -1572,7 +1570,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956\",\"x86_64-linux\":\"sha256:b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377\",\"x86_64-linux\":\"sha256:69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1631,6 +1629,21 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id }}
+    - name: Cache history Handoff on the Receiving Host
+      if: env.ENACT_HOST_CACHE != ''
+      continue-on-error: true
+      run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-handoff"
+      env:
+        ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
+    - name: Hand CI History to the Jobs
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: error
+        name: enact-history-input-v1-${{ github.run_attempt }}
+        path: |-
+          ${{ runner.temp }}/enact-history-handoff/snapshot.json
+          ${{ runner.temp }}/enact-history-handoff/snapshot.manifest.json
+        retention-days: "14"
     - name: Upload Task Plan Artifact
       id: upload_plan
       uses: actions/upload-artifact@v7
@@ -1704,10 +1717,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2088,7 +2101,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956\",\"x86_64-linux\":\"sha256:b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377\",\"x86_64-linux\":\"sha256:69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2181,10 +2194,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2272,7 +2285,9 @@ jobs:
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
         printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
-        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR" --stage preflight --no-timings
+        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --stage preflight --no-timings
+      env:
+        ENACT_HISTORY_MANIFEST_SHA256: ${{ needs.detect.outputs.history_manifest_sha256 }}
     - name: Cache history Handoff on the Receiving Host
       if: env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true'
       continue-on-error: true
@@ -2602,10 +2617,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2914,10 +2929,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3098,6 +3113,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.matrix }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3126,6 +3142,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_deltalite__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3158,6 +3175,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3188,6 +3206,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3217,6 +3236,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_live_flags_rust__build_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3246,6 +3266,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_mcp__ui_apps_quill__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3275,6 +3296,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_plugin_transpiler__build_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3303,6 +3325,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_quill__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3332,6 +3355,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_quill__build_storybook__build }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3361,6 +3385,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_rust_services__test_build_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3389,6 +3414,7 @@ jobs:
       control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.built_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -3543,10 +3569,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

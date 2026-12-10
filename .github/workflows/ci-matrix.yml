@@ -18,6 +18,9 @@ on:
       history_input_artifact:
         type: string
         required: false
+      history_manifest_sha256:
+        type: string
+        required: false
       matrix:
         type: string
         required: true
@@ -299,10 +302,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="a1c0781e140ae8e87450a77648fc8c5be1a28e9ab23794e94dc3bff3d5eef956"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="747f4717b2b66bd323b3e52869106a8a60cfa1a285f4e92d429ebb85a2228b03" ;;
-          *) P=linux-x86_64; S_enact="b91a6fba38dae1aa0d3fc9ee0b87d029e303c00467e3b47ef3d426856af44b34"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7f9a6bd9b0621e249783d900a63b91b109b72b8b46aa57058c8fa79f35a07691" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="8b14802068f40ca5d508c8cff98cc6a6aadd9cdd06b42eac1f9968402397e377"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="d8423337e403c7178c8e3aac1331fe32a88113d68388c167f3ed822bce885028" ;;
+          *) P=linux-x86_64; S_enact="69d559ec7c2860f060cc071a651f40c7f03fa7830689181a19f4b8efb332b5b7"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="7639da42920f85a3c3b20378a02acfe0192dc3dbfe648a72afc44ed9a8ca4330" ;;
         esac
-        tag="enact-bin-592e70b24f841d57-cb-9c566929b171"
+        tag="enact-bin-8a07bb9856816a66-cb-9c566929b171"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -453,9 +456,10 @@ jobs:
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
         printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
-        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT" --plan "$ENACT_PLAN_FILE" --task-id "$ENACT_TASK_ID"
+        enact ci history import --input "$RUNNER_TEMP/enact-history-input/snapshot.json" --manifest "$RUNNER_TEMP/enact-history-input/snapshot.manifest.json" --expected-manifest-sha256 "$ENACT_HISTORY_MANIFEST_SHA256" --output "$ENACT_HISTORY_DIR" --component "$ENACT_HISTORY_COMPONENT" --plan "$ENACT_PLAN_FILE" --task-id "$ENACT_TASK_ID"
       env:
         ENACT_HISTORY_COMPONENT: ${{ steps.plan.outputs.component }}
+        ENACT_HISTORY_MANIFEST_SHA256: ${{ inputs.history_manifest_sha256 }}
         ENACT_PLAN_FILE: ${{ runner.temp }}/enact-plan/enact-plan.json
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Cache history Handoff on the Receiving Host
@@ -518,6 +522,15 @@ jobs:
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
+    - name: restore Host Cache [Storybook runner pnpm store]
+      id: host_cache_storybook_runner_deps
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache restore
+      env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+        ENACT_HOST_CACHE_KEY: storybook-runner-deps-1-${{ runner.os }}-${{ hashFiles('.enact/env/storybook/enve.lock', '.enact/storybook-runner/package.json', '.enact/storybook-runner/pnpm-workspace.yaml', '.enact/storybook-runner/pnpm-lock.yaml', '.enact/storybook-runner/patches/jest-junit@16.0.0.patch') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/storybook-runner-pnpm-store
     - name: Restore Python venv seed cache
       id: python_venv_seed
       if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1005,7 +1018,7 @@ jobs:
           restore-keys: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
       - name: Restore Cache [Storybook runner pnpm store]
         id: cache_storybook_runner_deps
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,') && steps.host_cache_storybook_runner_deps.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -1646,6 +1659,14 @@ jobs:
       env:
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
+    - name: save Host Cache [Storybook runner pnpm store]
+      id: save_host_cache_storybook_runner_deps
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache save
+      env:
+        ENACT_HOST_CACHE_KEY: storybook-runner-deps-1-${{ runner.os }}-${{ hashFiles('.enact/env/storybook/enve.lock', '.enact/storybook-runner/package.json', '.enact/storybook-runner/pnpm-workspace.yaml', '.enact/storybook-runner/pnpm-lock.yaml', '.enact/storybook-runner/patches/jest-junit@16.0.0.patch') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/storybook-runner-pnpm-store
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ (!cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -2072,7 +2093,7 @@ jobs:
           key: ${{ steps.cache_pyrefly_baseline.outputs.cache-primary-key }}
           path: .enact/state/pyrefly-baseline
       - name: Save Cache [Storybook runner pnpm store]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.host_cache_storybook_runner_deps.outputs.hit != 'true' && steps.cache_storybook_runner_deps.outputs.cache-primary-key != '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -2159,6 +2180,7 @@ jobs:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
         ENACT_ADVISORY_STEPS: |-
           save_host_cache_frontend_tsgo|save Host Cache [frontend tsgo declaration-emit cache]|${{ steps.save_host_cache_frontend_tsgo.outcome }}||
+          save_host_cache_storybook_runner_deps|save Host Cache [Storybook runner pnpm store]|${{ steps.save_host_cache_storybook_runner_deps.outcome }}||
           save_host_rust_l1_cache_cli_target|Save Rust target & cargo cache [cli/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_cli_target.outcome }}||
           save_host_rust_l1_cache_funnel_udf_target|Save Rust target & cargo cache [funnel-udf/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_funnel_udf_target.outcome }}||
           save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
