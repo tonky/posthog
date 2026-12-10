@@ -25,3 +25,5 @@ async def test_request_context_changes_do_not_reach_the_handler_task() -> None:
 
     assert response.status_code == 200
     assert _set_during_request.get() is None
+
+# canary: Tier-5 base leaf test
