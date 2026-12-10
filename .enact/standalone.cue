@@ -299,17 +299,20 @@ pipeline: components: {
 	}
 	"deltalite": {
 		name: "deltalite", title: "Deltalite Python parity tests", technology: "python"
-		root: "rust/deltalite/python", depends_on: ["py-root", "build_once"]
+		root: "rust/deltalite/python", depends_on: ["root", "build_once"]
 		workspace_scope: {include_dependencies: false, include: ["rust"]}
-		watch_paths:     [".enact/env/rust/**", "rust/deltalite/**"]
+		watch_paths:     [".enact/env/rust/**", "rust/deltalite/**", "showcase/scripts/rust_ci_env.sh"]
 		recorder:        "trace"
 		jobs: {
 			build: {
 				environment_file: ".enact/env/rust/enve.cue"
 				services:         false
 				builds:           true
-				technology:       ["python", "rust"]
-				resources:        {cpus: 4.0, memory_mb: 8192}
+				// Skip unused root `setup.sh backend`: `.enact/env/rust/enve.cue` already provides
+				// `tools.Python` and `tools.Uv`, and this job creates its own isolated maturin venv.
+				technology:       "rust"
+				// Measured 2.73 GiB nonreclaim peak; 5120M quantizes to c4m6g (unlocks l7).
+				resources:        {cpus: 4.0, memory_mb: 5120}
 				outputs: {
 					paths: ["rust/deltalite/python/dist"]
 					key: [
@@ -324,21 +327,26 @@ pipeline: components: {
 						"rust/deltalite/python/build.rs",
 						"rust/deltalite/python/src/**",
 						"showcase/scripts/build_once.sh",
+						"showcase/scripts/rust_ci_env.sh",
 					]
 				}
 				tasks: [{
 					name:    "Build wheel"
 					dir:     "."
 					timeout: "30m"
-					command: "rm -f rust/deltalite/python/dist/.enact-build-key && showcase/scripts/build_once.sh deltalite-wheel rust/deltalite/python/dist/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src -- bash -c 'uv venv --clear .enact/state/deltalite-maturin-venv --python \"$(command -v python3)\" && VIRTUAL_ENV=$PWD/.enact/state/deltalite-maturin-venv uv pip install maturin && rm -rf rust/deltalite/python/dist && .enact/state/deltalite-maturin-venv/bin/python -m maturin build --release --manifest-path rust/deltalite/python/Cargo.toml --out rust/deltalite/python/dist'"
+					command: "rm -f rust/deltalite/python/dist/.enact-build-key && showcase/scripts/build_once.sh deltalite-wheel rust/deltalite/python/dist/.enact-build-key pyproject.toml rust/Cargo.toml rust/Cargo.lock rust/deltalite/core rust/deltalite/python/Cargo.toml rust/deltalite/python/pyproject.toml rust/deltalite/python/build.rs rust/deltalite/python/src showcase/scripts/rust_ci_env.sh -- bash -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && uv venv --clear .enact/state/deltalite-maturin-venv --python \"$(command -v python3)\" && VIRTUAL_ENV=$PWD/.enact/state/deltalite-maturin-venv uv pip install maturin && rm -rf rust/deltalite/python/dist && CARGO_PROFILE_RELEASE_DEBUG=0 .enact/state/deltalite-maturin-venv/bin/python -m maturin build --release --manifest-path rust/deltalite/python/Cargo.toml --out rust/deltalite/python/dist'"
 				}]
 			}
 			test: {
 				name:             "Test"
 				environment_file: ".enact/env/py-lite/enve.cue"
+				// Skip unused root `setup.sh backend`: this job installs its own isolated
+				// `rust/deltalite/python/.venv` with pytest + deltalake/pyarrow/duckdb + built wheel.
+				technology:       "shell"
 				needs:            ["build"]
 				pr_pass_reuse:    true
-				resources:        {cpus: 2.0, memory_mb: 4096}
+				// Measured 453 MiB nonreclaim peak; 2048M quantizes to c2m3g.
+				resources:        {cpus: 2.0, memory_mb: 2048}
 				record_resources: resources
 				tasks: [
 					{
@@ -347,7 +355,7 @@ pipeline: components: {
 						timeout: "10m"
 						command: "showcase/scripts/build_once.sh deltalite-test-venv rust/deltalite/python/.venv/.enact-build-key pyproject.toml rust/deltalite/python/dist -- bash -c 'uv venv --clear rust/deltalite/python/.venv --python \"$(command -v python3)\" && pin() { grep -oE \"\\\"${1}[^\\\"]*\\\"\" pyproject.toml | tr -d \"\\\"\" | head -1; } && VIRTUAL_ENV=$PWD/rust/deltalite/python/.venv uv pip install pytest \"$(pin \"deltalake\\[pyarrow\\]==\")\" \"$(pin \"pyarrow==\")\" \"$(pin \"duckdb~=\")\" rust/deltalite/python/dist/deltalite-*.whl'"
 					},
-					{name: "Run Tests", command: "VIRTUAL_ENV=$PWD/.venv uv run --no-sync --active python -m pytest {relative_targets} -q"},
+					{name: "Run Tests", command: ".venv/bin/python -m pytest {relative_targets} -q"},
 				]
 			}
 		}

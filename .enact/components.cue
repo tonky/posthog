@@ -1352,6 +1352,16 @@ pipeline: schema.#Pipeline & {
 			watch_paths:  ["showcase/scripts/agent_vitest.sh"]
 			target_scope: tests: ["packages/agent/packages/*/src/**/*.test.ts"]
 		}
+		// Passive cone-ownership boundary for `rust/`: claims `rust/` in sparse-cone audits so
+		// non-Rust components (`products`, `dagster`, etc.) do not audit `rust/*/Cargo.toml`
+		// (`POLYGLOT_CONE_INTEGRITY_VIOLATION`), while having no jobs and no dependents so
+		// `rust/deltalite/python/**/*.py` edits select ONLY `deltalite` (0 `rust_services:*` jobs).
+		"rust_workspace": {
+			name:       "rust_workspace"
+			title:      "Rust workspace root (cone ownership boundary)"
+			root:       "rust"
+			depends_on: ["root"]
+		}
 		"rust_services": {
 			name:            "rust_services"
 			title:           "PostHog Rust Microservices (Capture & Feature Flags)"
