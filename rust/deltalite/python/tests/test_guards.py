@@ -17,6 +17,7 @@ import pytest
 import pyarrow as pa
 import deltalake
 
+# Canary comment for Gate 127 deltalite leaf isolation check
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.common import PARTITION_KEY, Scenario, assert_parity, create_table, upsert_path
 
