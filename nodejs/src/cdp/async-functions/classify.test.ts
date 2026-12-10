@@ -112,3 +112,5 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+// Gate 120 + 0491ec5 nodejs_cdp re-proof canary
