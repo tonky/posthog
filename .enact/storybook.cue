@@ -104,7 +104,7 @@ pipeline: components: {
 						"common/storybook/**", "common/esbuilder/**", "common/tailwind/**",
 						"common/replay-shared/**", "common/replay-headless/**",
 						"common/plugin_transpiler/**", "common/hogvm/typescript/**",
-						"packages/**", "ee/frontend/**",
+						"packages/quill/**", "packages/llm-normalizer/**", "packages/agent/packages/agent-contracts/**", "ee/frontend/**",
 						"services/mcp/src/ui-apps/**", "posthog/templates/replay_player_frame/**",
 						"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json",
 						"tsconfig.json", "patches/**",

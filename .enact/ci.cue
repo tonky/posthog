@@ -30,18 +30,26 @@ _preflightStage: {
 _testStage: {
 	name:   "tests"
 	matrix: true
-	select: [
-		J.test, J.test_typescript, J.test_hono, J.test_ignored, J.rust_ingestion_e2e, J.webkit,
-		{component: "products", job: J.typecheck},
-		{component: "frontend", job: J.typecheck},
-		{component: "mcp", job: J.typecheck},
-		{component: "desktop", job: J.typecheck},
-		{component: "dagster", job: J.typecheck},
-		{component: "rust_services", job: J.lint},
-		{component: "cli", job: J.lint},
-		{component: "product_structure", job: J.lint},
-		J.audit, J.build, J.jscpd,
-	]
+	select: list.Concat([
+		[
+			J.test, J.test_typescript, J.test_hono, J.test_ignored, J.rust_ingestion_e2e, J.webkit,
+			{component: "products", job: J.typecheck},
+			{component: "frontend", job: J.typecheck},
+			{component: "mcp", job: J.typecheck},
+			{component: "desktop", job: J.typecheck},
+			{component: "dagster", job: J.typecheck},
+			{component: "rust_services", job: J.lint},
+			{component: "cli", job: J.lint},
+			{component: "product_structure", job: J.lint},
+			J.audit, J.jscpd,
+		],
+		// `frontend:build` is an outputs producer consumed by `e2e:test` via `needs:`;
+		// omitting it from direct `_testStage` selection keeps pure Jest unit-test edits
+		// from scheduling `frontend:build` when `e2e:test` is not selected.
+		[for name, c in pipeline.components if name != "frontend" && (c.build != _|_ || c.jobs.build != _|_) {
+			component: name, job: J.build
+		}],
+	])
 	fail_fast: false
 	services:  "on_demand"
 }

@@ -1135,7 +1135,7 @@ pipeline: schema.#Pipeline & {
 							"common/esbuilder/**", "common/tailwind/**", "common/replay-shared/**",
 							"common/replay-headless/**", "common/plugin_transpiler/**",
 							"common/hogvm/typescript/**",
-							"packages/**",
+							"packages/quill/**", "packages/llm-normalizer/**", "packages/agent/packages/agent-contracts/**",
 							"ee/frontend/**", "services/mcp/src/ui-apps/**",
 							"showcase/scripts/build_hogvm.sh", "showcase/scripts/build_products.sh",
 						], _productsFrontendInputs, _buildOnceKey])
@@ -1181,10 +1181,13 @@ pipeline: schema.#Pipeline & {
 							command:         "pnpm --filter=@posthog/frontend schema:build:json && git diff --exit-code -- frontend/src/queries/schema.json frontend/src/queries/validators.js && pnpm --filter=@posthog/frontend mobile-replay:schema:build:json && git diff --exit-code -- frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"
 							env: NODE_OPTIONS: "--max-old-space-size=8192"
 							expect_no_drift: ["frontend/src/queries/schema.json", "frontend/src/queries/validators.js", "frontend/src/scenes/session-recordings/mobile-replay/schema/web/rr-web-schema.json", "frontend/src/scenes/session-recordings/mobile-replay/schema/mobile/rr-mobile-schema.json"]
-							filter: include: [
-								"**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}", "**/tsconfig*.json", "**/package.json",
-								"frontend/src/queries/schema.json", "frontend/src/scenes/session-recordings/mobile-replay/schema/**",
-							]
+							filter: {
+								include: [
+									"**/*.{ts,tsx,js,jsx,mjs,cjs,mts,cts}", "**/tsconfig*.json", "**/package.json",
+									"frontend/src/queries/schema.json", "frontend/src/scenes/session-recordings/mobile-replay/schema/**",
+								]
+								exclude: ["**/*.test.*", "**/*.spec.*", "**/*.stories.*", "**/__snapshots__/**"]
+							}
 						},
 						{
 							name:    "App URL manifest"
@@ -1908,7 +1911,8 @@ pipeline: schema.#Pipeline & {
 				services:   false
 				builds:     true
 				technology: ["typescript", "rust"]
-				resources:  {cpus: 4, memory_mb: 4096}
+				// Measured memory.events.max=28,721 on l7-c4m5g (PR #170); 5120 + 1024 reserve -> c4m6g.
+				resources:  {cpus: 4, memory_mb: 5120}
 				needs:      ["plugin_transpiler:build"]
 				outputs: {
 					paths: [
@@ -1983,7 +1987,19 @@ pipeline: schema.#Pipeline & {
 							reason: "O1 pin: live-stack E2E assertion drift at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 						}]
 						rules: [
-							{match: ["posthog/dags/**", "products/*/dags/**", "frontend/snapshots.yml", "playwright/snapshots.yml"], action: "ignore"},
+							{
+								match: [
+									"posthog/dags/**", "products/*/dags/**", "frontend/snapshots.yml", "playwright/snapshots.yml",
+									"frontend/src/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
+									"frontend/src/**/__snapshots__/**",
+									"products/**/*.{test,stories}.{ts,tsx,js,jsx,mjs}",
+									"products/**/*.spec.{tsx,js,jsx,mjs}",
+									"products/**/__snapshots__/**",
+									"ee/frontend/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
+									"ee/frontend/**/__snapshots__/**",
+								]
+								action: "ignore"
+							},
 							{
 								match: [
 									"playwright/**/*.ts", "products/*/frontend/e2e/**/*.ts",
