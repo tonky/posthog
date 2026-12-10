@@ -130,3 +130,4 @@ export const NoSelectableProjects: Story = {
 }
 
 // canary: gate 141 run 1 (205-sol + 209-sol)
+// canary: gate 141 run 2 (warm L1 host cache check)
