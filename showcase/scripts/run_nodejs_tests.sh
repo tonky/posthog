@@ -413,7 +413,10 @@ if [[ ! "${ENACT_PREPARED:-}" =~ (^|,)[[:space:]]*node[[:space:]]*(,|$) ]]; then
 fi
 showcase/scripts/build_hogvm.sh
 case "${ENACT_COMPONENT:-}" in
-    nodejs_base | nodejs_ingestion_core | nodejs_ingestion | nodejs_logs)
+    nodejs_logs)
+        # nodejs_logs neither builds native Rust napi addons nor uses @posthog/replay-headless.
+        ;;
+    nodejs_base | nodejs_ingestion_core | nodejs_ingestion)
         # Pure JS/TS lanes don't provision a Cargo cache or build native Rust napi addons.
         showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build
         ;;

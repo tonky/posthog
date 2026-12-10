@@ -17,7 +17,7 @@ _preflightStage: {
 			{component: "oauth_proxy", job: J.typecheck},
 		],
 		// Keep heavy Rust `cargo clippy` lints (`rust_services:lint`, `cli:lint`) and cold
-		// `hoglint compare` (`product_structure:lint`, ~6.5 GiB) in the matrix stage so
+		// `hoglint compare` (`product_structure:lint`, ~2.6 GiB) in the matrix stage so
 		// `Stage: Preflight` stays lightweight and avoids pulling Rust caches or stalling on memory.
 		[for name, c in pipeline.components if name != "rust_services" && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
 			component: name, job: J.lint
@@ -372,10 +372,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-				  *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+				  *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
 				esac
-				tag="enact-bin-6d79c1d7cfd4785b"
+				tag="enact-bin-43a3cea353d69a79"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"

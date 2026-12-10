@@ -954,10 +954,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1012,6 +1012,7 @@ jobs:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -1022,6 +1023,7 @@ jobs:
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -1568,7 +1570,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580\",\"x86_64-linux\":\"sha256:3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686\",\"x86_64-linux\":\"sha256:b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1700,10 +1702,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2084,7 +2086,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580\",\"x86_64-linux\":\"sha256:3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686\",\"x86_64-linux\":\"sha256:b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2177,10 +2179,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2235,6 +2237,7 @@ jobs:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -2245,6 +2248,7 @@ jobs:
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -2392,10 +2396,10 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\"enve.cue\"]"
+        ENACT_ENVIRONMENT_DIRS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs) || '[]' }}
+        ENACT_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files) || '[".enact/env/go/enve.cue",".enact/env/js/enve.cue",".enact/env/py-lite/enve.cue",".enact/env/py/enve.cue",".enact/env/rust/enve.cue","enve.cue"]' }}
         ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files) || '[".enact/env/js/enve.cue",".enact/env/py-lite/enve.cue"]' }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -2592,10 +2596,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2650,6 +2654,7 @@ jobs:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -2660,6 +2665,7 @@ jobs:
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -2902,10 +2908,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2960,6 +2966,7 @@ jobs:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -2970,6 +2977,7 @@ jobs:
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
@@ -3516,10 +3524,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="df556358fed9d06bbecefd05b7e337733dafb043f5c626b5e46463c37dda5580"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="6ad0f29396f45c28080ac021d35f19bf7f19d242c879b02299e7e56e63c2d3fb" ;;
-          *) P=linux-x86_64; S_enact="3783964e293af965f82fbafa26d0529ed19e8ef5f8ac49d74ed965823d896a50"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="8b1de0e39c741a082ac39ac6b895ac2ca7291e4f8ca73367ad06c3bc87b4eeef" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
+          *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
         esac
-        tag="enact-bin-6d79c1d7cfd4785b"
+        tag="enact-bin-43a3cea353d69a79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3574,6 +3582,7 @@ jobs:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
@@ -3584,6 +3593,7 @@ jobs:
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner

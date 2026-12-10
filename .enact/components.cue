@@ -965,12 +965,15 @@ pipeline: schema.#Pipeline & {
 			jobs: lint: {
 				direct:   true
 				services: false
-				// Measured 2,298 MB peak on hogvm-4b (48387612478); 3072 MB (+1024 reserve -> 4G slot) fits cleanly.
-				resources: {cpus: 1.0, memory_mb: 3072}
+				// Measured 2.6 GiB peak with 2,334 memory.events.max hits & 0.97c peg at 1c/3072M;
+				// 2c/4096M (c2m5g) removes throttling while staying l7-eligible.
+				resources: {cpus: 2.0, memory_mb: 4096}
 				// Run hoglint against a disposable hardlinked view without overlay-owned showcase/ so
 				// the checkout is never mutated in place (even on SIGKILL/OOM) and hoglint.toml's
-				// ledger-pinned policy hash stays untouched.
-				tasks: [{command: "tmp=$(mktemp -d \"$(dirname \"$PWD\")/.hoglint-XXXXXX\" 2>/dev/null || mktemp -d) && trap 'rm -rf \"$tmp\"' EXIT && ln -s \"$PWD/.git\" \"$tmp/.git\" && for e in \"$PWD\"/* \"$PWD\"/.[!.]*; do [ -e \"$e\" ] || continue; b=$(basename \"$e\"); case \"$b\" in showcase|.git|.venv|node_modules|.enact|.turbo|.playwright-screenshots|rust) continue ;; esac; cp -al \"$e\" \"$tmp/$b\" 2>/dev/null || cp -a \"$e\" \"$tmp/$b\"; done && uv run --no-sync hoglint --repo \"$tmp\" check --all"}]
+				// ledger-pinned policy hash stays untouched. Persist hoglint's pack memo under
+				// ${ENACT_HOST_CACHE:-/tmp/.cache}/repo/hoglint via XDG_CACHE_HOME and redirect
+				// verbose stdout to ${RUNNER_TEMP:-/tmp}/hoglint.txt (matching upstream ci-python.yml).
+				tasks: [{command: "tmp=$(mktemp -d \"$(dirname \"$PWD\")/.hoglint-XXXXXX\" 2>/dev/null || mktemp -d) && trap 'rm -rf \"$tmp\"' EXIT && ln -s \"$PWD/.git\" \"$tmp/.git\" && for e in \"$PWD\"/* \"$PWD\"/.[!.]*; do [ -e \"$e\" ] || continue; b=$(basename \"$e\"); case \"$b\" in showcase|.git|.venv|node_modules|.enact|.turbo|.playwright-screenshots|rust) continue ;; esac; cp -al \"$e\" \"$tmp/$b\" 2>/dev/null || cp -a \"$e\" \"$tmp/$b\"; done && hoglint_xdg=\"${ENACT_HOST_CACHE:-/tmp/.cache}\" && hoglint_xdg=\"${hoglint_xdg%/}/repo\" && mkdir -p \"$hoglint_xdg/hoglint\" && out=\"${RUNNER_TEMP:-/tmp}/hoglint.txt\" && status=0 && { uv run --no-sync -- env XDG_CACHE_HOME=\"$hoglint_xdg\" hoglint --repo \"$tmp\" check --all > \"$out\" || status=$?; } && echo \"hoglint check --all finished (exit $status, $(wc -l < \"$out\" | tr -d ' ') lines -> $out)\" && if [ \"$status\" -ne 0 ]; then tail -n 80 \"$out\"; else tail -n 15 \"$out\"; fi && exit \"$status\""}]
 			}
 		}
 		"openapi_types": {
