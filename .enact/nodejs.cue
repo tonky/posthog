@@ -9,15 +9,18 @@ import (
 // nodejs/tests/scenarios/cloud/host-bootstrap.sh reads .flox/env/on-activate.sh for POSTHOG_HOSTS.
 _nodejsCone: list.Concat([_djangoTree, ["nodejs", "rust", "proto", "frontend/public/services", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs", ".flox/env/on-activate.sh", "docker", "infra", "tools/deploy-requirements"]])
 
-_nodejsReplayServices: [
+_nodejsLogsServices: [
 	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
 	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
 	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+]
+
+_nodejsReplayServices: list.Concat([_nodejsLogsServices, [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
 	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
 	{protocol: schema.#Protocol.Http, target: pipeline.services.dynamodb},
-]
+]])
 
 _nodejsServices: list.Concat([_nodejsReplayServices, [
 	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
@@ -241,8 +244,6 @@ pipeline: components: {
 		title:            "PostHog Node.js CDP & AI observability"
 		// Deliberate root: compiles hogvm/replay native Rust addons alongside _nodejsServices.
 		environment_file: "enve.cue"
-		// Pin to self-hosted dedicated fleet (NVMe + fast multi-core) so RecipientsManager < 2000ms holds without relaxing the assertion.
-		worker:           "mac1"
 		depends_on: ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/{cdp,ai-observability}/**",
@@ -254,9 +255,10 @@ pipeline: components: {
 			"nodejs/tests/helpers/cdp.ts",
 			"nodejs/tests/helpers/mocks/job-queue.mock.ts",
 		]
-		shards:    2
-		resources: {cpus: 3, memory_mb: 4096}
-		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=4096"}]
+		shards: 2
+		// Measured 2.78 GiB nonreclaim peak (1897.4 MB task peak); 2048 MB heap + container sizing avoids c3m9g over-provisioning and unlocks x86_64 dedicated fleet (ibp8/l7).
+		resources: {cpus: 3, memory_mb: 2048}
+		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
 			tests:   ["nodejs/src/{cdp,ai-observability}/**/*.test.ts"]
 			handoff: [{to: "nodejs_servers", tests: [
@@ -285,6 +287,10 @@ pipeline: components: {
 		environment_file: ".enact/env/nodejs/enve.cue"
 		depends_on:       ["nodejs_cdp", "nodejs_ingestion_core"]
 		watch_paths: ["nodejs/src/logs/**", "nodejs/tests/logs/**"]
+		// Measured 3.56 GiB nonreclaim peak (1606.6 MB task peak) with all 9 services; logs tests only use postgres, redis, clickhouse, kafka (drops CDP/replay-only services -> c3m8g, unlocking l7).
+		resources: {cpus: 3, memory_mb: 2048}
+		uses:      _nodejsLogsServices
+		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
 			tests:          ["nodejs/{src,tests}/logs/**/*.test.ts"]
 			default_target: "nodejs/src/logs nodejs/tests/logs"

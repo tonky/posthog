@@ -159,24 +159,28 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # The CDP's Valkey cluster (CI's valkey-cluster on :6390), the instance's. Without one its
     # shadow client's reconnects end in killGracefully(): a SIGTERM to the jest process.
     if [ -n "${ENVE_SERVICE_VALKEY_CLUSTER_PORT:-}" ]; then
-        export CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="$ENVE_SERVICE_VALKEY_CLUSTER_PORT"
+        export CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="${ENVE_SERVICE_VALKEY_CLUSTER_PORT:-}"
         export CDP_FREQUENCY_CAP_VALKEY_HOST=127.0.0.1 CDP_FREQUENCY_CAP_VALKEY_PORT="$CDP_VALKEY_PORT"
         export CDP_EMAIL_ATTACHMENTS_VALKEY_HOST=127.0.0.1 CDP_EMAIL_ATTACHMENTS_VALKEY_PORT="$CDP_VALKEY_PORT"
         export SES_RATE_LIMITER_VALKEY_HOST=127.0.0.1 SES_RATE_LIMITER_VALKEY_PORT="$CDP_VALKEY_PORT"
     fi
     # Session replay's (and the AI blob store's) S3, CI's seaweedfs on :8333: the instance's.
-    export SESSION_RECORDING_V2_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:?the instance open seaweedfs port}"
+    if [ -n "${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:-}" ]; then
+        export SESSION_RECORDING_V2_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:-}"
+    fi
     if [ -n "${ENVE_SERVICE_SEAWEEDFS_PORT:-}" ]; then
-        export CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}"
+        export CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:-}"
         export CDP_EMAIL_ATTACHMENTS_S3_PUBLIC_ENDPOINT="$CDP_EMAIL_ATTACHMENTS_S3_ENDPOINT"
     fi
     # CI's dynamodb on :18010 (the recording API's and the crawl history's integration tests,
     # patches/0001) and maildev on :1025 (SMTP) and :1080 (its /email API; the CDP's email
     # tests, which read these names themselves): the instance's.
-    export DYNAMODB_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_DYNAMODB_PORT:?the instance dynamodb port}"
+    if [ -n "${ENVE_SERVICE_DYNAMODB_PORT:-}" ]; then
+        export DYNAMODB_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_DYNAMODB_PORT:-}"
+    fi
     if [ -n "${ENVE_SERVICE_MAILDEV_PORT_SMTP:-}" ]; then
-        export MAILDEV_PORT="$ENVE_SERVICE_MAILDEV_PORT_SMTP"
-        export MAILDEV_WEB_PORT="${ENVE_SERVICE_MAILDEV_PORT:?the instance maildev web port}"
+        export MAILDEV_PORT="${ENVE_SERVICE_MAILDEV_PORT_SMTP:-}"
+        export MAILDEV_WEB_PORT="${ENVE_SERVICE_MAILDEV_PORT:-}"
     fi
     # CI's runner resolves `kafka` to its broker on 9092 (/etc/hosts), the default of every
     # Kafka client the suite configures no broker for: the producers' and consumers' broker
@@ -474,10 +478,17 @@ if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n
 fi
 env_flag=()
 [ -z "${ENACT_ENVIRONMENT_FILE:-}" ] || env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
-nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev"
-if [ "${ENACT_COMPONENT:-}" = "nodejs_replay" ]; then
-    nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
-fi
+case "${ENACT_COMPONENT:-}" in
+    nodejs_replay)
+        nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
+        ;;
+    nodejs_logs)
+        nodejs_services="postgres,redis,clickhouse,kafka"
+        ;;
+    *)
+        nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev"
+        ;;
+esac
 NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
     enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services="$nodejs_services" \
     -- bash showcase/scripts/run_nodejs_tests.sh "$@" 3>&1 4>&2 >"$log" 2>&1 || status=$?
