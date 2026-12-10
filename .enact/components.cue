@@ -152,6 +152,33 @@ _storybookConfig: [
 _tsgoCache: ".enact/state/tsgo"
 
 _rustCrates: ["rust/*/**/Cargo.toml"]
+// All files under `rust/**` except `rust/deltalite/python/**/*.py` (which belong to the
+// `deltalite` Python parity component). ScopePatterns rejects `!` negation, so express the
+// complement with separator-safe character classes (matching `_nodejsSrcNonTest` and `_agentNonTest`).
+_rustNonDeltalitePy: [
+	"rust/*",
+	"rust/[!d]*/**",
+	"rust/d[!e]*/**",
+	"rust/de[!l]*/**",
+	"rust/del[!t]*/**",
+	"rust/delt[!a]*/**",
+	"rust/delta[!l]*/**",
+	"rust/deltal[!i]*/**",
+	"rust/deltali[!t]*/**",
+	"rust/deltalit[!e]*/**",
+	"rust/deltalite/*",
+	"rust/deltalite/[!p]*/**",
+	"rust/deltalite/p[!y]*/**",
+	"rust/deltalite/py[!t]*/**",
+	"rust/deltalite/pyt[!h]*/**",
+	"rust/deltalite/pyth[!o]*/**",
+	"rust/deltalite/pytho[!n]*/**",
+	"rust/deltalite/python/**/*[!y/]",
+	"rust/deltalite/python/**/*[!p/]y",
+	"rust/deltalite/python/**/*[!./]py",
+	"rust/deltalite/python/**/y",
+	"rust/deltalite/python/**/py",
+]
 _rustCrateRules: [
 	{
 		match: [
@@ -1331,13 +1358,15 @@ pipeline: schema.#Pipeline & {
 			kind:            "service"
 			domain:          "ingestion"
 			technology:      ["rust", "python"]
-			root:            "rust"
+			// Use `root: "."` with `_rustNonDeltalitePy` in `watch_paths` (and `dir: "rust"` on tasks)
+			// so Python-only edits under `rust/deltalite/python/**/*.py` do not trigger `rust_services:*`.
+			root:            "."
 			depends_on:      ["test_env", "proto", "geoip", "test_db"]
 			// affected-services' integration tests parse the image list (load_test_fixtures).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
-			watch_paths: list.Concat([[
+			watch_paths: list.Concat([_rustNonDeltalitePy, [
 				".enact/env/rust/**",
-				"rust/**", "posthog/api/feature_flag.py",
+				"posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
 				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
@@ -1353,7 +1382,7 @@ pipeline: schema.#Pipeline & {
 					direct:           true
 					services:         false
 					resources:        {cpus: 1.0, memory_mb: 1024}
-					tasks: [{command: "cargo fmt --check"}]
+					tasks: [{dir: "rust", command: "cargo fmt --check"}]
 				}
 				test_build: {
 					name:             "Test Build"
@@ -1389,6 +1418,7 @@ pipeline: schema.#Pipeline & {
 							"showcase/scripts/rust_ci_env.sh",
 							"showcase/scripts/rust_nextest.toml",
 						]
+						exclude: ["rust/deltalite/python/**/*.py"]
 					}
 					tasks: [{
 						dir:     "."
@@ -1410,6 +1440,7 @@ pipeline: schema.#Pipeline & {
 						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
 					}
 					tasks: [{
+						dir:     "rust"
 						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
 						timeout: "45m"
 					}]
@@ -1430,7 +1461,7 @@ pipeline: schema.#Pipeline & {
 					// Prebuilt nextest archives from `test_build` eliminate Cargo/ld RAM; 6144M + ~3584M services fits x86_64 hosted/self-hosted runners.
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
-					tasks: [{command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
+					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "110m"}]
 					target_scope: {
 						fallback: "none"
 						rules:    _rustTestScopeRules
@@ -1513,7 +1544,7 @@ pipeline: schema.#Pipeline & {
 					recorder:         "own_linux"
 					resources:        {cpus: 4, memory_mb: 6144}
 					record_resources: resources
-					tasks: [{command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
 						fallback: "none"
 						rules:    _rustTestScopeRules
@@ -1529,7 +1560,7 @@ pipeline: schema.#Pipeline & {
 					shards:           1
 					services:         false
 					resources:        {cpus: 4, memory_mb: 8192}
-					tasks: [{command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
+					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
 					target_scope: {
 						select_in_job: true
 						tests:         _rustCrates
