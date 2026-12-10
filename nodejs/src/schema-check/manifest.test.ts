@@ -7,6 +7,7 @@ import { ManifestError, buildManifest, parseManifest } from './manifest'
 
 const EXAMPLES = path.resolve(__dirname, '..', '..', '..', 'tools', 'deploy-requirements', 'examples')
 
+// Gate 126 live re-proof: nodejs_servers c3m8g + nodejs_lint 4c/2048M + skip replay-headless build
 describe('deploy requirements manifest v1', () => {
     it('writes the Node example, digest included', () => {
         const example = parseJSON(readFileSync(path.join(EXAMPLES, 'node.json'), 'utf8'))
