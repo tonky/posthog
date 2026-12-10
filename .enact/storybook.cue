@@ -97,7 +97,7 @@ pipeline: components: {
 					arch_independent: true
 					consumer_scope: {
 						env:                         "STORYBOOK_STORIES"
-						consumers:                   ["storybook:test"]
+						consumers:                   ["storybook:test", "storybook:webkit"]
 						max_targets:                 40
 						max_percent:                 25
 						fallback_if_target_contains: ["@storybook/addon-links"]

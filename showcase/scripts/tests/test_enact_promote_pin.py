@@ -22,7 +22,7 @@ class TestEnactPromotePin(unittest.TestCase):
         pin_source = fetch_script.read_text(encoding="utf-8") if delegated else ci_cue_text
         pin_label = "showcase/scripts/fetch_enact_bins.sh" if delegated else ".enact/ci.cue"
 
-        cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+)"', pin_source)
+        cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+(?:-cb-[0-9a-f]+)?)"', pin_source)
         x86_block_m = re.search(
             r'P=linux-x86_64[;\s]+S_enact="([0-9a-f]{64})"', pin_source
         )
