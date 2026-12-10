@@ -2,3 +2,5 @@
 # Each [[exception]] needs rule, match, reason, owners, scope ("prod" or "test") and review_by.
 # An exception that matches no finding fails the check. `hoglint help hook` says when to add one.
 schema = 1
+
+# reproof gate123 run1 (cold hoglint pack-memo)
