@@ -1417,6 +1417,15 @@ pipeline: schema.#Pipeline & {
 						// Both `rust_services:test` and `rust_services:test_ignored` are pinned
 						// to `arch: "x86_64"` (without a worker pin) so an x86_64 archive is
 						// never handed to aarch64 while shards burst onto hosted ubuntu-26.04.
+						// Narrow PRs affecting <=40 targets (<=35%) build only the affected
+						// crates under a disjoint `-subset-<16hex>` key; recording runs,
+						// Cargo.lock/root changes, and broad PRs fail closed to full workspace.
+						consumer_scope: {
+							env:         "RUST_TEST_TARGETS"
+							consumers:   ["rust_services:test", "rust_services:test_ignored"]
+							max_targets: 40
+							max_percent: 35
+						}
 						paths: [".enact/state/rust-test-archives"]
 						key: [
 							"enve.cue",

@@ -12,6 +12,11 @@
 # with zero Cargo compilation.
 #
 # Optional arguments: explicit package names to archive individually.
+# Consumer-scoped subset mode: when invoked with no arguments and `RUST_TEST_TARGETS`
+# is set (injected by enact Gate 148 `#BuildOutputs.consumer_scope`), resolves the
+# comma-separated repo-relative test target paths to their owning workspace packages
+# and archives + doctests ONLY those packages (still isolating `isolated_packages`).
+# Any unmapped target or empty resolution fails closed to the full workspace build.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -56,7 +61,67 @@ printf '%s\n' "$arch_tag" > "$out_dir/arch.txt"
 # download ~1,200 crates on cold GitHub-hosted runners just to map target files to binary IDs).
 cargo metadata --no-deps --format-version 1 > "$out_dir/workspace-metadata.json"
 
+is_isolated_package() {
+    local pkg="$1" iso
+    for iso in "${isolated_packages[@]}"; do
+        if [ "$iso" = "$pkg" ]; then return 0; fi
+    done
+    return 1
+}
+
 archive_count=0
+use_consumer_scope=0
+scoped_ws_packages=()
+scoped_iso_packages=()
+scoped_ws_doc_packages=()
+scoped_iso_doc_packages=()
+
+if [ "$#" -eq 0 ] && [ -n "${RUST_TEST_TARGETS:-}" ]; then
+    if resolved_rows="$(jq -er --arg targets "$RUST_TEST_TARGETS" '
+        (.workspace_root + "/") as $ws
+        | (.workspace_members | map({(.): true}) | add) as $wm
+        | [
+            .packages[] | select($wm[.id])
+            | (.manifest_path | ltrimstr($ws) | sub("/Cargo\\.toml$"; "")) as $rel
+            | {
+                name: .name,
+                dir: (if $rel == "Cargo.toml" or $rel == "" then "rust/" else "rust/" + $rel + "/" end),
+                has_lib: ([.targets[] | select((.kind | index("lib")) != null)] | length > 0)
+              }
+          ] as $pkgs
+        | ($targets | split(",") | map(ltrimstr("./")) | map(select(length > 0))) as $ts
+        | if ($ts | length) == 0 then
+            error("empty RUST_TEST_TARGETS")
+          else
+            $ts | map(
+              . as $t
+              | ([$pkgs[] | . as $p | select($t | startswith($p.dir))] | sort_by(.dir | length) | last) as $m
+              | if $m == null then error("unmapped target: " + $t) else $m end
+            )
+            | unique_by(.name)
+            | sort_by(.name)
+            | .[]
+            | "\(.name)\t\(if .has_lib then "lib" else "-" end)"
+          end
+    ' "$out_dir/workspace-metadata.json")"; then
+        while IFS=$'\t' read -r pkg doc_flag; do
+            [ -n "$pkg" ] || continue
+            if is_isolated_package "$pkg"; then
+                scoped_iso_packages+=("$pkg")
+                [ "$doc_flag" = "lib" ] && scoped_iso_doc_packages+=("$pkg")
+            else
+                scoped_ws_packages+=("$pkg")
+                [ "$doc_flag" = "lib" ] && scoped_ws_doc_packages+=("$pkg")
+            fi
+        done <<< "$resolved_rows"
+        if [ "${#scoped_ws_packages[@]}" -gt 0 ] || [ "${#scoped_iso_packages[@]}" -gt 0 ]; then
+            use_consumer_scope=1
+        fi
+    else
+        echo "rust_services:test_build [consumer_scope] failed to map RUST_TEST_TARGETS; falling back to full workspace archive" >&2
+    fi
+fi
+
 if [ "$#" -gt 0 ]; then
     for package in "$@"; do
         own_build "$package"
@@ -67,6 +132,50 @@ if [ "$#" -gt 0 ]; then
             --archive-file "$archive_file"
         archive_count=$((archive_count + 1))
     done
+elif [ "$use_consumer_scope" -eq 1 ]; then
+    if [ "${#scoped_ws_packages[@]}" -gt 0 ]; then
+        ws_pkg_args=()
+        for package in "${scoped_ws_packages[@]}"; do
+            ws_pkg_args+=(-p "$package")
+        done
+        workspace_archive="$out_dir/workspace.tar.zst"
+        echo "rust_services:test_build [consumer_scope] archiving ${#scoped_ws_packages[@]} workspace package(s) (${scoped_ws_packages[*]}) -> $workspace_archive ($arch_tag)" >&2
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo nextest archive \
+            "${ws_pkg_args[@]}" \
+            --archive-file "$workspace_archive"
+        archive_count=$((archive_count + 1))
+    fi
+
+    if [ "${#scoped_iso_packages[@]}" -gt 0 ]; then
+        for package in "${scoped_iso_packages[@]}"; do
+            own_build "$package"
+            archive_file="$out_dir/$package.tar.zst"
+            echo "rust_services:test_build [consumer_scope] archiving isolated package $package -> $archive_file ($arch_tag)" >&2
+            env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo nextest archive \
+                "${own[@]}" \
+                --archive-file "$archive_file"
+            archive_count=$((archive_count + 1))
+        done
+    fi
+
+    # Verify doctests for the scoped lib packages once on the warm producer so
+    # downstream test shards skip `cargo test --doc` with zero Cargo invocations.
+    if [ "${#scoped_ws_doc_packages[@]}" -gt 0 ]; then
+        ws_doc_args=()
+        for package in "${scoped_ws_doc_packages[@]}"; do
+            ws_doc_args+=(-p "$package")
+        done
+        echo "rust_services:test_build [consumer_scope] running doctests for ${scoped_ws_doc_packages[*]}" >&2
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc "${ws_doc_args[@]}"
+    fi
+    if [ "${#scoped_iso_doc_packages[@]}" -gt 0 ]; then
+        for package in "${scoped_iso_doc_packages[@]}"; do
+            own_build "$package"
+            echo "rust_services:test_build [consumer_scope] running doctests for isolated package $package" >&2
+            env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --doc "${own[@]}"
+        done
+    fi
+    printf 'ok\n' > "$out_dir/doctests-passed.txt"
 else
     exclude_args=()
     for package in "${isolated_packages[@]}"; do
