@@ -1,5 +1,6 @@
 import { chunk, range } from 'lib/utils/arrays'
 
+// Canary: frontend Tier-5 leaf test-only edit
 describe('arrays utils', () => {
     describe('range', () => {
         it('creates simple range', () => {
