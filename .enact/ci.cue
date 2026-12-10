@@ -381,10 +381,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="cd807c9127dafc05cf2d893dc138df9a55159194768b215f32a93c835a9bf803"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="ca7a385b6309303d757a58a163bb771c1278592c1443bb3430f9ff471bc4aa2c" ;;
-				  *) P=linux-x86_64; S_enact="fdcf921bb8478e20e24a82f9c0ff9f9e2e2c7760a9eab8bb5bcf77ab1a36c2c1"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="d1a3b76dc678e84c1afa551997382ae6937da24072e2346f0cce49e8978d60c8" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="13508c490747b60ff0d9539b3af13dde9c71d941294110552a814e626b434b73"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="36aae21a450fca96a17858633e0a3ce7186452fee8108fa3cae6f1d7532df5c9" ;;
+				  *) P=linux-x86_64; S_enact="c586116dbdfb98a91933d9ae2f5eb6b68a8951aa24b6d0b0e01ab2c87adec412"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="cba25f98722fb4fd692c82fab49c735e34d0af5e11633a4a9390a444ac66e438" ;;
 				esac
-				tag="enact-bin-2c27da2794f95b22-cb-9c566929b171"
+				tag="enact-bin-0d989577f55d194c-cb-9c566929b171"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
