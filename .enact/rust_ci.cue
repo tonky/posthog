@@ -94,7 +94,7 @@ pipeline: components: {
 			tasks: [{
 				name:    "Build live Rust flags & personhog services"
 				dir:     "."
-				command: "bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/live_flags_rust feature-flags personhog-replica personhog-router'"
+				command: "bash -euo pipefail -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/live_flags_rust feature-flags personhog-replica personhog-router'"
 				timeout: "25m"
 			}]
 		}

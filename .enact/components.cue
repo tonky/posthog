@@ -1937,7 +1937,7 @@ pipeline: schema.#Pipeline & {
 				}
 				tasks: [{
 					name:    "Build E2E native & Rust services"
-					command: "rm -f nodejs/dist/.enact-build-key && bash -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e capture personhog-replica personhog-router'"
+					command: "rm -f nodejs/dist/.enact-build-key && bash -euo pipefail -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -euo pipefail -c 'source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e capture personhog-replica personhog-router'"
 					timeout: "30m"
 				}]
 			}
