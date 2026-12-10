@@ -2573,7 +2573,11 @@ jobs:
         bin
         cue.mod
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' }}
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c6m13g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches

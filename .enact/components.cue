@@ -1155,9 +1155,9 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
 					pr_pass_reuse:    true
-					// Peaks at 10.97 GiB (13,419 MB calibrated); run on 16 GiB GitHub-hosted (13,926 MB usable) with 13.5 GiB envelope.
-					worker:    "github"
-					resources: {cpus: 2.0, memory_mb: 13824}
+					// Dropping `--show-ts-errors` + `GOMEMLIMIT: "8GiB"` trims Kea typegen to ~6 GiB;
+					// 12288 MB + 1024 MB reserve -> c4m13g on mac1/ibp8 (spills to github if busy).
+					resources: {cpus: 4.0, memory_mb: 12288}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -1167,8 +1167,11 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:    "Kea typegen"
-							command: "frontend/node_modules/.bin/kea-typegen write --delete --show-ts-errors"
-							env: NODE_OPTIONS: "--max-old-space-size=8192"
+							command: "frontend/node_modules/.bin/kea-typegen write --delete"
+							env: {
+								NODE_OPTIONS: "--max-old-space-size=8192"
+								GOMEMLIMIT:   "8GiB"
+							}
 						},
 						{
 							name:    "tsgo"
