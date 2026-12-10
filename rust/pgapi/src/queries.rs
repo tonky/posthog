@@ -1266,6 +1266,7 @@ mod tests {
 
     #[test]
     fn bigints_read_back_from_number_or_string() {
+        // Gate 159 GH-hosted rust_services warm-sccache canary.
         assert_eq!(json_i64(&json!(42)), Some(42));
         assert_eq!(
             json_i64(&json!("-9200948535353843818")),
