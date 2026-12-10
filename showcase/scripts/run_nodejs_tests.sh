@@ -490,6 +490,9 @@ fi
 env_flag=()
 [ -z "${ENACT_ENVIRONMENT_FILE:-}" ] || env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
 case "${ENACT_COMPONENT:-}" in
+    nodejs_ingestion)
+        nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs-open"
+        ;;
     nodejs_replay)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
         ;;

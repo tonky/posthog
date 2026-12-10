@@ -16,6 +16,10 @@ _nodejsLogsServices: [
 	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
 ]
 
+_nodejsIngestionServices: list.Concat([_nodejsLogsServices, [
+	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
+]])
+
 _nodejsReplayServices: list.Concat([_nodejsLogsServices, [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
 	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
@@ -268,6 +272,8 @@ pipeline: components: {
 			"nodejs/tests/helpers/ingestion-outputs.ts",
 			".github/workflows/update-ai-costs.yml",
 		]
+		// 5 ingestion services: postgres, redis, clickhouse, kafka, seaweedfs-open (drops unused seaweedfs, dynamodb, valkey-cluster, maildev).
+		uses: _nodejsIngestionServices
 		target_scope: {
 			tests: [
 				"nodejs/src/ingestion/*.test.ts",

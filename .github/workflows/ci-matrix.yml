@@ -348,10 +348,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="937a8d17c26ea4c0f6f24f0731d1ef8309a0dca5cc2aa280d6cffbe953a6607e"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="a57d5f6eabbde56742c8afeae2798bdb8ce1abc8eb29e4e062c979c9ac965f08" ;;
-          *) P=linux-x86_64; S_enact="68d260e9b30a2290ca7964e1bbc92a8a6594e2ae7c2e59cf3a55afa5fcb4fccb"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="a51e59a5aa9a7912ef640ccadc56423378c38aa0438d33bb6aa618804ef2f47d" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="19f0b1297b51aabcc5d85f45686364e560833e59085ded1a2f0f617f4be76c22"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f5a4c34f27e066a056091a6b46093d5fc12070c2b7ec8308efda526a61327374" ;;
+          *) P=linux-x86_64; S_enact="0be9255b6aca1df065215565c1a614d294e509f6830a4518c0b9eadd635dbaf9"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="f1cf72cd7ab267c0cc767c19bcb466815df725f6e2c8ebbd503c04ac2fb6f356" ;;
         esac
-        tag="enact-bin-d5c36e963abe5a25-cb-e21ae1a1dc65"
+        tag="enact-bin-355a8c8ddd49bef3-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1037,6 +1037,19 @@ jobs:
           restore-keys: |-
             frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}-
             frontend-tsgo-${{ runner.os }}-
+      - name: Restore Cache [GeoLite2 City MMDB database]
+        id: cache_geolite2_mmdb
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: geolite2-mmdb-1-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-${{ github.sha }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
+          restore-keys: |-
+            geolite2-mmdb-1-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-
+            geolite2-mmdb-1-${{ runner.os }}-
       - name: Restore Cache [Live ClickHouse migration snapshots]
         id: cache_live_ch_migrations
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',live-ch-migrations,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1084,6 +1097,20 @@ jobs:
           key: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
           path: .enact/state/pyrefly-baseline
           restore-keys: pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
+      - name: Restore Cache [Cargo registry & git cache]
+        id: cache_rust_cargo_registry
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-cargo-registry,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: rust-cargo-registry-1-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}-${{ github.sha }}
+          path: |-
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          restore-keys: |-
+            rust-cargo-registry-1-${{ runner.os }}-${{ hashFiles('rust/Cargo.lock') }}-
+            rust-cargo-registry-1-${{ runner.os }}-
       - name: Restore Cache [Storybook runner pnpm store]
         id: cache_storybook_runner_deps
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,') && steps.host_cache_storybook_runner_deps.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1641,15 +1668,10 @@ jobs:
       continue-on-error: true
       run: enact ci deps push --signed
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
         ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
         ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
         ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
         ENVE_CACHE_SECRET_KEY: ${{ secrets.ENVE_CACHE_SECRET_KEY || env.ENVE_CACHE_SECRET_KEY }}
         NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY || env.NIX_SECRET_KEY }}
@@ -2142,6 +2164,15 @@ jobs:
         with:
           key: ${{ steps.cache_frontend_tsgo.outputs.cache-primary-key }}
           path: .enact/state/tsgo
+      - name: Save Cache [GeoLite2 City MMDB database]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_geolite2_mmdb.outputs.cache-matched-key, format('geolite2-mmdb-1-{0}-{1}-', runner.os, hashFiles('bin/download-mmdb'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_geolite2_mmdb.outputs.cache-primary-key }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
       - name: Save Cache [Live ClickHouse migration snapshots]
         if: ${{ ((!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',live-ch-migrations,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -2177,6 +2208,16 @@ jobs:
         with:
           key: ${{ steps.cache_pyrefly_baseline.outputs.cache-primary-key }}
           path: .enact/state/pyrefly-baseline
+      - name: Save Cache [Cargo registry & git cache]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',rust-cargo-registry,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_rust_cargo_registry.outputs.cache-matched-key, format('rust-cargo-registry-1-{0}-{1}-', runner.os, hashFiles('rust/Cargo.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_rust_cargo_registry.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_rust_cargo_registry.outputs.cache-primary-key }}
+          path: |-
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
       - name: Save Cache [Storybook runner pnpm store]
         if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',storybook-runner-deps,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.host_cache_storybook_runner_deps.outputs.hit != 'true' && steps.cache_storybook_runner_deps.outputs.cache-primary-key != '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -2217,20 +2258,29 @@ jobs:
         key: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
         lookup-only: "true"
         path: ${{ steps.plan.outputs.output_paths }}
-    - name: Save Built Outputs to the Remote Cache
-      id: outputs-remote-save
+    - name: Pack Built Outputs for Publish
+      id: outputs-pack-publish
       if: ${{ success() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs remote-save
+      run: enact ci host-outputs pack-publish
       env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
+        ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
+        ENACT_OUTPUT_SOURCE_REVISION: ${{ github.sha }}
+        ENACT_PUBLISH_OUT_DIR: .enact/state/publish-outputs
+        ENACT_RUN_ATTEMPT: ${{ github.run_attempt }}
+    - name: Upload Built Outputs for Publish
+      id: outputs-upload-publish
+      if: ${{ success() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' && steps.plan.outputs.output_key != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        compression-level: "0"
+        if-no-files-found: error
+        include-hidden-files: "true"
+        name: enact-publish-output-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
+        path: .enact/state/publish-outputs
+        retention-days: "1"
     - name: Pack Built Outputs Artifact
       id: outputs-pack-artifact
       if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
@@ -2253,7 +2303,7 @@ jobs:
         retention-days: "1"
     - name: Require Cross-Host Built Outputs
       id: outputs-require-cross-host
-      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-save.outputs.published != 'true' && steps.plan.outputs.output_key != '' }}
+      if: ${{ success() && !(github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.plan.outputs.output_key != '' }}
       run: |-
         echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
         exit 1
@@ -2272,7 +2322,6 @@ jobs:
           save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
           save_host_rust_l1_cache_target|Save Rust target & cargo cache [target] to the Host Cache|${{ steps.save_host_rust_l1_cache_target.outcome }}||
           outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
-          outputs-remote-save|Save Built Outputs to the Remote Cache|${{ steps.outputs-remote-save.outcome }}||${{ steps.outputs-remote-save.outputs.published }}
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Advisory Step Ledger
       if: always()
