@@ -34,3 +34,5 @@ describe('deploy requirements manifest v1', () => {
         expect(() => parseManifest(text)).toThrow(ManifestError)
     })
 })
+
+// Gate 136 nodejs_servers RAM sizing proof
