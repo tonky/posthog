@@ -61,3 +61,5 @@ describe('batch metrics', () => {
         expect(await eventSecondsInFlight()).toBe(408)
     })
 })
+
+// gate160 test_db elision & R2_PR canary
