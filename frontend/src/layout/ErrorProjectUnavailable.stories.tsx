@@ -128,3 +128,5 @@ export const NoSelectableProjects: Story = {
         return <App />
     },
 }
+
+// gate144 storybook leaf canary
