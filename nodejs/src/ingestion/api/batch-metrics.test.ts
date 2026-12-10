@@ -2,6 +2,7 @@ import { Counter, Gauge, register } from 'prom-client'
 
 import { batchAccepted, batchReleased } from './batch-metrics'
 
+// Gate 155 canary: verify nodejs_ingestion leaf selection and metrics.
 describe('batch metrics', () => {
     let clock: jest.SpyInstance
 
