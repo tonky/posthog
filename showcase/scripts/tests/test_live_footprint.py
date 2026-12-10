@@ -1377,5 +1377,259 @@ class MemoizedFootprintTest(unittest.TestCase):
                 live_fp.ROOT = old_root
 
 
+class ToolbarBuildOutputsTest(unittest.TestCase):
+    """`finalizeToolbarBuild` in `frontend/toolbar-config.mjs` produces `dist/toolbar.js`
+    (with `toolbar-loader-esbuild-meta.json` and `__POSTHOG_TOOLBAR_APP_ENTRY__` baked in)
+    and `dist/toolbar.css` (copied from `dist/toolbar/toolbar-app-<HASH>.css` with a single
+    `sourceMappingURL=toolbar/$1` rewrite). Both must map to their exact repo inputs while
+    staying strictly fail-closed."""
+
+    def _load_live_fp(self):
+        lf_spec = importlib.util.spec_from_file_location("live_footprint_toolbar", SCRIPTS / "live_footprint.py")
+        assert lf_spec is not None and lf_spec.loader is not None
+        mod = importlib.util.module_from_spec(lf_spec)
+        lf_spec.loader.exec_module(mod)
+        return mod
+
+    def _make_toolbar_repo(self, root: Path) -> None:
+        (root / "products").mkdir(parents=True)
+        (root / "frontend/src/toolbar/floating").mkdir(parents=True)
+        (root / "frontend/src/toolbar/shared").mkdir(parents=True)
+        (root / "frontend/dist/toolbar").mkdir(parents=True)
+        (root / "frontend/dist/.enact-esbuild-meta").mkdir(parents=True)
+        (root / "staticfiles").mkdir(parents=True)
+
+        (root / "frontend/toolbar-config.mjs").write_text("// toolbar config\n", encoding="utf-8")
+        (root / "frontend/src/toolbar/floating/loader.ts").write_text("window.ph_load_toolbar = () => {}\n", encoding="utf-8")
+        (root / "frontend/src/toolbar/floating/types.ts").write_text("export type Foo = string\n", encoding="utf-8")
+        (root / "frontend/src/toolbar/floating/index.tsx").write_text("export const loadToolbar = () => {}\n", encoding="utf-8")
+        (root / "frontend/src/toolbar/shared/tailwind.css").write_text(".ph-toolbar { color: red; }\n", encoding="utf-8")
+
+        entry_css = b".ph-toolbar{color:red}\n/*# sourceMappingURL=toolbar-app-A1B2C3D4.css.map */\n"
+        promoted_css = b".ph-toolbar{color:red}\n/*# sourceMappingURL=toolbar/toolbar-app-A1B2C3D4.css.map */\n"
+        toolbar_js = (
+            b'window.ph_load_toolbar=()=>import("./toolbar/toolbar-app-A1B2C3D4.js");\n'
+            b"//# sourceMappingURL=toolbar.js.map\n"
+        )
+
+        (root / "frontend/dist/toolbar/toolbar-app-A1B2C3D4.js").write_bytes(b"export const x=1;\n")
+        (root / "frontend/dist/toolbar/toolbar-app-A1B2C3D4.css").write_bytes(entry_css)
+        (root / "frontend/dist/toolbar.css").write_bytes(promoted_css)
+        (root / "frontend/dist/toolbar.js").write_bytes(toolbar_js)
+        (root / "frontend/dist/unknown.js").write_bytes(b"console.log('unknown');\n")
+
+        (root / "staticfiles/toolbar.css").write_bytes(promoted_css)
+        (root / "staticfiles/toolbar.js").write_bytes(toolbar_js)
+        (root / "staticfiles/toolbar.deadbeef.js").write_bytes(toolbar_js)
+        (root / "staticfiles/staticfiles.json").write_text(
+            json.dumps({"paths": {"toolbar.js": "toolbar.deadbeef.js"}}),
+            encoding="utf-8",
+        )
+
+        (root / "frontend/dist/.enact-esbuild-meta/toolbar-esbuild-meta.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {
+                        "src/toolbar/floating/index.tsx": {"imports": []},
+                        "src/toolbar/shared/tailwind.css": {"imports": []},
+                    },
+                    "outputs": {
+                        "dist/toolbar/toolbar-app-A1B2C3D4.js": {
+                            "inputs": {"src/toolbar/floating/index.tsx": {"bytesInOutput": 10}}
+                        },
+                        "dist/toolbar/toolbar-app-A1B2C3D4.css": {
+                            "inputs": {"src/toolbar/shared/tailwind.css": {"bytesInOutput": 10}}
+                        },
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+        # Loader metafile includes a tree-shaken/type-only import (`types.ts`) in `inputs`
+        # that is absent from `outputs["dist/toolbar.js"]["inputs"]`.
+        (root / "frontend/dist/.enact-esbuild-meta/toolbar-loader-esbuild-meta.json").write_text(
+            json.dumps(
+                {
+                    "inputs": {
+                        "src/toolbar/floating/loader.ts": {
+                            "imports": [{"path": "src/toolbar/floating/types.ts"}]
+                        },
+                        "src/toolbar/floating/types.ts": {"imports": []},
+                    },
+                    "outputs": {
+                        "dist/toolbar.js": {
+                            "inputs": {"src/toolbar/floating/loader.ts": {"bytesInOutput": 10}}
+                        }
+                    },
+                }
+            ),
+            encoding="utf-8",
+        )
+
+    def test_toolbar_js_and_css_map_cleanly_and_unknown_or_tampered_fail_closed(self):
+        live_fp = self._load_live_fp()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            self._make_toolbar_repo(root)
+            old_root = live_fp.ROOT
+            try:
+                live_fp.ROOT = str(root)
+                fe = live_fp.Frontend()
+
+                # 1. dist/toolbar.js & staticfiles/toolbar.js (& hashed staticfiles copy)
+                #    includes loader.ts, tree-shaken types.ts, matched app entry index.tsx, and toolbar-config.mjs.
+                expected_js = [
+                    "frontend/src/toolbar/floating/index.tsx",
+                    "frontend/src/toolbar/floating/loader.ts",
+                    "frontend/src/toolbar/floating/types.ts",
+                    "frontend/toolbar-config.mjs",
+                ]
+                self.assertEqual(fe.sources("toolbar.js"), expected_js)
+                self.assertEqual(fe.static_sources("toolbar.js"), expected_js)
+                self.assertEqual(fe.static_sources("toolbar.deadbeef.js"), expected_js)
+
+                # 2. dist/toolbar.css & staticfiles/toolbar.css
+                expected_css = [
+                    "frontend/src/toolbar/shared/tailwind.css",
+                    "frontend/toolbar-config.mjs",
+                ]
+                self.assertEqual(fe.sources("toolbar.css"), expected_css)
+                self.assertEqual(fe.static_sources("toolbar.css"), expected_css)
+
+                # 3. Unknown dist output still returns None (fail-closed)
+                self.assertIsNone(fe.sources("unknown.js"))
+
+                # 4. Tampered toolbar.css differing beyond sourceMappingURL fails closed
+                (root / "frontend/dist/toolbar.css").write_bytes(
+                    b".ph-toolbar{color:blue}\n/*# sourceMappingURL=toolbar/toolbar-app-A1B2C3D4.css.map */\n"
+                )
+                self.assertIsNone(live_fp.Frontend().sources("toolbar.css"))
+
+                # 5. Raw-byte equality check on toolbar.css rejects CRLF vs LF mismatch
+                (root / "frontend/dist/toolbar.css").write_bytes(
+                    b".ph-toolbar{color:red}\r\n/*# sourceMappingURL=toolbar/toolbar-app-A1B2C3D4.css.map */\r\n"
+                )
+                self.assertIsNone(live_fp.Frontend().sources("toolbar.css"))
+
+                # 6. Stale dist/toolbar.js referencing a different app-entry hash fails closed
+                (root / "frontend/dist/toolbar.js").write_bytes(
+                    b'window.ph_load_toolbar=()=>import("./toolbar/toolbar-app-99999999.js");\n'
+                )
+                self.assertIsNone(live_fp.Frontend().sources("toolbar.js"))
+
+                # 7. Missing toolbar-loader-esbuild-meta.json fails closed (even if toolbar.js.map exists)
+                (root / "frontend/dist/toolbar.js").write_bytes(
+                    b'window.ph_load_toolbar=()=>import("./toolbar/toolbar-app-A1B2C3D4.js");\n'
+                    b"//# sourceMappingURL=toolbar.js.map\n"
+                )
+                (root / "frontend/dist/toolbar.js.map").write_text(
+                    json.dumps({"version": 3, "sources": ["../src/toolbar/floating/loader.ts"]}),
+                    encoding="utf-8",
+                )
+                (root / "frontend/dist/.enact-esbuild-meta/toolbar-loader-esbuild-meta.json").unlink()
+                self.assertIsNone(live_fp.Frontend().sources("toolbar.js"))
+            finally:
+                live_fp.ROOT = old_root
+
+    def test_toolbar_spec_end_to_end_complete_and_loader_only_spec_reaches_app_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            self._make_toolbar_repo(root)
+            rec = root / "recording"
+            for sub in ("records", "skips"):
+                (rec / sub).mkdir(parents=True)
+
+            # `toolbar_loader_only.spec.ts` ONLY fetches staticfiles/toolbar.js (not toolbar-app-*.js);
+            # it must still attribute `frontend/src/toolbar/floating/index.tsx` because editing the
+            # toolbar app changes `__POSTHOG_TOOLBAR_APP_ENTRY__` baked into `toolbar.js`.
+            specs = [
+                (
+                    "playwright/e2e/toolbar.spec.ts",
+                    [
+                        "staticfiles/toolbar.js",
+                        "staticfiles/toolbar.css",
+                        "frontend/dist/toolbar.js",
+                        "frontend/dist/toolbar.css",
+                        "frontend/dist/toolbar/toolbar-app-A1B2C3D4.js",
+                    ],
+                ),
+                (
+                    "playwright/e2e/toolbar_loader_only.spec.ts",
+                    ["staticfiles/toolbar.js"],
+                ),
+                (
+                    "playwright/e2e/unknown.spec.ts",
+                    ["frontend/dist/unknown.js"],
+                ),
+            ]
+            for idx, (spec_rel, reads) in enumerate(specs, 1):
+                (rec / "records" / f"{idx}.started").write_text(f"{spec_rel}\n", encoding="utf-8")
+                (rec / "records" / f"{idx}.json").write_text(
+                    json.dumps({"footprint": {"reads": reads}}),
+                    encoding="utf-8",
+                )
+                node_dir = rec / "node" / str(idx)
+                node_dir.mkdir(parents=True, exist_ok=True)
+                (node_dir / "1.started").write_text("node\n", encoding="utf-8")
+                (node_dir / "1.json").write_text(json.dumps({"reads": [spec_rel]}), encoding="utf-8")
+                (rec / "skips" / f"{idx}.jsonl").write_text(
+                    json.dumps({"target": spec_rel, "outcome": "passed", "skipped": False}) + "\n",
+                    encoding="utf-8",
+                )
+
+            out = root / "maps"
+            env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
+            subprocess.run(
+                [
+                    sys.executable,
+                    str(SCRIPTS / "live_footprint.py"),
+                    "write",
+                    str(rec),
+                    "playwright/e2e/toolbar.spec.ts=0",
+                    "playwright/e2e/toolbar_loader_only.spec.ts=0",
+                    "playwright/e2e/unknown.spec.ts=0",
+                ],
+                cwd=root,
+                env=env,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            (written,) = [p for p in out.iterdir() if p.suffix == ".json"]
+            data = json.loads(written.read_text(encoding="utf-8"))
+            shared_files = set(data["shared"]["files"])
+            toolbar_target = data["targets"]["playwright/e2e/toolbar.spec.ts"]
+            loader_only_target = data["targets"]["playwright/e2e/toolbar_loader_only.spec.ts"]
+            unknown_target = data["targets"]["playwright/e2e/unknown.spec.ts"]
+
+            # toolbar.spec.ts is complete and attributes all toolbar inputs
+            self.assertNotIn("outcome", toolbar_target)
+            toolbar_files = set(toolbar_target["files"]) | shared_files
+            for expected in (
+                "frontend/src/toolbar/floating/loader.ts",
+                "frontend/src/toolbar/floating/types.ts",
+                "frontend/src/toolbar/floating/index.tsx",
+                "frontend/src/toolbar/shared/tailwind.css",
+                "frontend/toolbar-config.mjs",
+            ):
+                self.assertIn(expected, toolbar_files)
+
+            # Positive control: a spec that only fetches toolbar.js is complete AND still
+            # reaches toolbar app source (`index.tsx`) + tree-shaken `types.ts`.
+            self.assertNotIn("outcome", loader_only_target)
+            loader_only_files = set(loader_only_target["files"]) | shared_files
+            for expected in (
+                "frontend/src/toolbar/floating/loader.ts",
+                "frontend/src/toolbar/floating/types.ts",
+                "frontend/src/toolbar/floating/index.tsx",
+                "frontend/toolbar-config.mjs",
+            ):
+                self.assertIn(expected, loader_only_files)
+
+            # unknown.spec.ts stays partial with unmapped_build_output
+            self.assertEqual(unknown_target.get("outcome"), "partial")
+            self.assertEqual(unknown_target.get("partial_reasons"), ["unmapped_build_output"])
+
+
 if __name__ == "__main__":
     unittest.main()

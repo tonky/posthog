@@ -89,6 +89,7 @@ FRONTEND_HARNESS = [
     "frontend/tsconfig.json",
     "frontend/build.mjs",
     "frontend/build-products.mjs",
+    "frontend/toolbar-config.mjs",
     "frontend/workers.config.mjs",
     "frontend/bin/copy-posthog-js",
     "frontend/src/queries/schema/schema-general.ts",
@@ -103,6 +104,8 @@ STATIC_ROOT = "staticfiles/"
 DIST = "frontend/dist/"
 SKIPPED = {"node_modules", "dist", ".turbo", ".cache", "__snapshots__", "__pycache__"}
 _HASHED_STEM_RE = re.compile(r"^(.*)-[A-Z0-9]{8}$")
+_TOOLBAR_CONFIG = "frontend/toolbar-config.mjs"
+_TOOLBAR_CSS_SOURCEMAP_RE = re.compile(rb"sourceMappingURL=([^\s*]+\.css\.map)")
 
 
 def prepare(directory: str) -> None:
@@ -549,7 +552,69 @@ class Frontend:
         self._sources_cache[name] = result
         return list(result) if result is not None else None
 
+    def _toolbar_css_sources(self) -> list[str] | None:
+        """`dist/toolbar.css` is copied one directory up from `dist/toolbar/toolbar-app-*.css` by
+        `finalizeToolbarBuild` in `frontend/toolbar-config.mjs` with a single `sourceMappingURL`
+        prefix rewrite. Prove exact raw-byte equality modulo that rewrite, failing closed otherwise."""
+        if not os.path.isfile(os.path.join(ROOT, _TOOLBAR_CONFIG)):
+            return None
+        candidates = list(self._hashed_outputs.get(("toolbar/toolbar-app", ".css"), ()))
+        if "toolbar/toolbar-app.css" in self.outputs:
+            candidates.append("toolbar/toolbar-app.css")
+        if not candidates:
+            return None
+        dist = os.path.join(ROOT, DIST)
+        try:
+            with open(os.path.join(dist, "toolbar.css"), "rb") as f:
+                actual = f.read()
+        except OSError:
+            return None
+        for output in candidates:
+            try:
+                with open(os.path.join(dist, output), "rb") as f:
+                    entry_bytes = f.read()
+            except OSError:
+                continue
+            expected = _TOOLBAR_CSS_SOURCEMAP_RE.sub(rb"sourceMappingURL=toolbar/\1", entry_bytes, count=1)
+            if actual == expected:
+                return sorted(self.outputs[output] | {_TOOLBAR_CONFIG})
+        return None
+
+    def _toolbar_js_sources(self) -> list[str] | None:
+        """`dist/toolbar.js` is built by `finalizeToolbarBuild` with `metafile: !isDev`
+        (`toolbar-loader-esbuild-meta.json`) and bakes in `__POSTHOG_TOOLBAR_APP_ENTRY__`
+        (`basename(entryJs)`). Require both the loader metafile and the matching
+        `toolbar/toolbar-app-*.js` entry whose basename appears in `dist/toolbar.js`, and union
+        their metafile inputs so edits to either the loader or the toolbar app reach `toolbar.js`."""
+        loader_inputs = self.outputs.get("toolbar.js")
+        if not loader_inputs or not os.path.isfile(os.path.join(ROOT, _TOOLBAR_CONFIG)):
+            return None
+        candidates = list(self._hashed_outputs.get(("toolbar/toolbar-app", ".js"), ()))
+        if not candidates and "toolbar/toolbar-app.js" in self.outputs:
+            candidates.append("toolbar/toolbar-app.js")
+        if not candidates:
+            return None
+        try:
+            with open(os.path.join(ROOT, DIST, "toolbar.js"), "rb") as f:
+                toolbar_js_bytes = f.read()
+        except OSError:
+            return None
+        matched: set[str] = set()
+        found_entry = False
+        for output in candidates:
+            app_inputs = self.outputs.get(output)
+            if not app_inputs:
+                continue
+            if os.path.basename(output).encode("utf-8") in toolbar_js_bytes:
+                found_entry = True
+                matched.update(app_inputs)
+        if not found_entry:
+            return None
+        return sorted(loader_inputs | matched | {_TOOLBAR_CONFIG})
+
     def _sources_uncached(self, name: str) -> list[str] | None:
+        if name == "toolbar.js":
+            return self._toolbar_js_sources()
         if name in self.outputs:
             return sorted(self.outputs[name])
         if name in self.stable_to_originals:
@@ -565,6 +630,8 @@ class Frontend:
         for output in hashed:
             if self._cmp(os.path.join(dist, name), os.path.join(dist, output)):
                 return sorted(self.outputs[output])
+        if name == "toolbar.css":
+            return self._toolbar_css_sources()
         if name.endswith(".html"):
             # The pages build.mjs writes from its templates (common/esbuilder's createHtmlPages).
             template = f"frontend/src/{name}"

@@ -258,7 +258,7 @@ export async function finalizeToolbarBuild(dirname, buildResponse) {
     // collectstatic resolves relative to dist/toolbar/ — the map must exist there too.
     copyRRWebWorkerFiles(dirname, 'dist/toolbar')
 
-    await esbuildBuild({
+    const loaderResult = await esbuildBuild({
         absWorkingDir: dirname,
         entryPoints: ['src/toolbar/floating/loader.ts'],
         bundle: true,
@@ -268,6 +268,7 @@ export async function finalizeToolbarBuild(dirname, buildResponse) {
         outfile: path.resolve(dirname, 'dist', 'toolbar.js'),
         minify: !isDev,
         sourcemap: true,
+        metafile: !isDev,
         target: commonConfig.target,
         tsconfig: commonConfig.tsconfig,
         define: {
@@ -276,6 +277,12 @@ export async function finalizeToolbarBuild(dirname, buildResponse) {
             __POSTHOG_TOOLBAR_APP_ENTRY__: JSON.stringify(path.basename(entryJs)),
         },
     })
+    if (loaderResult.metafile) {
+        fs.writeFileSync(
+            path.resolve(dirname, 'toolbar-loader-esbuild-meta.json'),
+            JSON.stringify(loaderResult.metafile)
+        )
+    }
 }
 
 // The browser extension ships as a folder to load unpacked in Chrome, and as a zip for the Chrome Web Store:
