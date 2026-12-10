@@ -112,3 +112,5 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+// canary: Gate 118+119 Tier-4 nodejs_cdp canary
