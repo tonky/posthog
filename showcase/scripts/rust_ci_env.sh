@@ -71,7 +71,12 @@ if command -v sccache >/dev/null 2>&1; then
         _sccache_ak="$AWS_ACCESS_KEY_ID"
         _sccache_sk="$AWS_SECRET_ACCESS_KEY"
     fi
+    # Only use R2 sccache from GitHub-hosted runners (or self-hosted runners that explicitly
+    # opt in via ENACT_SCCACHE_REMOTE=1, e.g. high-uplink AX102). Home self-hosted runners
+    # (ENACT_HOST_CACHE set) use local disk $ENACT_HOST_CACHE/repo/sccache to avoid
+    # saturating the 40 Mbit uplink with cold-miss uploads.
     if [ "${GITHUB_ACTIONS:-}" = "true" ] \
+        && { [ -z "${ENACT_HOST_CACHE:-}" ] || [ "${ENACT_SCCACHE_REMOTE:-}" = "1" ]; } \
         && [ -n "$_sccache_bucket" ] \
         && [ -n "$_sccache_endpoint" ]; then
         export SCCACHE_BUCKET="$_sccache_bucket"
