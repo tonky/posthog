@@ -10,6 +10,7 @@ import { mswDecorator, useStorybookMocks } from '~/mocks/browser'
 
 import preflightJson from '../mocks/fixtures/_preflight.json'
 
+// Gate 146 storybook leaf canary
 const meta: Meta = {
     title: 'Scenes-App/Error Project Unavailable',
     decorators: [
