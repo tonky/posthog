@@ -94,6 +94,36 @@ _nodejsSuites: [
 	"nodejs_replay", "nodejs_cdp", "nodejs_logs", "nodejs_servers",
 ]
 
+pipeline: caches: {
+	"nodejs-turbo-build": {
+		name:             "Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)"
+		paths:            [".turbo/cache"]
+		version:          "1"
+		scope:            "shared"
+		host:             true
+		arch_independent: true
+		optional:         true
+		refresh:          "rolling"
+		key: [
+			"package.json",
+			"pnpm-lock.yaml",
+			"turbo.json",
+			"common/hogvm/typescript/src/**",
+			"common/hogvm/typescript/package.json",
+			"common/hogvm/typescript/tsconfig.json",
+			"common/hogvm/typescript/tsconfig.build.json",
+			"common/replay-headless/src/**",
+			"common/replay-headless/package.json",
+			"common/replay-headless/tsconfig.json",
+			"common/replay-headless/build.mjs",
+		]
+		used_by: {
+			components: _nodejsSuites
+			jobs:       [pipeline.#jobs.build, pipeline.#jobs.test, pipeline.#jobs.rust_ingestion_e2e]
+		}
+	}
+}
+
 _nodejsArea: {
 	technology: ["typescript", "python"]
 	root:       "."
