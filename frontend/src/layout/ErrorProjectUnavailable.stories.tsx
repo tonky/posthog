@@ -128,3 +128,5 @@ export const NoSelectableProjects: Story = {
         return <App />
     },
 }
+
+// canary: storybook host-cache proof (201-sol)
