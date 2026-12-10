@@ -128,3 +128,5 @@ export const NoSelectableProjects: Story = {
         return <App />
     },
 }
+
+// canary: gate 141 run 1 (205-sol + 209-sol)
