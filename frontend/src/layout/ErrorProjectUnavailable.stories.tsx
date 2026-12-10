@@ -10,6 +10,7 @@ import { mswDecorator, useStorybookMocks } from '~/mocks/browser'
 
 import preflightJson from '../mocks/fixtures/_preflight.json'
 
+// Gate 149 Control 1: negative control (ENACT_RECORD=auto)
 const meta: Meta = {
     title: 'Scenes-App/Error Project Unavailable',
     decorators: [
