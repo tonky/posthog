@@ -325,7 +325,7 @@ pipeline: schema.#Pipeline & {
 		gate:          true
 		plan_artifact: true
 		detect:           {cpus: 6, memory_mb: 6144, prefer: "mac1"}
-		soft_placement:   {fallback_seconds: 15, ranked_fallback: true}
+		soft_placement:   {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
 			".enact/state/nodejs/*.services.log",
@@ -372,10 +372,10 @@ pipeline: schema.#Pipeline & {
 			fetch: """
 				set -euo pipefail
 				case "$(uname -m)" in
-				  aarch64|arm64) P=linux-aarch64; S_enact="e7d0a31f970ad9d3ab2cec654d03872d63ccc76371594314331ebfe5048cc686"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="44cdef3016d9c4513b6ea6e288cbcfc01fcac9e7f49db79b589ed344bb109f4f" ;;
-				  *) P=linux-x86_64; S_enact="b0ace88e17a8cb7d6af5f0138656316e1fcaba55b4a50b6d8b5cde59bec5f860"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="27174eb33597ba98deba6103243fa2fc83700e735f854dcd3e128a9fb8e5eace" ;;
+				  aarch64|arm64) P=linux-aarch64; S_enact="0e021a29771912be8fb298f466f8bf3ed094fabed5ae9ee69da162e0c2eceda1"; S_enve="d78635dbc6e4b4b53a1513803adc8820bd35a6502cc2b338b48619423d6b155c"; S_loader="b1f54d1d9d0f0281edcc97bb5828f78b3c02b7e71fe2de08542c885866f6fe31" ;;
+				  *) P=linux-x86_64; S_enact="74f0cac1fef91253cab7f278aa2af7f2d36500b37ca3789de77b4699f62754a8"; S_enve="7180ed5031992354190f1378012af6817391dbe3a61892c9d102c84dbfa05f5a"; S_loader="110aaf11579c3dc4f12753ebec3f70c6ace70035ba82da09a17fd8ceb2e02ce6" ;;
 				esac
-				tag="enact-bin-43a3cea353d69a79"
+				tag="enact-bin-0cd4bc03034b4612"
 				base="https://github.com/tonky/posthog/releases/download/$tag"
 				dest="${ENACT_BINARIES_DIR:?}/$P"
 				mkdir -p "$dest"
@@ -419,7 +419,7 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.010
-				throughput:      1.35
+				throughput:      1.6
 				timeout_minutes: 120
 				pool: {
 					cpus:      16
@@ -459,7 +459,7 @@ pipeline: schema.#Pipeline & {
 			l7: {
 				// A second X64 host (16t, ~13 GiB free), up to 8c/8G allocations when idle.
 				// A gate lane holding l7 drains its dispatcher to zero.
-				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 0.95, timeout_minutes: 120
+				labels: ["self-hosted", "Linux", "X64", "tonky-ci"], host_id: "l7", tier: "dedicated", available: 1, cost_per_min: 0.006, throughput: 1.35, timeout_minutes: 120
 				pool: {
 					cpus: 16, memory_mb: 13312
 					quantization: {
