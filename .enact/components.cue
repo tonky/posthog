@@ -769,6 +769,7 @@ pipeline: schema.#Pipeline & {
 						match: list.Concat([
 							["posthog/dags/**", "products/*/dags/**", "products/warehouse_sources/sources/**/tests/**"],
 							[for f in _pytestFiles {"products/warehouse_sources/sources/**/\(f)"}],
+							[for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}],
 						])
 						action: "ignore"
 					},
@@ -2000,16 +2001,19 @@ pipeline: schema.#Pipeline & {
 						}]
 						rules: [
 							{
-								match: [
-									"posthog/dags/**", "products/*/dags/**", "frontend/snapshots.yml", "playwright/snapshots.yml",
-									"frontend/src/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
-									"frontend/src/**/__snapshots__/**",
-									"products/**/*.{test,stories}.{ts,tsx,js,jsx,mjs}",
-									"products/**/*.spec.{tsx,js,jsx,mjs}",
-									"products/**/__snapshots__/**",
-									"ee/frontend/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
-									"ee/frontend/**/__snapshots__/**",
-								]
+								match: list.Concat([
+									[
+										"posthog/dags/**", "products/*/dags/**", "frontend/snapshots.yml", "playwright/snapshots.yml",
+										"frontend/src/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
+										"frontend/src/**/__snapshots__/**",
+										"products/**/*.{test,stories}.{ts,tsx,js,jsx,mjs}",
+										"products/**/*.spec.{tsx,js,jsx,mjs}",
+										"products/**/__snapshots__/**",
+										"ee/frontend/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
+										"ee/frontend/**/__snapshots__/**",
+									],
+									[for root in ["posthog", "ee", "products"] for f in _pytestFiles {"\(root)/**/\(f)"}],
+								])
 								action: "ignore"
 							},
 							{
