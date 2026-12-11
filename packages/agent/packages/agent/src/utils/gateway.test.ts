@@ -360,3 +360,5 @@ describe("shared routing contract", () => {
     },
   );
 });
+
+// canary: verify agent:test shell + agent_build.sh + skip agent:build
