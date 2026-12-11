@@ -34,3 +34,4 @@ describe('arrays utils', () => {
 })
 
 // canary p6b frontend kea manifest prime
+// canary p6b commit 2 exact manifest hit
