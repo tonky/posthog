@@ -985,7 +985,8 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			shards:    3
-			resources: {cpus: 2.0, memory_mb: 5120}
+			// P11 (#207) measured 2.67-2.97 GiB nonreclaim peak (4.54 GiB cgroup peak) across 3 shards; 3072 + 2048 reserve -> c2m5g.
+			resources: {cpus: 2.0, memory_mb: 3072}
 			scoping: {
 				domain_roots:    ["posthog", "products"]
 				service_markers: ["django_db", "BaseTest", "ClickhouseTestMixin", "posthog.test"]
