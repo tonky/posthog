@@ -20,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hermetic import helper_env  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1]
+LIVE_FOOTPRINT = Path(__file__).resolve().parents[3] / ".enact" / "recorders" / "live" / "live_footprint.py"
 
 CORE = (
     Path(os.environ["ENACT_FOOTPRINT_CORE"])
@@ -123,7 +124,7 @@ class LiveFootprintTest(unittest.TestCase):
         out = self.repo / "maps"
         env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": job}
         subprocess.run(
-            [sys.executable, str(SCRIPTS / "live_footprint.py"), "write", str(self.recording), "spec.ts=0"],
+            [sys.executable, str(LIVE_FOOTPRINT), "write", str(self.recording), "spec.ts=0"],
             cwd=self.repo,
             env=env,
             check=True,
@@ -216,7 +217,7 @@ class LiveFootprintTest(unittest.TestCase):
         out = self.repo / "maps"
         env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
         result = subprocess.run(
-            [sys.executable, str(SCRIPTS / "live_footprint.py"), "write", str(self.recording), "spec.ts=0"],
+            [sys.executable, str(LIVE_FOOTPRINT), "write", str(self.recording), "spec.ts=0"],
             cwd=self.repo,
             env=env,
             check=True,
@@ -251,7 +252,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 "pass.spec.ts=0",
@@ -318,7 +319,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 *(f"{spec}=0" for spec in specs),
@@ -403,7 +404,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 *(f"{spec}=0" for spec in specs),
@@ -532,7 +533,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 *(f"{spec}=0" for spec, _ in specs),
@@ -714,7 +715,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 *(f"{spec}=0" for spec, _, _ in specs),
@@ -767,7 +768,7 @@ class LiveFootprintTest(unittest.TestCase):
         import types
         from unittest import mock
 
-        mod_spec = importlib.util.spec_from_file_location("live_footprint_under_test", SCRIPTS / "live_footprint.py")
+        mod_spec = importlib.util.spec_from_file_location("live_footprint_under_test", LIVE_FOOTPRINT)
         live_fp = importlib.util.module_from_spec(mod_spec)
         mod_spec.loader.exec_module(live_fp)
 
@@ -836,7 +837,7 @@ class LiveFootprintTest(unittest.TestCase):
             out = self.repo / f"maps-{case_name}"
             env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_e2e_tests.sh"}
             subprocess.run(
-                [sys.executable, str(SCRIPTS / "live_footprint.py"), "write", str(self.recording), "spec.ts=0"],
+                [sys.executable, str(LIVE_FOOTPRINT), "write", str(self.recording), "spec.ts=0"],
                 cwd=self.repo,
                 env=env,
                 check=True,
@@ -898,7 +899,7 @@ class LiveFootprintTest(unittest.TestCase):
         subprocess.run(
             [
                 sys.executable,
-                str(SCRIPTS / "live_footprint.py"),
+                str(LIVE_FOOTPRINT),
                 "write",
                 str(self.recording),
                 *(f"{spec}=0" for spec in specs),
@@ -984,7 +985,7 @@ class NodeReadsTest(unittest.TestCase):
         env = helper_env() | {"ENACT_FOOTPRINT_DIR": str(out), "LIVE_JOB": "run_mcp_integration.sh"}
         env.pop("NODE_OPTIONS", None)
         subprocess.run(
-            [sys.executable, str(SCRIPTS / "live_footprint.py"), "write", str(self.recording), "spec.ts=0"],
+            [sys.executable, str(LIVE_FOOTPRINT), "write", str(self.recording), "spec.ts=0"],
             cwd=self.repo,
             env=env,
             check=True,
@@ -1195,7 +1196,7 @@ class MemoizedFootprintTest(unittest.TestCase):
         import io
         from unittest import mock
 
-        lf_spec = importlib.util.spec_from_file_location("live_footprint", SCRIPTS / "live_footprint.py")
+        lf_spec = importlib.util.spec_from_file_location("live_footprint", LIVE_FOOTPRINT)
         assert lf_spec is not None and lf_spec.loader is not None
         live_fp = importlib.util.module_from_spec(lf_spec)
         lf_spec.loader.exec_module(live_fp)
@@ -1385,7 +1386,7 @@ class ToolbarBuildOutputsTest(unittest.TestCase):
     staying strictly fail-closed."""
 
     def _load_live_fp(self):
-        lf_spec = importlib.util.spec_from_file_location("live_footprint_toolbar", SCRIPTS / "live_footprint.py")
+        lf_spec = importlib.util.spec_from_file_location("live_footprint_toolbar", LIVE_FOOTPRINT)
         assert lf_spec is not None and lf_spec.loader is not None
         mod = importlib.util.module_from_spec(lf_spec)
         lf_spec.loader.exec_module(mod)
@@ -1582,7 +1583,7 @@ class ToolbarBuildOutputsTest(unittest.TestCase):
             subprocess.run(
                 [
                     sys.executable,
-                    str(SCRIPTS / "live_footprint.py"),
+                    str(LIVE_FOOTPRINT),
                     "write",
                     str(rec),
                     "playwright/e2e/toolbar.spec.ts=0",

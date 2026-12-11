@@ -16,7 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hermetic import helper_env  # noqa: E402
 
-SCRIPT = Path(__file__).resolve().parents[1] / "storybook_footprint.mjs"
+SCRIPT = Path(__file__).resolve().parents[3] / ".enact" / "recorders" / "storybook" / "storybook_footprint.mjs"
 
 
 class StorybookFootprintSoundnessTest(unittest.TestCase):

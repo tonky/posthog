@@ -904,7 +904,7 @@ class ScriptAndFootprintOptimizationsTest(unittest.TestCase):
             subprocess.run(
                 [
                     sys.executable,
-                    str(SCRIPTS / "live_footprint.py"),
+                    str(Path(__file__).resolve().parents[3] / ".enact" / "recorders" / "live" / "live_footprint.py"),
                     "write",
                     str(recording),
                     *[f"{s}=0" for s in specs],

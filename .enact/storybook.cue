@@ -33,7 +33,7 @@ pipeline: components: {
 			"common/storybook/.storybook/plugins/vite-enact-chunks-plugin.ts",
 			"showcase/scripts/run_storybook_tests.sh",
 			"showcase/scripts/setup_storybook_runner.sh",
-			"showcase/scripts/storybook_footprint.mjs",
+			".enact/recorders/storybook/storybook_footprint.mjs",
 		]
 	}
 	_scope: {
@@ -56,7 +56,7 @@ pipeline: components: {
 				granularity: "file"
 			},
 			{
-				match:  ["frontend/snapshots.yml", "common/hogvm/typescript/src/**/*.test.ts", "common/hogvm/typescript/src/**/__tests__/**"]
+				match:  ["frontend/snapshots.yml", "**/*.test.*", "**/*.spec.*", "common/hogvm/typescript/src/**/__tests__/**"]
 				action: "ignore"
 			},
 		]

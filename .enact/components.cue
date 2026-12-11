@@ -1956,7 +1956,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/live_stage_rust.sh",
 				"showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py",
 				"showcase/scripts/live_migrate_cache.py",
-				"showcase/scripts/live_footprint.py", "showcase/scripts/node_reads.mjs",
+				".enact/recorders/live/live_footprint.py", "showcase/scripts/node_reads.mjs",
 				"showcase/scripts/rust_ci_env.sh", "bin/celery-queues.env",
 			]
 		}

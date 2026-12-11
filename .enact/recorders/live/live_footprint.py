@@ -39,8 +39,9 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
 _canonical_core = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(HERE))))),
+    os.path.dirname(os.path.dirname(os.path.dirname(_REPO_ROOT))),
     "crates", "enact-runner", "recorders", "python", "enact_footprint.py",
 )
 _core_path = os.environ.get("ENACT_FOOTPRINT_CORE") or (_canonical_core if os.path.exists(_canonical_core) else None)
@@ -52,7 +53,7 @@ if _core_path:
     sys.modules["enact_footprint"] = core
     _spec.loader.exec_module(core)
 else:
-    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "pytest_plugins"))
+    sys.path.insert(0, os.path.join(_REPO_ROOT, "showcase", "pytest_plugins"))
     import enact_footprint as core  # noqa: E402
 
 RECORDER = "live_footprint.py/3"
