@@ -74,3 +74,5 @@ class TestResolveWindow(SimpleTestCase):
             resolve_window(date_from, date_to, timezone_name="UTC", now=NOW)
 
         assert raised.exception.field == field
+
+# canary: f44a6a8 products leaf audit
