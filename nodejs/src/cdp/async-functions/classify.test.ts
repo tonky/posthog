@@ -112,3 +112,5 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+// canary p9 nodejs_cdp slim nodejs-rust env
