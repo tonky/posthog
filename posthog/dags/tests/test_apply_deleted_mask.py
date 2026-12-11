@@ -146,3 +146,5 @@ def test_a_month_due_on_one_shard_is_found_with_the_rows_of_every_shard() -> Non
     assert _partitions_due(counts_by_shard, min_deleted_ratio=0.1) == [
         DeletedMaskPartition(partition=MOSTLY_DELETED, physical_rows=200, deleted_rows=50)
     ]
+
+# P11 narrow dagster canary (Gate 178-180 verification)
