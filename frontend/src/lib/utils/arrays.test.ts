@@ -32,3 +32,5 @@ describe('arrays utils', () => {
         })
     })
 })
+
+// canary p6 frontend kea-typegen prime
