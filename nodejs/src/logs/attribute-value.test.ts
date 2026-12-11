@@ -51,3 +51,5 @@ describe('encodeLogAttributeValue', () => {
         expect(encodeLogAttributeValue(input)).toBe(expected)
     })
 })
+
+// canary p4 nodejs_logs
