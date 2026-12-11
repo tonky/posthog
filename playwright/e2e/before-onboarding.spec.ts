@@ -1,6 +1,7 @@
 import { PlaywrightWorkspaceSetupResult, expect, test } from '../utils/workspace-test-base'
 
 test.describe('Before Onboarding', () => {
+    // canary: e2e leaf audit
     // Use a fresh workspace without demo data to exercise reaching settings pages on a new org/team.
     let workspace: PlaywrightWorkspaceSetupResult | null = null
 
