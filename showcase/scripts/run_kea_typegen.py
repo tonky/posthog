@@ -228,8 +228,8 @@ def verify_and_load_manifest(
         return None, f"hash miss ({str(cached_hash or 'none')[:12]} -> {current_hash[:12]})"
 
     outputs = data.get("outputs")
-    if not isinstance(outputs, dict) or not outputs:
-        return None, "empty manifest outputs"
+    if not isinstance(outputs, dict):
+        return None, "invalid manifest outputs"
 
     expected_paths = set(outputs.keys())
     cached_paths = set(find_cache_type_files(cache_dir))
@@ -351,9 +351,24 @@ def main() -> int:
     )
 
     kea_bin = os.environ.get("KEA_TYPEGEN_BIN", str(repo / "frontend/node_modules/.bin/kea-typegen"))
+    before_hash = current_hash
     proc = subprocess.run([kea_bin, "write", "--delete", "--use-cache"], cwd=repo)
     if proc.returncode != 0:
         return proc.returncode
+
+    after_hash = compute_input_hash(repo)
+    if after_hash != before_hash:
+        # kea-typegen rewrote tracked inline logic file(s); do not bind the pre-rewrite
+        # input_hash to a manifest because inline edits live in tracked files, not `.typegen/`.
+        manifest_path = cache_dir / MANIFEST_NAME
+        if manifest_path.is_file():
+            manifest_path.unlink()
+        dt = time.monotonic() - t0
+        print(
+            f"ℹ️  [kea-typegen] Inline logic files were updated by kea-typegen "
+            f"({before_hash[:12]} -> {after_hash[:12]}); skipping manifest write ({dt:.2f}s)"
+        )
+        return 0
 
     count = sync_cache_and_write_manifest(repo, cache_dir, current_hash)
     dt = time.monotonic() - t0

@@ -219,6 +219,51 @@ class KeaTypegenWrapperTests(unittest.TestCase):
         self.assertIn("extra cached", proc3.stdout)
         self.assertFalse(stale_cache.exists(), "sync_cache_and_write_manifest must prune stale cached *Type.ts")
 
+    def test_8_inline_mode_zero_external_outputs_hits_when_clean(self) -> None:
+        # Mirror PostHog's .kearc ("inline": true): kea-typegen writes 0 *Type.ts files when up to date.
+        inline_stub = self.repo / "stub_inline_clean.py"
+        _write_exec(
+            inline_stub,
+            f"#!{sys.executable}\n"
+            "import pathlib, sys\n"
+            "with open(pathlib.Path.cwd() / '.invocations.log', 'a') as f:\n"
+            "    f.write('inline-clean\\n')\n",
+        )
+        self.stub_bin = inline_stub
+
+        proc1, _ = self._run_wrapper()
+        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        self.assertEqual(self._invocation_count(), 1)
+        m1 = json.loads((self.repo / ".typegen/.output-manifest.json").read_text())
+        self.assertEqual(m1["outputs"], {})
+
+        # Unlisted test edit -> exact manifest hit even with 0 external *Type.ts files!
+        _write(self.repo / "frontend/src/lib/utils/arrays.test.ts", "export const t = 99;\n")
+        proc2, _ = self._run_wrapper()
+        self.assertEqual(proc2.returncode, 0, proc2.stderr)
+        self.assertEqual(self._invocation_count(), 1, "inline-clean repo must hit fast-path on test-only edit")
+        self.assertIn("Exact input-hash + output-manifest hit", proc2.stdout)
+
+    def test_9_inline_mode_mutating_tracked_file_does_not_cache_manifest(self) -> None:
+        # If kea-typegen rewrites a tracked inline logic file, do NOT bind pre-rewrite hash to a manifest.
+        mutating_stub = self.repo / "stub_inline_mutate.py"
+        _write_exec(
+            mutating_stub,
+            f"#!{sys.executable}\n"
+            "import pathlib\n"
+            "repo = pathlib.Path.cwd()\n"
+            "with open(repo / '.invocations.log', 'a') as f:\n"
+            "    f.write('inline-mutate\\n')\n"
+            "(repo / 'frontend/src/lib/utils/arrays.ts').write_text('export const a = 42; // inlined\\n')\n",
+        )
+        self.stub_bin = mutating_stub
+
+        proc1, _ = self._run_wrapper()
+        self.assertEqual(proc1.returncode, 0, proc1.stderr)
+        self.assertEqual(self._invocation_count(), 1)
+        self.assertIn("skipping manifest write", proc1.stdout)
+        self.assertFalse((self.repo / ".typegen/.output-manifest.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
