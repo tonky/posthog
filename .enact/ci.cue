@@ -304,12 +304,11 @@ pipeline: schema.#Pipeline & {
 				command:  "bash showcase/scripts/build_test_db_template.sh"
 			}
 			used_by: {
-				components: list.Concat([
-					["base", "products", "dagster"],
-					_nodejsSuites,
-					["rust_services", "flags_integration", "e2e", "mcp_integration"],
-				])
-				jobs: [J.test, J.rust_ingestion_e2e]
+				// All other backend/nodejs/rust/e2e suites consume the template via `needs: ["test_db:template"]`
+				// job outputs; keep `backend-templates` only on `test_db:template` (producer) and `mcp_integration:test`
+				// (which does not depend on `test_db:template`).
+				components: ["test_db", "mcp_integration"]
+				jobs:       [J.template, J.test]
 			}
 		}
 		"rust-cargo-registry": {
@@ -322,7 +321,7 @@ pipeline: schema.#Pipeline & {
 			refresh:          "rolling"
 			key:              ["rust/Cargo.lock"]
 			used_by: {
-				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "cli", "deltalite"]
+				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "cli", "deltalite", "e2e_build"]
 				jobs:       [J.test_build, J.test, J.lint, J.build]
 			}
 		}
@@ -336,7 +335,7 @@ pipeline: schema.#Pipeline & {
 			refresh:          "rolling"
 			key:              ["bin/download-mmdb"]
 			used_by: {
-				components: ["rust_services", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster"]
+				components: ["rust_services", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
 				jobs:       [J.test, J.test_ignored]
 			}
 		}

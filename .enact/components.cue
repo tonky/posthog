@@ -628,10 +628,9 @@ pipeline: schema.#Pipeline & {
 				test: {
 					name:          "Test"
 					pr_pass_reuse: true
-					// Nightly peaks per shard: 1.8-3.8 GB (a 10.9 GB shard was the warehouse-URL hook's
-					// absence: test_groups_revenue_analytics' s3() reads retried at upstream's bucket).
-					// >= 2 CPUs prevent 7-service shard starvation on c1m7g.
-					resources:        {cpus: 2.0, memory_mb: 4096}
+					// Measured nonreclaim peak 3.08-3.99 GiB across 8 shards; 3072M + services + 1024M
+					// reserve quantizes to 6 GiB (c2m6g, 1.50x headroom). >= 2 CPUs prevent starvation.
+					resources:        {cpus: 2.0, memory_mb: 3072}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
@@ -769,7 +768,10 @@ pipeline: schema.#Pipeline & {
 						match: list.Concat([
 							["posthog/dags/**", "products/*/dags/**", "products/warehouse_sources/sources/**/tests/**"],
 							[for f in _pytestFiles {"products/warehouse_sources/sources/**/\(f)"}],
-							[for root in ["posthog", "ee"] for f in _pytestFiles {"\(root)/**/\(f)"}],
+							// Restrict to test/ and tests/ subdirs so live migrations and management commands
+							// (e.g. posthog/clickhouse/migrations/0097_session_replay_events_v2_test.py) are never ignored.
+							[for root in ["posthog", "ee"] for td in ["test", "tests"] for f in _pytestFiles {"\(root)/\(td)/**/\(f)"}],
+							[for root in ["posthog", "ee"] for td in ["test", "tests"] for f in _pytestFiles {"\(root)/**/\(td)/**/\(f)"}],
 						])
 						action: "ignore"
 					},
@@ -877,7 +879,8 @@ pipeline: schema.#Pipeline & {
 			max_shards:      8
 			shards:          4
 			shard_groups:    {by: "products/warehouse_sources/sources/*/", overhead_s: 1}
-			resources:       {cpus: 2.0, memory_mb: 4096}
+			// Measured total cgroup peak 2.90 GiB (1.20 GiB nonreclaim); 3072M + 1024M reserve quantizes to 4 GiB (c2m4g).
+			resources:       {cpus: 2.0, memory_mb: 3072}
 			record_resources: resources
 			scoping: {
 				domain_roots: ["posthog", "ee", "products"]
@@ -2012,7 +2015,10 @@ pipeline: schema.#Pipeline & {
 										"ee/frontend/**/*.{test,spec,stories}.{ts,tsx,js,jsx,mjs}",
 										"ee/frontend/**/__snapshots__/**",
 									],
-									[for root in ["posthog", "ee", "products"] for f in _pytestFiles {"\(root)/**/\(f)"}],
+									// Restrict to test/ and tests/ subdirs so live migrations and management commands
+									// (e.g. posthog/clickhouse/migrations/0097_session_replay_events_v2_test.py) are never ignored.
+									[for root in ["posthog", "ee", "products"] for td in ["test", "tests"] for f in _pytestFiles {"\(root)/\(td)/**/\(f)"}],
+									[for root in ["posthog", "ee", "products"] for td in ["test", "tests"] for f in _pytestFiles {"\(root)/**/\(td)/**/\(f)"}],
 								])
 								action: "ignore"
 							},
@@ -2115,7 +2121,8 @@ pipeline: caches: {
 		scope:            "shared"
 		// Exact-only restore: bind restore_keys to the full commit+config+lock key (same idiom
 		// as hogvm-native / replay-anonymizer-native) so a stale baseline from commit A is never
-		// downloaded on a PR based on commit B != A.
+		// downloaded on a PR based on commit B != A (omitting restore_keys makes enact-gha emit
+		// the broad `pyrefly-baseline-v1-` prefix).
 		key:          [_pyreflyBaselineKey]
 		restore_keys: [_pyreflyBaselineKey]
 		paths:        [".enact/state/pyrefly-baseline"]
