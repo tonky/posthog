@@ -31,3 +31,7 @@ def test_start_of_month():
     assert start_of_month(datetime.fromisoformat("2023-02-08T12:05:23+00:00")) == datetime.fromisoformat(
         "2023-02-01T00:00:00+00:00"
     )
+
+
+def test_ab_wave1_replay_noop():
+    assert start_of_day(datetime.fromisoformat("2023-02-08T12:05:23+00:00")).day == 8
