@@ -10,6 +10,7 @@ export type parentLogicType = MakeLogicType<{}, {}>
 
 const parentLogic = kea<parentLogicType>([path(['lib', 'logic', 'scenes', 'useAttachedLogicTestParentLogic'])])
 
+// P10 cold kea-typegen c4m10g canary
 describe('useAttachedLogic', () => {
     beforeEach(() => {
         initKeaTests(false)
