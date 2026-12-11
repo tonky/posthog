@@ -8,6 +8,7 @@ from parameterized import parameterized
 from products.aeo.backend.facade.contracts import InvalidDateRangeError
 from products.aeo.backend.window import resolve_window
 
+# canary: A/B replay post-Wave 2
 # 23:30 UTC on 20 October is already 21 October in Tokyo.
 NOW = dt.datetime(2026, 10, 20, 23, 30, tzinfo=dt.UTC)
 
