@@ -22,6 +22,7 @@ MOSTLY_DELETED = "202412"
 FEW_DELETED = "202501"
 MOST_DELETED = "202502"
 # The events_json threshold sits between the 50% and 80% months, so it rewrites only one of them.
+# P11b canary: verify dagster:test c2m5g (-6 GiB fleet RAM).
 MIN_DELETED_RATIO = {"events": 0.1, "events_json": 0.6}
 
 
