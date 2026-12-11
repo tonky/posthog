@@ -412,6 +412,33 @@ pipeline: schema.#Pipeline & {
 			name: "test_quarantine", title: "Test quarantine", technology: ["python", "typescript"]
 			watch_paths: [".test_quarantine.json", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs"]
 		}
+		"jest_quarantine": {
+			name:             "jest_quarantine"
+			title:            "Jest Quarantine Runtime Adapter Tests"
+			description:      "Isolated runner for jest.quarantine.test.ts (spawns nested jest --no-cache)"
+			kind:             "verification"
+			domain:           "web"
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "."
+			depends_on:       ["js-root", "test_quarantine"]
+			workspace_scope: include: ["frontend", ".github/scripts/jest-retries.cjs"]
+			watch_paths: [
+				"frontend/jest.quarantine.ts",
+				"frontend/jest.config.ts",
+				"frontend/src/test/jest.quarantine.test.ts",
+				"frontend/src/test/jest.quarantine.runtime.fixture.ts",
+			]
+			resources: {cpus: 2.0, memory_mb: 2048}
+			jobs: test: {
+				environment_file: ".enact/env/js/enve.cue"
+				direct:           true
+				services:         false
+				pr_pass_reuse:    true
+				resources:        {cpus: 2.0, memory_mb: 2048}
+				tasks: [{command: "CI=true pnpm --filter=@posthog/frontend exec jest src/test/jest.quarantine.test.ts --runInBand", timeout: "5m"}]
+			}
+		}
 		"py-root": _harness & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
 			environment_file: ".enact/env/py-lite/enve.cue"
@@ -1176,9 +1203,9 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
 					pr_pass_reuse:    true
-					// Dropping `--show-ts-errors` + `GOMEMLIMIT: "8GiB"` trims Kea typegen to ~6 GiB;
-					// 12288 MB + 1024 MB reserve -> c4m13g on mac1/ibp8 (spills to github if busy).
-					resources: {cpus: 4.0, memory_mb: 12288}
+					// `run_kea_typegen.py` hits exact manifest fast-path (~0.84s / 45 MiB) on test-only PRs;
+					// cold/production logic edits peak at 7.14 GiB nonreclaim / 9.05 GiB cgroup -> 9216 MB + 1024 MB reserve = c4m10g.
+					resources: {cpus: 4.0, memory_mb: 9216}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -1277,11 +1304,14 @@ pipeline: schema.#Pipeline & {
 						engine: "reach"
 					},
 					{
-						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml", "products/desktop/**"]
+						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml", "products/desktop/**", "frontend/src/test/jest.quarantine.test.ts", "frontend/src/test/jest.quarantine.runtime.fixture.ts"]
 						action: "ignore"
 					},
 				]
-				tests: ["frontend/**/*.test.{ts,tsx,js,jsx}", "products/*/frontend/**/*.test.{ts,tsx,js,jsx}"]
+				tests:   ["frontend/**/*.test.{ts,tsx,js,jsx}", "products/*/frontend/**/*.test.{ts,tsx,js,jsx}"]
+				// Run in dedicated `jest_quarantine` component so its nested `jest --no-cache` HasteMap crawl
+				// (319k eBPF events, 27s, reuse_eligible=false) does not fire on every frontend test PR.
+				exclude: ["frontend/src/test/jest.quarantine.test.ts"]
 				not_run: [
 					{
 						tests:  ["products/ai_observability/frontend/evaluations/evaluationBackfillsLogic.test.ts::evaluationBackfillsLogic anchors a relative preset on the project timezone"]

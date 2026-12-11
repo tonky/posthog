@@ -2116,7 +2116,7 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e_build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"live_flags_rust\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"nodejs-build\",\"nodejs_lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e_build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"jest_quarantine\",\"live_flags_rust\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"nodejs-build\",\"nodejs_lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
@@ -2725,7 +2725,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m13g
+    - tonky-ci-c6m10g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches
@@ -2851,6 +2851,15 @@ jobs:
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
+    - name: restore Host Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+      id: host_cache_nodejs_turbo_build
+      if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache restore
+      env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+        ENACT_HOST_CACHE_KEY: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}
+        ENACT_HOST_CACHE_PATHS: .turbo/cache
     - parallel:
       - name: Restore Node dependency cache
         id: node_l1_cache
@@ -2886,6 +2895,17 @@ jobs:
           restore-keys: |-
             frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}-
             frontend-tsgo-${{ runner.os }}-
+      - name: Restore Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+        id: cache_nodejs_turbo_build
+        if: ${{ (steps.host_cache_nodejs_turbo_build.outputs.hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-${{ github.sha }}
+          path: .turbo/cache
+          restore-keys: |-
+            nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-
+            nodejs-turbo-build-1-${{ runner.os }}-
     - name: Record Restored Package Caches
       if: ${{ (steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
       continue-on-error: true
@@ -2988,6 +3008,14 @@ jobs:
       env:
         ENACT_HOST_CACHE_KEY: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}
         ENACT_HOST_CACHE_PATHS: .enact/state/tsgo
+    - name: save Host Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+      id: save_host_cache_nodejs_turbo_build
+      if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache save --optional
+      env:
+        ENACT_HOST_CACHE_KEY: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}
+        ENACT_HOST_CACHE_PATHS: .turbo/cache
     - parallel:
       - name: Save Cache [frontend kea-typegen cache]
         if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_frontend_kea_typegen.outputs.hit != 'true' && steps.cache_frontend_kea_typegen.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_frontend_kea_typegen.outputs.cache-matched-key, format('frontend-kea-typegen-{0}-{1}-', runner.os, hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_frontend_kea_typegen.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -3003,6 +3031,13 @@ jobs:
         with:
           key: ${{ steps.cache_frontend_tsgo.outputs.cache-primary-key }}
           path: .enact/state/tsgo
+      - name: Save Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_nodejs_turbo_build.outputs.hit != 'true' && steps.cache_nodejs_turbo_build.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_nodejs_turbo_build.outputs.cache-matched-key, format('nodejs-turbo-build-1-{0}-{1}-', runner.os, hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_nodejs_turbo_build.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_nodejs_turbo_build.outputs.cache-primary-key }}
+          path: .turbo/cache
       - name: Save Node dependency cache
         if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.node_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
         continue-on-error: true
@@ -3590,6 +3625,7 @@ jobs:
         ee/frontend
         frontend/@posthog/lemon-ui/package.json
         frontend/bin/ci-report
+        frontend/jest.config.ts
         frontend/jest.quarantine.ts
         frontend/src/generated/core/api.ts
         frontend/src/lib/api-ratchet-baseline.txt
@@ -3597,6 +3633,8 @@ jobs:
         frontend/src/queries
         frontend/src/scenes/dashboard/DashboardHeader.test.tsx
         frontend/src/scenes/sceneTypes.ts
+        frontend/src/test/jest.quarantine.runtime.fixture.ts
+        frontend/src/test/jest.quarantine.test.ts
         frontend/src/toolbar/extension/release/package.json
         funnel-udf
         funnel-udf/Cargo.toml
@@ -3850,7 +3888,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
         ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}

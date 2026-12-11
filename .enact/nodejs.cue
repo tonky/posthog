@@ -122,8 +122,8 @@ pipeline: caches: {
 			"common/replay-headless/build.mjs",
 		]
 		used_by: {
-			components: _nodejsSuites
-			jobs:       [pipeline.#jobs.build, pipeline.#jobs.test, pipeline.#jobs.rust_ingestion_e2e]
+			components: list.Concat([_nodejsSuites, ["frontend"]])
+			jobs:       [pipeline.#jobs.build, pipeline.#jobs.test, pipeline.#jobs.typecheck, pipeline.#jobs.rust_ingestion_e2e]
 		}
 	}
 }
@@ -165,6 +165,7 @@ pipeline: components: {
 		workspace_scope: include: _nodejsCone
 		watch_paths: list.Concat([[
 			".enact/env/nodejs/**",
+			".enact/env/nodejs-rust/**",
 			"common/replay-headless/**",
 			"common/replay-shared/src/**",
 			"common/replay-shared/package.json",
@@ -299,8 +300,8 @@ pipeline: components: {
 	"nodejs_replay": _nodejsArea & {
 		name:             "nodejs_replay"
 		title:            "PostHog Node.js session replay"
-		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on:       ["nodejs_ingestion_core"]
 		watch_paths: [
 			"nodejs/src/session-replay/**",
@@ -337,8 +338,8 @@ pipeline: components: {
 	"nodejs_cdp": _nodejsArea & {
 		name:             "nodejs_cdp"
 		title:            "PostHog Node.js CDP & AI observability"
-		// Deliberate root: compiles hogvm/replay native Rust addons alongside _nodejsServices.
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on: ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/{cdp,ai-observability}/**",
@@ -415,8 +416,8 @@ pipeline: components: {
 	"nodejs_servers": _nodejsArea & {
 		name:             "nodejs_servers"
 		title:            "PostHog Node.js servers & ingestion e2e"
-		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay"]
 		watch_paths: [
 			"nodejs/src/servers/**",
@@ -487,10 +488,10 @@ pipeline: components: {
 		name:             "nodejs"
 		title:            "PostHog Node.js Ingestion & Plugin Server"
 		technology:       ["typescript", "python", "rust"]
-		// Deliberate root: rust_ingestion_e2e compiles rust/ingestion-consumer with Node and _nodejsServices.
+		// Slim Node.js + Rust env: rust_ingestion_e2e compiles rust/ingestion-consumer with Node and _nodejsServices without pulling Playwright/GTK4/Mesa/Azurite.
 		// Keep `root: "."` (all `nodejs/**` files are owned by `nodejs_lint`) so `nodejs/**/*.test.ts`
 		// edits in `nodejs_*` suites do not directly trigger `nodejs:build` or `nodejs:rust_ingestion_e2e`.
-		environment_file: "enve.cue"
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		root:             "."
 		cargo: workspace: "rust"
 		depends_on:       ["nodejs_servers", "proto", "test_db"]
