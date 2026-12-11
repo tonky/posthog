@@ -183,7 +183,7 @@ _rustCrateRules: [
 	{
 		match: [
 			"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
-			"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
+			"showcase/scripts/run_rust_tests.sh", ".enact/recorders/rust_footprint.py",
 			"showcase/scripts/rust_nextest.toml", "showcase/scripts/tests/**",
 		]
 		action: "ignore"
@@ -549,7 +549,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/tests/**",
 				"showcase/scripts/boot_surface_dump.py", "showcase/scripts/diff_boot_surface.py",
 				"showcase/scripts/boot_surface_shadow.sh", ".github/workflows/boot-surface-shadow.yml",
-				"showcase/scripts/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh",
+				".enact/recorders/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh", "showcase/scripts/run_kea_typegen.py",
 				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "showcase/scripts/collection_identity.py", "posthog/user_scripts/**",
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
@@ -1121,7 +1121,7 @@ pipeline: schema.#Pipeline & {
 				"common/hogvm/typescript/package.json", "packages/llm-normalizer/src/**",
 				"packages/llm-normalizer/package.json", "products/ai_observability/shared/**",
 				".kearc", "posthog.json", "postcss.config.js",
-				"showcase/scripts/build_products.sh", "bin/validate-setup-tasks.mjs",
+				"showcase/scripts/build_products.sh", "showcase/scripts/run_kea_typegen.py", "bin/validate-setup-tasks.mjs",
 				".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 			], _storybookConfig])
 			resources: {cpus: 2.0, memory_mb: 5120}
@@ -1188,7 +1188,7 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:    "Kea typegen"
-							command: "frontend/node_modules/.bin/kea-typegen write --delete"
+							command: "showcase/scripts/run_kea_typegen.py"
 							env: {
 								NODE_OPTIONS: "--max-old-space-size=8192"
 								GOMEMLIMIT:   "8GiB"
@@ -1419,7 +1419,7 @@ pipeline: schema.#Pipeline & {
 				"posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
-				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
+				"showcase/scripts/run_rust_tests.sh", ".enact/recorders/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
 				"products/mcp_analytics/shared/ai_labs.json",
@@ -1955,7 +1955,7 @@ pipeline: schema.#Pipeline & {
 					"proto/**", "common/plugin_transpiler/**",
 					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
-					"showcase/scripts/rust_footprint.py",
+					".enact/recorders/rust_footprint.py",
 				],
 			])
 			jobs: build: {
@@ -1979,7 +1979,7 @@ pipeline: schema.#Pipeline & {
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
-							"showcase/scripts/rust_footprint.py",
+							".enact/recorders/rust_footprint.py",
 						],
 					])
 				}
@@ -2008,7 +2008,7 @@ pipeline: schema.#Pipeline & {
 				"playwright/**", "products/*/frontend/e2e/**",
 				"tools/playwright_spec_selection.py", "tools/playwright_area_map.json",
 				"tools/test_playwright_spec_selection.py", "rust/persons_migrations/**",
-				"showcase/scripts/rust_footprint.py",
+				".enact/recorders/rust_footprint.py",
 			], _liveCaptureRust, _liveIngestionNode])
 			jobs: {
 				test: {
@@ -2148,6 +2148,16 @@ pipeline: caches: {
 		// Keep optional until post-merge `seed_caches=true` populates a fresh entry after PR #82 merges.
 		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
+	}
+	"frontend-kea-typegen": {
+		name:             "frontend kea-typegen cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["tsconfig.json", "tsconfig.kea-typegen.json", ".kearc", "package.json", "pnpm-lock.yaml", "showcase/scripts/run_kea_typegen.py"]
+		paths:            [".typegen"]
+		seed:             {required: false}
+		used_by:          {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
 	pyrefly_baseline: {
 		let _pyreflyBaselineKey = "pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}"

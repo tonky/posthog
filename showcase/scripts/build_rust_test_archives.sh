@@ -121,7 +121,7 @@ emit_static_footprints() {
         | select(.test and ((."required-features" // []) | length == 0))
         | "rust/" + (.src_path | ltrimstr($ws))' "$tmp_fp/metadata.json" | sort -u)
 
-    python3 "$root/showcase/scripts/rust_footprint.py" \
+    python3 "$root/.enact/recorders/rust_footprint.py" \
         --repo "$root" \
         --artifacts "$tmp_fp/artifacts.jsonl" \
         --metadata "$tmp_fp/metadata.json" \

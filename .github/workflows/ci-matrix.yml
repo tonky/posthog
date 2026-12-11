@@ -348,10 +348,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -561,6 +561,15 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-reach-map
         GH_TOKEN: ${{ github.token }}
+    - name: restore Host Cache [frontend kea-typegen cache]
+      id: host_cache_frontend_kea_typegen
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache restore
+      env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+        ENACT_HOST_CACHE_KEY: frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}
+        ENACT_HOST_CACHE_PATHS: .typegen
     - name: restore Host Cache [frontend tsgo declaration-emit cache]
       id: host_cache_frontend_tsgo
       if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-tsgo,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -938,6 +947,17 @@ jobs:
           key: desktop-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/js/enve.lock', 'products/desktop/package.json', 'products/desktop/pnpm-lock.yaml', 'products/desktop/pnpm-workspace.yaml', 'packages/agent/package.json', 'packages/agent/pnpm-lock.yaml', 'packages/agent/pnpm-workspace.yaml') }}
           path: .enact/state/desktop-pnpm-store
           restore-keys: desktop-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [frontend kea-typegen cache]
+        id: cache_frontend_kea_typegen
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,') && steps.host_cache_frontend_kea_typegen.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}-${{ github.sha }}
+          path: .typegen
+          restore-keys: |-
+            frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}-
+            frontend-kea-typegen-${{ runner.os }}-
       - name: Restore Cache [frontend tsgo declaration-emit cache]
         id: cache_frontend_tsgo
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',frontend-tsgo,') && steps.host_cache_frontend_tsgo.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1664,6 +1684,14 @@ jobs:
         name: enact-pr-receipts-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
         retention-days: "1"
+    - name: save Host Cache [frontend kea-typegen cache]
+      id: save_host_cache_frontend_kea_typegen
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache save
+      env:
+        ENACT_HOST_CACHE_KEY: frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}
+        ENACT_HOST_CACHE_PATHS: .typegen
     - name: save Host Cache [frontend tsgo declaration-emit cache]
       id: save_host_cache_frontend_tsgo
       if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-tsgo,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -2015,6 +2043,13 @@ jobs:
         with:
           key: ${{ steps.cache_desktop_pnpm_store.outputs.cache-primary-key }}
           path: .enact/state/desktop-pnpm-store
+      - name: Save Cache [frontend kea-typegen cache]
+        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.host_cache_frontend_kea_typegen.outputs.hit != 'true' && steps.cache_frontend_kea_typegen.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_frontend_kea_typegen.outputs.cache-matched-key, format('frontend-kea-typegen-{0}-{1}-', runner.os, hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_frontend_kea_typegen.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_frontend_kea_typegen.outputs.cache-primary-key }}
+          path: .typegen
       - name: Save Cache [frontend tsgo declaration-emit cache]
         if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-tsgo,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1') && steps.host_cache_frontend_tsgo.outputs.hit != 'true' && steps.cache_frontend_tsgo.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_frontend_tsgo.outputs.cache-matched-key, format('frontend-tsgo-{0}-{1}-', runner.os, hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_frontend_tsgo.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
@@ -2179,6 +2214,7 @@ jobs:
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
         ENACT_ADVISORY_STEPS: |-
+          save_host_cache_frontend_kea_typegen|save Host Cache [frontend kea-typegen cache]|${{ steps.save_host_cache_frontend_kea_typegen.outcome }}||
           save_host_cache_frontend_tsgo|save Host Cache [frontend tsgo declaration-emit cache]|${{ steps.save_host_cache_frontend_tsgo.outcome }}||
           save_host_cache_nodejs_turbo_build|save Host Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]|${{ steps.save_host_cache_nodejs_turbo_build.outcome }}||
           save_host_cache_storybook_runner_deps|save Host Cache [Storybook runner pnpm store]|${{ steps.save_host_cache_storybook_runner_deps.outcome }}||

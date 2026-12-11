@@ -4,7 +4,6 @@ on:
   push:
     branches:
     - enact
-    - opt/components
   schedule:
   - cron: 0 3 * * 0
   workflow_dispatch: {}
@@ -39,7 +38,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -177,10 +176,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -288,7 +287,7 @@ jobs:
       run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- bash showcase/scripts/build_test_db_template.sh
     - name: Verify Cache publication [Backend database templates]
       id: cache_backend_templates_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && steps.seed_cache_backend_templates.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_backend_templates.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && steps.seed_cache_backend_templates.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -311,7 +310,7 @@ jobs:
         fi
         $RUN_PREFIX python3 showcase/scripts/template_publications.py "$HOME/.cache/enact/snapshots/v3"
     - name: Save Cache [Backend database templates]
-      if: (steps.seed_cache_backend_templates.outcome == 'success' && steps.cache_backend_templates_publication.outputs.eligible == 'true' && steps.cache_backend_templates_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_backend_templates.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_backend_templates.outcome == 'success' && steps.cache_backend_templates_publication.outputs.eligible == 'true' && steps.cache_backend_templates_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -325,7 +324,7 @@ jobs:
     needs:
     - warm-hosted-python
     - warm-cache-backend-templates
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -451,10 +450,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -571,7 +570,7 @@ jobs:
       run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- python3 showcase/scripts/live_posthog.py seed-snapshots --only ch
     - name: Verify Cache publication [Live ClickHouse migration snapshots]
       id: cache_live_ch_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -594,7 +593,7 @@ jobs:
         fi
         $RUN_PREFIX python3 showcase/scripts/live_migrate_cache.py verify --only ch "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live ClickHouse migration snapshots]
-      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -608,7 +607,7 @@ jobs:
     needs:
     - warm-hosted-python
     - warm-cache-backend-templates
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -742,10 +741,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -862,7 +861,7 @@ jobs:
       run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- python3 showcase/scripts/live_posthog.py seed-snapshots --only pg
     - name: Verify Cache publication [Live Postgres migration snapshots]
       id: cache_live_pg_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -885,7 +884,7 @@ jobs:
         fi
         $RUN_PREFIX python3 showcase/scripts/live_migrate_cache.py verify --only pg "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live Postgres migration snapshots]
-      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -898,7 +897,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-node
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -944,10 +943,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1061,7 +1060,7 @@ jobs:
         fi
         $RUN_PREFIX bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'
     - name: Save Cache [ABI-keyed verified prebuilt Node.js native addons]
-      if: (steps.seed_cache_native_addon_outputs.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_native_addon_outputs.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_native_addon_outputs.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_native_addon_outputs.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1074,7 +1073,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1120,10 +1119,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1249,7 +1248,7 @@ jobs:
         fi
         $RUN_PREFIX bash showcase/scripts/run_pyrefly.sh --seed
     - name: Save Cache [Pyrefly exact-base baseline]
-      if: (steps.seed_cache_pyrefly_baseline.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_pyrefly_baseline.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1260,7 +1259,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1382,10 +1381,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1482,7 +1481,7 @@ jobs:
         fi
         $RUN_PREFIX bash showcase/scripts/rust_affected_crates.sh --build-only
     - name: Save Cache [Compiled Rust affected-services selector]
-      if: (steps.seed_cache_rust_affected_services.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_rust_affected_services.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_rust_affected_services.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_rust_affected_services.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1493,7 +1492,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1617,10 +1616,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1717,7 +1716,7 @@ jobs:
         fi
         $RUN_PREFIX bash showcase/scripts/setup_storybook_runner.sh --seed-store
     - name: Save Cache [Storybook runner pnpm store]
-      if: (steps.seed_cache_storybook_runner_deps.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_storybook_runner_deps.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1728,7 +1727,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -2299,9 +2298,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -2312,6 +2311,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -3045,9 +3045,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -3058,6 +3058,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -3362,10 +3363,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3547,7 +3548,7 @@ jobs:
         echo ">>> Go module cache warm complete."
         ENACT_GO_SEED_EOF
     - name: Trim Go module download zips
-      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
       continue-on-error: true
       run: |-
         if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
@@ -3562,7 +3563,7 @@ jobs:
         ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
     - name: Save Go module seed cache
       id: go_mod_l1_save
-      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -3657,7 +3658,7 @@ jobs:
         ENACT_GO_SEED_EOF
     - name: Save Go build seed cache
       id: go_l1_save
-      if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.go_l1_cache.outputs.cache-hit != 'true'
+      if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.go_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -3736,7 +3737,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -4307,9 +4308,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -4320,6 +4321,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -5051,9 +5053,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -5064,6 +5066,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -5366,10 +5369,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5434,7 +5437,7 @@ jobs:
           node_modules/.cache
         restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
     - name: Record Restored Package Caches
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -5472,7 +5475,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -5482,7 +5485,7 @@ jobs:
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Save Node dependency cache
-      if: ${{ ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.node == 'true' }}
+      if: ${{ ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.node == 'true' }}
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -5496,7 +5499,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -6098,9 +6101,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -6111,6 +6114,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -6845,9 +6849,9 @@ jobs:
           products/webmcp/backend
           products/wizard/backend
           products/workflows/backend
+          .enact/recorders/rust_footprint.py
           showcase/scripts/live_stage_rust.sh
           showcase/scripts/rust_ci_env.sh
-          showcase/scripts/rust_footprint.py
           products/games
           products/canvas/packages
           products/visual_review/cli
@@ -6858,6 +6862,7 @@ jobs:
           packages/llm-normalizer/src
           packages/llm-normalizer/package.json
           showcase/scripts/build_products.sh
+          showcase/scripts/run_kea_typegen.py
           bin/validate-setup-tasks.mjs
           common/storybook/.storybook
           common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
@@ -7163,10 +7168,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="57df793be6ef1f5f9b385bdb5fd932cd40bb5d6046d1919b138eb0f44d291fe6"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="f09b59dc8d8f41fa02be309a0a1395825c897ab1157e2b786dbd6db3931580c3" ;;
-          *) P=linux-x86_64; S_enact="0014c78c0f7a5c901c44c1a3474137e5f1115ab2cc09660f91ff4316da36b878"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="95ea7e7ecafe2ec9a583812a670ad31684a14464168299bd8d06bc2dfd4827f6" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="40bba87cb0c70356bf1eb9c6462a479d487dd4cbe7c11c1820852dfb367e711a"; S_enve="9dbb6bac081c80b786738bc586142969dfbca34e7d073487386f75ff862dcf1e"; S_loader="7504229ca885c36e24784c99e6120e2c6af925f85fdb3b809e032c4c6e56c7d7" ;;
+          *) P=linux-x86_64; S_enact="b1675a5208232bef5ca5cead2488658b41722a8758191824c608227bae3f043f"; S_enve="485f6451b6ebdeed4fc5fb977aba43df036553cb8581bdac00072f9493a2bfb4"; S_loader="987123deb2517aede61a4b6834cb1694a4e53f3bb32e338cf6debafb62ec18f8" ;;
         esac
-        tag="enact-bin-7259f2d7cdbe4cb0-cb-e21ae1a1dc65"
+        tag="enact-bin-562ba632e6074c54-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -7239,7 +7244,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-python-venv-seed-v1-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
           path: ~/.cache/enact/python-venv-seed
     - name: Record Restored Package Caches
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' }}
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -7281,7 +7286,7 @@ jobs:
         UV_HTTP_TIMEOUT: "120"
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -7292,7 +7297,7 @@ jobs:
         ENACT_UV_PRUNE: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' }}
     - parallel:
       - name: Save Python build & venv cache
-        if: ${{ (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.python_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.python == 'true' }}
+        if: ${{ (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.python_l1_cache.outputs.cache-hit != 'true' && steps.warm_select.outputs.python == 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -7301,7 +7306,7 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
       - name: Save Python venv seed cache
-        if: ${{ (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.warm_select.outputs.any == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_install.outcome == 'success')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.python == 'true' }}
+        if: ${{ (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_install.outcome == 'success')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.warm_select.outputs.python == 'true' }}
         continue-on-error: true
         uses: actions/cache/save@v6
         with:

@@ -485,7 +485,7 @@ pipeline: components: {
 		watch_paths: list.Concat([[
 			"frontend/src/queries/**",
 			"rust/persons_migrations/**",
-			"showcase/scripts/rust_footprint.py",
+			".enact/recorders/rust_footprint.py",
 		], _liveFlagsRust])
 		jobs: {
 			test: {
