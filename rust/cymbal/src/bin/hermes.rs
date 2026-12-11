@@ -34,3 +34,5 @@ async fn main() {
         assert_eq!(resolved, *expected);
     }
 }
+
+// canary: verify rust_services sccache/base-ref/affected-services optimizations
