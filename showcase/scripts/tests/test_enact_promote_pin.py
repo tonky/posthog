@@ -17,10 +17,18 @@ class TestEnactPromotePin(unittest.TestCase):
         ci_yml_bytes = (REPO_ROOT / ".github/workflows/ci.yml").read_bytes()
         ci_yml_text = ci_yml_bytes.decode("utf-8")
 
+        ci_binaries_cue = REPO_ROOT / ".enact/ci_binaries.cue"
         fetch_script = REPO_ROOT / "showcase/scripts/fetch_enact_bins.sh"
         delegated = "showcase/scripts/fetch_enact_bins.sh" in ci_cue_text and fetch_script.is_file()
-        pin_source = fetch_script.read_text(encoding="utf-8") if delegated else ci_cue_text
-        pin_label = "showcase/scripts/fetch_enact_bins.sh" if delegated else ".enact/ci.cue"
+        if delegated:
+            pin_source = fetch_script.read_text(encoding="utf-8")
+            pin_label = "showcase/scripts/fetch_enact_bins.sh"
+        elif ci_binaries_cue.is_file():
+            pin_source = ci_binaries_cue.read_text(encoding="utf-8")
+            pin_label = ".enact/ci_binaries.cue"
+        else:
+            pin_source = ci_cue_text
+            pin_label = ".enact/ci.cue"
 
         cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+(?:-cb-[0-9a-f]+)?)"', pin_source)
         x86_block_m = re.search(

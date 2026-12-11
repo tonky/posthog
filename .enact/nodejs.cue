@@ -7,7 +7,22 @@ import (
 
 // jest.config.shared.js names frontend/jest.quarantine.ts and .github/scripts/jest-retries.cjs.
 // nodejs/tests/scenarios/cloud/host-bootstrap.sh reads .flox/env/on-activate.sh for POSTHOG_HOSTS.
-_nodejsCone: list.Concat([_djangoTree, ["nodejs", "rust", "proto", "frontend/public/services", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs", ".flox/env/on-activate.sh", "docker", "infra", "tools/deploy-requirements"]])
+_nodejsCone: list.Concat([
+	[
+		"posthog", "ee", "bin/turbo", "tools/hogli-commands", "tools/hogli",
+		"packages/owners-yaml", "packages/personhog-proto",
+		"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+		"products/__init__.py", "products/db_routing.yaml",
+		"products/ai_observability/shared", "products/experiments/stats", "products/data_warehouse/dags",
+		"products/mcp_analytics/shared/ai_labs.json",
+		"frontend/src/products.json", "products/canvas/packages/canvas_builder/manifest.json",
+		"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
+		"nodejs", "rust", "proto", "frontend/public/services",
+		"frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs",
+		".flox/env/on-activate.sh", "docker", "infra", "tools/deploy-requirements",
+	],
+	[for p in _productBackendDirs {"products/\(p)/backend"}],
+])
 
 _nodejsLogsServices: [
 	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
@@ -122,8 +137,8 @@ pipeline: caches: {
 			"common/replay-headless/build.mjs",
 		]
 		used_by: {
-			components: _nodejsSuites
-			jobs:       [pipeline.#jobs.build, pipeline.#jobs.test, pipeline.#jobs.rust_ingestion_e2e]
+			components: list.Concat([_nodejsSuites, ["frontend"]])
+			jobs:       [pipeline.#jobs.build, pipeline.#jobs.test, pipeline.#jobs.typecheck, pipeline.#jobs.rust_ingestion_e2e]
 		}
 	}
 }
@@ -165,6 +180,7 @@ pipeline: components: {
 		workspace_scope: include: _nodejsCone
 		watch_paths: list.Concat([[
 			".enact/env/nodejs/**",
+			".enact/env/nodejs-rust/**",
 			"common/replay-headless/**",
 			"common/replay-shared/src/**",
 			"common/replay-shared/package.json",
@@ -299,8 +315,8 @@ pipeline: components: {
 	"nodejs_replay": _nodejsArea & {
 		name:             "nodejs_replay"
 		title:            "PostHog Node.js session replay"
-		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on:       ["nodejs_ingestion_core"]
 		watch_paths: [
 			"nodejs/src/session-replay/**",
@@ -337,8 +353,8 @@ pipeline: components: {
 	"nodejs_cdp": _nodejsArea & {
 		name:             "nodejs_cdp"
 		title:            "PostHog Node.js CDP & AI observability"
-		// Deliberate root: compiles hogvm/replay native Rust addons alongside _nodejsServices.
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on: ["nodejs_base"]
 		watch_paths: [
 			"nodejs/src/{cdp,ai-observability}/**",
@@ -415,8 +431,8 @@ pipeline: components: {
 	"nodejs_servers": _nodejsArea & {
 		name:             "nodejs_servers"
 		title:            "PostHog Node.js servers & ingestion e2e"
-		// Deliberate root: keeps cargo available for cold native-addon misses, but consumes prebuilt `native-addon-outputs` (no `cargo:` workspace cache).
-		environment_file: "enve.cue"
+		// Slim Node.js + Rust env (drops Playwright/GTK4/Mesa/FFmpeg/Azurite/Go/JDK17 from root enve.cue) while keeping cargo for cold native-addon misses.
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay"]
 		watch_paths: [
 			"nodejs/src/servers/**",
@@ -451,6 +467,11 @@ pipeline: components: {
 				],
 				_nodejsLogsTests,
 				_nodejsRustE2eTests,
+				[
+					".gitignore",
+					"nodejs/.gitignore",
+					"nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/.gitignore",
+				],
 			])
 			not_run: [{
 				tests: [
@@ -469,7 +490,17 @@ pipeline: components: {
 		environment_file: ".enact/env/js/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["js-root"]
-		workspace_scope: include: ["nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches"]
+		workspace_scope: include: [
+			"nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches",
+			"frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs",
+			"products/messaging/backend/tests/fixtures",
+			"posthog/security/crosslang/oob_domains.json",
+			"products/ai_observability/shared/crosslang/ai_event_limits.json",
+			"rust/common/cookieless/src/test_cases.json",
+			"posthog/models/flag_evaluations/crosslang/flag_evaluations.json",
+			".github/workflows/update-ai-costs.yml",
+			"rust/common/ingestion_warnings/capture_envelope.fixture.json",
+		]
 		jobs: {
 			fmt: {
 				services: false
@@ -487,10 +518,10 @@ pipeline: components: {
 		name:             "nodejs"
 		title:            "PostHog Node.js Ingestion & Plugin Server"
 		technology:       ["typescript", "python", "rust"]
-		// Deliberate root: rust_ingestion_e2e compiles rust/ingestion-consumer with Node and _nodejsServices.
+		// Slim Node.js + Rust env: rust_ingestion_e2e compiles rust/ingestion-consumer with Node and _nodejsServices without pulling Playwright/GTK4/Mesa/Azurite.
 		// Keep `root: "."` (all `nodejs/**` files are owned by `nodejs_lint`) so `nodejs/**/*.test.ts`
 		// edits in `nodejs_*` suites do not directly trigger `nodejs:build` or `nodejs:rust_ingestion_e2e`.
-		environment_file: "enve.cue"
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		root:             "."
 		cargo: workspace: "rust"
 		depends_on:       ["nodejs_servers", "proto", "test_db"]

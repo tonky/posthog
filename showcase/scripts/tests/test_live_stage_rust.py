@@ -49,8 +49,10 @@ class LiveStageRustTest(unittest.TestCase):
         # Stub mirrors `enact trace cargo-footprint`: when any --built-from root is absent
         # from artifacts.jsonl (or FOOTPRINT_STUB_MODE=empty_seed), it still writes non-empty
         # JSON from the empty seed and exits 0 (just like `resolve_served_inputs` returning None).
+        recorders = self.repo / ".enact" / "recorders"
+        recorders.mkdir(parents=True)
         _write_exec(
-            scripts / "rust_footprint.py",
+            recorders / "rust_footprint.py",
             f"#!{sys.executable}\n"
             "import json, os, sys\n"
             "from pathlib import Path\n"

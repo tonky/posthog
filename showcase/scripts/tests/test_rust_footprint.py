@@ -168,7 +168,7 @@ class RustFootprintTest(unittest.TestCase):
             maps.append(str(path))
         out = self.repo / "out"
         run = subprocess.run(
-            [sys.executable, str(SCRIPTS / "rust_footprint.py"), "--repo", str(self.repo), "--artifacts", str(work / "artifacts.jsonl"),
+            [sys.executable, str(SCRIPTS.parents[1] / ".enact" / "recorders" / "rust_footprint.py"), "--repo", str(self.repo), "--artifacts", str(work / "artifacts.jsonl"),
              "--metadata", str(work / "metadata.json"), "--recorder", "rust_footprint.py/3", "--out", str(out), *options, *maps],
             capture_output=True, text=True,
         )

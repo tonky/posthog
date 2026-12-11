@@ -64,18 +64,21 @@ if command -v sccache >/dev/null 2>&1; then
     _sccache_bucket=""
     _sccache_ak=""
     _sccache_sk=""
+    _sccache_rw_mode=""
     if [ -n "${ENACT_PR_R2_BUCKET:-}" ] \
         && [ -n "${ENACT_PR_R2_ACCESS_KEY_ID:-}" ] \
         && [ -n "${ENACT_PR_R2_SECRET_ACCESS_KEY:-}" ]; then
         _sccache_bucket="$ENACT_PR_R2_BUCKET"
         _sccache_ak="$ENACT_PR_R2_ACCESS_KEY_ID"
         _sccache_sk="$ENACT_PR_R2_SECRET_ACCESS_KEY"
+        _sccache_rw_mode="READ_WRITE"
     elif [ -n "${ENACT_R2_BUCKET:-}" ] \
         && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
         && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
         _sccache_bucket="$ENACT_R2_BUCKET"
         _sccache_ak="$AWS_ACCESS_KEY_ID"
         _sccache_sk="$AWS_SECRET_ACCESS_KEY"
+        _sccache_rw_mode="READ_ONLY"
     fi
     # Only use R2 sccache from GitHub-hosted runners (or self-hosted runners that explicitly
     # opt in via ENACT_SCCACHE_REMOTE=1, e.g. high-uplink AX102). Home self-hosted runners
@@ -90,6 +93,7 @@ if command -v sccache >/dev/null 2>&1; then
         export SCCACHE_REGION="auto"
         export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
         export SCCACHE_S3_USE_SSL="true"
+        export SCCACHE_S3_RW_MODE="$_sccache_rw_mode"
         export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
         export SCCACHE_BASEDIRS="$PWD"
         unset SCCACHE_DIR SCCACHE_CACHE_SIZE
@@ -100,10 +104,11 @@ if command -v sccache >/dev/null 2>&1; then
         else
             echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
             sccache --stop-server >/dev/null 2>&1 || true
-            unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_CACHE_READ_TIMEOUT_SECS
+            unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_S3_RW_MODE SCCACHE_CACHE_READ_TIMEOUT_SECS
         fi
     fi
     if [ "$_sccache_remote" -eq 0 ]; then
+        unset SCCACHE_S3_RW_MODE
         _sccache_dir="$PWD/.enact/state/sccache"
         if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
             _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
@@ -118,7 +123,7 @@ if command -v sccache >/dev/null 2>&1; then
         fi
         unset _sccache_dir
     fi
-    unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk
+    unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk _sccache_rw_mode
 fi
 
 # Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.

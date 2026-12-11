@@ -257,7 +257,7 @@ live_rust_footprint() { # <dir>
         return
     fi
     for root in "${live_rust_roots[@]}"; do args+=(--built-from "$root"); done
-    python3 showcase/scripts/rust_footprint.py --repo "$PWD" --artifacts "$live_recording/rust/artifacts.jsonl" \
+    python3 .enact/recorders/rust_footprint.py --repo "$PWD" --artifacts "$live_recording/rust/artifacts.jsonl" \
         --metadata "$live_recording/rust/metadata.json" --recorder "rust_footprint.py/3" --out "$ENACT_FOOTPRINT_DIR" \
         "${args[@]}" "${maps[@]}" || return 1
     echo "live_footprint: the build inputs of ${#live_rust_roots[@]} Rust binaries -> $ENACT_FOOTPRINT_DIR" >&2
@@ -322,7 +322,7 @@ live_recording=""
 live_record() {
     [ -n "${ENACT_FOOTPRINT_DIR:-}" ] || return 0
     live_recording="$(mktemp -d "${TMPDIR:-/tmp}/live-footprint.XXXXXX")"
-    uv run --no-sync python showcase/scripts/live_footprint.py prepare "$live_recording"
+    uv run --no-sync python .enact/recorders/live/live_footprint.py prepare "$live_recording"
     printf '%s\n' '<shared>' > "$live_recording/target"
     live_run+=(ENACT_FOOTPRINT_ROOT="$PWD" ENACT_FOOTPRINT_CHILDREN="$live_recording"
         ENACT_FOOTPRINT_CORE="${ENACT_FOOTPRINT_CORE:-$PWD/showcase/pytest_plugins/enact_footprint.py}"
@@ -398,7 +398,7 @@ live_each_spec() { # <start> <run> <spec...>
     live_stop_from "$each_mark"
     echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] writing footprint map" >&2
     ENACT_FOOTPRINT_DIR="$live_recording/maps" LIVE_JOB="${0##*/}" \
-        uv run --no-sync python showcase/scripts/live_footprint.py write "$live_recording" "${each_results[@]}"
+        uv run --no-sync python .enact/recorders/live/live_footprint.py write "$live_recording" "${each_results[@]}"
     echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] footprint map written" >&2
     each_status=0
     live_rust_footprint "$live_recording/maps" || each_status=1

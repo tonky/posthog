@@ -492,7 +492,7 @@ if [ "$record" -eq 1 ] && { compgen -G "$traces/rust_*.json" >/dev/null || [ "${
             done
         done
         if [ "$built" -eq 1 ]; then
-            python3 ../showcase/scripts/rust_footprint.py --repo "$repo" --artifacts "$traces/artifacts.jsonl" \
+            python3 ../.enact/recorders/rust_footprint.py --repo "$repo" --artifacts "$traces/artifacts.jsonl" \
                 --metadata "$traces/build/metadata.json" --recorder "rust_footprint.py/3" \
                 --out "$ENACT_FOOTPRINT_DIR" ${binaries[@]+"${binaries[@]}"} ${passed[@]+"${passed[@]}"} \
                 ${maps[@]+"${maps[@]}"} || status=1

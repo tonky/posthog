@@ -71,7 +71,7 @@ live_stage_rust() { # <stage_dir> <package...>
 
         printf '{"shared":{"files":[],"recorders":[]},"targets":{}}\n' >"$tmp_dir/seed.json"
         mkdir -p "$tmp_dir/out"
-        python3 showcase/scripts/rust_footprint.py --repo "$PWD" --artifacts "$tmp_dir/artifacts.jsonl" \
+        python3 .enact/recorders/rust_footprint.py --repo "$PWD" --artifacts "$tmp_dir/artifacts.jsonl" \
             --metadata "$tmp_dir/metadata.json" --recorder "rust_footprint.py/3" --out "$tmp_dir/out" \
             "${built_args[@]}" "$tmp_dir/seed.json"
 

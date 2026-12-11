@@ -56,7 +56,7 @@ pipeline: components: {
 				"proto",
 				"showcase/scripts/live_stage_rust.sh",
 				"showcase/scripts/rust_ci_env.sh",
-				"showcase/scripts/rust_footprint.py",
+				".enact/recorders/rust_footprint.py",
 			]
 		}
 		watch_paths: list.Concat([
@@ -66,7 +66,7 @@ pipeline: components: {
 				"proto/**",
 				"showcase/scripts/live_stage_rust.sh",
 				"showcase/scripts/rust_ci_env.sh",
-				"showcase/scripts/rust_footprint.py",
+				".enact/recorders/rust_footprint.py",
 			],
 		])
 		jobs: build: {
@@ -87,7 +87,7 @@ pipeline: components: {
 						"proto/**",
 						"showcase/scripts/live_stage_rust.sh",
 						"showcase/scripts/rust_ci_env.sh",
-						"showcase/scripts/rust_footprint.py",
+						".enact/recorders/rust_footprint.py",
 					],
 				])
 			}
@@ -151,7 +151,7 @@ pipeline: components: {
 			"showcase/scripts/run_flags_integration.sh",
 			"showcase/scripts/live_posthog.py",
 			"showcase/scripts/rust_ci_env.sh",
-			"showcase/scripts/rust_footprint.py",
+			".enact/recorders/rust_footprint.py",
 		], _liveFlagsRust])
 		resources:        {cpus: 2, memory_mb: 4096}
 		recorder:         "own_linux"
