@@ -34,3 +34,4 @@ describe('arrays utils', () => {
 })
 
 // canary p6 frontend kea-typegen prime
+// canary p6 commit 2 (verify exact kea manifest fast-path hit)
