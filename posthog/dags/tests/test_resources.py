@@ -16,6 +16,7 @@ def test_dedicated_user_connection_overrides(tmp_path, file_backed) -> None:
 
     overrides = _dedicated_user_connection_overrides(creds)
 
+    # canary: dagster leaf audit
     assert overrides["user"] == "backups"
     if file_backed:
         assert "password" not in overrides
