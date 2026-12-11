@@ -1,3 +1,4 @@
+# canary: f44a6a8 base leaf audit
 from datetime import UTC, datetime
 
 from posthog.date_util import end_of_day, start_of_day, start_of_hour, start_of_month, start_of_week
