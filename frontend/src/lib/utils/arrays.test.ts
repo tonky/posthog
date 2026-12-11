@@ -32,3 +32,5 @@ describe('arrays utils', () => {
         })
     })
 })
+
+// canary p8 frontend c4m10g + hogvm turbo + jest_quarantine isolation
