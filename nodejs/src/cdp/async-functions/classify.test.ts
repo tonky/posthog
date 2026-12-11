@@ -112,3 +112,5 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+// canary p7 nodejs_cdp
