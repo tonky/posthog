@@ -69,6 +69,67 @@ is_isolated_package() {
     return 1
 }
 
+# Precompute static Cargo build-graph footprints once on the producer (while `rust/target`
+# and `.d` dep-info files are warm on disk) so downstream recording shards can run
+# `cargo-nextest --archive-file` under `enact trace run` with zero Cargo invocations.
+# Uses the exact same package/feature arguments as each `cargo nextest archive` invocation
+# (including `own_build` overrides for isolated packages).
+emit_static_footprints() {
+    local mode="$1"
+    local iso_pkgs=()
+    local pkg_filter=""
+    local package target_file
+    local own=()
+    local passed_flags=()
+
+    tmp_fp="$(mktemp -d)"
+    cargo metadata --format-version 1 > "$tmp_fp/metadata.json"
+    : > "$tmp_fp/artifacts.jsonl"
+
+    if [ "$mode" = "scoped" ]; then
+        echo "rust_services:test_build [consumer_scope] emitting static cargo-footprint build graph" >&2
+        if [ "${#scoped_ws_packages[@]}" -gt 0 ]; then
+            env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+                "${ws_pkg_args[@]}" >> "$tmp_fp/artifacts.jsonl"
+        fi
+        iso_pkgs=(${scoped_iso_packages[@]+"${scoped_iso_packages[@]}"})
+        pkg_filter="$(printf '%s\n' \
+            ${scoped_ws_packages[@]+"${scoped_ws_packages[@]}"} \
+            ${scoped_iso_packages[@]+"${scoped_iso_packages[@]}"})"
+    else
+        echo "rust_services:test_build emitting static cargo-footprint build graph" >&2
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+            --workspace "${exclude_args[@]}" >> "$tmp_fp/artifacts.jsonl"
+        iso_pkgs=(${isolated_packages[@]+"${isolated_packages[@]}"})
+    fi
+
+    for package in ${iso_pkgs[@]+"${iso_pkgs[@]}"}; do
+        own_build "$package"
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
+            "${own[@]}" >> "$tmp_fp/artifacts.jsonl"
+    done
+
+    while IFS= read -r target_file; do
+        [ -n "$target_file" ] && passed_flags+=(--passed "$target_file")
+    done < <(jq -r --arg pkgs "$pkg_filter" '
+        (.workspace_root + "/") as $ws
+        | (.workspace_members | map({(.): true}) | add) as $wm
+        | (if $pkgs == "" then null else ($pkgs | split("\n") | map(select(length > 0)) | map({(.): true}) | add) end) as $allow
+        | .packages[]
+        | select($wm[.id] and ($allow == null or $allow[.name]))
+        | .targets[]
+        | select(.test and ((."required-features" // []) | length == 0))
+        | "rust/" + (.src_path | ltrimstr($ws))' "$tmp_fp/metadata.json" | sort -u)
+
+    python3 "$root/showcase/scripts/rust_footprint.py" \
+        --repo "$root" \
+        --artifacts "$tmp_fp/artifacts.jsonl" \
+        --metadata "$tmp_fp/metadata.json" \
+        --recorder "rust_footprint.py/3" \
+        --out "$out_dir/static-footprints" \
+        ${passed_flags[@]+"${passed_flags[@]}"}
+}
+
 archive_count=0
 use_consumer_scope=0
 scoped_ws_packages=()
@@ -133,8 +194,8 @@ if [ "$#" -gt 0 ]; then
         archive_count=$((archive_count + 1))
     done
 elif [ "$use_consumer_scope" -eq 1 ]; then
+    ws_pkg_args=()
     if [ "${#scoped_ws_packages[@]}" -gt 0 ]; then
-        ws_pkg_args=()
         for package in "${scoped_ws_packages[@]}"; do
             ws_pkg_args+=(-p "$package")
         done
@@ -157,6 +218,8 @@ elif [ "$use_consumer_scope" -eq 1 ]; then
             archive_count=$((archive_count + 1))
         done
     fi
+
+    emit_static_footprints scoped
 
     # Verify doctests for the scoped lib packages once on the warm producer so
     # downstream test shards skip `cargo test --doc` with zero Cargo invocations.
@@ -198,35 +261,7 @@ else
         archive_count=$((archive_count + 1))
     done
 
-    # Precompute static Cargo build-graph footprints once on the producer (while `rust/target`
-    # and `.d` dep-info files are warm on disk) so downstream recording shards can run
-    # `cargo-nextest --archive-file` under `enact trace run` with zero Cargo invocations.
-    tmp_fp="$(mktemp -d)"
-    cargo metadata --format-version 1 > "$tmp_fp/metadata.json"
-    : > "$tmp_fp/artifacts.jsonl"
-    echo "rust_services:test_build emitting static cargo-footprint build graph" >&2
-    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
-        --workspace "${exclude_args[@]}" >> "$tmp_fp/artifacts.jsonl"
-    for package in "${isolated_packages[@]}"; do
-        own_build "$package"
-        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo test --no-run --message-format json \
-            "${own[@]}" >> "$tmp_fp/artifacts.jsonl"
-    done
-    passed_flags=()
-    while IFS= read -r target_file; do
-        [ -n "$target_file" ] && passed_flags+=(--passed "$target_file")
-    done < <(jq -r '(.workspace_root + "/") as $ws
-        | (.workspace_members | map({(.): true}) | add) as $wm
-        | .packages[] | select($wm[.id]) | .targets[]
-        | select(.test and ((."required-features" // []) | length == 0))
-        | "rust/" + (.src_path | ltrimstr($ws))' "$tmp_fp/metadata.json" | sort -u)
-    python3 "$root/showcase/scripts/rust_footprint.py" \
-        --repo "$root" \
-        --artifacts "$tmp_fp/artifacts.jsonl" \
-        --metadata "$tmp_fp/metadata.json" \
-        --recorder "rust_footprint.py/3" \
-        --out "$out_dir/static-footprints" \
-        "${passed_flags[@]}"
+    emit_static_footprints full
 
     # Verify doctests once on the producer (warm `rust/target`, services=false) so
     # downstream test shards don't re-invoke `cargo test --doc -p` across every lib crate.

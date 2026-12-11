@@ -193,7 +193,7 @@ _rustCrateRules: [
 			"rust/**", "proto/**", "posthog/api/feature_flag.py",
 			"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 		], _rustEveryCrate])
-		command: "showcase/scripts/rust_affected_crates.sh {changed_files}"
+		command: "showcase/scripts/rust_affected_crates.sh --base-ref={diff_base} {changed_files}"
 	},
 ]
 
@@ -371,7 +371,24 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*.cue", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/{analysis,ci,components,nodejs,repo_checks,rust_ci,standalone,storybook}.cue", ".github/CODEOWNERS", "showcase/scripts/exclusive.sh"]
+		}
+		// Temporary user-authorized component-optimization phase isolation (093-agy, 094-opus, 095-codex):
+		// binary pins, schema pins, and generated workflows do not invalidate `root` until
+		// AX102 + semantic binary diff land. `ci.cue` and component CUE files remain on `root` via brace glob.
+		"ci-infra": {
+			name:  "ci-infra"
+			title: "CI binary pins and generated workflows"
+			root:  "."
+			watch_paths: [
+				".enact/ci_binaries.cue",
+				"cue.mod/**",
+				".github/workflows/ci.yml",
+				".github/workflows/ci-matrix.yml",
+				".github/workflows/enact-warm.yml",
+				".github/workflows/enact-promote.yml",
+				".github/workflows/enact-pr-cleanup.yml",
+			]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -1323,16 +1340,28 @@ pipeline: schema.#Pipeline & {
 			depends_on:       ["root", "build_once", "vitest_marker"]
 			jobs: {
 				build: {
-					services:  false
-					builds:    true
-					resources: {cpus: 2.0, memory_mb: 2560}
+					// Standalone nested pnpm workspace (`packages/agent/pnpm-workspace.yaml`);
+					// `technology: "shell"` skips the 1.357 GB root `node_l1_cache` and root `pnpm install`.
+					technology:    "shell"
+					services:      false
+					builds:        true
+					pr_pass_reuse: true
+					resources:     {cpus: 2.0, memory_mb: 2560}
 					tasks: [{
 						lock:    "agent-node-modules"
-						command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$(cd ../.. && pwd)/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; pnpm install --frozen-lockfile && pnpm run build"
+						command: "../../showcase/scripts/agent_build.sh --full"
+						filter: {
+							include: ["packages/agent/**"]
+							// Only @posthog/agent's tsconfig.build.json excludes *.test.ts/*.spec.ts;
+							// @posthog/git, @posthog/harness, etc. compile tests under src/** via tsc (061-codex).
+							exclude: ["packages/agent/packages/agent/**/*.test.ts", "packages/agent/packages/agent/**/*.spec.ts"]
+						}
 					}]
 				}
 				test: {
 					name:             "Test"
+					technology:       "shell"
+					services:         false
 					pr_pass_reuse:    true
 					shards:           1
 					resources:        {cpus: 2.0, memory_mb: 3072}
@@ -1349,7 +1378,7 @@ pipeline: schema.#Pipeline & {
 								inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
 								outputs: ["packages/agent/node_modules"]
 							}
-							command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
+							command: "showcase/scripts/agent_build.sh --deps"
 						},
 						{
 							name:      "Run Tests"
@@ -1359,7 +1388,7 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 			}
-			watch_paths:  ["showcase/scripts/agent_vitest.sh"]
+			watch_paths:  ["showcase/scripts/agent_build.sh", "showcase/scripts/agent_vitest.sh"]
 			target_scope: tests: ["packages/agent/packages/*/src/**/*.test.ts"]
 		}
 		// Passive cone-ownership boundary for `rust/`: claims `rust/` in sparse-cone audits so
@@ -1381,6 +1410,7 @@ pipeline: schema.#Pipeline & {
 			// Use `root: "."` with `_rustNonDeltalitePy` in `watch_paths` (and `dir: "rust"` on tasks)
 			// so Python-only edits under `rust/deltalite/python/**/*.py` do not trigger `rust_services:*`.
 			root:            "."
+			cargo: workspace: "rust"
 			depends_on:      ["test_env", "proto", "geoip", "test_db"]
 			// affected-services' integration tests parse the image list (load_test_fixtures).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
@@ -1405,10 +1435,11 @@ pipeline: schema.#Pipeline & {
 					tasks: [{dir: "rust", command: "cargo fmt --check"}]
 				}
 				test_build: {
-					name:             "Test Build"
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					builds:           true
+					name:               "Test Build"
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					builds:             true
 					services:         false
 					worker:           "github"
 					arch:             "x86_64"
@@ -1457,9 +1488,10 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				lint: {
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					direct:           true
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					direct:             true
 					services:         false
 					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
@@ -1477,9 +1509,10 @@ pipeline: schema.#Pipeline & {
 				test: {
 					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
-					environment_file: "enve.cue"
-					technology:       "rust"
-					needs:            ["test_db:template", "rust_services:test_build"]
+					environment_file:   "enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					needs:              ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
 					worker:           "github"
 					arch:             "x86_64"
@@ -1565,8 +1598,9 @@ pipeline: schema.#Pipeline & {
 				}
 				test_ignored: {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
-					environment_file: "enve.cue"
-					needs:            ["test_db:template", "rust_services:test_build"]
+					environment_file:   "enve.cue"
+					cargo_target_cache: false
+					needs:              ["test_db:template", "rust_services:test_build"]
 					worker:           "github"
 					arch:             "x86_64"
 					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
@@ -1581,9 +1615,10 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				build: {
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					worker:           "github"
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					worker:             "github"
 					arch:             "x86_64"
 					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
 					shards:           1
