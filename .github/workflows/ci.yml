@@ -580,6 +580,23 @@ jobs:
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
     secrets: inherit
+  build-outputs-frontend--build_extras:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (frontend:build_extras)
+    needs:
+    - detect
+    - build-outputs-quill--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_frontend__build_extras != '{"include":[]}' && needs.detect.outputs.builds_frontend__build_extras != '[]' && needs.detect.outputs.builds_frontend__build_extras != '' }}
+    uses: ./.github/workflows/ci-build.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_frontend__build_extras }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
   build-outputs-live_flags_rust--build:
     permissions:
       actions: read
@@ -719,6 +736,7 @@ jobs:
       builds_deltalite__build: ${{ steps.diff.outputs.builds_deltalite__build }}
       builds_e2e_build__build: ${{ steps.diff.outputs.builds_e2e_build__build }}
       builds_frontend__build: ${{ steps.diff.outputs.builds_frontend__build }}
+      builds_frontend__build_extras: ${{ steps.diff.outputs.builds_frontend__build_extras }}
       builds_live_flags_rust__build: ${{ steps.diff.outputs.builds_live_flags_rust__build }}
       builds_mcp__ui_apps: ${{ steps.diff.outputs.builds_mcp__ui_apps }}
       builds_plugin_transpiler__build: ${{ steps.diff.outputs.builds_plugin_transpiler__build }}
@@ -727,7 +745,7 @@ jobs:
       builds_storybook__build: ${{ steps.diff.outputs.builds_storybook__build }}
       builds_test_db__template: ${{ steps.diff.outputs.builds_test_db__template }}
       built_deltalite__build: ${{ steps.diff.outputs.built_deltalite__build }}
-      built_e2e_build__build_frontend__build_plugin_transpiler___10f56517: ${{ steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 }}
+      built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203: ${{ steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 }}
       built_live_flags_rust__build_mcp__ui_apps_quill__build: ${{ steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build }}
       built_live_flags_rust__build_test_db__template: ${{ steps.diff.outputs.built_live_flags_rust__build_test_db__template }}
       built_mcp__ui_apps_quill__build: ${{ steps.diff.outputs.built_mcp__ui_apps_quill__build }}
@@ -777,10 +795,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1230,6 +1248,16 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_frontend__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_frontend__build_extras" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_frontend__build_extras" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="builds_mcp__ui_apps" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
@@ -1260,14 +1288,14 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_deltalite__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="built_e2e_build__build_frontend__build_plugin_transpiler___10f56517" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e_build__build_frontend__build_plugin_transpiler___10f56517" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="built_live_flags_rust__build_mcp__ui_apps_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -1385,7 +1413,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08\",\"x86_64-linux\":\"sha256:da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0\",\"x86_64-linux\":\"sha256:c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1422,7 +1450,7 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-history-input-v1-${{ github.run_attempt }}
     - name: Cache reach Handoff on the Receiving Host
-      if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}')
+      if: env.ENACT_HOST_CACHE != '' && steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build_extras != '' && steps.diff.outputs.builds_frontend__build_extras != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}')
       continue-on-error: true
       run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
@@ -1473,7 +1501,7 @@ jobs:
           retention-days: "30"
       - name: Hand the Reach Map to the Jobs
         id: upload_artifact_4
-        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
+        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build_extras != '' && steps.diff.outputs.builds_frontend__build_extras != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1484,7 +1512,7 @@ jobs:
           retention-days: "1"
       - name: Upload PR Recording Reach Map
         id: upload-recording-reach
-        if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
+        if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_deltalite__build != '' && steps.diff.outputs.builds_deltalite__build != '{"include":[]}' || steps.diff.outputs.builds_live_flags_rust__build != '' && steps.diff.outputs.builds_live_flags_rust__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_rust_services__test_build != '' && steps.diff.outputs.builds_rust_services__test_build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build_extras != '' && steps.diff.outputs.builds_frontend__build_extras != '{"include":[]}' || steps.diff.outputs.builds_mcp__ui_apps != '' && steps.diff.outputs.builds_mcp__ui_apps != '{"include":[]}' || steps.diff.outputs.builds_storybook__build != '' && steps.diff.outputs.builds_storybook__build != '{"include":[]}' || steps.diff.outputs.built_deltalite__build != '' && steps.diff.outputs.built_deltalite__build != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_live_flags_rust__build_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_live_flags_rust__build_test_db__template != '' && steps.diff.outputs.built_live_flags_rust__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_mcp__ui_apps_quill__build != '' && steps.diff.outputs.built_mcp__ui_apps_quill__build != '{"include":[]}' || steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '' && steps.diff.outputs.built_plugin_transpiler__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_quill__build != '' && steps.diff.outputs.built_quill__build != '{"include":[]}' || steps.diff.outputs.built_quill__build_storybook__build != '' && steps.diff.outputs.built_quill__build_storybook__build != '{"include":[]}' || steps.diff.outputs.built_rust_services__test_build_test_db__template != '' && steps.diff.outputs.built_rust_services__test_build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1579,10 +1607,11 @@ jobs:
     - build-outputs-test_db--template
     - build-outputs-e2e_build--build
     - build-outputs-frontend--build
+    - build-outputs-frontend--build_extras
     - build-outputs-mcp--ui_apps
     - build-outputs-storybook--build
     - test-built-deltalite--build
-    - test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517
+    - test-built-e2e_build--build-frontend--build-frontend--build_ext-b73ae203
     - test-built-live_flags_rust--build-mcp--ui_apps-quill--build
     - test-built-live_flags_rust--build-test_db--template
     - test-built-mcp--ui_apps-quill--build
@@ -1600,10 +1629,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1654,7 +1683,7 @@ jobs:
       run: |
         set -eu
         if [ -z "${ENACT_GATE_STAGES+set}" ]; then
-          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-deltalite--build","kind":"matrix","detect_output":"builds_deltalite__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-live_flags_rust--build","kind":"matrix","detect_output":"builds_live_flags_rust__build","is_build_producer":true},{"idx":4,"job_key":"build-outputs-plugin_transpiler--build","kind":"matrix","detect_output":"builds_plugin_transpiler__build","is_build_producer":true},{"idx":5,"job_key":"build-outputs-quill--build","kind":"matrix","detect_output":"builds_quill__build","is_build_producer":true},{"idx":6,"job_key":"build-outputs-rust_services--test_build","kind":"matrix","detect_output":"builds_rust_services__test_build","is_build_producer":true},{"idx":7,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":8,"job_key":"build-outputs-e2e_build--build","kind":"matrix","detect_output":"builds_e2e_build__build","is_build_producer":true},{"idx":9,"job_key":"build-outputs-frontend--build","kind":"matrix","detect_output":"builds_frontend__build","is_build_producer":true},{"idx":10,"job_key":"build-outputs-mcp--ui_apps","kind":"matrix","detect_output":"builds_mcp__ui_apps","is_build_producer":true},{"idx":11,"job_key":"build-outputs-storybook--build","kind":"matrix","detect_output":"builds_storybook__build","is_build_producer":true},{"idx":12,"job_key":"test-built-deltalite--build","kind":"matrix","detect_output":"built_deltalite__build"},{"idx":13,"job_key":"test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517","kind":"matrix","detect_output":"built_e2e_build__build_frontend__build_plugin_transpiler___10f56517"},{"idx":14,"job_key":"test-built-live_flags_rust--build-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_live_flags_rust__build_mcp__ui_apps_quill__build"},{"idx":15,"job_key":"test-built-live_flags_rust--build-test_db--template","kind":"matrix","detect_output":"built_live_flags_rust__build_test_db__template"},{"idx":16,"job_key":"test-built-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_mcp__ui_apps_quill__build"},{"idx":17,"job_key":"test-built-plugin_transpiler--build-test_db--template","kind":"matrix","detect_output":"built_plugin_transpiler__build_test_db__template"},{"idx":18,"job_key":"test-built-quill--build","kind":"matrix","detect_output":"built_quill__build"},{"idx":19,"job_key":"test-built-quill--build-storybook--build","kind":"matrix","detect_output":"built_quill__build_storybook__build"},{"idx":20,"job_key":"test-built-rust_services--test_build-test_db--template","kind":"matrix","detect_output":"built_rust_services__test_build_test_db__template"},{"idx":21,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
+          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-deltalite--build","kind":"matrix","detect_output":"builds_deltalite__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-live_flags_rust--build","kind":"matrix","detect_output":"builds_live_flags_rust__build","is_build_producer":true},{"idx":4,"job_key":"build-outputs-plugin_transpiler--build","kind":"matrix","detect_output":"builds_plugin_transpiler__build","is_build_producer":true},{"idx":5,"job_key":"build-outputs-quill--build","kind":"matrix","detect_output":"builds_quill__build","is_build_producer":true},{"idx":6,"job_key":"build-outputs-rust_services--test_build","kind":"matrix","detect_output":"builds_rust_services__test_build","is_build_producer":true},{"idx":7,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":8,"job_key":"build-outputs-e2e_build--build","kind":"matrix","detect_output":"builds_e2e_build__build","is_build_producer":true},{"idx":9,"job_key":"build-outputs-frontend--build","kind":"matrix","detect_output":"builds_frontend__build","is_build_producer":true},{"idx":10,"job_key":"build-outputs-frontend--build_extras","kind":"matrix","detect_output":"builds_frontend__build_extras","is_build_producer":true},{"idx":11,"job_key":"build-outputs-mcp--ui_apps","kind":"matrix","detect_output":"builds_mcp__ui_apps","is_build_producer":true},{"idx":12,"job_key":"build-outputs-storybook--build","kind":"matrix","detect_output":"builds_storybook__build","is_build_producer":true},{"idx":13,"job_key":"test-built-deltalite--build","kind":"matrix","detect_output":"built_deltalite__build"},{"idx":14,"job_key":"test-built-e2e_build--build-frontend--build-frontend--build_ext-b73ae203","kind":"matrix","detect_output":"built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203"},{"idx":15,"job_key":"test-built-live_flags_rust--build-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_live_flags_rust__build_mcp__ui_apps_quill__build"},{"idx":16,"job_key":"test-built-live_flags_rust--build-test_db--template","kind":"matrix","detect_output":"built_live_flags_rust__build_test_db__template"},{"idx":17,"job_key":"test-built-mcp--ui_apps-quill--build","kind":"matrix","detect_output":"built_mcp__ui_apps_quill__build"},{"idx":18,"job_key":"test-built-plugin_transpiler--build-test_db--template","kind":"matrix","detect_output":"built_plugin_transpiler__build_test_db__template"},{"idx":19,"job_key":"test-built-quill--build","kind":"matrix","detect_output":"built_quill__build"},{"idx":20,"job_key":"test-built-quill--build-storybook--build","kind":"matrix","detect_output":"built_quill__build_storybook__build"},{"idx":21,"job_key":"test-built-rust_services--test_build-test_db--template","kind":"matrix","detect_output":"built_rust_services__test_build_test_db__template"},{"idx":22,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
         fi
         stage_eval_json=$(enact ci gate-verify --eval-stages --stages-spec-json "$ENACT_GATE_STAGES") || exit 1
         fail=$(printf '%s' "$stage_eval_json" | jq -r '.fail')
@@ -1986,32 +2015,33 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08\",\"x86_64-linux\":\"sha256:da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0\",\"x86_64-linux\":\"sha256:c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e_build\",\"frontend-build\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"jest_quarantine\",\"live_flags_rust\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"nodejs-build\",\"nodejs_lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent-build\",\"agent_proxy-fmt\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"agent_skills\",\"base-fmt\",\"base-lint\",\"base-migrate\",\"cli-fmt\",\"cli-lint\",\"dagster-fmt\",\"dagster-lint\",\"dagster-typecheck\",\"deltalite-build\",\"desktop\",\"dockerfiles\",\"duplication\",\"e2e_build\",\"frontend-build\",\"frontend-build_extras\",\"frontend-fmt\",\"frontend-lint\",\"frontend-typecheck\",\"hobby_installer-build\",\"hobby_installer-lint\",\"jest_quarantine\",\"live_flags_rust\",\"livestream-lint\",\"mcp-build\",\"mcp-fmt\",\"mcp-lint\",\"mcp-schema_check\",\"mcp-typecheck\",\"mcp-ui_apps\",\"nodejs-build\",\"nodejs_lint\",\"oauth_proxy-typecheck\",\"openapi_types\",\"phrocs-lint\",\"plugin_transpiler\",\"product_structure\",\"products-fmt\",\"products-lint\",\"products-typecheck\",\"proto\",\"quill\",\"rust_services-build\",\"rust_services-fmt\",\"rust_services-lint\",\"rust_services-test_build\",\"shellcheck\",\"storybook-build\",\"storybook-webkit\",\"test_db\",\"warehouse_sources-fmt\",\"warehouse_sources-lint\",\"workflows\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == github.event.repository.default_branch) && 'true' || 'false' }}
         ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base-audit\":[\"enact-trace\"],\"base-test\":\"any_declared\",\"cli\":[\"rust_footprint.py\"],\"cli-test\":[\"rust_footprint.py\"],\"clickhouse_udfs\":[\"enact-trace\"],\"clickhouse_udfs-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"deltalite\":[\"enact-trace\"],\"deltalite-test\":[\"enact-trace\"],\"e2e\":[\"live_footprint.py\"],\"e2e-test\":[\"live_footprint.py\"],\"flags_integration\":[\"enact-trace\"],\"flags_integration-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"funnel_udf\":[\"rust_footprint.py\"],\"funnel_udf-test\":[\"rust_footprint.py\"],\"github_scripts\":[\"enact-trace\"],\"github_scripts-test\":[\"enact-trace\"],\"helper_tests\":[\"enact-trace\"],\"helper_tests-test\":[\"enact-trace\"],\"hobby_installer\":[\"enact-trace\"],\"hobby_installer-test\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"hogvm-test_typescript\":[\"enact-node\",\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp-test\":[\"enact-trace\"],\"mcp-test_hono\":[\"enact-node\",\"enact-trace\"],\"mcp_integration\":[\"live_footprint.py\"],\"mcp_integration-test\":[\"live_footprint.py\"],\"nodejs\":[\"enact-trace\"],\"nodejs-rust_ingestion_e2e\":[\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"personhog_gate\":[\"enact-trace\"],\"personhog_gate-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"products\":\"any_declared\",\"products-test\":\"any_declared\",\"query_performance_ai\":[\"enact-trace\"],\"query_performance_ai-test\":[\"enact-trace\"],\"rust_services\":[\"enact-trace\"],\"rust_services-test\":[\"enact-trace\"],\"rust_services-test_ignored\":[\"enact-trace\"],\"storybook\":[\"storybook_footprint.mjs\"],\"storybook-test\":[\"storybook_footprint.mjs\"],\"tooling\":[\"enact-trace\"],\"tooling-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
-        ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
-        ENACT_GATE_STAGE_11_RESULT: ${{ needs.build-outputs-storybook--build.result }}
-        ENACT_GATE_STAGE_12_RESULT: ${{ needs.test-built-deltalite--build.result }}
-        ENACT_GATE_STAGE_13_RESULT: ${{ needs.test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517.result }}
-        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-live_flags_rust--build-mcp--ui_apps-quill--build.result }}
-        ENACT_GATE_STAGE_15_RESULT: ${{ needs.test-built-live_flags_rust--build-test_db--template.result }}
-        ENACT_GATE_STAGE_16_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
-        ENACT_GATE_STAGE_17_RESULT: ${{ needs.test-built-plugin_transpiler--build-test_db--template.result }}
-        ENACT_GATE_STAGE_18_RESULT: ${{ needs.test-built-quill--build.result }}
-        ENACT_GATE_STAGE_19_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
+        ENACT_GATE_STAGE_10_RESULT: ${{ needs.build-outputs-frontend--build_extras.result }}
+        ENACT_GATE_STAGE_11_RESULT: ${{ needs.build-outputs-mcp--ui_apps.result }}
+        ENACT_GATE_STAGE_12_RESULT: ${{ needs.build-outputs-storybook--build.result }}
+        ENACT_GATE_STAGE_13_RESULT: ${{ needs.test-built-deltalite--build.result }}
+        ENACT_GATE_STAGE_14_RESULT: ${{ needs.test-built-e2e_build--build-frontend--build-frontend--build_ext-b73ae203.result }}
+        ENACT_GATE_STAGE_15_RESULT: ${{ needs.test-built-live_flags_rust--build-mcp--ui_apps-quill--build.result }}
+        ENACT_GATE_STAGE_16_RESULT: ${{ needs.test-built-live_flags_rust--build-test_db--template.result }}
+        ENACT_GATE_STAGE_17_RESULT: ${{ needs.test-built-mcp--ui_apps-quill--build.result }}
+        ENACT_GATE_STAGE_18_RESULT: ${{ needs.test-built-plugin_transpiler--build-test_db--template.result }}
+        ENACT_GATE_STAGE_19_RESULT: ${{ needs.test-built-quill--build.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
-        ENACT_GATE_STAGE_20_RESULT: ${{ needs.test-built-rust_services--test_build-test_db--template.result }}
-        ENACT_GATE_STAGE_21_RESULT: ${{ needs.test-built-test_db--template.result }}
+        ENACT_GATE_STAGE_20_RESULT: ${{ needs.test-built-quill--build-storybook--build.result }}
+        ENACT_GATE_STAGE_21_RESULT: ${{ needs.test-built-rust_services--test_build-test_db--template.result }}
+        ENACT_GATE_STAGE_22_RESULT: ${{ needs.test-built-test_db--template.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-deltalite--build.result }}
         ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-live_flags_rust--build.result }}
         ENACT_GATE_STAGE_4_RESULT: ${{ needs.build-outputs-plugin_transpiler--build.result }}
@@ -2079,10 +2109,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2477,10 +2507,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2601,10 +2631,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2727,10 +2757,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2876,39 +2906,61 @@ jobs:
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
-      - name: Restore Cache [frontend kea-typegen cache]
+      - name: Restore R2 Cache Pack [frontend kea-typegen cache]
         id: cache_frontend_kea_typegen
         if: ${{ (steps.host_cache_frontend_kea_typegen.outputs.hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}-${{ github.sha }}
-          path: .typegen
-          restore-keys: |-
-            frontend-kea-typegen-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py') }}-
-            frontend-kea-typegen-${{ runner.os }}-
-      - name: Restore Cache [frontend tsgo declaration-emit cache]
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
+          ENACT_CACHE_PACK_SCOPE: frontend-kea-typegen
+          ENACT_CACHE_PACK_SYMLINKS: deny
+          ENACT_CACHE_PACK_TARGET: .typegen
+          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
+      - name: Restore R2 Cache Pack [frontend tsgo declaration-emit cache]
         id: cache_frontend_tsgo
         if: ${{ (steps.host_cache_frontend_tsgo.outputs.hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}-${{ github.sha }}
-          path: .enact/state/tsgo
-          restore-keys: |-
-            frontend-tsgo-${{ runner.os }}-${{ hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml') }}-
-            frontend-tsgo-${{ runner.os }}-
-      - name: Restore Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
+          ENACT_CACHE_PACK_SCOPE: frontend-tsgo
+          ENACT_CACHE_PACK_SYMLINKS: deny
+          ENACT_CACHE_PACK_TARGET: .enact/state/tsgo
+          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
+      - name: Restore R2 Cache Pack [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
         id: cache_nodejs_turbo_build
         if: ${{ (steps.host_cache_nodejs_turbo_build.outputs.hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-${{ github.sha }}
-          path: .turbo/cache
-          restore-keys: |-
-            nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-
-            nodejs-turbo-build-1-${{ runner.os }}-
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
+          ENACT_CACHE_PACK_SCOPE: nodejs-turbo-build
+          ENACT_CACHE_PACK_SYMLINKS: deny
+          ENACT_CACHE_PACK_TARGET: .turbo/cache
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -2980,28 +3032,6 @@ jobs:
       env:
         ENACT_HOST_CACHE_KEY: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}
         ENACT_HOST_CACHE_PATHS: .turbo/cache
-    - parallel:
-      - name: Save Cache [frontend kea-typegen cache]
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_frontend_kea_typegen.outputs.hit != 'true' && steps.cache_frontend_kea_typegen.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_frontend_kea_typegen.outputs.cache-matched-key, format('frontend-kea-typegen-{0}-{1}-', runner.os, hashFiles('tsconfig.json', 'tsconfig.kea-typegen.json', '.kearc', 'package.json', 'pnpm-lock.yaml', 'showcase/scripts/run_kea_typegen.py'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_frontend_kea_typegen.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_frontend_kea_typegen.outputs.cache-primary-key }}
-          path: .typegen
-      - name: Save Cache [frontend tsgo declaration-emit cache]
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_frontend_tsgo.outputs.hit != 'true' && steps.cache_frontend_tsgo.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_frontend_tsgo.outputs.cache-matched-key, format('frontend-tsgo-{0}-{1}-', runner.os, hashFiles('tsconfig.json', 'package.json', 'pnpm-lock.yaml'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_frontend_tsgo.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_frontend_tsgo.outputs.cache-primary-key }}
-          path: .enact/state/tsgo
-      - name: Save Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && steps.host_cache_nodejs_turbo_build.outputs.hit != 'true' && steps.cache_nodejs_turbo_build.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_nodejs_turbo_build.outputs.cache-matched-key, format('nodejs-turbo-build-1-{0}-{1}-', runner.os, hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_nodejs_turbo_build.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_nodejs_turbo_build.outputs.cache-primary-key }}
-          path: .turbo/cache
     - name: Upload Telemetry [telemetry-stage-seed-frontend-typecheck]
       if: always()
       continue-on-error: true
@@ -3039,10 +3069,11 @@ jobs:
     - build-outputs-test_db--template
     - build-outputs-e2e_build--build
     - build-outputs-frontend--build
+    - build-outputs-frontend--build_extras
     - build-outputs-mcp--ui_apps
     - build-outputs-storybook--build
     - test-built-deltalite--build
-    - test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517
+    - test-built-e2e_build--build-frontend--build-frontend--build_ext-b73ae203
     - test-built-live_flags_rust--build-mcp--ui_apps-quill--build
     - test-built-live_flags_rust--build-test_db--template
     - test-built-mcp--ui_apps-quill--build
@@ -3081,10 +3112,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3275,11 +3306,11 @@ jobs:
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
-  test-built-e2e_build--build-frontend--build-plugin_transpiler---10f56517:
+  test-built-e2e_build--build-frontend--build-frontend--build_ext-b73ae203:
     permissions:
       actions: read
       contents: read
-    name: Run Tests after e2e_build:build, frontend:build, test_db:template
+    name: Run Tests after e2e_build:build, frontend:build, frontend:build_extras, test_db:template
     needs:
     - detect
     - build-outputs-plugin_transpiler--build
@@ -3287,7 +3318,8 @@ jobs:
     - build-outputs-test_db--template
     - build-outputs-e2e_build--build
     - build-outputs-frontend--build
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '{"include":[]}' && needs.detect.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '[]' && needs.detect.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    - build-outputs-frontend--build_extras
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '{"include":[]}' && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '[]' && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/ci-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -3296,7 +3328,7 @@ jobs:
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
       history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
-      matrix: ${{ needs.detect.outputs.built_e2e_build__build_frontend__build_plugin_transpiler___10f56517 }}
+      matrix: ${{ needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_b73ae203 }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
@@ -3795,10 +3827,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

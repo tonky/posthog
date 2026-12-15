@@ -64,10 +64,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
-          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
+        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -678,26 +678,38 @@ jobs:
           ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
           ENACT_CACHE_PACK_VERSION: v4
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      - name: Restore Cache [ABI-keyed verified prebuilt Node.js native addons]
+      - name: Restore R2 Cache Pack [ABI-keyed verified prebuilt Node.js native addons]
         id: cache_native_addon_outputs
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',native-addon-outputs,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
-          path: .enact/state/native-addons
-          restore-keys: native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-
-      - name: Restore Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_SCOPE: native-addon-outputs
+          ENACT_CACHE_PACK_SYMLINKS: deny
+          ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Restore R2 Cache Pack [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
         id: cache_nodejs_turbo_build
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',nodejs-turbo-build,') && steps.host_cache_nodejs_turbo_build.outputs.hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-${{ github.sha }}
-          path: .turbo/cache
-          restore-keys: |-
-            nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-
-            nodejs-turbo-build-1-${{ runner.os }}-
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
+          ENACT_CACHE_PACK_SCOPE: nodejs-turbo-build
+          ENACT_CACHE_PACK_SYMLINKS: deny
+          ENACT_CACHE_PACK_TARGET: .turbo/cache
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [Cargo registry cache]
         id: cache_rust_cargo_registry
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-cargo-registry,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1175,20 +1187,6 @@ jobs:
           ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
           ENACT_RUST_TARGET: rust/target
-      - name: Save Cache [ABI-keyed verified prebuilt Node.js native addons]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',native-addon-outputs,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_native_addon_outputs.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_native_addon_outputs.outputs.cache-primary-key }}
-          path: .enact/state/native-addons
-      - name: Save Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',nodejs-turbo-build,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.host_cache_nodejs_turbo_build.outputs.hit != 'true' && steps.cache_nodejs_turbo_build.outputs.cache-primary-key != '' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_nodejs_turbo_build.outputs.cache-matched-key, format('nodejs-turbo-build-1-{0}-{1}-', runner.os, hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_nodejs_turbo_build.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_nodejs_turbo_build.outputs.cache-primary-key }}
-          path: .turbo/cache
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit }}
