@@ -267,7 +267,7 @@ export async function finalizeToolbarBuild(dirname, buildResponse) {
         format: 'esm',
         outfile: path.resolve(dirname, 'dist', 'toolbar.js'),
         minify: !isDev,
-        sourcemap: true,
+        sourcemap: process.env.POSTHOG_DISABLE_SOURCEMAPS !== '1',
         metafile: !isDev,
         target: commonConfig.target,
         tsconfig: commonConfig.tsconfig,

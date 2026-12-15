@@ -545,25 +545,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_deltalite__build != '{"include":[]}' && needs.detect.outputs.builds_deltalite__build != '[]' && needs.detect.outputs.builds_deltalite__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_deltalite__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-e2e_build--build:
     permissions:
@@ -574,25 +562,13 @@ jobs:
     - detect
     - build-outputs-plugin_transpiler--build
     if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_e2e_build__build != '{"include":[]}' && needs.detect.outputs.builds_e2e_build__build != '[]' && needs.detect.outputs.builds_e2e_build__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_e2e_build__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-frontend--build:
     permissions:
@@ -603,25 +579,13 @@ jobs:
     - detect
     - build-outputs-quill--build
     if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_frontend__build != '{"include":[]}' && needs.detect.outputs.builds_frontend__build != '[]' && needs.detect.outputs.builds_frontend__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_frontend__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-live_flags_rust--build:
     permissions:
@@ -631,25 +595,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_live_flags_rust__build != '{"include":[]}' && needs.detect.outputs.builds_live_flags_rust__build != '[]' && needs.detect.outputs.builds_live_flags_rust__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_live_flags_rust__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-mcp--ui_apps:
     permissions:
@@ -660,25 +612,13 @@ jobs:
     - detect
     - build-outputs-quill--build
     if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_mcp__ui_apps != '{"include":[]}' && needs.detect.outputs.builds_mcp__ui_apps != '[]' && needs.detect.outputs.builds_mcp__ui_apps != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_mcp__ui_apps }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-plugin_transpiler--build:
     permissions:
@@ -688,25 +628,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_plugin_transpiler__build != '{"include":[]}' && needs.detect.outputs.builds_plugin_transpiler__build != '[]' && needs.detect.outputs.builds_plugin_transpiler__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_plugin_transpiler__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-quill--build:
     permissions:
@@ -716,25 +644,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_quill__build != '{"include":[]}' && needs.detect.outputs.builds_quill__build != '[]' && needs.detect.outputs.builds_quill__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_quill__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-rust_services--test_build:
     permissions:
@@ -744,25 +660,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_rust_services__test_build != '{"include":[]}' && needs.detect.outputs.builds_rust_services__test_build != '[]' && needs.detect.outputs.builds_rust_services__test_build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_rust_services__test_build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-storybook--build:
     permissions:
@@ -773,25 +677,13 @@ jobs:
     - detect
     - build-outputs-quill--build
     if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_storybook__build != '{"include":[]}' && needs.detect.outputs.builds_storybook__build != '[]' && needs.detect.outputs.builds_storybook__build != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_storybook__build }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   build-outputs-test_db--template:
     permissions:
@@ -801,25 +693,13 @@ jobs:
     needs:
     - detect
     if: ${{ needs.detect.outputs.builds_test_db__template != '{"include":[]}' && needs.detect.outputs.builds_test_db__template != '[]' && needs.detect.outputs.builds_test_db__template != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ needs.detect.outputs.builds_test_db__template }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   detect:
     name: Detect Affected Components [enact-prefer=mac1;wait=15]
@@ -904,10 +784,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1512,7 +1392,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95\",\"x86_64-linux\":\"sha256:c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08\",\"x86_64-linux\":\"sha256:da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1727,10 +1607,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2113,7 +1993,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95\",\"x86_64-linux\":\"sha256:c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08\",\"x86_64-linux\":\"sha256:da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2206,10 +2086,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2428,40 +2308,11 @@ jobs:
         env:
           ENACT_CACHE_PACK_SCOPE: node-cache
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
+          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
           ENACT_CACHE_PACK_VERSION: v4
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
-    - name: Restore Python build & venv cache
-      id: python_l1_cache
-      if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_python == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
-    - name: Record Restored Package Caches
-      if: ${{ ((steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: |-
-          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -2562,31 +2413,6 @@ jobs:
         psi=$([ -r /sys/fs/cgroup/memory.pressure ] && tr '\n' ' ' < /sys/fs/cgroup/memory.pressure 2>/dev/null || echo unavailable)
         echo "cgroup telemetry: anon=${anon} kernel=${kernel} peak=${peak} max=${limit} events(high=${high:-0},max=${max_ev:-0},oom_kill=${oom:-0}) ${sampled} psi=${psi}"
         fi
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ (!cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: |-
-          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-        ENACT_UV_PRUNE: ${{ steps.stage_plan.outputs.stage_needs_python == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true' && steps.python_l1_cache.outputs.cache-hit != 'true' }}
-    - name: Save Python build & venv cache
-      if: ${{ ((!cancelled() && (success() || steps.python_install.outcome == 'success') && (env.ENACT_SAVE_EVENT == 'true' && steps.stage_plan.outputs.stage_needs_python == 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true' && steps.python_venv_seed.outputs.cache-hit != 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.python_l1_cache.outputs.cache-hit != 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
     - parallel:
       - name: Upload Telemetry [telemetry-stage-preflight]
         id: upload_artifact_0
@@ -2658,10 +2484,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2782,10 +2608,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2908,10 +2734,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3052,10 +2878,7 @@ jobs:
         env:
           ENACT_CACHE_PACK_SCOPE: node-cache
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
+          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
           ENACT_CACHE_PACK_VERSION: v4
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -3093,17 +2916,6 @@ jobs:
           restore-keys: |-
             nodejs-turbo-build-1-${{ runner.os }}-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'turbo.json', 'common/hogvm/typescript/src/**', 'common/hogvm/typescript/package.json', 'common/hogvm/typescript/tsconfig.json', 'common/hogvm/typescript/tsconfig.build.json', 'common/replay-headless/src/**', 'common/replay-headless/package.json', 'common/replay-headless/tsconfig.json', 'common/replay-headless/build.mjs') }}-
             nodejs-turbo-build-1-${{ runner.os }}-
-    - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -3151,17 +2963,6 @@ jobs:
         psi=$([ -r /sys/fs/cgroup/memory.pressure ] && tr '\n' ' ' < /sys/fs/cgroup/memory.pressure 2>/dev/null || echo unavailable)
         echo "cgroup telemetry: anon=${anon} kernel=${kernel} peak=${peak} max=${limit} events(high=${high:-0},max=${max_ev:-0},oom_kill=${oom:-0}) ${sampled} psi=${psi}"
         fi
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: save Host Cache [frontend kea-typegen cache]
       id: save_host_cache_frontend_kea_typegen
       if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -3287,10 +3088,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4001,10 +3802,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="952e53ae75c5cc90ca5ed5e538f28aefc2984fec6b5900e91ce36d8da82dcc95"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="5745da52e6327bb22deeb7f65c3bf704ee15853824a5d4c4a39bfa65bcd6cc08"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="1ce9522f1bfbbd28884eb14d265f8550a6277fc48a0903c6df1e4b358db5e0a2" ;;
+          *) P=linux-x86_64; S_enact="da675f0b25ba02dc05d860173572d71c9c49d1941355c94312e42130c04b16f9"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="035c585fb1470bf4b4e4aca88e37f09d0ceee77419559d6bd793675c7825547a" ;;
         esac
-        tag="enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65"
+        tag="enact-bin-2e63cdf62bb9aad7-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4119,25 +3920,11 @@ jobs:
           ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
           ENACT_CACHE_PACK_SCOPE: node-cache
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
+          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
           ENACT_CACHE_PACK_VERSION: v4
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
-      - name: Probe Python build & venv cache
-        id: python_l1_cache_lookup
-        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-          lookup-only: "true"
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
       - name: Probe R2 Python Venv Seed Pack Freshness
         id: python_venv_seed
         if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
@@ -4208,11 +3995,11 @@ jobs:
           path: /tmp/go-build
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.python_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.python_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -4231,17 +4018,6 @@ jobs:
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
     - parallel:
-      - name: Restore Python build & venv cache
-        id: python_l1_cache
-        if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
       - name: Restore Go module seed cache
         id: go_mod_l1_cache
         if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' }}
@@ -4262,24 +4038,9 @@ jobs:
           restore-keys: |-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
-    - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.python_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: |-
-          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || (steps.python_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
     - parallel:
       - name: Install Project Dependencies
@@ -4289,7 +4050,7 @@ jobs:
           ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
       - name: Install Python Dependencies
         id: python_install
-        if: ${{ (steps.python_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true') && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+        if: ${{ steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
         run: enact ci deps install python --manager uv
         env:
           ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
@@ -4493,32 +4254,7 @@ jobs:
         done < "$dirs_file"
         echo ">>> Go build cache warm complete."
         ENACT_GO_SEED_EOF
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ !cancelled() && (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: |-
-          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-        ENACT_UV_PRUNE: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' }}
     - parallel:
-      - name: Save Python build & venv cache
-        if: (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
       - name: Save R2 Python Venv Seed Pack
         if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_install.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
         run: |
@@ -4610,10 +4346,7 @@ jobs:
           ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
           ENACT_CACHE_PACK_SCOPE: node-cache
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: |-
-            .enact/state/pnpm-store
-            .enact/state/pnpm-cache
-            node_modules/.cache
+          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
           ENACT_CACHE_PACK_VERSION: v4
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Save Go build seed cache

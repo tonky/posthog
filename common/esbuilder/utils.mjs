@@ -203,7 +203,7 @@ const { config: tsconfig } = ts.readConfigFile(
 
 /** @type {import('esbuild').BuildOptions} */
 export const commonConfig = {
-    sourcemap: true,
+    sourcemap: process.env.POSTHOG_DISABLE_SOURCEMAPS !== '1',
     minify: !isDev,
     target: tsconfig.compilerOptions.target, // We want the same target as tsconfig, should fail if tsconfig not found
     resolveExtensions: ['.ts', '.tsx', '.js', '.jsx', '.scss', '.css', '.less'],
