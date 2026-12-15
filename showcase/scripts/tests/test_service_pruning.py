@@ -113,3 +113,5 @@ prepare_worker_databases base_test_shard1
 
 if __name__ == "__main__":
     unittest.main()
+
+# PR #219: paired both-hit R2 outputs + live base:test service-pruning baseline
