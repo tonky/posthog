@@ -10,7 +10,10 @@ cfg="$(mktemp "${TMPDIR:-/tmp}/actionlint.XXXXXX.yaml")"
 trap 'rm -rf "$flat" "$cfg"' EXIT
 for workflow in .github/workflows/*.yml .github/workflows/*.yaml; do
     [ -e "$workflow" ] || continue
+    # Normalize both upstream `parallel:` blocks and act/enact `background: true` / `- wait:` steps
+    # so actionlint 1.7.12 still validates all YAML, expressions, runner labels, and inline shellcheck.
     awk -f .github/scripts/flatten-parallel-steps-for-actionlint.awk "$workflow" \
+        | sed -E '/^[[:space:]]*background:[[:space:]]*true[[:space:]]*$/d; s/^([[:space:]]*-[[:space:]]*)wait:[[:space:]]*(.*)$/\1run: "true" # wait: \2/' \
         > "$flat/$(basename "$workflow")"
 done
 extra_labels="$(

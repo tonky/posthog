@@ -2219,7 +2219,7 @@ pipeline: schema.#Pipeline & {
 				tasks: [{
 					dir:          "."
 					isolate_home: true
-					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -p no:django -o 'addopts=' -o 'DJANGO_SETTINGS_MODULE=' -v {targets}"
+					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -p no:django --confcutdir=tools/hogli-commands -o 'addopts=' -o 'DJANGO_SETTINGS_MODULE=' -v {targets}"
 				}]
 			}
 			recorder:         "trace"
