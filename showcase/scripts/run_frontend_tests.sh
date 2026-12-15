@@ -5,11 +5,6 @@
 # invokes Jest directly (without `pnpm --filter exec`) so large shards never hit `ARG_MAX`
 # or echo hundreds of paths on failure.
 set -euo pipefail
-# ToolCallValue.test.tsx JSON.stringify(nested(4000)) overflows Linux Node v26 default V8 stack size.
-case " ${NODE_OPTIONS:-} " in
-    *" --stack-size="*) ;;
-    *) export NODE_OPTIONS="${NODE_OPTIONS:+${NODE_OPTIONS} }--stack-size=2048" ;;
-esac
 orig_cwd="$PWD"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 repo="$PWD"
@@ -240,7 +235,7 @@ EOF
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
-                "$jest_bin" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
+                node --stack-size=2048 "$jest_bin" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
                 --workerIdleMemoryLimit=768MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
@@ -312,7 +307,7 @@ EOF
                 ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-traced-$n.json" -t "$test" -- \
-                "$jest_bin" "${jest_ignore[@]}" --runInBand --forceExit \
+                node --stack-size=2048 "$jest_bin" "${jest_ignore[@]}" --runInBand --forceExit \
                 "${base_reporters[@]}" "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
                 ${ENACT_TEST_VERBOSE:+--verbose} "$repo/$test") || status=1
@@ -334,7 +329,7 @@ if [ "$#" -gt 0 ]; then
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
         ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
-        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        node --stack-size=2048 "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
         "--filter=$jest_filter_js" \
         "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
@@ -345,7 +340,7 @@ else
     attempt_reports+=("$attempt_report")
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        node --stack-size=2048 "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
         "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
         ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
