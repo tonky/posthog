@@ -6,7 +6,12 @@ on:
     - enact
   schedule:
   - cron: 0 3 * * 0
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      producers:
+        description: Optional comma-separated component:job producers to warm (empty = all missing)
+        required: false
+        default: ""
 permissions:
   actions: write
   contents: read
@@ -77,7 +82,7 @@ jobs:
         uv.lock
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') }}
     runs-on:
     - self-hosted
     - Linux
@@ -113,10 +118,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -193,6 +198,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
+        ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && inputs.producers || '' }}
         ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"deltalite\",\"job\":\"build\",\"slug\":\"deltalite--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c4m6g\",\"X64\"],\"output_paths\":\"rust/deltalite/python/dist\\n.enact/state/outputs/deltalite--build.key\\n.enact/state/outputs/deltalite--build.manifest-v1.json\",\"environment_file\":\".enact/env/rust/enve.cue\",\"is_go\":false},{\"component\":\"deltalite\",\"job\":\"build\",\"slug\":\"deltalite--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c4m6g\",\"ARM64\"],\"output_paths\":\"rust/deltalite/python/dist\\n.enact/state/outputs/deltalite--build.key\\n.enact/state/outputs/deltalite--build.manifest-v1.json\",\"environment_file\":\".enact/env/rust/enve.cue\",\"is_go\":false},{\"component\":\"e2e_build\",\"job\":\"build\",\"slug\":\"e2e_build--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c5m6g\",\"X64\"],\"output_paths\":\"nodejs/dist\\nnodejs/dist/.enact-build-key\\ncommon/replay-headless/dist\\nrust/replay-anonymizer-node/dist\\nrust/replay-anonymizer-node/index.node\\nrust/common/hogvm/node/index.node\\n.enact/state/live-bin/e2e\\n.enact/state/outputs/e2e_build--build.key\\n.enact/state/outputs/e2e_build--build.manifest-v1.json\",\"environment_file\":\"enve.cue\",\"is_go\":false},{\"component\":\"e2e_build\",\"job\":\"build\",\"slug\":\"e2e_build--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c5m6g\",\"ARM64\"],\"output_paths\":\"nodejs/dist\\nnodejs/dist/.enact-build-key\\ncommon/replay-headless/dist\\nrust/replay-anonymizer-node/dist\\nrust/replay-anonymizer-node/index.node\\nrust/common/hogvm/node/index.node\\n.enact/state/live-bin/e2e\\n.enact/state/outputs/e2e_build--build.key\\n.enact/state/outputs/e2e_build--build.manifest-v1.json\",\"environment_file\":\"enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":true,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"frontend/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false},{\"component\":\"live_flags_rust\",\"job\":\"build\",\"slug\":\"live_flags_rust--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c4m5g\",\"X64\"],\"output_paths\":\".enact/state/live-bin/live_flags_rust\\n.enact/state/outputs/live_flags_rust--build.key\\n.enact/state/outputs/live_flags_rust--build.manifest-v1.json\",\"environment_file\":\".enact/env/rust/enve.cue\",\"is_go\":false},{\"component\":\"live_flags_rust\",\"job\":\"build\",\"slug\":\"live_flags_rust--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c4m5g\",\"ARM64\"],\"output_paths\":\".enact/state/live-bin/live_flags_rust\\n.enact/state/outputs/live_flags_rust--build.key\\n.enact/state/outputs/live_flags_rust--build.manifest-v1.json\",\"environment_file\":\".enact/env/rust/enve.cue\",\"is_go\":false},{\"component\":\"mcp\",\"job\":\"ui_apps\",\"slug\":\"mcp--ui_apps\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c4m6g\"],\"output_paths\":\"services/mcp/public/ui-apps\\n.enact/state/outputs/mcp--ui_apps.key\\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false},{\"component\":\"plugin_transpiler\",\"job\":\"build\",\"slug\":\"plugin_transpiler--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c1m2g\"],\"output_paths\":\"common/plugin_transpiler/dist\\ncommon/plugin_transpiler/dist/.enact-build-key\\n.enact/state/outputs/plugin_transpiler--build.key\\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false},{\"component\":\"quill\",\"job\":\"build\",\"slug\":\"quill--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c2m5g\"],\"output_paths\":\"packages/quill/packages/quill/dist\\npackages/quill/packages/tokens/dist\\npackages/quill/packages/primitives/dist\\npackages/quill/packages/components/dist\\npackages/quill/packages/charts/dist\\npackages/quill/packages/blocks/dist\\npackages/quill/packages/quill/dist/.enact-build-key\\n.enact/state/outputs/quill--build.key\\n.enact/state/outputs/quill--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false},{\"component\":\"rust_services\",\"job\":\"test_build\",\"slug\":\"rust_services--test_build\",\"arch_independent\":false,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\".enact/state/rust-test-archives\\n.enact/state/outputs/rust_services--test_build.key\\n.enact/state/outputs/rust_services--test_build.manifest-v1.json\",\"environment_file\":\".enact/env/rust/enve.cue\",\"is_go\":false},{\"component\":\"storybook\",\"job\":\"build\",\"slug\":\"storybook--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c6m13g\"],\"output_paths\":\"common/storybook/dist\\ncommon/hogvm/typescript/dist\\nfrontend/.cache/products.hash\\n.enact/state/outputs/storybook--build.key\\n.enact/state/outputs/storybook--build.manifest-v1.json\",\"environment_file\":\".enact/env/js/enve.cue\",\"is_go\":false},{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"tonky-ci\",\"tonky-ci-c2m6g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
@@ -209,7 +215,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -345,10 +351,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -493,7 +499,7 @@ jobs:
     needs:
     - warm-hosted-python
     - warm-cache-backend-templates
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -619,10 +625,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -776,7 +782,7 @@ jobs:
     needs:
     - warm-hosted-python
     - warm-cache-backend-templates
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -910,10 +916,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1066,7 +1072,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-node
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1112,10 +1118,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1242,7 +1248,7 @@ jobs:
       contents: read
     needs:
     - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1288,10 +1294,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1428,7 +1434,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1550,10 +1556,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1661,7 +1667,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -1785,10 +1791,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1896,7 +1902,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -3586,10 +3592,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3960,7 +3966,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -5646,10 +5652,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5776,7 +5782,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -7499,10 +7505,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -7692,10 +7698,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="f2d98c585fd60cbf34c9c655d48fcd3c2a756085af19f56bfaf9dc441a03a5a6"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="46ebc2270b6f7c2c7a5285e44025df404b50f5f2ea9ad66865125a38c59671b2" ;;
-          *) P=linux-x86_64; S_enact="399063dab1b0c785d983eccb5aafebc7f38afa470216adb878a53ade35a7094a"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="8f1b54b7b1e9389b147b96a97f005f6cb7d6ddf14830428120e32073f9fb7ee0" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="45c890b6e623c96a91216b34f186f65e580a4bae4b70ea5c534fe970ca95f6be"; S_enve="ff69a7cda4c0a1556ece20cff3620d755409d639a6a624c7691b8e0c7c58fc04"; S_loader="afda9e7e8e28dced84205793d4c85b6fe3e1a35d1e4bb6f7d9b65c503fff70c2" ;;
+          *) P=linux-x86_64; S_enact="f64276ce73a675debb9b590fe1c7fd4f62117c0267d6cc04e0ef249e9af57417"; S_enve="7d0a340510538d9119551ab8a7257dc3584c8ce6b017e1133ca880aa1bcd346d"; S_loader="f5c157d13116c442d874cb6c128cc2249796486ccaf63644e1d962651c269d0c" ;;
         esac
-        tag="enact-bin-84e02671dcf0c45b-cb-e21ae1a1dc65"
+        tag="enact-bin-868e3b22d687e616-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
