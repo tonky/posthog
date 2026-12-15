@@ -1507,7 +1507,7 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
             )
             url = f"http://127.0.0.1:{server.server_address[1]}"
             mode = lmc.restore_ch_snapshot(
-                snap, repo, key, "25.3.1", url, "posthog_e2e_1", "e2e_1_", "127.0.0.1:19092", "default", ""
+                snap, repo, key, "25.3.1", url, "posthog_e2e_1", "e2e_1_", "127.0.0.1:19092", "default", "", max_workers=1
             )
             self.assertEqual(mode, "exact")
             # Exact serial order preserved across all 10 statements (3 setup + 6 DDL + 1 migrations insert).
@@ -1796,6 +1796,20 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
         # live_migrate_cache.py defines snapshot capture/restore format and stays keyed in both.
         self.assertTrue(matches_hash_files(pg_keys, "showcase/scripts/live_migrate_cache.py"))
         self.assertTrue(matches_hash_files(ch_keys, "showcase/scripts/live_migrate_cache.py"))
+
+    def test_group_ddl_waves_groups_parallel_tiers_and_respects_deps(self) -> None:
+        rows = [
+            {"name": "v2", "engine": "View", "ddl": "CREATE VIEW db.v2 AS SELECT * FROM db.v1"},
+            {"name": "v1", "engine": "View", "ddl": "CREATE VIEW db.v1 AS SELECT * FROM db.d1"},
+            {"name": "d1", "engine": "Distributed", "ddl": "CREATE TABLE db.d1 AS db.b1 ENGINE = Distributed('c','db','b1')"},
+            {"name": "b2", "engine": "ReplicatedMergeTree", "ddl": "CREATE TABLE db.b2 (id Int64) ENGINE = MergeTree()"},
+            {"name": "b1", "engine": "MergeTree", "ddl": "CREATE TABLE db.b1 (id Int64) ENGINE = MergeTree()"},
+        ]
+        waves = lmc.group_ddl_waves(rows, "db")
+        self.assertEqual(
+            [[r["name"] for r in w] for w in waves],
+            [["b1", "b2"], ["d1"], ["v1"], ["v2"]],
+        )
 
 
 if __name__ == "__main__":

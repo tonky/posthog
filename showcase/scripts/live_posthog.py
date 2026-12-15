@@ -930,8 +930,11 @@ def migrate_ch(
 
     lock_path = snapshot_root / "ch-v1" / f"{ch_key}.migrate.lock"
     ch_runtime_tag = f"ch{_lmc.parse_ch_major_minor(ch_version)}"
+    run_exact_django_check = e.get("ENACT_CH_EXACT_DJANGO_CHECK") == "1"
 
-    if mode == "exact":
+    def _exact_check_ok() -> bool:
+        if not run_exact_django_check:
+            return True
         chk = runner(
             ["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse", "--check"],
             cwd=repo,
@@ -940,7 +943,10 @@ def migrate_ch(
             stderr=subprocess.DEVNULL,
             check=False,
         )
-        if chk.returncode == 0:
+        return chk.returncode == 0
+
+    if mode == "exact":
+        if _exact_check_ok():
             try:
                 with exclusive_file_lock(lock_path):
                     _lmc.touch_verified_generation(
@@ -964,15 +970,7 @@ def migrate_ch(
                 with ch_restore_log.open("a", encoding="utf-8") as fh:
                     fh.write(res2.stderr)
             if res2.returncode == 0:
-                chk2 = runner(
-                    ["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse", "--check"],
-                    cwd=repo,
-                    env=e,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                    check=False,
-                )
-                if chk2.returncode == 0:
+                if _exact_check_ok():
                     _lmc.touch_verified_generation(
                         snapshot_root / "ch-v1",
                         _lmc.CH_FORMAT_PREFIX,

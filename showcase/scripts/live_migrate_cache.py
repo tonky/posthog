@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import ast
 import collections
+import concurrent.futures
 import contextlib
 import fcntl
 import hashlib
@@ -19,6 +20,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -1033,52 +1035,66 @@ def _referenced_tables(row: dict, all_names: set[str], ch_db: str) -> set[str]:
     return deps
 
 
-def order_ddl_statements(rows: list[dict], ch_db: str) -> list[dict]:
-    """Order ClickHouse objects: base tables -> Buffer/Distributed -> Dictionary -> Views/MVs."""
+def group_ddl_waves(rows: list[dict], ch_db: str) -> list[list[dict]]:
+    """Group ClickHouse DDL rows into dependency-safe parallel waves.
+
+    Tier 0 (base tables: MergeTree/Replicated*/Kafka/etc.) has no inter-table dependencies
+    and executes as a single parallel wave. Tiers 1-3 (Buffer/Distributed, Dictionary,
+    Views/MVs) are grouped into Kahn topological waves where every statement in a wave has
+    indegree 0 relative to prior waves; any cycle fallback emits single-element serial waves
+    in deterministic alphabetical order.
+    """
     by_tier: dict[int, list[dict]] = {0: [], 1: [], 2: [], 3: []}
     for row in rows:
         by_tier[_table_tier(row.get("engine", ""))].append(row)
 
     all_names = {r["name"] for r in rows}
-    ordered: list[dict] = []
+    waves: list[list[dict]] = []
     emitted: set[str] = set()
 
     for tier in (0, 1, 2, 3):
         tier_rows = sorted(by_tier[tier], key=lambda r: r["name"])
+        if not tier_rows:
+            continue
         if tier == 0:
-            ordered.extend(tier_rows)
+            waves.append(tier_rows)
             emitted.update(r["name"] for r in tier_rows)
             continue
         tier_names = {r["name"] for r in tier_rows}
         row_by_name = {r["name"]: r for r in tier_rows}
-        deps_map: dict[str, set[str]] = {}
         rdeps: dict[str, list[str]] = collections.defaultdict(list)
         indegree: dict[str, int] = {}
         for r in tier_rows:
             deps = {d for d in _referenced_tables(r, all_names, ch_db) if d in tier_names and d not in emitted}
-            deps_map[r["name"]] = deps
             indegree[r["name"]] = len(deps)
             for d in deps:
                 rdeps[d].append(r["name"])
 
         ready = sorted(name for name, deg in indegree.items() if deg == 0)
-        tier_done: list[str] = []
+        tier_done: set[str] = set()
         while ready:
-            cur = ready.pop(0)
-            tier_done.append(cur)
-            for nxt in sorted(rdeps.get(cur, ())):
-                indegree[nxt] -= 1
-                if indegree[nxt] == 0:
-                    ready.append(nxt)
-                    ready.sort()
-        # Any cycle fallback preserves deterministic alphabetical order without dropping objects.
+            wave_names = list(ready)
+            ready = []
+            waves.append([row_by_name[name] for name in wave_names])
+            for name in wave_names:
+                tier_done.add(name)
+                emitted.add(name)
+                for nxt in sorted(rdeps.get(name, ())):
+                    indegree[nxt] -= 1
+                    if indegree[nxt] == 0:
+                        ready.append(nxt)
+            ready.sort()
+        # Any cycle fallback preserves deterministic serial alphabetical order without dropping objects.
         if len(tier_done) < len(tier_rows):
-            remaining = sorted(name for name in row_by_name if name not in set(tier_done))
-            tier_done.extend(remaining)
-        for name in tier_done:
-            ordered.append(row_by_name[name])
-            emitted.add(name)
-    return ordered
+            for name in sorted(n for n in row_by_name if n not in tier_done):
+                waves.append([row_by_name[name]])
+                emitted.add(name)
+    return waves
+
+
+def order_ddl_statements(rows: list[dict], ch_db: str) -> list[dict]:
+    """Order ClickHouse objects: base tables -> Buffer/Distributed -> Dictionary -> Views/MVs."""
+    return [row for wave in group_ddl_waves(rows, ch_db) for row in wave]
 
 
 class CHHttpSession:
@@ -1396,6 +1412,7 @@ def restore_ch_snapshot(
     user: str,
     password: str,
     exact_only: bool = False,
+    max_workers: int | None = None,
 ) -> str:
     """Restore an exact or compatible subset ClickHouse snapshot; return ``exact`` or ``base``."""
     ch_major_minor = parse_ch_major_minor(ch_version)
@@ -1432,8 +1449,47 @@ def restore_ch_snapshot(
         ch.query("SYSTEM FLUSH LOGS")
         ch.query(f"DROP DATABASE IF EXISTS `{ch_db}` SYNC")
         ch.query(instantiate_ddl(ddl_doc["database_ddl"], ch_db, kafka_prefix, kafka_broker, zk_prefix))
-        for stmt in instantiated_statements:
-            ch.query(stmt["ddl"], database=ch_db)
+
+        if max_workers is None:
+            raw_workers = os.environ.get("ENACT_CH_RESTORE_WORKERS", "").strip()
+            if raw_workers.isdigit() and int(raw_workers) >= 1:
+                workers = int(raw_workers)
+            else:
+                workers = min(8, max(2, (os.cpu_count() or 4) * 2))
+        else:
+            workers = max(1, int(max_workers))
+
+        waves = group_ddl_waves(instantiated_statements, ch_db)
+        if workers <= 1 or all(len(w) <= 1 for w in waves):
+            for wave in waves:
+                for stmt in wave:
+                    ch.query(stmt["ddl"], database=ch_db)
+        else:
+            tls = threading.local()
+            sessions_lock = threading.Lock()
+            opened_sessions: list[CHHttpSession] = []
+
+            def _run_ddl(stmt: dict) -> None:
+                sess = getattr(tls, "session", None)
+                if sess is None:
+                    sess = CHHttpSession(http_url, user=user, password=password)
+                    tls.session = sess
+                    with sessions_lock:
+                        opened_sessions.append(sess)
+                sess.query(stmt["ddl"], database=ch_db)
+
+            try:
+                with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                    for wave in waves:
+                        if len(wave) == 1:
+                            ch.query(wave[0]["ddl"], database=ch_db)
+                        else:
+                            futs = [pool.submit(_run_ddl, stmt) for stmt in wave]
+                            for fut in futs:
+                                fut.result()
+            finally:
+                for sess in opened_sessions:
+                    sess.close()
 
         applied_jsonl = mig_doc["applied_jsonl"].strip()
         if applied_jsonl:

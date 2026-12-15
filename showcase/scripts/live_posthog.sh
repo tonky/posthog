@@ -42,9 +42,32 @@ live_free_port() { python3 "$_LIVE_POSTHOG_PY" free-port; }
 live_pids=()
 live_pid_names=()
 live_stop() {
-    local status=$? pid log
-    for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
-    wait 2>/dev/null || true
+    local status=$? pid log max_ticks tick any_alive
+    if [ "${#live_pids[@]}" -gt 0 ]; then
+        for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+        # Recording runs need a grace window so Python processes flush ENACT_FOOTPRINT_CORE on SIGTERM;
+        # non-recording runs cap graceful drain at 3s before SIGKILL so Celery/Node don't stall exit for ~40s.
+        if [ -n "${live_recording:-}" ]; then
+            max_ticks=60 # 15s at 0.25s
+        else
+            max_ticks=12 # 3s at 0.25s
+        fi
+        for (( tick = 0; tick < max_ticks; tick++ )); do
+            any_alive=0
+            for pid in "${live_pids[@]}"; do
+                if kill -0 "$pid" 2>/dev/null; then
+                    any_alive=1
+                    break
+                fi
+            done
+            [ "$any_alive" -eq 0 ] && break
+            sleep 0.25
+        done
+        for pid in "${live_pids[@]}"; do
+            kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
+        done
+        wait 2>/dev/null || true
+    fi
     if [ -n "${live_base_env_file:-}" ]; then
         rm -f "$live_base_env_file" 2>/dev/null || true
     fi
@@ -340,14 +363,26 @@ live_set_target() { # <target>
 # Stops the processes started since live_pids held <count>, SIGTERM first (a recording process
 # writes its record as it exits), logs per-service shutdown timing, and forgets them.
 live_stop_from() { # <count>
-    local mark="$1" idx pid name t0 elapsed outcome _
+    local mark="$1" idx pid name t0 elapsed outcome tick any_alive
     t0=$SECONDS
     for pid in "${live_pids[@]:$mark}"; do kill "$pid" 2>/dev/null || true; done
+    # Shared 15s deadline across all stopping services (polling every 0.25s) so Python
+    # processes flush ENACT_FOOTPRINT_CORE concurrently without serial 60s stalls.
+    for (( tick = 0; tick < 60; tick++ )); do
+        any_alive=0
+        for pid in "${live_pids[@]:$mark}"; do
+            if kill -0 "$pid" 2>/dev/null; then
+                any_alive=1
+                break
+            fi
+        done
+        [ "$any_alive" -eq 0 ] && break
+        sleep 0.25
+    done
     for (( idx = mark; idx < ${#live_pids[@]}; idx++ )); do
         pid="${live_pids[$idx]}"
         name="${live_pid_names[$idx]:-pid-$pid}"
         outcome="exit"
-        for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
         if kill -0 "$pid" 2>/dev/null; then
             outcome="KILL"
             kill -KILL "$pid" 2>/dev/null || true
