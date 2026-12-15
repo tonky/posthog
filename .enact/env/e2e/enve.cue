@@ -24,6 +24,7 @@ profiles: dev: schema.#Profile & {
 		tools.Uv,
 		pkgs.postgresql_15,
 		tools.ClickHouse,
+		tools.Nisshi,
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
@@ -138,14 +139,31 @@ profiles: dev: schema.#Profile & {
 				postStart: "clickhouse-client --port $PORT_NATIVE -q 'SELECT 1; SYSTEM FLUSH LOGS;'"
 			}
 		}
-		// Match Redpanda's 3s initial rebalance delay, admit ClickHouse's 3s Kafka consumer sessions,
-		// cap JVM heap (770 MB -> ~240 MB), and bound SIGTERM shutdown to 4s so teardown never stalls.
+		// Native Rust Kafka-compatible broker (Nisshi v0.9.0) — eliminates JVM Kafka startup/RAM overhead
+		// while preserving the `kafka` service name and `ENVE_SERVICE_KAFKA_PORT` / `KAFKA_HOSTS` contract.
+		// Fallback to JVM Apache Kafka (per 1336-opus-nisshi-parity): remove `tools.Nisshi` from `tools`,
+		// delete `package`/`timeout`/`lifecycle`/`healthCheck`/`readinessProbe` below, and restore:
+		//   environment: {
+		//       KAFKA_HEAP_OPTS:            "-Xms128m -Xmx256m"
+		//       KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseSerialGC"
+		//   }
+		//   command: "sh -c 'cd \"$DATA_DIR\" && trap \"kill -TERM \\$p 2>/dev/null || true; for i in 1 2 3 4 5 6 7 8; do kill -0 \\$p 2>/dev/null || exit 0; sleep 0.5; done; kill -KILL \\$p 2>/dev/null || true; wait \\$p 2>/dev/null || true; exit 0\" TERM INT; kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000 & p=$!; wait $p'"
 		kafka: {
-			environment: {
-				KAFKA_HEAP_OPTS:            "-Xms128m -Xmx256m"
-				KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseSerialGC"
+			package: "nisshi"
+			timeout: "15s"
+			command: "cd \"$DATA_DIR\" && exec nisshi --listener-url tcp://127.0.0.1:$PORT --advertised-listener-url tcp://127.0.0.1:$PORT --storage-engine sqlite:///nisshi.db"
+			// Override KafkaBlueprint's default `kafka-storage.sh format` preStart hook.
+			lifecycle: preStart: "true"
+			healthCheck: {
+				port:    9092
+				command: "nisshi topic list --broker tcp://127.0.0.1:$PORT"
+				timeout: "5s"
 			}
-			command:     "sh -c 'cd \"$DATA_DIR\" && trap \"kill -TERM \\$p 2>/dev/null || true; for i in 1 2 3 4 5 6 7 8; do kill -0 \\$p 2>/dev/null || exit 0; sleep 0.5; done; kill -KILL \\$p 2>/dev/null || true; wait \\$p 2>/dev/null || true; exit 0\" TERM INT; kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000 & p=$!; wait $p'"
+			readinessProbe: {
+				port:    9092
+				command: "nisshi topic list --broker tcp://127.0.0.1:$PORT"
+				timeout: "10s"
+			}
 		}
 		temporal: {}
 		seaweedfs: _seaweedfs_base & {

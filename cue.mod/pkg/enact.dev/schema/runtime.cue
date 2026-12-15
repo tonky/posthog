@@ -172,6 +172,8 @@ import "time"
 		services?: [...string & =~"^[A-Za-z0-9][A-Za-z0-9._-]*$"]
 		// Declared cache IDs to restore read-only before running `seed.command`
 		restore_caches?: [...string & =~"[^[:space:]]"]
+		// Optional enve.cue path for component-scoped dependency pull and seed execution
+		environment_file?: string & =~"[^[:space:]]"
 	}
 }
 

@@ -95,7 +95,10 @@ pipeline: schema.#Pipeline & {
 	env: {
 		ENACT_PR_PASS_REUSE: "on"
 		// Run Pyrefly live in non-blocking advisory mode until mirror false-red rate is measured (490-opus #2).
-		ENACT_PYREFLY_MODE:  "advisory"
+		ENACT_PYREFLY_MODE: "advisory"
+		// pnpm v11 reads `pnpm_config_*` (not `npm_config_*`); skip the 40-64s per-job registry
+		// supply-chain re-verification of all 4,148 entries in the already-trusted pnpm-lock.yaml.
+		pnpm_config_trust_lockfile: "true"
 	}
 
 	services: {
@@ -277,7 +280,8 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"backend-templates": {
-			name: "Backend database templates"
+			name:       "Backend database templates"
+			cache_pack: true
 			save: {
 				when:    "validated_failure"
 				command: "python3 showcase/scripts/template_publications.py \"$HOME/.cache/enact/snapshots/v3\""

@@ -265,3 +265,29 @@ DynamoDbLocal: schema.#ArchiveBuildSpec & {
 		chmod 0755 "$out/bin/dynamodb-local"
 		"""
 }
+
+// Nisshi 0.9.0 — native Rust Kafka-compatible broker (replaces JVM Apache Kafka in E2E).
+// Verified release archives from https://github.com/nisshi-io/nisshi/releases/tag/v0.9.0.
+Nisshi: schema.#ArchiveBuildSpec & {
+	pname:   "nisshi"
+	version: "0.9.0"
+	src: {
+		"aarch64-darwin": "https://github.com/nisshi-io/nisshi/releases/download/v0.9.0/nisshi-aarch64-apple-darwin.tar.gz"
+		"aarch64-linux":  "https://github.com/nisshi-io/nisshi/releases/download/v0.9.0/nisshi-aarch64-unknown-linux-musl.tar.gz"
+		"x86_64-linux":   "https://github.com/nisshi-io/nisshi/releases/download/v0.9.0/nisshi-x86_64-unknown-linux-musl.tar.gz"
+	}
+	sha256: {
+		"aarch64-darwin": "1feb5953bbd8f96497183655f6c6eeaf5b2609b013c8b9d417208e54213c41c8"
+		"aarch64-linux":  "e9e6a656e24fd05c141f85916c5947fdcfd7dee63212fc66e0d2aa682d62cdfe"
+		"x86_64-linux":   "45000d791b9a0566caab966801c8ba938f7c3cb8ac77414a17083f4e385c65af"
+	}
+	buildInputs: [{pname: "findutils"}]
+	installPhase: """
+		set -eu
+		mkdir -p "$out/bin"
+		cp "$(find "$src" -type f -name nisshi | head -n 1)" "$out/bin/nisshi"
+		chmod 0755 "$out/bin/nisshi"
+		ln -s nisshi "$out/bin/tansu"
+		"$out/bin/nisshi" --version
+		"""
+}

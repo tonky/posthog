@@ -2277,9 +2277,10 @@ pipeline: caches: {
 		key:   ["**/*.py", "**/*.pyi", "pyrefly.toml", "pyproject.toml", "uv.lock"]
 		paths: [".enact/state/pyrefly-baseline"]
 		seed: {
-			worker:  "github"
-			install: ["python"]
-			command: "bash showcase/scripts/run_pyrefly.sh --seed"
+			worker:           "github"
+			environment_file: ".enact/env/py-lite/enve.cue"
+			install:          ["python"]
+			command:          "bash showcase/scripts/run_pyrefly.sh --seed"
 		}
 		used_by: {components: ["products", "dagster"], jobs: [pipeline.#jobs.typecheck]}
 	}

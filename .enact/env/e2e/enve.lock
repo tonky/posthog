@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "ac1d9cc61f3960ceaa836c8fe1a7cbf195f7fbf858aee9b016d344f74d5e5320",
-        "inventory_sha256": "c4cd6937d43cb561f8bc0cb228afb8470d4dd174636b461801b7da84ffc9d9e1",
+        "environment_sha256": "e9a13f962f5585c5568019601900b179e0adb47ae0800cae004e18827bb2c06c",
+        "inventory_sha256": "008be51f1b99818a01731808a8633989144a9593468f5eb5752fec0471ac6513",
         "profile": null,
         "version": 2
       },
@@ -406,21 +406,6 @@
           "nar_size": 1190336,
           "references": [
             "7hn7f60q7cdc4iws7ndk01wfygfqpsi2-libiconv-1.19"
-          ]
-        },
-        {
-          "hash_name": "7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1",
-          "nar_hash": "sha256:0p7s5indjgv5d6ljskzs8dwwmh9js7wq86mhx8gsqyn347l2gzl6",
-          "nar_size": 137212680,
-          "references": [
-            "7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1",
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "f14505vy0sckbv11qb22s7yd2a7dxq1r-gnugrep-3.12",
-            "fwfb4y8wb5vz5fgqq3hf3w4gzdzrd1hx-zulu-ca-jdk-17.0.19",
-            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
-            "s5mhqidsrm8aw2982k3mv82ajanirjm8-gnused-4.10",
-            "zdpd0sa7s4bf37nskiz1ij8vrq18gmbh-ps-adv_cmds-237"
           ]
         },
         {
@@ -837,15 +822,6 @@
           ]
         },
         {
-          "hash_name": "fwfb4y8wb5vz5fgqq3hf3w4gzdzrd1hx-zulu-ca-jdk-17.0.19",
-          "nar_hash": "sha256:1fsswqy6iwmvlzq8vyv5gdfs7dmbwqdy18bcq15d1xkim6llxv3f",
-          "nar_size": 329922456,
-          "references": [
-            "fwfb4y8wb5vz5fgqq3hf3w4gzdzrd1hx-zulu-ca-jdk-17.0.19",
-            "khq0g5x3r1mzb2yya8ddbph9w8532c4l-set-java-classpath-hook"
-          ]
-        },
-        {
           "hash_name": "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
           "nar_hash": "sha256:0bbrfkqc7q3qlyrn7vwav44nik8r84pggad9fiszcymvjcl5v680",
           "nar_size": 397407704,
@@ -880,6 +856,9 @@
           "references": [
             "ggb6z267fi6jr89r2fcskxw5z0rbhjds-perl5.42.3-HTML-TagCloud-0.38"
           ]
+        },
+        {
+          "hash_name": "gmawcwa87yj2fc5b02cmvrhxr5wh76xh-nisshi-0.9.0"
         },
         {
           "hash_name": "gs9rq1dcrp60wdfar9ib3slacpjcmnac-util-linux-2.42.3-login",
@@ -1114,12 +1093,6 @@
           "references": [
             "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96"
           ]
-        },
-        {
-          "hash_name": "khq0g5x3r1mzb2yya8ddbph9w8532c4l-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
         },
         {
           "hash_name": "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82",
@@ -1855,14 +1828,6 @@
           ]
         },
         {
-          "hash_name": "zdpd0sa7s4bf37nskiz1ij8vrq18gmbh-ps-adv_cmds-237",
-          "nar_hash": "sha256:158hhghv7ldj6di414psdbzfl2xnckgnp7r7sspwwyh0ga8xyhc3",
-          "nar_size": 520,
-          "references": [
-            "vishc96p8x27bwnp9arpvcv0rgyxdrh6-adv_cmds-237-ps"
-          ]
-        },
-        {
           "hash_name": "zf9fmps2686qfj2201ylbavyjdjhi1w5-cctools-1010.6",
           "nar_hash": "sha256:0il786r1w3gs0bkkb9bc248vqaxih25y2pwmms23rghgv4vl0dlq",
           "nar_size": 5033656,
@@ -1895,6 +1860,40 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "nisshi": [
             209,
             114,
             217,
@@ -2067,34 +2066,6 @@
         },
         "graph": {
           "packages": [
-            {
-              "constraint": {
-                "attr": "apacheKafka",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": null
-              },
-              "package": {
-                "attr_path": "apacheKafka",
-                "name": "apache-kafka",
-                "origin": {
-                  "Channel": {
-                    "build": 347085161,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1"
-                ],
-                "version": "2.13-4.3.1"
-              }
-            },
             {
               "constraint": {
                 "attr": "bash",
@@ -2701,7 +2672,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "226cd23bda9ca21998a8587ae830fdbfb8129db734e37e3013aea30b8d4b2f4a"
+        "projectSha256": "2f93430b25ad82ff68deb98da65124c136bdb592ff95da7a4bdd3ee838d5f988"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -2736,7 +2707,6 @@
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
-        "ENVE_SERVICE_KAFKA_PORT_CONTROLLER": "9093",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5432",
@@ -2805,24 +2775,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "apacheKafka": {
-          "closure": "7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1",
-          "outputs": [
-            "7pj2yxdj8jzcw6vy0q78ymp2r8nc6kdp-apache-kafka-2.13-4.3.1"
-          ],
-          "services": [
-            "kafka"
-          ],
-          "source": {
-            "attr": "apacheKafka",
-            "build": 347085161,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "2.13-4.3.1"
-        },
         "bash": {
           "closure": "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
           "outputs": [
@@ -3001,6 +2953,50 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "1.8.2"
+        },
+        "nisshi": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "rp24rai9i94b9lzzfnafh83fhy336vr7-findutils-4.11.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "gmawcwa87yj2fc5b02cmvrhxr5wh76xh-nisshi-0.9.0",
+          "version": "0.9.0"
         },
         "nodejs": {
           "closure": "c9xqn5rlbnvbxxcvx9saqarablxalvx9-nodejs-26.10.0",
@@ -3322,8 +3318,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "ac1d9cc61f3960ceaa836c8fe1a7cbf195f7fbf858aee9b016d344f74d5e5320",
-        "inventory_sha256": "c61a85e88e25e509e2998ce0c6b9cda47f56fb68e26cf52b557d0cdfec183360",
+        "environment_sha256": "e9a13f962f5585c5568019601900b179e0adb47ae0800cae004e18827bb2c06c",
+        "inventory_sha256": "b67e1c8c6a68c8167bfe4c7606dbd809789d61220a0d83db0488e18b48020a3d",
         "profile": null,
         "version": 2
       },
@@ -3388,12 +3384,6 @@
             "jnf32gmkfxrxhlwj9fxzs267p2v74r3w-fontconfig-2.18.3-lib",
             "n7yllvdnm8p1g85b1g0rfc9dicgs0rhp-expat-2.8.5"
           ]
-        },
-        {
-          "hash_name": "0awyj5l7a8f470hy8qnm9fh0irgaqmlx-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
         },
         {
           "hash_name": "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0",
@@ -4875,17 +4865,6 @@
           ]
         },
         {
-          "hash_name": "fbchi26pnp80kmddyfgci4jwhdb5zy45-procps-4.0.7",
-          "nar_hash": "sha256:0f3vzq0g4qhvf6a8s77qkvcd5cv4j8adk0db6lmgc2q9g0ck7ara",
-          "nar_size": 3130480,
-          "references": [
-            "17dy9y57znv7gzzq8k03rdnh6dlw0rh2-systemd-minimal-libs-261.3",
-            "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
-            "fbchi26pnp80kmddyfgci4jwhdb5zy45-procps-4.0.7",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "ficwc08a9q1rigvr4jv9l3xsvmx3yfqn-xgcc-16.2.0-libgcc",
           "nar_hash": "sha256:0ik4x86wi4hx5a19m0hrqb82v8pwywwk872j6xqs6cbsmirmckm4",
           "nar_size": 153824,
@@ -5199,13 +5178,7 @@
           ]
         },
         {
-          "hash_name": "i67647rrpjz4c1rkb9gl2h7cr2k0yrn2-ps-procps-4.0.7",
-          "nar_hash": "sha256:0zj9hxs7glssj04353bdpay5642py5kifr0qchpzhcqlhibqjbsg",
-          "nar_size": 4944,
-          "references": [
-            "fbchi26pnp80kmddyfgci4jwhdb5zy45-procps-4.0.7",
-            "z9lrz9xrmsxml967fz3ihswl0mvzn7ld-procps-4.0.7-man"
-          ]
+          "hash_name": "i9vkai3cn2c99rlrz23gb3hxdkmmqphj-nisshi-0.9.0"
         },
         {
           "hash_name": "ibj9znh6k4nz4641yrfcgz9h1b27i7xr-libpsl-0.21.5",
@@ -5455,21 +5428,6 @@
             "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
             "hgmz4zqs3swxkxibxbqaqc6bj0xlpqyr-jemalloc-5.3.1",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1",
-          "nar_hash": "sha256:19sis1zdl6py39ghf6jq1k932aggnww81900wsnzsgjz4f8chz3h",
-          "nar_size": 137213080,
-          "references": [
-            "2jk00rxplr3qjmjl2q46l7izbf8gxcs6-gnused-4.10",
-            "82643wb56lminz3a4b6gk92d2g4ydwks-gnugrep-3.12",
-            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
-            "i67647rrpjz4c1rkb9gl2h7cr2k0yrn2-ps-procps-4.0.7",
-            "k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1",
-            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
-            "qh50ns4l8q4qn7qxqga563hd1cb8x0gs-openjdk-headless-17.0.20.1+1",
-            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
           ]
         },
         {
@@ -5791,14 +5749,6 @@
             "jnhyay8hqg0iaxsgmlm7q9dlcrz632zz-libxfixes-6.0.2",
             "kamv6nii5127y32pyprqnfk8kc824x02-libx11-1.8.13",
             "m64pfzf9yxpyranl4ypkgamzn5zh87s6-libxdamage-1.1.7"
-          ]
-        },
-        {
-          "hash_name": "m6d33nhx1nf6g4ss10f8bnpv5m9cgzrr-libjpeg-turbo-3.1.4.1",
-          "nar_hash": "sha256:1ik229hhisfdnsnbnjkkd0xy7jn1bdr3301s0nyhzmscr62bw0yp",
-          "nar_size": 1873152,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
           ]
         },
         {
@@ -6191,30 +6141,6 @@
           "references": [
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "q2pjg7wdh0dikxz506dcp72axrgf4rgg-libcap-ng-0.9.6"
-          ]
-        },
-        {
-          "hash_name": "qh50ns4l8q4qn7qxqga563hd1cb8x0gs-openjdk-headless-17.0.20.1+1",
-          "nar_hash": "sha256:15x0478sy41x89s93rq6x3mswqal4pa8vrkfhj7764clyjd8lbh0",
-          "nar_size": 491031488,
-          "references": [
-            "0awyj5l7a8f470hy8qnm9fh0irgaqmlx-set-java-classpath-hook",
-            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
-            "bylbi6s4mq0gxrw4fwawbhw3ffzhpllf-gcc-16.2.0-libgcc",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "m6d33nhx1nf6g4ss10f8bnpv5m9cgzrr-libjpeg-turbo-3.1.4.1",
-            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
-            "qh50ns4l8q4qn7qxqga563hd1cb8x0gs-openjdk-headless-17.0.20.1+1",
-            "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1"
-          ]
-        },
-        {
-          "hash_name": "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1",
-          "nar_hash": "sha256:1xxddc27ph14c5hzn76314ps6isqp2ai5xrgmnwy4aygcyzr29j4",
-          "nar_size": 531352,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1"
           ]
         },
         {
@@ -6774,12 +6700,6 @@
           ]
         },
         {
-          "hash_name": "z9lrz9xrmsxml967fz3ihswl0mvzn7ld-procps-4.0.7-man",
-          "nar_hash": "sha256:1i7wjwix5gx7fgrr7pig9m77b0y4nfp3kp2nmda9bwydv29k6537",
-          "nar_size": 619976,
-          "references": []
-        },
-        {
           "hash_name": "zfz5bw98zyc9ik2fhah54g1xr0zl18pj-cryptsetup-2.8.8",
           "nar_hash": "sha256:1mc6m9cadpbjbck9a55qdm1kgsakfvmxcjmhlccjapvfisrgfx9s",
           "nar_size": 3173456,
@@ -6823,6 +6743,40 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "nisshi": [
             209,
             114,
             217,
@@ -7022,34 +6976,6 @@
                   "/nix/store/0cnja1l91qiy8kriyplycn53dmqv09w2-alsa-lib-1.2.16.1"
                 ],
                 "version": "1.2.16.1"
-              }
-            },
-            {
-              "constraint": {
-                "attr": "apacheKafka",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "apacheKafka",
-                "name": "apache-kafka",
-                "origin": {
-                  "Channel": {
-                    "build": 347085163,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1"
-                ],
-                "version": "2.13-4.3.1"
               }
             },
             {
@@ -8419,7 +8345,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "226cd23bda9ca21998a8587ae830fdbfb8129db734e37e3013aea30b8d4b2f4a"
+        "projectSha256": "2f93430b25ad82ff68deb98da65124c136bdb592ff95da7a4bdd3ee838d5f988"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -8454,7 +8380,6 @@
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
-        "ENVE_SERVICE_KAFKA_PORT_CONTROLLER": "9093",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5432",
@@ -8524,24 +8449,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "apacheKafka": {
-          "closure": "k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1",
-          "outputs": [
-            "k1p7kvczxig4asi62rp1as1xjdc1ca3g-apache-kafka-2.13-4.3.1"
-          ],
-          "services": [
-            "kafka"
-          ],
-          "source": {
-            "attr": "apacheKafka",
-            "build": 347085163,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "2.13-4.3.1"
-        },
         "bash": {
           "closure": "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15",
           "outputs": [
@@ -8720,6 +8627,50 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "1.8.2"
+        },
+        "nisshi": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "i9vkai3cn2c99rlrz23gb3hxdkmmqphj-nisshi-0.9.0",
+          "version": "0.9.0"
         },
         "nodejs": {
           "closure": "hll7rrhj7iif7k6zn5015bxzhs6vykzg-nodejs-26.10.0",
@@ -9075,8 +9026,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "ac1d9cc61f3960ceaa836c8fe1a7cbf195f7fbf858aee9b016d344f74d5e5320",
-        "inventory_sha256": "4caf8facf3baeff1bc526b8c1ac072113e9083663c471be316eb97dc180b6275",
+        "environment_sha256": "e9a13f962f5585c5568019601900b179e0adb47ae0800cae004e18827bb2c06c",
+        "inventory_sha256": "8e665dc240f4618781e2863a700feee2a803af66ebcb3a53438f91eb9b11f3d5",
         "profile": null,
         "version": 2
       },
@@ -9110,15 +9061,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
             "vkwq2iap75p0srizppc3jl2j5b1lxpln-xz-5.8.4"
-          ]
-        },
-        {
-          "hash_name": "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-          "nar_hash": "sha256:0mmygali5nzbndqwbms40vizqjf8mc5gvrx313ykd4qvgdcpsx6y",
-          "nar_size": 517056,
-          "references": [
-            "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
         },
         {
@@ -9236,17 +9178,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6",
             "xnam05aa3vc7aqbbdixpwcdb8dpv71xn-readline-8.3p3"
-          ]
-        },
-        {
-          "hash_name": "1x1p9srrm7a4fa6nqaw2b4jlfsqv9chq-procps-4.0.7",
-          "nar_hash": "sha256:09gs3w8righsy6n7qfai5sqj8vb6ir7fmnsq50cxgfakr3fwxvza",
-          "nar_size": 2436104,
-          "references": [
-            "1x1p9srrm7a4fa6nqaw2b4jlfsqv9chq-procps-4.0.7",
-            "gvhdvn542cwd3wr2978nh4ydzp89msq7-systemd-minimal-libs-261.3",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6"
           ]
         },
         {
@@ -9507,6 +9438,9 @@
           ]
         },
         {
+          "hash_name": "3sa75fw4905i1f1z5ing2fpdcx8wbbh2-nisshi-0.9.0"
+        },
+        {
           "hash_name": "42p40pdmsx8qi764d4ci422sk0lbj8q4-perl5.42.3-HTTP-Cookies-6.10",
           "nar_hash": "sha256:0v4fkrkhq05ivyjdpk58zyyp6n7vqjlj4gyiyi1by4abhn2w37iw",
           "nar_size": 41368,
@@ -9540,21 +9474,6 @@
             "47nlx1dpb8zd73vjp2zms7r8k9xkzndp-libxkbcommon-1.13.2-dev",
             "dhh914f45jbb1jb7pig8qj9ahq5a779d-xkeyboard-config-2.48",
             "nvrv5w6rhc39h8snrsw03nqs679cf7rh-libxkbcommon-1.13.2"
-          ]
-        },
-        {
-          "hash_name": "48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1",
-          "nar_hash": "sha256:1l03nkr4sgm7cyd7i9ya33fspg6rmx9sy5jfid1p285imglqyd1q",
-          "nar_size": 137213080,
-          "references": [
-            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
-            "1ggxndc1gd5061j5hqprhnhx9p30yilv-gnused-4.10",
-            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
-            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
-            "3668q0d9zhc5n9l2pnyvpd44kz9bjsjm-gnugrep-3.12",
-            "48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1",
-            "mkxs1rj1185rig673h8wjp2n1ynmlsln-ps-procps-4.0.7",
-            "zanji5hpfg98zl65a1j8lxy1na04rhmx-openjdk-headless-17.0.20.1+1"
           ]
         },
         {
@@ -10400,14 +10319,6 @@
           ]
         },
         {
-          "hash_name": "dkmjavf5yaj6hdcf2ggc6hsj1lp7lwsx-libjpeg-turbo-3.1.4.1",
-          "nar_hash": "sha256:0rysbw86bf054lg09q0pb64d7i5yggxrh7skmajd9fcnl0xl2319",
-          "nar_size": 2057784,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "dpacn35xr3iajmgvcprb63hnxby21gpx-nghttp2-1.70.0",
           "nar_hash": "sha256:0vv4y4pkmqbfwqd1j5qmj0l3gqf993jx6qp1jw6rrd6waadxi63c",
           "nar_size": 3527032,
@@ -10877,12 +10788,6 @@
             "jp6w9riaqyh7871qjgmdxvc73q6j8ymn-nettle-3.10.2",
             "z7j20jl3wdi418wbajrbximy6j472y2j-gmp-with-cxx-6.3.0"
           ]
-        },
-        {
-          "hash_name": "jas7vgrzj41yb1fm61bm9ji8ld4a6y36-procps-4.0.7-man",
-          "nar_hash": "sha256:1i7wjwix5gx7fgrr7pig9m77b0y4nfp3kp2nmda9bwydv29k6537",
-          "nar_size": 619976,
-          "references": []
         },
         {
           "hash_name": "jipb8y1xzhxjga5iccw8jmas0bc0px47-glib-2.88.3-dev",
@@ -11389,15 +11294,6 @@
           ]
         },
         {
-          "hash_name": "mkxs1rj1185rig673h8wjp2n1ynmlsln-ps-procps-4.0.7",
-          "nar_hash": "sha256:1k1yczwbdyfnrjrwg5i4rzw6qx06980h3q12lsyh23mq6c9vbis7",
-          "nar_size": 4944,
-          "references": [
-            "1x1p9srrm7a4fa6nqaw2b4jlfsqv9chq-procps-4.0.7",
-            "jas7vgrzj41yb1fm61bm9ji8ld4a6y36-procps-4.0.7-man"
-          ]
-        },
-        {
           "hash_name": "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8",
           "nar_hash": "sha256:0wkj1x7a8rjd7gvqimgjlxjla0fafgm3yvhivm7c29n7mncrhbg7",
           "nar_size": 88992,
@@ -11580,12 +11476,6 @@
           "references": [
             "pqx68sqq6n53vlz2q9qb0xssnc2p3bmv-perl5.42.3-Test-Needs-0.002010"
           ]
-        },
-        {
-          "hash_name": "psb1cy5dk6dj64klgy8xdyxcx1wwvslg-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
         },
         {
           "hash_name": "pwb7izgsl4wbdg0hnv8l5r45yq0l9781-libpwquality-1.4.5-lib",
@@ -12469,21 +12359,6 @@
           "references": []
         },
         {
-          "hash_name": "zanji5hpfg98zl65a1j8lxy1na04rhmx-openjdk-headless-17.0.20.1+1",
-          "nar_hash": "sha256:05yjw7as5x1r3w5vx6xhz8h12v15frldl0jqhyfk4hmj16sqcamr",
-          "nar_size": 494135176,
-          "references": [
-            "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-            "dkmjavf5yaj6hdcf2ggc6hsj1lp7lwsx-libjpeg-turbo-3.1.4.1",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
-            "psb1cy5dk6dj64klgy8xdyxcx1wwvslg-set-java-classpath-hook",
-            "q2mkz6ca1alqfqf750dygvakmq8kjrwz-gcc-16.2.0-libgcc",
-            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
-            "zanji5hpfg98zl65a1j8lxy1na04rhmx-openjdk-headless-17.0.20.1+1"
-          ]
-        },
-        {
           "hash_name": "zbc3ys9xswbj274v652nf0c9xifdi9dw-jemalloc-5.3.1",
           "nar_hash": "sha256:1skxn52x5k1mmaqf4p3mv5qxc72jk25fgc2k5xkzvamww98c8qil",
           "nar_size": 1379784,
@@ -12577,6 +12452,40 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "nisshi": [
             209,
             114,
             217,
@@ -12776,34 +12685,6 @@
                   "/nix/store/xlqm12gx3s3f7dc1a5pnfk4p2niw2lri-alsa-lib-1.2.16.1"
                 ],
                 "version": "1.2.16.1"
-              }
-            },
-            {
-              "constraint": {
-                "attr": "apacheKafka",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "apacheKafka",
-                "name": "apache-kafka",
-                "origin": {
-                  "Channel": {
-                    "build": 347085165,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1"
-                ],
-                "version": "2.13-4.3.1"
               }
             },
             {
@@ -14173,7 +14054,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "226cd23bda9ca21998a8587ae830fdbfb8129db734e37e3013aea30b8d4b2f4a"
+        "projectSha256": "2f93430b25ad82ff68deb98da65124c136bdb592ff95da7a4bdd3ee838d5f988"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -14208,7 +14089,6 @@
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
-        "ENVE_SERVICE_KAFKA_PORT_CONTROLLER": "9093",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5432",
@@ -14278,24 +14158,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "apacheKafka": {
-          "closure": "48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1",
-          "outputs": [
-            "48fnvwrhq49mfkp4wwds4p0jqk73fzl2-apache-kafka-2.13-4.3.1"
-          ],
-          "services": [
-            "kafka"
-          ],
-          "source": {
-            "attr": "apacheKafka",
-            "build": 347085165,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "2.13-4.3.1"
-        },
         "bash": {
           "closure": "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
           "outputs": [
@@ -14474,6 +14336,50 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "1.8.2"
+        },
+        "nisshi": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
+            "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ],
+          "closure": "3sa75fw4905i1f1z5ing2fpdcx8wbbh2-nisshi-0.9.0",
+          "version": "0.9.0"
         },
         "nodejs": {
           "closure": "b9kyvc9jb7hd97bzp4xhfqqp5ldkga04-nodejs-26.10.0",
