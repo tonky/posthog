@@ -5,6 +5,11 @@
 # invokes Jest directly (without `pnpm --filter exec`) so large shards never hit `ARG_MAX`
 # or echo hundreds of paths on failure.
 set -euo pipefail
+# ToolCallValue.test.tsx JSON.stringify(nested(4000)) overflows Linux Node v26 default V8 stack size.
+case " ${NODE_OPTIONS:-} " in
+    *" --stack-size="*) ;;
+    *) export NODE_OPTIONS="${NODE_OPTIONS:+${NODE_OPTIONS} }--stack-size=2048" ;;
+esac
 orig_cwd="$PWD"
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 repo="$PWD"
