@@ -587,6 +587,7 @@ pipeline: schema.#Pipeline & {
 			workspace_scope: include: [".github/workflows/ci.yml"]
 			watch_paths: [
 				"showcase/scripts/tests/**",
+				"showcase/scripts/run_parallel_unittest.py",
 				"showcase/scripts/boot_surface_dump.py", "showcase/scripts/diff_boot_surface.py",
 				"showcase/scripts/boot_surface_shadow.sh", ".github/workflows/boot-surface-shadow.yml",
 				".enact/recorders/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh", "showcase/scripts/run_kea_typegen.py",
@@ -598,7 +599,7 @@ pipeline: schema.#Pipeline & {
 				test_suite:    true
 				services:      false
 				pr_pass_reuse: true
-				tasks: [{command: "uv run --no-sync python -m unittest {targets}"}]
+				tasks: [{command: ".venv/bin/python showcase/scripts/run_parallel_unittest.py {targets}"}]
 			}
 			recorder:         "trace"
 			record_resources: _recordPy
@@ -1223,7 +1224,7 @@ pipeline: schema.#Pipeline & {
 						]
 					}
 					needs: ["quill:build"]
-					tasks: [{command: _frontendBuild, timeout: "20m", env: GOMEMLIMIT: "6GiB"}]
+					tasks: [{command: _frontendBuild, timeout: "20m", env: {GOMEMLIMIT: "6GiB", POSTHOG_DISABLE_SOURCEMAPS: "1"}}]
 				}
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
