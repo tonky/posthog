@@ -2,7 +2,6 @@ package replay
 
 import (
 	"list"
-	"strings"
 	"enact.dev/schema"
 )
 
@@ -80,7 +79,6 @@ _replayCoreV4Inputs: [
 	"rust/ai-research/replay-core-v4-node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
 ]
 _nativeAddonOutputsInputs: list.Concat([_hogvmNativeInputs, _replayAnonymizerInputs, _replayCoreV4Inputs])
-_nativeAddonOutputsKey: "native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _nativeAddonOutputsInputs {"'\(file)'"}], ", ") + ") }}"
 
 pipeline: schema.#Pipeline & {
 	resource_forecast: {
@@ -182,12 +180,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"native-addon-outputs": {
-			name:         "ABI-keyed verified prebuilt Node.js native addons"
-			paths:        [".enact/state/native-addons"]
-			scope:        "shared"
-			cache_pack:   true
-			key:          [_nativeAddonOutputsKey]
-			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
+			name:       "ABI-keyed verified prebuilt Node.js native addons"
+			paths:      [".enact/state/native-addons"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
+			key:        _nativeAddonOutputsInputs
 			seed: {
 				worker:  "github"
 				install: ["node"]

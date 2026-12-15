@@ -859,6 +859,7 @@ jobs:
           ENACT_CACHE_PACK_SCOPE: native-addon-outputs
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
+          ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]
         id: cache_nodejs_turbo_build
