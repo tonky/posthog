@@ -26,10 +26,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: enact-bin-f57545047cae482b-cb-e21ae1a1dc65
-      ENACT_BIN_SHA256: c21c22be0d22d2d5fbc03abfe3dc314010549caf14a823e5dbe5a33452f6944c
+      ENACT_BIN_TAG: enact-bin-8a4b97150b1b8702-cb-e21ae1a1dc65
+      ENACT_BIN_SHA256: c099f98790dac3ded3eb1683f28d97c0e58162c3ec15ec607f52a26877b5129b
       TARGET_SHA: ${{ github.event.inputs.merge_sha || github.sha }}
-      ENACT_WORKFLOW_SHA256: sha256:449e4c916fc5452e5f83a440a805907d1a0781002c01bc7e4617b328bc2018ce
+      ENACT_WORKFLOW_SHA256: sha256:61536b33ad40c66f332f2e49fc63f88123b70b0e2f9a1030c14ac98f8feb13dd
     steps:
       - name: Fetch and verify enact binary
         timeout-minutes: 5
@@ -88,17 +88,17 @@ jobs:
           fi
 
           run_entry=""
-          for attempt_i in $(seq 1 10); do
+          for attempt_i in $(seq 1 30); do
             runs_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_head_sha}&event=pull_request&per_page=100")
             run_entry=$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success")] | sort_by(.run_number, .run_attempt) | last // empty')
             if [ -n "$run_entry" ]; then
               break
             fi
             in_flight=$(printf '%s' "$runs_json" | jq -r '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.status == "in_progress" or .status == "queued"))] | length')
-            if [ "${in_flight:-0}" -eq 0 ] || [ "$attempt_i" -eq 10 ]; then
+            if [ "${in_flight:-0}" -eq 0 ] || [ "$attempt_i" -eq 30 ]; then
               break
             fi
-            echo "enact-promote: waiting for in-progress .github/workflows/ci.yml run on ${pr_head_sha} (attempt ${attempt_i}/10)..."
+            echo "enact-promote: waiting for in-progress .github/workflows/ci.yml run on ${pr_head_sha} (attempt ${attempt_i}/30)..."
             sleep 10
           done
           if [ -z "$run_entry" ]; then

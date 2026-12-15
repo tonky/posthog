@@ -397,7 +397,7 @@ sys.exit(1)
             (fake_bin / "sccache").chmod(0o755)
             (root / "enve.cue").write_text("")
             env = {
-                **os.environ,
+                **{k: v for k, v in os.environ.items() if k != "ENACT_HOST_CACHE"},
                 "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
                 "GITHUB_ACTIONS": "true",
                 "ENACT_RUST_DISK_CHECKED": "1",
@@ -512,7 +512,7 @@ sys.exit(1)
             (fake_bin / "cargo-nextest").chmod(0o755)
 
             env = {
-                **os.environ,
+                **{k: v for k, v in os.environ.items() if k != "ENACT_HOST_CACHE"},
                 "PATH": f"{fake_bin}:{os.environ.get('PATH', '')}",
                 "PGUSER": "posthog",
                 "PGPASSWORD": "posthog",

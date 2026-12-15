@@ -115,10 +115,12 @@ pipeline: schema.#Pipeline & {
 
 	caches: {
 		"desktop-pnpm-store": {
-			name:    "Desktop & Agent nested pnpm store"
-			paths:   [".enact/state/desktop-pnpm-store"]
-			version: "1"
-			scope:   "shared"
+			name:                "Desktop & Agent nested pnpm store"
+			paths:               [".enact/state/desktop-pnpm-store"]
+			version:             "1"
+			scope:               "shared"
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
 			key: [
 				".enact/env/js/enve.lock",
 				"products/desktop/package.json",
@@ -134,10 +136,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"agent-pnpm-store": {
-			name:    "Agent nested pnpm store"
-			paths:   [".enact/state/agent-pnpm-store"]
-			version: "1"
-			scope:   "shared"
+			name:                "Agent nested pnpm store"
+			paths:               [".enact/state/agent-pnpm-store"]
+			version:             "1"
+			scope:               "shared"
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
 			key: [
 				".enact/env/js/enve.lock",
 				"packages/agent/package.json",
@@ -150,12 +154,14 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"storybook-runner-deps": {
-			name:             "Storybook runner pnpm store"
-			paths:            [".enact/state/storybook-runner-pnpm-store"]
-			version:          "1"
-			scope:            "shared"
-			host:             true
-			arch_independent: true
+			name:                "Storybook runner pnpm store"
+			paths:               [".enact/state/storybook-runner-pnpm-store"]
+			version:             "1"
+			scope:               "shared"
+			host:                true
+			arch_independent:    true
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
 			key: [
 				".enact/env/storybook/enve.lock",
 				".enact/storybook-runner/package.json",
@@ -310,11 +316,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"rust-cargo-registry": {
-			name:             "Cargo registry & git cache"
-			paths:            ["~/.cargo/registry/index", "~/.cargo/registry/cache", "~/.cargo/git/db"]
-			version:          "1"
+			name:             "Cargo registry cache"
+			paths:            ["~/.cargo/registry"]
+			version:          "2"
 			scope:            "shared"
 			arch_independent: true
+			cache_pack:       true
 			optional:         true
 			refresh:          "rolling"
 			key:              ["rust/Cargo.lock"]
@@ -360,13 +367,17 @@ pipeline: schema.#Pipeline & {
 	}
 
 	toolchain: {
-		node: package_manager: "pnpm"
+		node: {
+			package_manager: "pnpm"
+			cache_pack:      true
+		}
 		python: {
 			package_manager: "uv"
 			install:         "bash showcase/scripts/setup.sh backend"
 			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
 			venv_seed: {
-				enabled: true
+				enabled:    true
+				cache_pack: true
 				key_files: [
 					"showcase/scripts/setup.sh",
 					"showcase/scripts/backend_runtime.py",

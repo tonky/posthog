@@ -119,7 +119,10 @@ import "time"
 	host:              *false | bool
 	optional:          *false | bool
 	arch_independent?: bool | *false
-	name?:             string
+	// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`).
+	cache_pack?:          bool | *false
+	cache_pack_symlinks?: "none" | "relative-within-root"
+	name?:                string
 	// Failure retention is opt-in and requires a complete-publication verifier.
 	save: *{when: "success"} | {
 		when: "validated_failure"

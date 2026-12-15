@@ -2233,17 +2233,14 @@ pipeline: caches: {
 		used_by:          {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
 	pyrefly_baseline: {
-		let _pyreflyBaselineKey = "pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}"
-		name:             "Pyrefly exact-base baseline"
+		name:             "Pyrefly content-keyed baseline"
 		arch_independent: true
 		scope:            "shared"
-		// Exact-only restore: bind restore_keys to the full commit+config+lock key (same idiom
-		// as hogvm-native / replay-anonymizer-native) so a stale baseline from commit A is never
-		// downloaded on a PR based on commit B != A (omitting restore_keys makes enact-gha emit
-		// the broad `pyrefly-baseline-v1-` prefix).
-		key:          [_pyreflyBaselineKey]
-		restore_keys: [_pyreflyBaselineKey]
-		paths:        [".enact/state/pyrefly-baseline"]
+		// Content-hashed Python globs so non-Python merges skip warm-cache-pyrefly_baseline (~4s)
+		// instead of rebuilding for 3m 30s on every github.sha bump. Exact-content equivalence is
+		// additionally verified by pyrefly_scope.py against git diff.
+		key:   ["**/*.py", "**/*.pyi", "pyrefly.toml", "pyproject.toml", "uv.lock"]
+		paths: [".enact/state/pyrefly-baseline"]
 		seed: {
 			worker:  "github"
 			install: ["python"]
