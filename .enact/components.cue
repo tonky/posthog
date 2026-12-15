@@ -424,14 +424,10 @@ pipeline: schema.#Pipeline & {
 			environment_file: ".enact/env/js/enve.cue"
 			root:             "."
 			depends_on:       ["js-root", "test_quarantine"]
-			workspace_scope: include: [
-				"frontend/package.json",
-				"frontend/jest.config.ts",
-				"frontend/jest.quarantine.ts",
-				"frontend/src/test/jest.quarantine.test.ts",
-				"frontend/src/test/jest.quarantine.runtime.fixture.ts",
-				".github/scripts/jest-retries.cjs",
-			]
+			workspace_scope: {
+				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py", ".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md"]
+				ignore:  _productsFrontendBin
+			}
 			watch_paths: [
 				"frontend/jest.quarantine.ts",
 				"frontend/jest.config.ts",
@@ -1262,8 +1258,8 @@ pipeline: schema.#Pipeline & {
 					direct:           true
 					pr_pass_reuse:    true
 					// `run_kea_typegen.py` hits exact manifest fast-path (~0.84s / 45 MiB) on test-only PRs;
-					// cold/production logic edits peak at 7.14 GiB nonreclaim / 9.05 GiB cgroup -> 9216 MB + 1024 MB reserve = c4m10g.
-					resources: {cpus: 4.0, memory_mb: 9216}
+					// cold `tsgo` peaked at 9.86 GB / 10.05 GiB nonreclaim and OOM-killed in c4m10g -> 12288 MB (c4m14g).
+					resources: {cpus: 4.0, memory_mb: 12288}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -2223,7 +2219,7 @@ pipeline: schema.#Pipeline & {
 				tasks: [{
 					dir:          "."
 					isolate_home: true
-					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -p no:django -o 'addopts=' -o 'DJANGO_SETTINGS_MODULE=' -v {targets}"
+					command:      "mkdir -p \"$HOME/.hogli/bin\" \"$HOME/.local/bin\" && printf '#!/bin/sh\\necho 0.18.1\\n' >\"$HOME/.hogli/bin/mutagen\" && printf '#!/bin/sh\\nexit 0\\n' >\"$HOME/.local/bin/ssh\" && chmod +x \"$HOME/.hogli/bin/mutagen\" \"$HOME/.local/bin/ssh\" && PATH=\"$PATH:$HOME/.local/bin\" uv run --no-sync pytest -p no:django --confcutdir=tools/hogli-commands -o 'addopts=' -o 'DJANGO_SETTINGS_MODULE=' -v {targets}"
 				}]
 			}
 			recorder:         "trace"

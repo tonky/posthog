@@ -1200,6 +1200,63 @@ class SeedSnapshotsTests(unittest.TestCase):
             self.assertEqual([p.name for p in (snap / "ch-v1").iterdir()], [ch_key])
             self.assertEqual([p.name for p in (snap / "live-v1").iterdir()], [existing_pg_key])
 
+    def test_seed_snapshots_only_ch_lazy_pg_bootstrap_uses_base_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = self._make_fake_repo(root)
+            snap = root / "snapshots"
+            tpl_key, _pg_key, ch_key, prepare_fn, query_fn, runner = self._base_fixtures(repo)
+
+            def prepare_with_seed_db():
+                t, live_env, live_db, live_ch_db, live_worker, ch_cmd = prepare_fn()
+                live_env = dict(live_env)
+                live_env["DATABASE_URL"] = f"postgres://posthog:posthog@127.0.0.1:5432/{live_db}"
+                live_env["PGDATABASE"] = live_db
+                return t, live_env, live_db, live_ch_db, live_worker, ch_cmd
+
+            captured_clone_envs: list[dict[str, str]] = []
+
+            def fake_clone(r, d, env, **_kw):
+                captured_clone_envs.append(dict(env))
+
+            def fake_migrate_ch(*, snapshot_root: Path, ensure_pg_ready_fn=None, **_kw) -> str:
+                assert ensure_pg_ready_fn is not None
+                ensure_pg_ready_fn()
+                lmc.publish_generation(
+                    snapshot_root / "ch-v1",
+                    lmc.CH_FORMAT_PREFIX,
+                    ch_key,
+                    "ch26.9",
+                    {"ddl.json": b'{"statements": []}', "migrations.json": b"{}", "seed_rows.json": b"{}"},
+                )
+                return "cold"
+
+            base_env = {
+                "DATABASE_URL": "postgres://posthog:posthog@127.0.0.1:5432/posthog",
+                "PGDATABASE": "posthog",
+            }
+            from unittest import mock
+            with mock.patch.object(lp, "_fresh_django_clone_via_templates", side_effect=fake_clone):
+                with mock.patch.object(lp, "migrate_ch", side_effect=fake_migrate_ch):
+                    lp.seed_snapshots(
+                        repo=repo,
+                        snapshot_root=snap,
+                        only="ch",
+                        env=base_env,
+                        runner=runner,
+                        query_fn=query_fn,
+                        migrate_ch_fn=lp.migrate_ch,
+                        prepare_fn=prepare_with_seed_db,
+                    )
+
+            self.assertEqual(len(captured_clone_envs), 1)
+            self.assertEqual(captured_clone_envs[0]["PGDATABASE"], "posthog")
+            self.assertEqual(
+                captured_clone_envs[0]["DATABASE_URL"],
+                "postgres://posthog:posthog@127.0.0.1:5432/posthog",
+            )
+            self.assertEqual(tpl_key, tpl_key)
+
     def test_prepare_seed_runtime_respects_only_pg_and_only_ch(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

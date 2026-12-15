@@ -1290,15 +1290,16 @@ def seed_snapshots(
             if src_sub.is_dir():
                 shutil.copytree(src_sub, stage_root / sub_name)
 
+        seed_base_env = dict(base_env)
+        for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "ENACT_TEMPLATE_SNAPSHOT_DIR"):
+            if k in live_env:
+                seed_base_env[k] = live_env[k]
+
         pg_status = ""
         pg_key = ""
         pg_major = ""
         pg_stage_gen: Path | None = None
         if want_pg:
-            seed_base_env = dict(base_env)
-            for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "ENACT_TEMPLATE_SNAPSHOT_DIR"):
-                if k in live_env:
-                    seed_base_env[k] = live_env[k]
             pg_kwargs: dict = {
                 "repo": repo,
                 "snapshot_root": stage_root,
@@ -1321,13 +1322,13 @@ def seed_snapshots(
                 nonlocal pg_bootstrapped, template_key
                 if want_pg or pg_bootstrapped:
                     return
-                tpl_key = template_key or _compute_template_key(repo, live_env, runner=runner)
+                tpl_key = template_key or _compute_template_key(repo, seed_base_env, runner=runner)
                 template_key = tpl_key
                 ver_num = int(q("postgres", "SHOW server_version_num").split()[0])
                 _fresh_django_clone_via_templates(
                     repo,
                     live_db,
-                    live_env,
+                    seed_base_env,
                     runner=runner,
                     clone_persons=False,
                     template_key=tpl_key,

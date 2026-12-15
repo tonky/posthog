@@ -412,6 +412,12 @@ sys.exit(0)
             prod_calls = marker.read_text().splitlines()
             self.assertTrue(any(c.startswith("sync ") and "--compile-bytecode" in c for c in prod_calls), prod_calls)
 
+            # Simulate stripped venv/bin/python* symlinks in R2 cache-pack seed;
+            # consumer restore must relink python, python3, and python<major>.<minor>.
+            for py_link in (seed_dir / "venv" / "bin").glob("python*"):
+                if py_link.is_symlink():
+                    py_link.unlink()
+
             # Consumer runs on hosted runner with exact-key ENACT_PYTHON_VENV_SEED_DIR hit.
             marker.unlink()
             cons_res = self._run_setup_backend(
@@ -425,6 +431,10 @@ sys.exit(0)
             self.assertFalse(any(c.startswith("sync ") for c in cons_calls), f"expected zero uv sync calls on seed hit: {cons_calls}")
             self.assertFalse(any("--compile-bytecode" in c for c in cons_calls), cons_calls)
             self.assertIn("skipped uv sync + bytecode compile", cons_res.stderr)
+            self.assertTrue((consumer / ".venv/bin/python").is_symlink())
+            self.assertTrue((consumer / ".venv/bin/python3").is_symlink())
+            py_mm = f"python{sys.version_info.major}.{sys.version_info.minor}"
+            self.assertTrue((consumer / ".venv/bin" / py_mm).is_symlink())
             self.assertTrue(
                 (consumer / ".venv/bin/pytest").read_text().startswith(f"#!{consumer.resolve() / '.venv/bin/python3'}\n")
             )
