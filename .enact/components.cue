@@ -689,9 +689,11 @@ pipeline: schema.#Pipeline & {
 				test: {
 					name:          "Test"
 					pr_pass_reuse: true
-					// Measured nonreclaim peak 3.08-3.99 GiB across 8 shards; 3072M + services + 1024M
-					// reserve quantizes to 6 GiB (c2m6g, 1.50x headroom). >= 2 CPUs prevent starvation.
-					resources:        {cpus: 2.0, memory_mb: 3072}
+					// Measured nonreclaim peak 6.26 GiB on mac1-c2m6g (oom_kill=1 at 6 GiB when running
+					// ClickHouse-heavy test_property_skip_indexes.py); 6144M + services + 1024M reserve
+					// quantizes above 6 GiB so base:test never lands on c2m6g. 4 CPUs prevent ClickHouse
+					// TRUNCATE TABLE on 6 rootless services from exceeding the 30s test send_receive_timeout.
+					resources:        {cpus: 4.0, memory_mb: 6144}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
@@ -706,13 +708,6 @@ pipeline: schema.#Pipeline & {
 			}
 			target_scope: {
 				not_run: [
-					{
-						tests: [
-							"posthog/clickhouse/test/test_cluster.py",
-							"posthog/hogql/test/test_property_skip_indexes.py",
-						]
-						reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
-					},
 					{
 						tests: [
 							"posthog/async_migrations/examples/**",
@@ -1250,7 +1245,7 @@ pipeline: schema.#Pipeline & {
 						{
 							name:    "tsgo"
 							command: "pnpm --filter=@posthog/frontend exec node ./node_modules/typescript-native/bin/tsc --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
-							env: GOMEMLIMIT: "10GiB"
+							env: GOMEMLIMIT: "7GiB"
 							timeout: "20m"
 						},
 						{

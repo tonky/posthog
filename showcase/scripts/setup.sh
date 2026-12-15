@@ -39,9 +39,13 @@ case "${1:-frontend}" in
         fi
         clone_tree() {
             rm -rf "$2"
-            cp -a --reflink=auto "$1" "$2" 2>/dev/null \
-                || { rm -rf "$2"; cp -al "$1" "$2" 2>/dev/null; } \
-                || { rm -rf "$2"; cp -a "$1" "$2"; }
+            if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ] && [ -z "${ENACT_HOST_CACHE:-}" ]; then
+                cp -a --reflink=always "$1" "$2" 2>/dev/null \
+                    || { rm -rf "$2"; cp -al "$1" "$2" 2>/dev/null; } \
+                    || { rm -rf "$2"; cp -a "$1" "$2"; }
+            else
+                cp -a --reflink=auto "$1" "$2"
+            fi
         }
         write_venv_lease() {
             # Only managed CI workers (`ENACT_HOST_CACHE` + `GITHUB_ACTIONS=true`) have
