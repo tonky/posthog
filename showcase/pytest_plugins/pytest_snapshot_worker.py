@@ -671,6 +671,19 @@ def pytest_runtest_teardown(item):
 
         posthog_celery_app.set_current()
         posthog_celery_app.set_default()
+    if "posthog/clickhouse/test/test_cluster.py" in nodeid and "cluster" in getattr(item, "fixturenames", ()):
+        # Upstream's pytest-split scatters test_cluster.py across shards, masking tests that
+        # INSERT 100 generateRandom() rows (~100 random toYYYYMM partitions) without TRUNCATE.
+        # Under file-level sharding, 200-300+ accumulated parts push mutations_sync=1 past the
+        # 30s test send_receive_timeout; truncating sharded_events per cluster test restores
+        # per-shard isolation.
+        try:
+            from posthog.clickhouse.client import sync_execute
+            from posthog.models.event.sql import EVENTS_DATA_TABLE
+
+            sync_execute(f"TRUNCATE TABLE IF EXISTS {EVENTS_DATA_TABLE()}")
+        except Exception as exc:
+            print(f"pytest_snapshot_worker: test_cluster truncate skipped: {exc}", file=sys.stderr)
 
 
 def pytest_sessionfinish(session, exitstatus):
