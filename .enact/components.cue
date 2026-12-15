@@ -424,14 +424,10 @@ pipeline: schema.#Pipeline & {
 			environment_file: ".enact/env/js/enve.cue"
 			root:             "."
 			depends_on:       ["js-root", "test_quarantine"]
-			workspace_scope: include: [
-				"frontend/package.json",
-				"frontend/jest.config.ts",
-				"frontend/jest.quarantine.ts",
-				"frontend/src/test/jest.quarantine.test.ts",
-				"frontend/src/test/jest.quarantine.runtime.fixture.ts",
-				".github/scripts/jest-retries.cjs",
-			]
+			workspace_scope: {
+				include: ["frontend", "products", "packages", "common", "docs/onboarding", "playwright", "services/mcp", ".github/scripts/jest-retries.cjs", "posthog/hogql_queries/utils/breakdowns.py", ".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md"]
+				ignore:  _productsFrontendBin
+			}
 			watch_paths: [
 				"frontend/jest.quarantine.ts",
 				"frontend/jest.config.ts",

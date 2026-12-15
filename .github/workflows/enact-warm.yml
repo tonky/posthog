@@ -4213,7 +4213,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -4246,6 +4245,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
@@ -4987,7 +4987,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -5020,6 +5019,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
@@ -6371,7 +6371,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -6404,6 +6403,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
@@ -7143,7 +7143,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -7176,6 +7175,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
@@ -8410,7 +8410,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -8443,6 +8442,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
@@ -9185,7 +9185,6 @@ jobs:
           bin/hobby-installer
           showcase/scripts/run_go_tests.sh
           .enact/env/go
-          frontend/package.json
           frontend/jest.config.ts
           frontend/src/test/jest.quarantine.test.ts
           frontend/src/test/jest.quarantine.runtime.fixture.ts
@@ -9218,6 +9217,7 @@ jobs:
           posthog/models/flag_evaluations/crosslang/flag_evaluations.json
           rust/common/ingestion_warnings/capture_envelope.fixture.json
           services/oauth-proxy
+          frontend/package.json
           frontend/src/generated
           frontend/src/lib/api-orval-mutator.ts
           services/mcp/package.json
