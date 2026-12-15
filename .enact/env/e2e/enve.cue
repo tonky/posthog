@@ -27,16 +27,11 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		// Chromium-only Playwright browsers (playwright/playwright.config.ts runs chromium only).
+		// Chromium-only Playwright browsers (uses pre-cached posthog-cache.tonky.dev NAR).
 		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium"]},
 		pkgs.git,
-		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries; cc/ld for cold sdists.
+		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
-		{pname: "gcc", platforms: ["linux"]},
-		{pname: "binutils", platforms: ["linux"]},
-		{pname: "gnumake"},
-		{pname: "pkg-config"},
-		{pname: "openssl", attr: "openssl.dev"},
 		// libomp for xgboost's macOS wheel.
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
