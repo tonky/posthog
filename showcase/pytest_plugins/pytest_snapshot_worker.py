@@ -425,6 +425,8 @@ def _sync_materialized_columns_via_django(phase: str) -> None:
     """Capture the clean worker-DB baseline once (right after `django_db_setup`), or restore
     ClickHouse to that baseline before/after product pytest runs without touching pure non-DB
     tests or migrated defaults on `events`, `person`, and `groups`."""
+    if not os.environ.get("ENVE_SERVICE_CLICKHOUSE_PORT"):
+        return
     ch_db = os.environ.get("CLICKHOUSE_DATABASE")
     if not ch_db:
         print(
@@ -531,6 +533,8 @@ def _sync_materialized_columns_via_django(phase: str) -> None:
 def cleanup_clickhouse_via_cli(ch_db: str, baseline_file: str) -> int:
     """Inter-process ClickHouse materialized-column cleanup called by `run_sharded_pytest.sh`
     between product subprocesses (zero Django import cost; recovers even after SIGKILL/OOM)."""
+    if not os.environ.get("ENVE_SERVICE_CLICKHOUSE_PORT"):
+        return 0
     path = Path(baseline_file)
     if not path.is_file():
         print(
