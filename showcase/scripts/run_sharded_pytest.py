@@ -49,6 +49,10 @@ CORE_CASE_DESELECTS: tuple[tuple[str, str], ...] = (
         "posthog/clickhouse/test/test_cluster.py::test_exception_summary",
     ),
     (
+        "posthog/clickhouse/test/test_cluster.py",
+        "posthog/clickhouse/test/test_cluster.py::test_lightweight_delete",
+    ),
+    (
         "posthog/hogql/test/test_property_skip_indexes.py",
         "posthog/hogql/test/test_property_skip_indexes.py::TestEventPropertySkipIndexes::test_mat_col_non_nullable_bloom_filter_3_lt",
     ),

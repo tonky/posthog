@@ -698,7 +698,7 @@ def pytest_runtest_teardown(item):
                     {"table": table},
                     send_receive_timeout=120,
                 )
-            if active_parts > 20 or pending_mutations > 0:
+            if active_parts > 0 or pending_mutations > 0:
                 sync_execute(f"TRUNCATE TABLE IF EXISTS {table} SYNC", send_receive_timeout=120)
         except Exception as exc:
             print(f"pytest_snapshot_worker: test_cluster truncate skipped: {exc}", file=sys.stderr)
