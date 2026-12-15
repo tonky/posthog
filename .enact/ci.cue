@@ -2,7 +2,6 @@ package replay
 
 import (
 	"list"
-	"strings"
 	"enact.dev/schema"
 )
 
@@ -80,7 +79,6 @@ _replayCoreV4Inputs: [
 	"rust/ai-research/replay-core-v4-node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
 ]
 _nativeAddonOutputsInputs: list.Concat([_hogvmNativeInputs, _replayAnonymizerInputs, _replayCoreV4Inputs])
-_nativeAddonOutputsKey: "native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(" + strings.Join([for file in _nativeAddonOutputsInputs {"'\(file)'"}], ", ") + ") }}"
 
 pipeline: schema.#Pipeline & {
 	resource_forecast: {
@@ -95,7 +93,10 @@ pipeline: schema.#Pipeline & {
 	env: {
 		ENACT_PR_PASS_REUSE: "on"
 		// Run Pyrefly live in non-blocking advisory mode until mirror false-red rate is measured (490-opus #2).
-		ENACT_PYREFLY_MODE:  "advisory"
+		ENACT_PYREFLY_MODE: "advisory"
+		// pnpm v11 reads `pnpm_config_*` (not `npm_config_*`); skip the 40-64s per-job registry
+		// supply-chain re-verification of all 4,148 entries in the already-trusted pnpm-lock.yaml.
+		pnpm_config_trust_lockfile: "true"
 	}
 
 	services: {
@@ -179,12 +180,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"native-addon-outputs": {
-			name:         "ABI-keyed verified prebuilt Node.js native addons"
-			paths:        [".enact/state/native-addons"]
-			scope:        "shared"
-			cache_pack:   true
-			key:          [_nativeAddonOutputsKey]
-			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
+			name:       "ABI-keyed verified prebuilt Node.js native addons"
+			paths:      [".enact/state/native-addons"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
+			key:        _nativeAddonOutputsInputs
 			seed: {
 				worker:  "github"
 				install: ["node"]
@@ -277,7 +278,8 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"backend-templates": {
-			name: "Backend database templates"
+			name:       "Backend database templates"
+			cache_pack: true
 			save: {
 				when:    "validated_failure"
 				command: "python3 showcase/scripts/template_publications.py \"$HOME/.cache/enact/snapshots/v3\""

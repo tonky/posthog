@@ -35,6 +35,7 @@ env:
   GOPATH: /tmp/go
   UV_CACHE_DIR: /tmp/.cache/uv
   XDG_CACHE_HOME: /tmp/.cache
+  pnpm_config_trust_lockfile: "true"
 jobs:
   probe-missing-outputs:
     name: Probe Missing Build Outputs in R2
@@ -118,10 +119,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -212,6 +213,7 @@ jobs:
     needs:
     - warm-hosted-python
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name == 'push' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
@@ -332,25 +334,16 @@ jobs:
         lfs: "false"
         show-progress: "false"
         submodules: "false"
-    - name: Probe Cache [Backend database templates]
-      id: cache_backend_templates_lookup
-      if: ${{ steps.warm_select.outputs.needed == 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
-        lookup-only: "true"
-        path: ~/.cache/enact/snapshots/v3
     - name: Fetch enact & enve
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -378,7 +371,7 @@ jobs:
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -398,13 +391,63 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Probe R2 Cache Pack Freshness [Backend database templates]
+      id: cache_backend_templates
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      continue-on-error: true
+      run: |
+        set -eu
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$(uname -m)" in
+          x86_64|amd64) arch="x64" ;;
+          aarch64|arm64) arch="arm64" ;;
+          *) arch="$(uname -m)" ;;
+        esac
+        if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
+          os_arch="$os"
+        else
+          os_arch="${os}-${arch}"
+        fi
+        if [ -z "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
+          echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+          echo "fresh=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        set -- ci cache-pack fresh \
+          --scope "$ENACT_CACHE_PACK_SCOPE" \
+          --os-arch "$os_arch" \
+          --pointer protected \
+          --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST" \
+          --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
+          --expected-workflow "$ENACT_WARM_WORKFLOW"
+        if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
+          set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        fi
+        out="$(GITHUB_OUTPUT= enact "$@" 2>&1 || true)"
+        is_fresh="$(printf '%s\n' "$out" | tail -n 1 | jq -r '.fresh // false' 2>/dev/null || echo false)"
+        if [ "$is_fresh" = "true" ]; then
+          echo "cache-hit=true" >> "$GITHUB_OUTPUT"
+          echo "fresh=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+          echo "fresh=false" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_SCOPE: backend-templates
+        ENACT_CACHE_PACK_SYMLINKS: deny
+        ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
+        ENACT_CACHE_PACK_VERSION: "4"
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -422,28 +465,20 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Cache [Backend database templates]
-      id: cache_backend_templates
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
-        path: ~/.cache/enact/snapshots/v3
-        restore-keys: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       run: enact ci check-store
     - name: Restore R2 Python Venv Seed Pack
       id: python_venv_seed
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       continue-on-error: true
       run: |
         set -eu
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
@@ -455,7 +490,7 @@ jobs:
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - name: Install Python Dependencies
       id: python_install
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps install python --manager uv
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
@@ -465,11 +500,11 @@ jobs:
         UV_HTTP_TIMEOUT: "120"
     - name: Seed Cache [Backend database templates]
       id: seed_cache_backend_templates
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' }}
       run: enve run --locked --wait=10m --no-deps --with-services='postgres,clickhouse,redis' -- bash showcase/scripts/build_test_db_template.sh
     - name: Verify Cache publication [Backend database templates]
       id: cache_backend_templates_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates_lookup.outputs.cache-hit != 'true' && steps.seed_cache_backend_templates.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_backend_templates.outputs.cache-hit != 'true' && steps.seed_cache_backend_templates.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -491,13 +526,58 @@ jobs:
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
         $RUN_PREFIX python3 showcase/scripts/template_publications.py "$HOME/.cache/enact/snapshots/v3"
-    - name: Save Cache [Backend database templates]
-      if: (steps.seed_cache_backend_templates.outcome == 'success' && steps.cache_backend_templates_publication.outputs.eligible == 'true' && steps.cache_backend_templates_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.cache_backend_templates.outputs.cache-hit != 'true'
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.cache_backend_templates.outputs.cache-primary-key }}
-        path: ~/.cache/enact/snapshots/v3
+    - name: Save R2 Cache Pack [Backend database templates]
+      if: steps.seed_cache_backend_templates.outcome == 'success' && steps.cache_backend_templates_publication.outputs.eligible == 'true' && steps.cache_backend_templates_publication.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
+      run: |
+        set -eu
+        target="$ENACT_CACHE_PACK_TARGET"
+        case "$target" in
+          "~/"*) target="$HOME/${target#~/}" ;;
+          "~") target="$HOME" ;;
+        esac
+        if [ ! -d "$target" ]; then
+          echo "::warning::cache-pack source directory missing: $target" >&2
+          exit 0
+        fi
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$(uname -m)" in
+          x86_64|amd64) arch="x64" ;;
+          aarch64|arm64) arch="arm64" ;;
+          *) arch="$(uname -m)" ;;
+        esac
+        if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
+          os_arch="$os"
+        else
+          os_arch="${os}-${arch}"
+        fi
+        set -- ci cache-pack save \
+          --source "$target" \
+          --scope "$ENACT_CACHE_PACK_SCOPE" \
+          --os-arch "$os_arch" \
+          --pointer protected \
+          --inheritance-eligible \
+          --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
+          --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
+        if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
+          set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        fi
+        if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
+          set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
+        fi
+        enact "$@"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_SCOPE: backend-templates
+        ENACT_CACHE_PACK_SYMLINKS: deny
+        ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
+        ENACT_CACHE_PACK_VERSION: "4"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-live-ch-migrations:
     name: Warm Cache [Live ClickHouse migration snapshots]
     permissions:
@@ -624,10 +704,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -749,15 +829,26 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Cache [Backend database templates]
+    - name: Restore R2 Cache Pack [Backend database templates]
       id: cache_backend_templates
       if: steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
-        path: ~/.cache/enact/snapshots/v3
-        restore-keys: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-
+      run: |
+        set -eu
+        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+      env:
+        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_SCOPE: backend-templates
+        ENACT_CACHE_PACK_SYMLINKS: deny
+        ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
+        ENACT_CACHE_PACK_VERSION: "4"
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations.outputs.cache-hit != 'true' }}
@@ -771,6 +862,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
@@ -858,13 +950,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', 'showcase/scripts/live_migrate_cache.py', 'posthog/clickhouse/migrations/**', 'ee/clickhouse/migrations/**', 'products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-ch-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/ch-v1
         ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-live-pg-migrations:
     name: Warm Cache [Live Postgres migration snapshots]
     permissions:
@@ -999,10 +1096,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1124,15 +1221,26 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Cache [Backend database templates]
+    - name: Restore R2 Cache Pack [Backend database templates]
       id: cache_backend_templates
       if: steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
-        path: ~/.cache/enact/snapshots/v3
-        restore-keys: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-
+      run: |
+        set -eu
+        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+      env:
+        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_SCOPE: backend-templates
+        ENACT_CACHE_PACK_SYMLINKS: deny
+        ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
+        ENACT_CACHE_PACK_VERSION: "4"
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations.outputs.cache-hit != 'true' }}
@@ -1146,6 +1254,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
@@ -1233,13 +1342,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', '!posthog/clickhouse/migrations/**', 'ee/**/migrations/**', '!ee/clickhouse/migrations/**', 'products/**/migrations/**', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-pg-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/live-v1
         ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-native-addon-outputs:
     name: Warm Cache [ABI-keyed verified prebuilt Node.js native addons]
     permissions:
@@ -1255,8 +1369,138 @@ jobs:
       group: warm-cache-native-addon-outputs
       cancel-in-progress: false
     steps:
+    - name: Select Warm Target
+      id: warm_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        needed=false
+        if [ "$full_warm" = "1" ] || [ -z "${ENACT_WARM_RULES:-}" ]; then
+          needed=true
+        else
+          needed=$(awk '
+            BEGIN {
+              n = split(ENVIRON["ENACT_WARM_RULES"], raw, "\n")
+              for (i = 1; i <= n; i++) {
+                if (raw[i] == "") continue
+                kind[i] = substr(raw[i], 1, 1)
+                re[i] = substr(raw[i], 2)
+              }
+              hit = 0
+            }
+            {
+              if ($0 == "") next
+              matched = 0
+              for (i = 1; i <= n; i++) {
+                if (kind[i] == "") continue
+                if ($0 ~ re[i]) {
+                  matched = (kind[i] == "+") ? 1 : 0
+                }
+              }
+              if (matched) {
+                hit = 1
+                exit 0
+              }
+            }
+            END { print hit ? "true" : "false" }
+          ' "$files_tmp")
+        fi
+        echo "needed=$needed" >> "$GITHUB_OUTPUT"
+        echo "Custom warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_RULES: |-
+          +^\.enact/env/nodejs/enve\.lock$
+          +^\.enact/env/rust/enve\.lock$
+          +^rust/Cargo\.toml$
+          +^\.cargo/config[^/]*$
+          +^rust/\.cargo/config[^/]*$
+          +^rust/common/\.cargo/config[^/]*$
+          +^rust/common/hogvm/\.cargo/config[^/]*$
+          +^rust/common/hogvm/node/\.cargo/config[^/]*$
+          +^rust-toolchain[^/]*$
+          +^rust/rust-toolchain[^/]*$
+          +^rust/common/hogvm/Cargo\.toml$
+          +^rust/common/hogvm/build\.rs$
+          +^rust/common/hogvm/src(/.*)?$
+          +^rust/common/hogvm/node/Cargo\.toml$
+          +^rust/common/hogvm/node/Cargo\.lock$
+          +^rust/common/hogvm/node/build\.rs$
+          +^rust/common/hogvm/node/src(/.*)?$
+          +^rust/common/hogvm/node/package\.json$
+          +^rust/common/hogvm/node/turbo\.json$
+          +^turbo\.json$
+          +^showcase/scripts/run_nodejs_tests\.sh$
+          +^showcase/scripts/build_hogvm\.sh$
+          +^showcase/scripts/rust_ci_env\.sh$
+          +^\.enact/env/nodejs/enve\.lock$
+          +^\.enact/env/rust/enve\.lock$
+          +^rust/Cargo\.toml$
+          +^rust/Cargo\.lock$
+          +^\.cargo/config[^/]*$
+          +^rust/\.cargo/config[^/]*$
+          +^rust-toolchain[^/]*$
+          +^rust/rust-toolchain[^/]*$
+          +^rust/replay-anonymizer/Cargo\.toml$
+          +^rust/replay-anonymizer/src(/.*)?$
+          +^rust/replay-anonymizer-node/Cargo\.toml$
+          +^rust/replay-anonymizer-node/src(/.*)?$
+          +^rust/replay-anonymizer-node/package\.json$
+          +^rust/replay-anonymizer-node/tsconfig\.json$
+          +^rust/replay-anonymizer-node/turbo\.json$
+          +^turbo\.json$
+          +^showcase/scripts/build_e2e\.sh$
+          +^showcase/scripts/run_nodejs_tests\.sh$
+          +^showcase/scripts/rust_ci_env\.sh$
+          +^\.enact/env/nodejs/enve\.lock$
+          +^\.enact/env/rust/enve\.lock$
+          +^rust/Cargo\.toml$
+          +^rust/Cargo\.lock$
+          +^\.cargo/config[^/]*$
+          +^rust/\.cargo/config[^/]*$
+          +^rust-toolchain[^/]*$
+          +^rust/rust-toolchain[^/]*$
+          +^rust/ai-research/replay-core-v4/Cargo\.toml$
+          +^rust/ai-research/replay-core-v4/src(/.*)?$
+          +^rust/ai-research/replay-core-v4-node/Cargo\.toml$
+          +^rust/ai-research/replay-core-v4-node/src(/.*)?$
+          +^rust/ai-research/replay-core-v4-node/package\.json$
+          +^rust/ai-research/replay-core-v4-node/tsconfig\.json$
+          +^rust/ai-research/replay-core-v4-node/turbo\.json$
+          +^turbo\.json$
+          +^showcase/scripts/native_addon_cache\.py$
+        GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -1273,6 +1517,7 @@ jobs:
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
         printf 'Host cache: %s\n' "${host:-none}"
     - name: Checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       uses: actions/checkout@v7
       with:
         fetch-depth: "1"
@@ -1281,14 +1526,15 @@ jobs:
         show-progress: "false"
         submodules: "false"
     - name: Fetch enact & enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1316,6 +1562,7 @@ jobs:
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -1337,6 +1584,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Probe R2 Cache Pack Freshness [ABI-keyed verified prebuilt Node.js native addons]
       id: cache_native_addon_outputs
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
       continue-on-error: true
       run: |
         set -eu
@@ -1376,20 +1624,21 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
+        ENACT_CACHE_PACK_VERSION: "1"
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -1409,17 +1658,18 @@ jobs:
       background: true
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
       run: enact ci check-store
     - name: Restore R2 Node Cache Pack
       id: node_l1_cache
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
       continue-on-error: true
       run: |
         set -eu
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: node-cache
@@ -1430,13 +1680,13 @@ jobs:
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - name: Install Project Dependencies
-      if: ${{ steps.cache_native_addon_outputs.outputs.cache-hit != 'true' && hashFiles('package.json') != '' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' && hashFiles('package.json') != '' }}
       run: enact ci deps install node --manager pnpm
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Seed Cache [ABI-keyed verified prebuilt Node.js native addons]
       id: seed_cache_native_addon_outputs
-      if: ${{ steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
       run: |-
         RUN_PREFIX=""
         ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
@@ -1497,12 +1747,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
+        ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-pyrefly_baseline:
     name: Warm Cache [Pyrefly content-keyed baseline]
     permissions:
@@ -1626,10 +1882,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1734,16 +1990,13 @@ jobs:
     - name: Pull Dependencies via enve
       id: enve_pull
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_pyrefly_baseline.outputs.cache-hit != 'true' }}
-      run: enact ci deps pull --remote signed
+      run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -1764,6 +2017,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
@@ -1806,6 +2060,8 @@ jobs:
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
         $RUN_PREFIX bash showcase/scripts/run_pyrefly.sh --seed
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
     - name: Save R2 Cache Pack [Pyrefly content-keyed baseline]
       if: steps.seed_cache_pyrefly_baseline.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
       run: |
@@ -1846,12 +2102,17 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('**/*.py', '**/*.pyi', 'pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
         ENACT_CACHE_PACK_SCOPE: pyrefly_baseline
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/pyrefly-baseline
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-rust-affected-services:
     name: Warm Cache [Compiled Rust affected-services selector]
     permissions:
@@ -1971,10 +2232,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2163,13 +2424,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/affected-services/**', 'rust/Cargo.lock', '.enact/env/rust/enve.lock') }}
         ENACT_CACHE_PACK_SCOPE: rust-affected-services
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/affected-services
         ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-storybook-runner-deps:
     name: Warm Cache [Storybook runner pnpm store]
     permissions:
@@ -2291,10 +2557,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2484,13 +2750,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/storybook/enve.lock', '.enact/storybook-runner/package.json', '.enact/storybook-runner/pnpm-workspace.yaml', '.enact/storybook-runner/pnpm-lock.yaml', '.enact/storybook-runner/patches/jest-junit@16.0.0.patch') }}
         ENACT_CACHE_PACK_SCOPE: storybook-runner-deps
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: .enact/state/storybook-runner-pnpm-store
         ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-hosted-go:
     name: Warm Hosted L1 Caches (Go)
     permissions:
@@ -4205,10 +4476,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4651,6 +4922,45 @@ jobs:
             fi
           done < "$files_tmp"
         fi
+        probe_r2_pointer() {
+          _scope="$1"
+          _ver="$2"
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
+            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
+            return 1
+          }
+          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          case "$(uname -m)" in
+            x86_64|amd64) _arch="x64" ;;
+            aarch64|arm64) _arch="arm64" ;;
+            *) _arch="$(uname -m)" ;;
+          esac
+          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os}-${_arch}"
+          if [ -n "$_ver" ]; then
+            _base="${_base}/${_ver}"
+          fi
+          _code="$(curl -sS -o /dev/null -w '%{http_code}' -I --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
+          if [ "$_code" = "200" ]; then
+            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
+            return 0
+          elif [ "$_code" = "404" ]; then
+            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
+            return 1
+          else
+            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
+            return 1
+          fi
+        }
+        if [ "$node" = "false" ] && [ -n "${ENACT_WARM_NODE_PACK_SCOPE:-}" ]; then
+          if ! probe_r2_pointer "$ENACT_WARM_NODE_PACK_SCOPE" "${ENACT_WARM_NODE_PACK_VERSION:-}"; then
+            node=true
+          fi
+        fi
+        if [ "$python" = "false" ] && [ -n "${ENACT_WARM_PYTHON_PACK_SCOPE:-}" ]; then
+          if ! probe_r2_pointer "$ENACT_WARM_PYTHON_PACK_SCOPE" "${ENACT_WARM_PYTHON_PACK_VERSION:-}"; then
+            python=true
+          fi
+        fi
         any=false
         if [ "$node" = "true" ] || [ "$python" = "true" ] || [ "$go" = "true" ]; then
           any=true
@@ -4663,12 +4973,15 @@ jobs:
         } >> "$GITHUB_OUTPUT"
         echo "Warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): any=$any node=$node python=$python go=$go"
       env:
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_EVENT_NAME: ${{ github.event_name }}
         ENACT_PUSH_BEFORE: ${{ github.event.before }}
         ENACT_PUSH_SHA: ${{ github.sha }}
         ENACT_WARM_HAS_GO: "false"
         ENACT_WARM_HAS_NODE: "true"
         ENACT_WARM_HAS_PYTHON: "false"
+        ENACT_WARM_NODE_PACK_SCOPE: node-cache
+        ENACT_WARM_NODE_PACK_VERSION: v4
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
@@ -6269,10 +6582,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6443,13 +6756,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
         ENACT_CACHE_PACK_SCOPE: node-cache
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
         ENACT_CACHE_PACK_VERSION: v4
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-hosted-python:
     name: Warm Hosted L1 Caches (Python)
     permissions:
@@ -6552,6 +6870,45 @@ jobs:
             END { print hit ? "true" : "false" }
           ' "$files_tmp")
         fi
+        probe_r2_pointer() {
+          _scope="$1"
+          _ver="$2"
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
+            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
+            return 1
+          }
+          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          case "$(uname -m)" in
+            x86_64|amd64) _arch="x64" ;;
+            aarch64|arm64) _arch="arm64" ;;
+            *) _arch="$(uname -m)" ;;
+          esac
+          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os}-${_arch}"
+          if [ -n "$_ver" ]; then
+            _base="${_base}/${_ver}"
+          fi
+          _code="$(curl -sS -o /dev/null -w '%{http_code}' -I --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
+          if [ "$_code" = "200" ]; then
+            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
+            return 0
+          elif [ "$_code" = "404" ]; then
+            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
+            return 1
+          else
+            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
+            return 1
+          fi
+        }
+        if [ "$node" = "false" ] && [ -n "${ENACT_WARM_NODE_PACK_SCOPE:-}" ]; then
+          if ! probe_r2_pointer "$ENACT_WARM_NODE_PACK_SCOPE" "${ENACT_WARM_NODE_PACK_VERSION:-}"; then
+            node=true
+          fi
+        fi
+        if [ "$python" = "false" ] && [ -n "${ENACT_WARM_PYTHON_PACK_SCOPE:-}" ]; then
+          if ! probe_r2_pointer "$ENACT_WARM_PYTHON_PACK_SCOPE" "${ENACT_WARM_PYTHON_PACK_VERSION:-}"; then
+            python=true
+          fi
+        fi
         any=false
         if [ "$node" = "true" ] || [ "$python" = "true" ] || [ "$go" = "true" ]; then
           any=true
@@ -6564,6 +6921,7 @@ jobs:
         } >> "$GITHUB_OUTPUT"
         echo "Warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): any=$any node=$node python=$python go=$go"
       env:
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_EVENT_NAME: ${{ github.event_name }}
         ENACT_PUSH_BEFORE: ${{ github.event.before }}
         ENACT_PUSH_SHA: ${{ github.sha }}
@@ -6573,6 +6931,8 @@ jobs:
         ENACT_WARM_PYTHON_EXTRA_RULES: |-
           +^showcase/scripts/setup\.sh$
           +^showcase/scripts/backend_runtime\.py$
+        ENACT_WARM_PYTHON_PACK_SCOPE: python-venv-seed
+        ENACT_WARM_PYTHON_PACK_VERSION: v1
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
@@ -8179,10 +8539,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -8358,13 +8718,18 @@ jobs:
         fi
         enact "$@"
       env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', '.enact/env/py-lite/enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
         ENACT_CACHE_PACK_VERSION: v1
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-missing-outputs:
     name: Build & Publish Missing Outputs (${{ matrix.scope }})
     env:
@@ -8414,10 +8779,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e7db7d9f195926d9d904d851932309d03e1dcc54790119d6869155df00c990e0"; S_enve="966b714da265d7c49ddd1dd8e318f4a6e2b8b912d4d905c4aea2da27e2712fe1"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="c2b9f967b75f3c92b7ddeabb3e172009f5faaf6b895b3b530f98a6c5149024c2"; S_enve="59d74baa441bb57bc6119c0fcdc72b5dc065cb1e645c0d9e936b53a3d3647b43"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="ca34af4087d4b8653b5b0775ee386678f5e2be71f2cc524294a056caa0e85a6f"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="f3399a7fadbd3e73e32abc28459448041fef7a8ee837a5dc7d290f7f6e4cbcbe"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7b2ce78f7d1db775-cb-e21ae1a1dc65"
+        tag="enact-bin-6441e3cc500ca918-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -8492,6 +8857,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: node-cache
@@ -8510,6 +8876,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: python-venv-seed
@@ -8519,15 +8886,25 @@ jobs:
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
-    - name: Restore Cache [Backend database templates]
+    - name: Restore R2 Cache Pack [Backend database templates]
       id: cache_backend_templates
       if: matrix.slug == 'test_db--template'
       continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
-        path: ~/.cache/enact/snapshots/v3
-        restore-keys: backend-templates-4-${{ runner.os }}-${{ runner.arch }}-
+      run: |
+        set -eu
+        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+      env:
+        ENACT_CACHE_PACK_SCOPE: backend-templates
+        ENACT_CACHE_PACK_SYMLINKS: deny
+        ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
+        ENACT_CACHE_PACK_VERSION: "4"
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
     - name: Restore R2 Cache Pack [ABI-keyed verified prebuilt Node.js native addons]
       id: cache_native_addon_outputs
       if: matrix.slug == 'e2e_build--build'
@@ -8537,11 +8914,13 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
+        ENACT_CACHE_PACK_VERSION: "1"
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted L1 Caches
@@ -8554,6 +8933,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
@@ -8573,6 +8953,7 @@ jobs:
         set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
         [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
         [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
