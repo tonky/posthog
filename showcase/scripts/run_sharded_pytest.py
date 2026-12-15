@@ -1380,7 +1380,7 @@ def execute_planned_runs(
             )
             code = runner(cmd, root, run_env)
 
-            if services_active and len(runs) > 1 and xdist_workers <= 1:
+            if services_active and len(runs) > 1 and xdist_workers <= 1 and base_env.get("ENVE_SERVICE_CLICKHOUSE_PORT"):
                 ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
                 baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
                 if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:

@@ -267,9 +267,10 @@ _productsNonTestPy: list.Concat([
 	[for pre in ["[!t/]", "t[!e/]", "te[!s/]", "tes[!t/]", "test[!_/]"] for suf in ["[!t/]", "[!s/]t", "[!e/]st", "[!t/]est", "[!_/]test"] {"products/**/\(pre)*\(suf).py"}],
 ])
 _pytestErrors: [2, 3, 4]
-// The services test_databases.sh's per-worker setup uses before any test (psql,
-// clickhouse-client, create_test_kafka_topics.py's librdkafka): no test footprint names them.
-_pytestSetupServices: ["postgres", "clickhouse", "kafka"]
+// Only Postgres is unconditionally required by test_databases.sh's per-worker setup;
+// ClickHouse and Kafka are gated on ENVE_SERVICE_{CLICKHOUSE,KAFKA}_PORT so shards whose
+// selected tests don't touch them skip booting Kafka (522 MB JVM) and ClickHouse (800 MB).
+_pytestSetupServices: ["postgres"]
 
 _harness: {
 	root:       "."
