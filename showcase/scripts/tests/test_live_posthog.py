@@ -2153,6 +2153,43 @@ class LazyWarmerAndFailureSemanticsTest(unittest.TestCase):
                 for forbidden in ("TOKEN", "SECRET", "KEY", "PASSWORD"):
                     self.assertNotIn(forbidden, upper, f"forbidden secret-like env var leaked: {name}")
 
+    def test_verify_restored_e2e_outputs_fails_closed_when_any_required_output_missing(self) -> None:
+        comp_cue = (SCRIPTS.parent.parent / ".enact" / "components.cue").read_text(encoding="utf-8")
+        marker = 'name:    "Verify Restored E2E Outputs"'
+        self.assertIn(marker, comp_cue)
+        after = comp_cue.split(marker, 1)[1]
+        cmd_line = next(l for l in after.splitlines() if "command:" in l)
+        # Extract the bash command string inside double quotes.
+        cmd = json.loads(cmd_line.split("command:", 1)[1].strip())
+        self.assertNotIn("_frontendBuild", cmd)
+        self.assertNotIn("build_e2e.sh", cmd)
+        required = [
+            "frontend/dist",
+            "common/plugin_transpiler/dist",
+            "nodejs/dist/index.js",
+            "common/replay-headless/dist/player.html",
+            "common/replay-headless/dist/protocol.js",
+            "rust/replay-anonymizer-node/dist/index.js",
+            "rust/replay-anonymizer-node/index.node",
+            "rust/common/hogvm/node/index.node",
+            ".enact/state/live-bin/e2e/capture",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for rel in required:
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("ok", encoding="utf-8")
+            ok = subprocess.run(["bash", "-c", cmd], cwd=root, capture_output=True, text=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr)
+            for missing in required:
+                p = root / missing
+                p.unlink()
+                res = subprocess.run(["bash", "-c", cmd], cwd=root, capture_output=True, text=True)
+                self.assertNotEqual(res.returncode, 0, f"must fail closed when {missing} is missing")
+                self.assertIn(f"missing required E2E output: {missing}", res.stderr)
+                p.write_text("ok", encoding="utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()

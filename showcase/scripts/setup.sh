@@ -39,7 +39,7 @@ case "${1:-frontend}" in
         fi
         clone_tree() {
             rm -rf "$2"
-            cp -a --reflink=auto "$1" "$2" 2>/dev/null \
+            cp -a --reflink=always "$1" "$2" 2>/dev/null \
                 || { rm -rf "$2"; cp -al "$1" "$2" 2>/dev/null; } \
                 || { rm -rf "$2"; cp -a "$1" "$2"; }
         }

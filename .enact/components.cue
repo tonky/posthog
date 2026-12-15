@@ -708,13 +708,6 @@ pipeline: schema.#Pipeline & {
 				not_run: [
 					{
 						tests: [
-							"posthog/clickhouse/test/test_cluster.py",
-							"posthog/hogql/test/test_property_skip_indexes.py",
-						]
-						reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
-					},
-					{
-						tests: [
 							"posthog/async_migrations/examples/**",
 							"posthog/clickhouse/log_entries_v2_test.py",
 							"posthog/clickhouse/migrations/**",
@@ -1250,7 +1243,7 @@ pipeline: schema.#Pipeline & {
 						{
 							name:    "tsgo"
 							command: "pnpm --filter=@posthog/frontend exec node ./node_modules/typescript-native/bin/tsc --noEmit false --emitDeclarationOnly --outDir ../\(_tsgoCache)/out --rootDir .. --tsBuildInfoFile ../\(_tsgoCache)/frontend.tsbuildinfo --checkers 1"
-							env: GOMEMLIMIT: "10GiB"
+							env: GOMEMLIMIT: "7GiB"
 							timeout: "20m"
 						},
 						{

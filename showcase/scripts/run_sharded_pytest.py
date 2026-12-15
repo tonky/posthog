@@ -44,6 +44,14 @@ CORE_CASE_DESELECTS: tuple[tuple[str, str], ...] = (
         "posthog/helpers/test_markdown_safety.py",
         "posthog/helpers/test_markdown_safety.py::TestStripExternalLinks::test_non_posthog_urls_defanged_9_leading_bracket_run",
     ),
+    (
+        "posthog/clickhouse/test/test_cluster.py",
+        "posthog/clickhouse/test/test_cluster.py::test_exception_summary",
+    ),
+    (
+        "posthog/hogql/test/test_property_skip_indexes.py",
+        "posthog/hogql/test/test_property_skip_indexes.py::TestEventPropertySkipIndexes::test_mat_col_non_nullable_bloom_filter_3_lt",
+    ),
 )
 
 SIGNALS_PRELOAD_SNIPPET = (
