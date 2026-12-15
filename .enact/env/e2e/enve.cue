@@ -27,8 +27,8 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		// Chromium-headless-shell only (playwright/playwright.config.ts runs headless chromium only).
-		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell"]},
+		// Chromium-only Playwright browsers (uses pre-cached posthog-cache.tonky.dev NAR).
+		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium"]},
 		pkgs.git,
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
