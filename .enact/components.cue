@@ -452,7 +452,11 @@ pipeline: schema.#Pipeline & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
 			environment_file: ".enact/env/py-lite/enve.cue"
 			workspace_scope: include: _py_cone
-			watch_paths: [".enact/env/py/**", ".enact/env/py-lite/**", "pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "pyrefly.toml", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
+			watch_paths: [".enact/env/py/**", ".enact/env/py-lite/**", "pyproject.toml", "uv.lock", "conftest.py", "pytest.ini", "pytest_boot_gc.py", "showcase/scripts/setup.sh", "showcase/scripts/backend_runtime.py"]
+		}
+		"pyrefly_harness": _harness & {
+			name: "pyrefly_harness", title: "Pyrefly typecheck config & runner", technology: "python"
+			watch_paths: ["pyrefly.toml", "showcase/scripts/pyrefly_scope.py", "showcase/scripts/run_pyrefly.sh"]
 		}
 		"pytest_plugins": _harness & {
 			name: "pytest_plugins", title: "pytest plugins", technology: "python"
@@ -698,7 +702,7 @@ pipeline: schema.#Pipeline & {
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
-						{name: "Build plugin transpiler", command: "showcase/scripts/build_plugin_transpiler.sh", timeout: "15m"},
+						{name: "Build plugin transpiler", command: "showcase/scripts/build_plugin_transpiler.sh", timeout: "15m", services: []},
 						_pytestRunTask & {name: "Run Tests"},
 					]
 				}
@@ -764,7 +768,7 @@ pipeline: schema.#Pipeline & {
 			name:            "products"
 			title:           "PostHog Product Backends"
 			description:     "Each product's Django app, Dagster assets and evaluation harnesses"
-			depends_on:      ["base", "py-root", "test_env", "test_db"]
+			depends_on:      ["base", "py-root", "pyrefly_harness", "test_env", "test_db"]
 			// messaging's test_message_preference_styles reads the compiled stylesheet (STYLESHEET).
 			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["frontend/public/message-preferences.css", "services/stripe-app", "frontend/public/services", "packages/agent/packages/harness", "packages/agent/packages/agent/src/server/launch/run-policy-cases.json"]])}
 			tags:            ["backend", "django", "products"]
@@ -981,7 +985,7 @@ pipeline: schema.#Pipeline & {
 			name:            "dagster"
 			title:           "Dagster jobs"
 			description:     "Dagster assets and jobs of core and the products"
-			depends_on:      ["base", "products", "py-root", "test_env"]
+			depends_on:      ["base", "products", "py-root", "pyrefly_harness", "test_env"]
 			workspace_scope: {include_dependencies: false, include: _python_monolith_include}
 			watch_paths:     ["posthog/dags/**", "products/*/dags/**", "dagster_cloud.yaml", ".dagster_home/**"]
 			jobs: {
