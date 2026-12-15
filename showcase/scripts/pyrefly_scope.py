@@ -234,11 +234,43 @@ def validate_baseline(
     except (OSError, json.JSONDecodeError):
         return False, "baseline_meta_corrupt"
 
-    if meta.get("base_sha") != base_sha:
-        return (
-            False,
-            f"baseline_sha_mismatch(baseline={meta.get('base_sha')},base={base_sha})",
-        )
+    recorded_sha = meta.get("base_sha")
+    if recorded_sha != base_sha:
+        # Allow a content-keyed baseline from an earlier commit only when git proves zero
+        # Python/config/lockfile files changed between recorded_sha and base_sha.
+        same_py_content = False
+        if (
+            isinstance(recorded_sha, str)
+            and recorded_sha
+            and git_commit_exists(repo_root, recorded_sha)
+            and git_commit_exists(repo_root, base_sha)
+        ):
+            diff_res = subprocess.run(
+                [
+                    "git",
+                    "diff",
+                    "--name-only",
+                    recorded_sha,
+                    base_sha,
+                    "--",
+                    "*.py",
+                    "*.pyi",
+                    "pyrefly.toml",
+                    "pyproject.toml",
+                    "uv.lock",
+                ],
+                cwd=repo_root,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if diff_res.returncode == 0 and not diff_res.stdout.strip():
+                same_py_content = True
+        if not same_py_content:
+            return (
+                False,
+                f"baseline_sha_mismatch(baseline={recorded_sha},base={base_sha})",
+            )
     if meta.get("pyrefly_version") != pyrefly_version:
         return (
             False,

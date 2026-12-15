@@ -541,6 +541,9 @@ package schema
 		env?: [string]: string
 		outputs?: [...string]
 		workspaces?: [...string]
+		// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`) instead of actions/cache.
+		cache_pack?:          bool | *false
+		cache_pack_symlinks?: "none" | "relative-within-root"
 	}
 	python?: {
 		package_manager?: "uv" | "poetry" | "pip"
@@ -562,6 +565,9 @@ package schema
 	// Additional repository-relative files hashed into the exact seed key
 	// (e.g. relocation/install scripts like "scripts/setup.sh").
 	key_files?: [...string]
+	// Opt-in streaming R2 directory packfile cache (`enact ci cache-pack`) instead of actions/cache.
+	cache_pack?:          bool | *false
+	cache_pack_symlinks?: "none" | "relative-within-root"
 }
 
 // Declarative filesystem scope specification (sparse checkout cone & audit filtering).

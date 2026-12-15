@@ -111,7 +111,7 @@ profiles: dev: schema.#Profile & {
 			database: "posthog"
 			user:     "posthog"
 			port:     5432
-			command:  "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=1000 -c idle_in_transaction_session_timeout=300000 -c max_prepared_transactions=10"
+			command:  "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=150 -c shared_buffers=64MB -c work_mem=4MB -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c autovacuum=off -c wal_level=minimal -c max_wal_senders=0 -c idle_in_transaction_session_timeout=300000 -c max_prepared_transactions=10"
 			// initdb takes over the 30 s default hook budget on a loaded shared runner host.
 			lifecycle: {
 				timeout: "2m"
@@ -138,8 +138,12 @@ profiles: dev: schema.#Profile & {
 				postStart: "clickhouse-client --port $PORT_NATIVE -q 'SELECT 1; SYSTEM FLUSH LOGS;'"
 			}
 		}
-		// Match Redpanda's 3s initial rebalance delay and admit ClickHouse's 3s Kafka consumer sessions.
-		kafka: command: "cd \"$DATA_DIR\" && exec kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000"
+		// Match Redpanda's 3s initial rebalance delay, admit ClickHouse's 3s Kafka consumer sessions,
+		// cap JVM heap (770 MB -> ~240 MB), and bound SIGTERM shutdown to 4s so teardown never stalls.
+		kafka: {
+			environment: {KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m -XX:+UseSerialGC"}
+			command:     "sh -c 'cd \"$DATA_DIR\" && trap \"kill -TERM \\$p 2>/dev/null || true; for i in 1 2 3 4 5 6 7 8; do kill -0 \\$p 2>/dev/null || exit 0; sleep 0.5; done; kill -KILL \\$p 2>/dev/null || true; wait \\$p 2>/dev/null || true; exit 0\" TERM INT; kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000 & p=$!; wait $p'"
+		}
 		temporal: {}
 		seaweedfs: _seaweedfs_base & {
 			directory: "../../.."

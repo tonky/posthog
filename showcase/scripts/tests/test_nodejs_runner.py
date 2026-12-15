@@ -167,9 +167,13 @@ class NodejsPreparationTest(unittest.TestCase):
         complete = log.read_text()
         self.assertEqual(len(complete.splitlines()), 263)
         self.assertEqual(complete.count("orderly teardown"), 200)
-        # Inspect the committed generated steps, including their cancellation handling.
-        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
-        steps = re.findall(r"(?ms)^    - name:.*?(?=^    - name:|^  [\w-]+:|\Z)", workflow)
+        # Inspect the committed generated steps across ci.yml + ci-matrix.yml, including cancellation handling.
+        workflows = "\n".join(
+            p.read_text()
+            for p in (ROOT / ".github/workflows/ci.yml", ROOT / ".github/workflows/ci-matrix.yml")
+            if p.exists()
+        )
+        steps = re.findall(r"(?ms)^    - name:.*?(?=^    - name:|^  [\w-]+:|\Z)", workflows)
         uploads = [step for step in steps if re.search(r"(?m)^        name: telemetry-", step)]
         self.assertGreaterEqual(len(uploads), 2)
         self.assertTrue(any("telemetry-stage-" in step for step in uploads))
