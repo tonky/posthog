@@ -144,7 +144,7 @@ OPT_OUT_CAPTURE=1 NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-s
     "$runner_bin/test-storybook" -u --junit --no-index-json --maxWorkers=2 --browsers "$browser" \
     --url "http://127.0.0.1:$port" -c "$config_dir" "${args[@]}" || status=$?
 if [ -n "$loads" ]; then
-    node showcase/scripts/storybook_footprint.mjs common/storybook/dist "$loads" "http://127.0.0.1:$port" \
+    node .enact/recorders/storybook/storybook_footprint.mjs common/storybook/dist "$loads" "http://127.0.0.1:$port" \
         --status "$status" --junit "$out/junit.xml" --skip-tags "test-skip,test-skip-${browser}" || status=$((status ? status : 1))
 fi
 exit "$status"

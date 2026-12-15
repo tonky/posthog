@@ -109,5 +109,130 @@ class RustCiEnvLinkerFlagsTest(unittest.TestCase):
         self.assertEqual(out["LINUX_RPATH"], "__UNSET__")
 
 
+class RustCiEnvSccacheRwModeTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="rust-ci-env-sccache-")).resolve()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.fake_bin = self.tmp / "bin"
+        self.fake_bin.mkdir()
+        _write_exec(
+            self.fake_bin / "enve",
+            "#!/usr/bin/env bash\nprintf '{\"DUMMY_VAR\": \"1\"}\\n'\n",
+        )
+        _write_exec(
+            self.fake_bin / "jq",
+            "#!/usr/bin/env bash\nprintf 'DUMMY_VAR\\n'\n",
+        )
+
+    def _source_sccache(
+        self,
+        extra_env: dict[str, str],
+        *,
+        start_server_ok: bool = True,
+    ) -> dict[str, str]:
+        exit_code = 0 if start_server_ok else 1
+        _write_exec(
+            self.fake_bin / "sccache",
+            "#!/usr/bin/env bash\n"
+            'if [ "${1:-}" = "--start-server" ]; then\n'
+            f"    exit {exit_code}\n"
+            "fi\n"
+            "exit 0\n",
+        )
+        env = {
+            "PATH": os.pathsep.join([str(self.fake_bin), "/usr/bin", "/bin"]),
+            "HOME": str(self.tmp),
+            "ENACT_RUST_DISK_CHECKED": "1",
+        }
+        env.update(extra_env)
+
+        cmd = (
+            f'source "{RUST_CI_ENV}"\n'
+            'printf \'%s\\n\' '
+            '"WRAPPER=${RUSTC_WRAPPER-__UNSET__}" '
+            '"BUCKET=${SCCACHE_BUCKET-__UNSET__}" '
+            '"RW_MODE=${SCCACHE_S3_RW_MODE-__UNSET__}" '
+            '"DIR=${SCCACHE_DIR-__UNSET__}" '
+            '"TMP_RW_MODE=${_sccache_rw_mode-__UNSET__}"\n'
+        )
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        result: dict[str, str] = {}
+        for line in proc.stdout.splitlines():
+            key, _, value = line.partition("=")
+            result[key] = value
+        return result
+
+    def test_pr_r2_sets_read_write_mode(self) -> None:
+        out = self._source_sccache(
+            {
+                "GITHUB_ACTIONS": "true",
+                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
+                "ENACT_PR_R2_BUCKET": "pr-bucket",
+                "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
+                "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
+                "ENACT_R2_BUCKET": "main-bucket",
+                "AWS_ACCESS_KEY_ID": "main-ak",
+                "AWS_SECRET_ACCESS_KEY": "main-sk",
+            }
+        )
+        self.assertEqual(out["WRAPPER"], "sccache")
+        self.assertEqual(out["BUCKET"], "pr-bucket")
+        self.assertEqual(out["RW_MODE"], "READ_WRITE")
+        self.assertEqual(out["DIR"], "__UNSET__")
+        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
+
+    def test_main_r2_fallback_sets_read_only_mode(self) -> None:
+        out = self._source_sccache(
+            {
+                "GITHUB_ACTIONS": "true",
+                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
+                "ENACT_R2_BUCKET": "main-bucket",
+                "AWS_ACCESS_KEY_ID": "main-ak",
+                "AWS_SECRET_ACCESS_KEY": "main-sk",
+            }
+        )
+        self.assertEqual(out["WRAPPER"], "sccache")
+        self.assertEqual(out["BUCKET"], "main-bucket")
+        self.assertEqual(out["RW_MODE"], "READ_ONLY")
+        self.assertEqual(out["DIR"], "__UNSET__")
+        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
+
+    def test_remote_probe_failure_unsets_rw_mode_on_local_fallback(self) -> None:
+        out = self._source_sccache(
+            {
+                "GITHUB_ACTIONS": "true",
+                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
+                "ENACT_PR_R2_BUCKET": "pr-bucket",
+                "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
+                "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
+            },
+            start_server_ok=False,
+        )
+        self.assertEqual(out["WRAPPER"], "sccache")
+        self.assertEqual(out["BUCKET"], "__UNSET__")
+        self.assertEqual(out["RW_MODE"], "__UNSET__")
+        self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
+        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
+
+    def test_local_disk_fallback_unsets_preexisting_rw_mode(self) -> None:
+        out = self._source_sccache(
+            {
+                "SCCACHE_S3_RW_MODE": "READ_WRITE",
+            }
+        )
+        self.assertEqual(out["WRAPPER"], "sccache")
+        self.assertEqual(out["BUCKET"], "__UNSET__")
+        self.assertEqual(out["RW_MODE"], "__UNSET__")
+        self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
+        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
+
+
 if __name__ == "__main__":
     unittest.main()

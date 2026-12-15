@@ -183,7 +183,7 @@ _rustCrateRules: [
 	{
 		match: [
 			"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
-			"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
+			"showcase/scripts/run_rust_tests.sh", ".enact/recorders/rust_footprint.py",
 			"showcase/scripts/rust_nextest.toml", "showcase/scripts/tests/**",
 		]
 		action: "ignore"
@@ -193,7 +193,7 @@ _rustCrateRules: [
 			"rust/**", "proto/**", "posthog/api/feature_flag.py",
 			"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 		], _rustEveryCrate])
-		command: "showcase/scripts/rust_affected_crates.sh {changed_files}"
+		command: "showcase/scripts/rust_affected_crates.sh --base-ref={diff_base} {changed_files}"
 	},
 ]
 
@@ -371,7 +371,24 @@ pipeline: schema.#Pipeline & {
 			name:        "root"
 			title:       "Environment & pipeline"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/*.cue", "cue.mod/**", ".github/CODEOWNERS", ".github/workflows/ci.yml", "showcase/scripts/exclusive.sh"]
+			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/{analysis,ci,components,nodejs,repo_checks,rust_ci,standalone,storybook}.cue", ".github/CODEOWNERS", "showcase/scripts/exclusive.sh"]
+		}
+		// Temporary user-authorized component-optimization phase isolation (093-agy, 094-opus, 095-codex):
+		// binary pins, schema pins, and generated workflows do not invalidate `root` until
+		// AX102 + semantic binary diff land. `ci.cue` and component CUE files remain on `root` via brace glob.
+		"ci-infra": {
+			name:  "ci-infra"
+			title: "CI binary pins and generated workflows"
+			root:  "."
+			watch_paths: [
+				".enact/ci_binaries.cue",
+				"cue.mod/**",
+				".github/workflows/ci.yml",
+				".github/workflows/ci-matrix.yml",
+				".github/workflows/enact-warm.yml",
+				".github/workflows/enact-promote.yml",
+				".github/workflows/enact-pr-cleanup.yml",
+			]
 		}
 		"build_once": _harness & {
 			name: "build_once", title: "Build-once helper", technology: ["python", "typescript"]
@@ -394,6 +411,41 @@ pipeline: schema.#Pipeline & {
 		"test_quarantine": _harness & {
 			name: "test_quarantine", title: "Test quarantine", technology: ["python", "typescript"]
 			watch_paths: [".test_quarantine.json", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs"]
+		}
+		"jest_quarantine": {
+			name:             "jest_quarantine"
+			title:            "Jest Quarantine Runtime Adapter Tests"
+			description:      "Isolated runner for jest.quarantine.test.ts (spawns nested jest --no-cache)"
+			kind:             "verification"
+			domain:           "web"
+			technology:       "typescript"
+			environment_file: ".enact/env/js/enve.cue"
+			root:             "."
+			depends_on:       ["js-root", "test_quarantine"]
+			workspace_scope: include: [
+				"frontend/package.json",
+				"frontend/jest.config.ts",
+				"frontend/jest.quarantine.ts",
+				"frontend/src/test/jest.quarantine.test.ts",
+				"frontend/src/test/jest.quarantine.runtime.fixture.ts",
+				".github/scripts/jest-retries.cjs",
+			]
+			watch_paths: [
+				"frontend/jest.quarantine.ts",
+				"frontend/jest.config.ts",
+				"frontend/src/test/jest.quarantine.test.ts",
+				"frontend/src/test/jest.quarantine.runtime.fixture.ts",
+			]
+			resources: {cpus: 2.0, memory_mb: 2048}
+			target_scope: tests: ["frontend/src/test/jest.quarantine.test.ts"]
+			jobs: test: {
+				environment_file: ".enact/env/js/enve.cue"
+				direct:           true
+				services:         false
+				pr_pass_reuse:    true
+				resources:        {cpus: 2.0, memory_mb: 2048}
+				tasks: [{command: "CI=true pnpm --filter=@posthog/frontend exec jest src/test/jest.quarantine.test.ts --runInBand", timeout: "5m"}]
+			}
 		}
 		"py-root": _harness & {
 			name: "py-root", title: "uv project root", technology: "python", depends_on: ["root", "test_quarantine"]
@@ -532,7 +584,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/tests/**",
 				"showcase/scripts/boot_surface_dump.py", "showcase/scripts/diff_boot_surface.py",
 				"showcase/scripts/boot_surface_shadow.sh", ".github/workflows/boot-surface-shadow.yml",
-				"showcase/scripts/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh",
+				".enact/recorders/rust_footprint.py", "showcase/scripts/run_rust_release_build.sh", "showcase/scripts/run_kea_typegen.py",
 				"showcase/scripts/no_drift.sh", "showcase/scripts/verify_selected_pytest_ids.py", "showcase/scripts/collection_identity.py", "posthog/user_scripts/**",
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
@@ -583,6 +635,15 @@ pipeline: schema.#Pipeline & {
 				"AGENTS.md",
 				"showcase/scripts/fetch_test_durations.sh",
 				"showcase/scripts/repo_invariants.sh",
+				"posthog/ingress/customerio/README.md",
+				"posthog/ingress/github/README.md",
+				"posthog/ingress/linear/README.md",
+				"posthog/ingress/mailgun/README.md",
+				"posthog/ingress/pandadoc/README.md",
+				"posthog/ingress/slack/README.md",
+				"posthog/ingress/sns/README.md",
+				"posthog/ingress/teams/README.md",
+				"posthog/ingress/vercel/README.md",
 			], _productsNonTestPy, _agentGuides, _baseData])
 			_pyExclude: ["products/**"]
 			max_shards: 12
@@ -644,13 +705,30 @@ pipeline: schema.#Pipeline & {
 				service_markers: ["django_db", "BaseTest", "APITestCase", "ClickhouseTestMixin", "NonDeterministicDatabaseTestMixin", "posthog.test"]
 			}
 			target_scope: {
-				not_run: [{
-					tests: [
-						"posthog/clickhouse/test/test_cluster.py",
-						"posthog/hogql/test/test_property_skip_indexes.py",
-					]
-					reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
-				}]
+				not_run: [
+					{
+						tests: [
+							"posthog/clickhouse/test/test_cluster.py",
+							"posthog/hogql/test/test_property_skip_indexes.py",
+						]
+						reason: "O1 pin: 1/351 (test_exception_summary) and 1/110 (test_mat_col_non_nullable_bloom_filter_3_lt) fail deterministically under rootless ClickHouse 26.9.5.2; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
+					},
+					{
+						tests: [
+							"posthog/async_migrations/examples/**",
+							"posthog/clickhouse/log_entries_v2_test.py",
+							"posthog/clickhouse/migrations/**",
+							"posthog/management/commands/**",
+							"posthog/models/ai_events/test_util.py",
+							"posthog/personhog_client/test_helpers.py",
+							"posthog/session_recordings/queries/test/listing_recordings/test_utils.py",
+							"posthog/temporal/common/test_utils.py",
+							"posthog/temporal/ingestion_acceptance_test/test_cases_discovery.py",
+							"posthog/test/test_journeys.py",
+						]
+						reason: "Non-test helpers, examples, migrations, and management commands matched by _pytestFiles (115-agy)"
+					},
+				]
 				rules: [
 					{
 						match: list.Concat([
@@ -676,17 +754,6 @@ pipeline: schema.#Pipeline & {
 					"posthog/dags/**",
 					"posthog/api/test/rust_integration/**",
 					"posthog/test/repo_invariants/**",
-					// Non-test helpers, examples, migrations, and management commands matched by _pytestFiles (115-agy)
-					"posthog/async_migrations/examples/**",
-					"posthog/clickhouse/log_entries_v2_test.py",
-					"posthog/clickhouse/migrations/**",
-					"posthog/management/commands/**",
-					"posthog/models/ai_events/test_util.py",
-					"posthog/personhog_client/test_helpers.py",
-					"posthog/session_recordings/queries/test/listing_recordings/test_utils.py",
-					"posthog/temporal/common/test_utils.py",
-					"posthog/temporal/ingestion_acceptance_test/test_cases_discovery.py",
-					"posthog/test/test_journeys.py",
 				]
 				arch_exclusions: [{
 					arch:   "x86_64"
@@ -801,29 +868,32 @@ pipeline: schema.#Pipeline & {
 					},
 				]
 				tests: [for f in _pytestFiles {"products/*/backend/**/\(f)"}]
-				exclude: [
-					// Empty 0-byte scaffold files and non-test helpers matched by _pytestFiles (115-agy)
-					"products/access_control/backend/tests/test_logic.py",
-					"products/access_control/backend/tests/test_presentation.py",
-					"products/access_control/backend/tests/test_tasks.py",
-					"products/experiments/backend/temporal/recalculation/test_helpers.py",
-					"products/legal_documents/backend/tests/test_models.py",
-					"products/legal_documents/backend/tests/test_presentation.py",
-					"products/legal_documents/backend/tests/test_tasks.py",
-					"products/metrics/backend/tests/test_logic.py",
-					"products/metrics/backend/tests/test_models.py",
-					"products/metrics/backend/tests/test_presentation.py",
-					"products/metrics/backend/tests/test_tasks.py",
-					"products/tracing/backend/tests/test_presentation.py",
-					"products/tracing/backend/tests/test_tasks.py",
-					"products/warehouse_sources/backend/temporal/data_imports/pipelines/test_mocks.py",
-				]
+				incidental_reads: [".gitignore", "packages/agent/agent-shadow/README.md"]
 				arch_exclusions: [{
 					arch:   "x86_64"
 					tests:  ["products/cdp/backend/templates/reddit/**"]
 					reason: "STPyV8 has no linux aarch64 wheel (targets/posthog/LEARNINGS.md, platform row): the reddit pixel templates moved from posthog/cdp to products/cdp/backend and need x86_64"
 				}]
 				not_run: [
+					{
+						tests: [
+							"products/access_control/backend/tests/test_logic.py",
+							"products/access_control/backend/tests/test_presentation.py",
+							"products/access_control/backend/tests/test_tasks.py",
+							"products/experiments/backend/temporal/recalculation/test_helpers.py",
+							"products/legal_documents/backend/tests/test_models.py",
+							"products/legal_documents/backend/tests/test_presentation.py",
+							"products/legal_documents/backend/tests/test_tasks.py",
+							"products/metrics/backend/tests/test_logic.py",
+							"products/metrics/backend/tests/test_models.py",
+							"products/metrics/backend/tests/test_presentation.py",
+							"products/metrics/backend/tests/test_tasks.py",
+							"products/tracing/backend/tests/test_presentation.py",
+							"products/tracing/backend/tests/test_tasks.py",
+							"products/warehouse_sources/backend/temporal/data_imports/pipelines/test_mocks.py",
+						]
+						reason: "Empty 0-byte scaffold files and non-test helpers matched by _pytestFiles (115-agy)"
+					},
 					{
 						tests: [
 							"products/tasks/backend/tests/test_agentsh_docker.py",
@@ -941,7 +1011,8 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			shards:    3
-			resources: {cpus: 2.0, memory_mb: 5120}
+			// P11 (#207) measured 2.67-2.97 GiB nonreclaim peak (4.54 GiB cgroup peak) across 3 shards; 3072 + 2048 reserve -> c2m5g.
+			resources: {cpus: 2.0, memory_mb: 3072}
 			scoping: {
 				domain_roots:    ["posthog", "products"]
 				service_markers: ["django_db", "BaseTest", "ClickhouseTestMixin", "posthog.test"]
@@ -1104,7 +1175,7 @@ pipeline: schema.#Pipeline & {
 				"common/hogvm/typescript/package.json", "packages/llm-normalizer/src/**",
 				"packages/llm-normalizer/package.json", "products/ai_observability/shared/**",
 				".kearc", "posthog.json", "postcss.config.js",
-				"showcase/scripts/build_products.sh", "bin/validate-setup-tasks.mjs",
+				"showcase/scripts/build_products.sh", "showcase/scripts/run_kea_typegen.py", "bin/validate-setup-tasks.mjs",
 				".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 			], _storybookConfig])
 			resources: {cpus: 2.0, memory_mb: 5120}
@@ -1159,9 +1230,9 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/js/enve.cue"
 					direct:           true
 					pr_pass_reuse:    true
-					// Dropping `--show-ts-errors` + `GOMEMLIMIT: "8GiB"` trims Kea typegen to ~6 GiB;
-					// 12288 MB + 1024 MB reserve -> c4m13g on mac1/ibp8 (spills to github if busy).
-					resources: {cpus: 4.0, memory_mb: 12288}
+					// `run_kea_typegen.py` hits exact manifest fast-path (~0.84s / 45 MiB) on test-only PRs;
+					// cold/production logic edits peak at 7.14 GiB nonreclaim / 9.05 GiB cgroup -> 9216 MB + 1024 MB reserve = c4m10g.
+					resources: {cpus: 4.0, memory_mb: 9216}
 					needs:     ["quill:build"]
 					tasks: [
 						{
@@ -1171,7 +1242,7 @@ pipeline: schema.#Pipeline & {
 						},
 						{
 							name:    "Kea typegen"
-							command: "frontend/node_modules/.bin/kea-typegen write --delete"
+							command: "showcase/scripts/run_kea_typegen.py"
 							env: {
 								NODE_OPTIONS: "--max-old-space-size=8192"
 								GOMEMLIMIT:   "8GiB"
@@ -1260,11 +1331,14 @@ pipeline: schema.#Pipeline & {
 						engine: "reach"
 					},
 					{
-						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml", "products/desktop/**"]
+						match:  ["frontend/**/*.{css,less,scss,svg,png}", "products/*/frontend/**/*.{css,less,scss,svg,png}", "frontend/snapshots.yml", "products/desktop/**", "frontend/src/test/jest.quarantine.test.ts", "frontend/src/test/jest.quarantine.runtime.fixture.ts"]
 						action: "ignore"
 					},
 				]
-				tests: ["frontend/**/*.test.{ts,tsx,js,jsx}", "products/*/frontend/**/*.test.{ts,tsx,js,jsx}"]
+				tests:   ["frontend/**/*.test.{ts,tsx,js,jsx}", "products/*/frontend/**/*.test.{ts,tsx,js,jsx}"]
+				// Run in dedicated `jest_quarantine` component so its nested `jest --no-cache` HasteMap crawl
+				// (319k eBPF events, 27s, reuse_eligible=false) does not fire on every frontend test PR.
+				exclude: ["frontend/src/test/jest.quarantine.test.ts"]
 				not_run: [
 					{
 						tests:  ["products/ai_observability/frontend/evaluations/evaluationBackfillsLogic.test.ts::evaluationBackfillsLogic anchors a relative preset on the project timezone"]
@@ -1323,16 +1397,28 @@ pipeline: schema.#Pipeline & {
 			depends_on:       ["root", "build_once", "vitest_marker"]
 			jobs: {
 				build: {
-					services:  false
-					builds:    true
-					resources: {cpus: 2.0, memory_mb: 2560}
+					// Standalone nested pnpm workspace (`packages/agent/pnpm-workspace.yaml`);
+					// `technology: "shell"` skips the 1.357 GB root `node_l1_cache` and root `pnpm install`.
+					technology:    "shell"
+					services:      false
+					builds:        true
+					pr_pass_reuse: true
+					resources:     {cpus: 2.0, memory_mb: 2560}
 					tasks: [{
 						lock:    "agent-node-modules"
-						command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$(cd ../.. && pwd)/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; pnpm install --frozen-lockfile && pnpm run build"
+						command: "../../showcase/scripts/agent_build.sh --full"
+						filter: {
+							include: ["packages/agent/**"]
+							// Only @posthog/agent's tsconfig.build.json excludes *.test.ts/*.spec.ts;
+							// @posthog/git, @posthog/harness, etc. compile tests under src/** via tsc (061-codex).
+							exclude: ["packages/agent/packages/agent/**/*.test.ts", "packages/agent/packages/agent/**/*.spec.ts"]
+						}
 					}]
 				}
 				test: {
 					name:             "Test"
+					technology:       "shell"
+					services:         false
 					pr_pass_reuse:    true
 					shards:           1
 					resources:        {cpus: 2.0, memory_mb: 3072}
@@ -1349,7 +1435,7 @@ pipeline: schema.#Pipeline & {
 								inputs:  ["packages/agent/package.json", "packages/agent/pnpm-lock.yaml", "packages/agent/pnpm-workspace.yaml", "packages/agent/packages/*/package.json"]
 								outputs: ["packages/agent/node_modules"]
 							}
-							command: "if [ -z \"${ENACT_HOST_CACHE:-}\" ]; then s=\"$PWD/.enact/state/agent-pnpm-store\"; export pnpm_config_store_dir=\"$s\" PNPM_CONFIG_STORE_DIR=\"$s\" PNPM_STORE_DIR=\"$s\" npm_config_store_dir=\"$s\"; fi; showcase/scripts/build_once.sh agent-node-modules packages/agent/node_modules/.enact-build-key packages/agent/package.json packages/agent/pnpm-lock.yaml packages/agent/pnpm-workspace.yaml 'packages/agent/packages/*/package.json' -- pnpm --dir packages/agent install --frozen-lockfile --prefer-offline && cd packages/agent && pnpm exec turbo run build --filter='!@posthog/agent'"
+							command: "showcase/scripts/agent_build.sh --deps"
 						},
 						{
 							name:      "Run Tests"
@@ -1359,7 +1445,7 @@ pipeline: schema.#Pipeline & {
 					]
 				}
 			}
-			watch_paths:  ["showcase/scripts/agent_vitest.sh"]
+			watch_paths:  ["showcase/scripts/agent_build.sh", "showcase/scripts/agent_vitest.sh"]
 			target_scope: tests: ["packages/agent/packages/*/src/**/*.test.ts"]
 		}
 		// Passive cone-ownership boundary for `rust/`: claims `rust/` in sparse-cone audits so
@@ -1371,6 +1457,12 @@ pipeline: schema.#Pipeline & {
 			title:      "Rust workspace root (cone ownership boundary)"
 			root:       "rust"
 			depends_on: ["root"]
+			workspace_scope: include: [
+				"nodejs/src/logs",
+				"nodejs/src/common/redis/redis-v2.ts",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json",
+				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+			]
 		}
 		"rust_services": {
 			name:            "rust_services"
@@ -1381,15 +1473,16 @@ pipeline: schema.#Pipeline & {
 			// Use `root: "."` with `_rustNonDeltalitePy` in `watch_paths` (and `dir: "rust"` on tasks)
 			// so Python-only edits under `rust/deltalite/python/**/*.py` do not trigger `rust_services:*`.
 			root:            "."
+			cargo: workspace: "rust"
 			depends_on:      ["test_env", "proto", "geoip", "test_db"]
 			// affected-services' integration tests parse the image list (load_test_fixtures).
-			workspace_scope: {include_dependencies: false, include: list.Concat([_djangoRustTree, ["rust", "proto", "docker", "infra", ".github/rust-images.yml", "bin", "nodejs", "packages/personhog-proto", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
+			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["rust", "proto", ".github/rust-images.yml", ".github/workflows/ci.yml", ".github/workflows/enact-promote.yml", "frontend/src/lib/components/SignupReferralSource.tsx", "frontend/src/lib/constants.tsx", "nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([_rustNonDeltalitePy, [
 				".enact/env/rust/**",
 				"posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
-				"showcase/scripts/run_rust_tests.sh", "showcase/scripts/rust_footprint.py",
+				"showcase/scripts/run_rust_tests.sh", ".enact/recorders/rust_footprint.py", "showcase/scripts/rust_footprint.py",
 				"showcase/scripts/rust_ci_env.sh", "showcase/scripts/rust_nextest.toml",
 				"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}", "clippy.toml",
 				"products/mcp_analytics/shared/ai_labs.json",
@@ -1405,10 +1498,11 @@ pipeline: schema.#Pipeline & {
 					tasks: [{dir: "rust", command: "cargo fmt --check"}]
 				}
 				test_build: {
-					name:             "Test Build"
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					builds:           true
+					name:               "Test Build"
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					builds:             true
 					services:         false
 					worker:           "github"
 					arch:             "x86_64"
@@ -1457,9 +1551,10 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				lint: {
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					direct:           true
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					direct:             true
 					services:         false
 					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
@@ -1477,9 +1572,10 @@ pipeline: schema.#Pipeline & {
 				test: {
 					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
 					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
-					environment_file: "enve.cue"
-					technology:       "rust"
-					needs:            ["test_db:template", "rust_services:test_build"]
+					environment_file:   "enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					needs:              ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
 					worker:           "github"
 					arch:             "x86_64"
@@ -1565,8 +1661,9 @@ pipeline: schema.#Pipeline & {
 				}
 				test_ignored: {
 					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
-					environment_file: "enve.cue"
-					needs:            ["test_db:template", "rust_services:test_build"]
+					environment_file:   "enve.cue"
+					cargo_target_cache: false
+					needs:              ["test_db:template", "rust_services:test_build"]
 					worker:           "github"
 					arch:             "x86_64"
 					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
@@ -1581,9 +1678,10 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				build: {
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					worker:           "github"
+					environment_file:   ".enact/env/rust/enve.cue"
+					technology:         "rust"
+					cargo_target_cache: false
+					worker:             "github"
 					arch:             "x86_64"
 					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
 					shards:           1
@@ -1885,12 +1983,19 @@ pipeline: schema.#Pipeline & {
 			title:           "Live PostHog stack"
 			technology:      ["python", "typescript"]
 			depends_on:      ["test_env", "geoip"]
-			workspace_scope: include: ["products/db_routing.yaml", "infra/clickhouse/config.xml"]
+			workspace_scope: include: [
+				"products/db_routing.yaml",
+				"infra/clickhouse/config.xml",
+				"posthog/product_db_config.py",
+				"posthog/product_db_router.py",
+				"posthog/logging",
+				"posthog/settings/base_variables.py",
+			]
 			watch_paths: [
 				"showcase/scripts/live_stage_rust.sh",
-				"showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py",
+				"showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/live_footprint.py",
 				"showcase/scripts/live_migrate_cache.py",
-				"showcase/scripts/live_footprint.py", "showcase/scripts/node_reads.mjs",
+				".enact/recorders/live/live_footprint.py", "showcase/scripts/node_reads.mjs",
 				"showcase/scripts/rust_ci_env.sh", "bin/celery-queues.env",
 			]
 		}
@@ -1911,7 +2016,10 @@ pipeline: schema.#Pipeline & {
 			cargo: workspace: "rust"
 			depends_on:       ["js-root", "proto", "plugin_transpiler", "build_once"]
 			workspace_scope: include: [
-				"nodejs", "rust", "proto", "common", "bin",
+				"nodejs", "rust", "proto", "bin/turbo",
+				"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+				"frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs",
+				"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 				"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json", "patches", "showcase/scripts",
 			]
 			watch_paths: list.Concat([
@@ -1920,7 +2028,7 @@ pipeline: schema.#Pipeline & {
 					"proto/**", "common/plugin_transpiler/**",
 					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
-					"showcase/scripts/rust_footprint.py",
+					".enact/recorders/rust_footprint.py",
 				],
 			])
 			jobs: build: {
@@ -1944,7 +2052,7 @@ pipeline: schema.#Pipeline & {
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
-							"showcase/scripts/rust_footprint.py",
+							".enact/recorders/rust_footprint.py",
 						],
 					])
 				}
@@ -1973,21 +2081,26 @@ pipeline: schema.#Pipeline & {
 				"playwright/**", "products/*/frontend/e2e/**",
 				"tools/playwright_spec_selection.py", "tools/playwright_area_map.json",
 				"tools/test_playwright_spec_selection.py", "rust/persons_migrations/**",
-				"showcase/scripts/rust_footprint.py",
+				".enact/recorders/rust_footprint.py",
 			], _liveCaptureRust, _liveIngestionNode])
 			jobs: {
 				test: {
 					recorder:         "own"
 					recorded_by:      ["live_footprint.py"]
 					pr_pass_reuse:    true
-					shards:           4
-					max_shards:       4
+					shards:           8
+					min_shards:       4
+					max_shards:       12
 					resources:        {cpus: 4, memory_mb: 10240}
 					worker:           "github"
 					record_resources: resources
 					needs:            ["frontend:build", "plugin_transpiler:build", "e2e_build:build", "test_db:template"]
 					tasks: [
-						{name: "Build", command: _frontendBuild + " && showcase/scripts/build_e2e.sh", timeout: "30m"},
+						{
+							name:    "Verify Restored E2E Outputs"
+							command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; for out in frontend/dist common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
+							timeout: "2m"
+						},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
 					]
 					target_scope: {
@@ -2113,6 +2226,16 @@ pipeline: caches: {
 		// Keep optional until post-merge `seed_caches=true` populates a fresh entry after PR #82 merges.
 		seed:    {required: false}
 		used_by: {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
+	}
+	"frontend-kea-typegen": {
+		name:             "frontend kea-typegen cache"
+		host:             true
+		arch_independent: true
+		refresh:          "rolling"
+		key:              ["tsconfig.json", "tsconfig.kea-typegen.json", ".kearc", "package.json", "pnpm-lock.yaml", "showcase/scripts/run_kea_typegen.py"]
+		paths:            [".typegen"]
+		seed:             {required: false}
+		used_by:          {components: ["frontend"], jobs: [pipeline.#jobs.typecheck]}
 	}
 	pyrefly_baseline: {
 		let _pyreflyBaselineKey = "pyrefly-baseline-v1-${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.sha }}-${{ hashFiles('pyrefly.toml', 'pyproject.toml', 'uv.lock') }}"
