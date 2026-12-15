@@ -29,6 +29,8 @@
     <mmap_cache_size>256</mmap_cache_size>
     <memory_worker_purge_total_memory_threshold_ratio>0.5</memory_worker_purge_total_memory_threshold_ratio>
     <memory_worker_purge_dirty_pages_threshold_ratio>0.05</memory_worker_purge_dirty_pages_threshold_ratio>
+    <!-- Allow the kernel to reclaim ClickHouse binary pages under CI container RAM pressure. -->
+    <mlock_executable>false</mlock_executable>
 
     <!-- The test databases (posthog_test_shardN) persist in the data dir between runs, unlike upstream's fresh
          CI container. With asynchronous loading, a test dropping one before its startup job ran cancels that job,
@@ -109,6 +111,18 @@
         <ttl_only_drop_parts>1</ttl_only_drop_parts>
     </backup_log>
 
+    <!-- Disable 8 unused default system log tables in ephemeral CI (verified zero readers in
+         posthog/, products/, ee/; keep query_log, query_thread_log, crash_log, backup_log, and
+         part_log, which tests and migrations read). -->
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <trace_log remove="1"/>
+    <session_log remove="1"/>
+    <text_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <zookeeper_log remove="1"/>
+
     <macros>
         <shard>01</shard>
         <replica>ch1</replica>
@@ -125,6 +139,8 @@
             <operation_timeout_ms>10000</operation_timeout_ms>
             <session_timeout_ms>30000</session_timeout_ms>
             <raft_logs_level>error</raft_logs_level>
+            <!-- Ephemeral CI keeper: skip Raft fsyncs to speed up ON CLUSTER / ReplicatedMergeTree DDL. -->
+            <force_sync>false</force_sync>
         </coordination_settings>
         <raft_configuration>
             <server>
