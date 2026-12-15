@@ -23,7 +23,7 @@ import { cssLoaderScript, stableCssLoaderScript } from './cssLoader.mjs'
 // built after the toolbar app build so it can embed the hashed entry filename). Consumers
 // depend on @posthog/esbuilder, not on esbuild directly, so pnpm's strict node_modules
 // wouldn't let them import 'esbuild' themselves.
-export { build as esbuildBuild } from 'esbuild'
+export { build as esbuildBuild, stop as esbuildStop } from 'esbuild'
 
 const defaultHost = process.argv.includes('--host') && process.argv.includes('0.0.0.0') ? '0.0.0.0' : 'localhost'
 const defaultPort = 8234
@@ -406,7 +406,7 @@ export function reportTopChunks(outputs, { topChunks = 10, topContributors = 5, 
     console.info(lines.join('\n'))
 }
 
-export async function buildInParallel(configs, { onBuildStart, onBuildComplete } = {}) {
+export async function buildInParallel(configs, { onBuildStart, onBuildComplete, onAllBuildsComplete } = {}) {
     try {
         await Promise.all(
             configs.map((config) =>
@@ -417,6 +417,9 @@ export async function buildInParallel(configs, { onBuildStart, onBuildComplete }
                 })
             )
         )
+        if (onAllBuildsComplete) {
+            await onAllBuildsComplete()
+        }
     } catch (error) {
         // esbuild already prints its own compile errors, but onBuildStart/onBuildComplete
         // failures (e.g. finalizeToolbarBuild) would otherwise die silently here.

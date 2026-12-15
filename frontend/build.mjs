@@ -16,6 +16,7 @@ import {
     reportTopChunks,
     runExclusiveHeavy,
     startDevServer,
+    esbuildStop,
 } from '@posthog/esbuilder'
 import { minifySeparately } from '@posthog/esbuilder/minify.mjs'
 
@@ -171,6 +172,9 @@ const selectedBuilds = [
         : []),
 ]
 
+const isAppOnlyOneShot = !isDev && requestedBundles?.size === 1 && requestedBundles.has('app')
+let deferredAppFinish = null
+
 await buildInParallel(
     selectedBuilds,
     {
@@ -189,6 +193,10 @@ await buildInParallel(
                 if (!isDev && Object.keys(entrypoints).length === 0) {
                     console.error('Could not get entrypoint for bundle "PostHog App."')
                     throw new Error('Could not get entrypoint for bundle "PostHog App."')
+                }
+                if (isAppOnlyOneShot) {
+                    deferredAppFinish = { buildResponse, chunks, entrypoints }
+                    return
                 }
                 // onBuildComplete runs outside the heavy-build lock, and this work runs esbuild over every chunk.
                 const stable = isDev ? null : await runExclusiveHeavy(() => finishAppBuild(buildResponse))
@@ -215,6 +223,18 @@ await buildInParallel(
                 await finalizeToolbarBuild(__dirname, buildResponse)
             }
 
+            createHashlessEntrypoints(__dirname, entrypoints)
+        },
+        async onAllBuildsComplete() {
+            if (!deferredAppFinish) {
+                return
+            }
+            // Release the PostHog App esbuild Go service (~9-11 GiB heap) strictly after all
+            // parallel builds complete on app-only one-shot runs, before Node post-passes allocate.
+            await esbuildStop()
+            const { buildResponse, chunks, entrypoints } = deferredAppFinish
+            const stable = await finishAppBuild(buildResponse)
+            writeIndexHtml(chunks, entrypoints, stable)
             createHashlessEntrypoints(__dirname, entrypoints)
         },
     }

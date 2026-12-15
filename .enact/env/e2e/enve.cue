@@ -151,7 +151,7 @@ profiles: dev: schema.#Profile & {
 		kafka: {
 			package: "nisshi"
 			timeout: "15s"
-			command: "cd \"$DATA_DIR\" && exec nisshi --listener-url tcp://127.0.0.1:$PORT --advertised-listener-url tcp://127.0.0.1:$PORT --storage-engine sqlite:///nisshi.db"
+			command: "cd \"$DATA_DIR\" && exec nisshi --listener-url tcp://127.0.0.1:$PORT --advertised-listener-url tcp://127.0.0.1:$PORT --storage-engine memory://nisshi/"
 			// Override KafkaBlueprint's default `kafka-storage.sh format` preStart hook.
 			lifecycle: preStart: "true"
 			healthCheck: {
