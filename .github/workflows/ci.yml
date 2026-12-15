@@ -2735,7 +2735,7 @@ jobs:
     - self-hosted
     - Linux
     - tonky-ci
-    - tonky-ci-c6m10g
+    - tonky-ci-c6m13g
     timeout-minutes: 120
     steps:
     - name: Probe Runner Caches

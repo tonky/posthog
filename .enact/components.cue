@@ -1258,8 +1258,8 @@ pipeline: schema.#Pipeline & {
 					direct:           true
 					pr_pass_reuse:    true
 					// `run_kea_typegen.py` hits exact manifest fast-path (~0.84s / 45 MiB) on test-only PRs;
-					// cold/production logic edits peak at 7.14 GiB nonreclaim / 9.05 GiB cgroup -> 9216 MB + 1024 MB reserve = c4m10g.
-					resources: {cpus: 4.0, memory_mb: 9216}
+					// cold `tsgo` peaked at 9.86 GB / 10.05 GiB nonreclaim and OOM-killed in c4m10g -> 12288 MB (c4m14g).
+					resources: {cpus: 4.0, memory_mb: 12288}
 					needs:     ["quill:build"]
 					tasks: [
 						{
