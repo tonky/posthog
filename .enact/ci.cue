@@ -362,7 +362,7 @@ pipeline: schema.#Pipeline & {
 		"geolite2-mmdb": {
 			name:             "GeoLite2 City MMDB database"
 			paths:            ["share/GeoLite2-City.mmdb", "share/GeoLite2-City.json"]
-			version:          "1"
+			version:          "2"
 			scope:            "shared"
 			arch_independent: true
 			optional:         true

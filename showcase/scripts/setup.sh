@@ -60,6 +60,9 @@ case "${1:-frontend}" in
             if [ -d "$venv_dir/bin" ]; then
                 ln -sfn "$PY_BIN" "$venv_dir/bin/python" 2>/dev/null || true
                 ln -sfn "$PY_BIN" "$venv_dir/bin/python3" 2>/dev/null || true
+                local py_major_minor
+                py_major_minor="$("$PY_BIN" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")' 2>/dev/null || true)"
+                [ -n "$py_major_minor" ] && ln -sfn "$PY_BIN" "$venv_dir/bin/python${py_major_minor}" 2>/dev/null || true
                 # Rewrite hardcoded producer paths in cloned activate scripts on fresh inodes
                 # so callers sourcing bin/activate (e.g. bin/hogli) resolve this consumer venv.
                 "$PY_BIN" -c '
