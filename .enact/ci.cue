@@ -365,6 +365,11 @@ pipeline: schema.#Pipeline & {
 			optional:         true
 			refresh:          "rolling"
 			key:              ["bin/download-mmdb"]
+			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded once on `enact`.
+			seed: {
+				worker:  "github"
+				command: "bash bin/download-mmdb"
+			}
 			used_by: {
 				components: ["rust_services", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
 				jobs:       [J.test, J.test_ignored]
