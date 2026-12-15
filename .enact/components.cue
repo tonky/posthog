@@ -2022,7 +2022,7 @@ pipeline: schema.#Pipeline & {
 				[
 					"proto/**", "common/plugin_transpiler/**",
 					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
-					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
+					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
 					".enact/recorders/rust_footprint.py",
 				],
 			])
@@ -2046,7 +2046,7 @@ pipeline: schema.#Pipeline & {
 						[
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
-							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/live_posthog.sh", "showcase/scripts/live_posthog.py", "showcase/scripts/rust_ci_env.sh",
+							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
 							".enact/recorders/rust_footprint.py",
 						],
 					])

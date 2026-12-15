@@ -169,6 +169,7 @@ class ShardExecutionAndExitCodesTest(unittest.TestCase):
                     root=root,
                     base_env={
                         "CLICKHOUSE_DATABASE": "posthog_test_w1",
+                        "ENVE_SERVICE_CLICKHOUSE_PORT": "8123",
                         "ENACT_CH_MAT_BASELINE_FILE": str(baseline),
                     },
                     plugins=["-p", "pytest_timings"],

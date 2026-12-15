@@ -98,18 +98,25 @@ if [ -n "$live_recording" ] && [ ${#specs[@]} -eq 0 ]; then
     mapfile -t specs < <(git ls-files ':(glob)playwright/e2e/**/*.spec.ts' ':(glob)products/*/frontend/e2e/**/*.spec.ts')
 fi
 
-# Run GeoIP download and Postgres migrations first so $live_db is settled before Django's
-# collectstatic boots (avoiding a DROP DATABASE ... WITH (FORCE) race on Django startup),
-# then overlap collectstatic with Kafka topic creation, ClickHouse migrations, and Rust setup.
-showcase/scripts/exclusive.sh geoip bin/download-mmdb
+# Overlap GeoIP download, Kafka topic creation, and Postgres migrations first (independent services)
+# so $live_db is settled before Django's collectstatic boots (avoiding a DROP DATABASE ... WITH (FORCE)
+# race on Django startup), then overlap collectstatic with ClickHouse migrations and Rust setup.
+showcase/scripts/exclusive.sh geoip bin/download-mmdb &
+mmdb_pid=$!
+live_topics &
+topics_pid=$!
 live_migrate_pg
+mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?
+topics_rc=0; wait "$topics_pid" || topics_rc=$?
+[ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
+[ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
+
 live_start_async collectstatic showcase/scripts/exclusive.sh collectstatic \
     "${collectstatic_env[@]}" STATIC_PRECOMPRESS=0 STATIC_COLLECTION=1 \
     uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*'
 collectstatic_pid="$LIVE_LAST_PID"
 collectstatic_idx=$(( ${#live_pids[@]} - 1 ))
 
-live_topics
 live_migrate_ch
 # Django renders these for the pages a readiness check fetches (upstream's "Set up needed
 # files"); a built frontend's stay.

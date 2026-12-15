@@ -662,7 +662,11 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
                     ch_db="posthog_mcp_1",
                     live_worker="mcp_1",
                     logs_dir=logs,
-                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    env={
+                        "CLICKHOUSE_HTTP_PORT": "18123",
+                        "KAFKA_HOSTS": "127.0.0.1:19092",
+                        "ENACT_CH_EXACT_DJANGO_CHECK": "1",
+                    },
                     runner=fake_runner,
                 )
                 self.assertEqual(result, scenario)
@@ -785,7 +789,11 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
                     ch_db="posthog_mcp_fail",
                     live_worker="mcp_fail",
                     logs_dir=logs,
-                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    env={
+                        "CLICKHOUSE_HTTP_PORT": "18123",
+                        "KAFKA_HOSTS": "127.0.0.1:19092",
+                        "ENACT_CH_EXACT_DJANGO_CHECK": "1",
+                    },
                     runner=ch_fail_runner,
                 )
             self.assertAlmostEqual(_newest_mtime_under(ch_store / ch_key), t_old, delta=1.0)
@@ -856,7 +864,11 @@ class SnapshotHitMtimeAndGcSurvivalTest(unittest.TestCase):
                     ch_db="posthog_mcp_race",
                     live_worker="mcp_race",
                     logs_dir=logs,
-                    env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                    env={
+                        "CLICKHOUSE_HTTP_PORT": "18123",
+                        "KAFKA_HOSTS": "127.0.0.1:19092",
+                        "ENACT_CH_EXACT_DJANGO_CHECK": "1",
+                    },
                     runner=ch_runner,
                 )
             self.assertEqual(ch_res, "exact_hit")
@@ -1312,7 +1324,8 @@ class SeedSnapshotsTests(unittest.TestCase):
         self.assertIn('collectstatic_env=("${live_run[@]}")', run_e2e)
         self.assertIn("STATIC_COLLECTION=1", run_e2e)
         self.assertLess(run_e2e.index("live_migrate_pg"), run_e2e.index("live_start_async collectstatic"))
-        self.assertLess(run_e2e.index("live_start_async collectstatic"), run_e2e.index("live_topics"))
+        self.assertLess(run_e2e.index("live_topics &"), run_e2e.index("live_migrate_pg"))
+        self.assertLess(run_e2e.index("live_start_async collectstatic"), run_e2e.index("live_migrate_ch"))
         self.assertLess(run_e2e.index("live_migrate_ch"), run_e2e.index('wait "$collectstatic_pid"'))
         self.assertLess(run_e2e.index('wait "$collectstatic_pid"'), run_e2e.index("manage.py setup_dev"))
 
@@ -2189,6 +2202,56 @@ class LazyWarmerAndFailureSemanticsTest(unittest.TestCase):
                 self.assertNotEqual(res.returncode, 0, f"must fail closed when {missing} is missing")
                 self.assertIn(f"missing required E2E output: {missing}", res.stderr)
                 p.write_text("ok", encoding="utf-8")
+
+    def test_ch_exact_hit_skips_django_check_by_default(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            repo.mkdir()
+            snap = root / "snapshots"
+            logs = root / "logs"
+            ch_key = "e" * 64
+            lmc.publish_generation(
+                snap / "ch-v1",
+                lmc.CH_FORMAT_PREFIX,
+                ch_key,
+                "ch25.3",
+                {
+                    "ddl.json": b'{"database_ddl":"CREATE DATABASE IF NOT EXISTS __ENACT_CH_DB__","statements":[]}',
+                    "migrations.json": b'{"applied":[["posthog.clickhouse.migrations","0001"]],"applied_jsonl":"{}"}',
+                    "seed_rows.json": b"{}",
+                },
+            )
+            django_check_calls: list[list[str]] = []
+
+            def runner(cmd, check=True, **_kw):
+                if "SELECT version()" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="25.3.1.100\n", stderr="")
+                if "ch-key" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout=f"{ch_key}\n", stderr="")
+                if "ch-restore" in cmd:
+                    return subprocess.CompletedProcess(cmd, 0, stdout="exact\n", stderr="")
+                if "migrate_clickhouse" in cmd and "--check" in cmd:
+                    django_check_calls.append(list(cmd))
+                    return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+                raise AssertionError(f"unexpected cmd: {cmd}")
+
+            res = lp.migrate_ch(
+                repo=repo,
+                snapshot_root=snap,
+                ch_cmd=["clickhouse-client"],
+                ch_db="posthog_e2e_1",
+                live_worker="e2e_1",
+                logs_dir=logs,
+                env={"CLICKHOUSE_HTTP_PORT": "18123", "KAFKA_HOSTS": "127.0.0.1:19092"},
+                runner=runner,
+            )
+            self.assertEqual(res, "exact_hit")
+            self.assertEqual(django_check_calls, [])
+
+            live_sh = (SCRIPTS / "live_posthog.sh").read_text(encoding="utf-8")
+            self.assertIn("max_ticks=12", live_sh)
+            self.assertIn("max_ticks=60", live_sh)
 
 
 if __name__ == "__main__":
