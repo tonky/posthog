@@ -904,13 +904,11 @@ pipeline: schema.#Pipeline & {
 					},
 					{
 						tests: [
-							"products/customer_analytics/backend/test/test_membership_discovery.py",
-							"products/knowledge_writer/backend/tests/test_intake.py",
 							"products/signals/backend/test/test_source_filter_preview.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/github/test_github_integration.py",
 							"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/stripe/test_stripe_source.py",
 						]
-						reason: "O1 pin: upstream-failing assertions at pin; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
+						reason: "O1 pin: harness env/endpoint mismatch at pin; revisit in next P1 batch (usecases/posthog/LEARNINGS.md)"
 					},
 					{
 						tests: [
@@ -1201,7 +1199,8 @@ pipeline: schema.#Pipeline & {
 					builds:           true
 					// Pin 261 MiB frontend:build artifact upload to GitHub-hosted runner (avoid home uplink on ibp8).
 					worker:    "github"
-					resources: {cpus: 4.0, memory_mb: 10240}
+					// Measured 11.0 GiB peak RSS on PR #212 (49465147703); 12288 MB prevents co-packing on 16 GiB hosted runners.
+					resources: {cpus: 4.0, memory_mb: 12288}
 					outputs: {
 						arch_independent: true
 						paths: ["frontend/dist"]
@@ -1343,10 +1342,6 @@ pipeline: schema.#Pipeline & {
 					{
 						tests:  ["products/ai_observability/frontend/evaluations/evaluationBackfillsLogic.test.ts::evaluationBackfillsLogic anchors a relative preset on the project timezone"]
 						reason: "upstream test subtracts 7 days from startOf('day') across the US fall-back DST transition without re-anchoring the pre-transition offset"
-					},
-					{
-						tests:  ["products/ai_observability/frontend/redesign/trace/components/ToolCallValue.test.tsx"]
-						reason: "O1 pin: missing themeLogic mount in Kea store under isolated Jest run; revisit on next pin bump (usecases/posthog/LEARNINGS.md)"
 					},
 				]
 			}

@@ -54,12 +54,16 @@ elif [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_
 fi
 
 jest_path="$frontend_dir/node_modules/.bin:$repo/node_modules/.bin:$PATH"
-if [ -x "$frontend_dir/node_modules/.bin/jest" ]; then
-    jest_bin="$frontend_dir/node_modules/.bin/jest"
+if [ -f "$frontend_dir/node_modules/jest/bin/jest.js" ]; then
+    jest_cmd=(node --stack-size=2048 "$frontend_dir/node_modules/jest/bin/jest.js")
+elif [ -f "$repo/node_modules/jest/bin/jest.js" ]; then
+    jest_cmd=(node --stack-size=2048 "$repo/node_modules/jest/bin/jest.js")
+elif [ -x "$frontend_dir/node_modules/.bin/jest" ]; then
+    jest_cmd=("$frontend_dir/node_modules/.bin/jest")
 elif [ -x "$repo/node_modules/.bin/jest" ]; then
-    jest_bin="$repo/node_modules/.bin/jest"
+    jest_cmd=("$repo/node_modules/.bin/jest")
 else
-    jest_bin="jest"
+    jest_cmd=(jest)
 fi
 
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/enact-frontend-jest.XXXXXX")
@@ -182,7 +186,7 @@ status=0
 
 if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname -s)}" = Linux ]; then
     if [ "$#" -eq 0 ]; then
-        listed=$(cd "$frontend_dir" && PATH="$jest_path" CI=true "$jest_bin" "${jest_ignore[@]}" --listTests) || exit 1
+        listed=$(cd "$frontend_dir" && PATH="$jest_path" CI=true "${jest_cmd[@]}" "${jest_ignore[@]}" --listTests) || exit 1
         while IFS= read -r target; do
             [[ "$target" != *.test.* ]] || set -- "$@" "$target"
         done <<< "$listed"
@@ -235,7 +239,7 @@ EOF
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
-                "$jest_bin" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
+                "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
                 --workerIdleMemoryLimit=768MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
@@ -307,7 +311,7 @@ EOF
                 ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-traced-$n.json" -t "$test" -- \
-                "$jest_bin" "${jest_ignore[@]}" --runInBand --forceExit \
+                "${jest_cmd[@]}" "${jest_ignore[@]}" --runInBand --forceExit \
                 "${base_reporters[@]}" "--reporters=$reporter" \
                 --testNamePattern="$pattern" \
                 ${ENACT_TEST_VERBOSE:+--verbose} "$repo/$test") || status=1
@@ -329,7 +333,7 @@ if [ "$#" -gt 0 ]; then
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
         ENACT_JEST_REPO_ROOT="$repo" ENACT_JEST_TARGETS_FILE="$jest_targets_list" \
-        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        "${jest_cmd[@]}" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
         "--filter=$jest_filter_js" \
         "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
@@ -340,7 +344,7 @@ else
     attempt_reports+=("$attempt_report")
     (cd "$frontend_dir" && PATH="$jest_path" CI=true \
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-        "$jest_bin" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
+        "${jest_cmd[@]}" "${jest_ignore[@]}" --maxWorkers=3 --workerIdleMemoryLimit=768MB --forceExit \
         "${base_reporters[@]}" \
         --testNamePattern="$pattern" \
         ${ENACT_TEST_VERBOSE:+--verbose}) || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
