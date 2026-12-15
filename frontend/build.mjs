@@ -35,27 +35,40 @@ export const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // Chunks below this size aren't worth a preload tag in the HTML document
 const PRELOAD_MIN_CHUNK_BYTES = 50 * 1024
 
+const requestedBundles = process.env.POSTHOG_BUILD_BUNDLES
+    ? new Set(
+          process.env.POSTHOG_BUILD_BUNDLES.split(',')
+              .map((group) => group.trim())
+              .filter(Boolean)
+      )
+    : null
+const includeBundle = (group) => !requestedBundles || requestedBundles.has(group)
+
 startDevServer(__dirname)
-copyPublicFolder(path.resolve(__dirname, 'public'), path.resolve(__dirname, 'dist'))
-copyPublicFolder(
-    path.resolve(__dirname, '..', 'products', 'slack_app', 'backend', 'static'),
-    path.resolve(__dirname, 'dist')
-)
+if (includeBundle('app')) {
+    copyPublicFolder(path.resolve(__dirname, 'public'), path.resolve(__dirname, 'dist'))
+    copyPublicFolder(
+        path.resolve(__dirname, '..', 'products', 'slack_app', 'backend', 'static'),
+        path.resolve(__dirname, 'dist')
+    )
 
-copyPublicFolder(
-    path.resolve(__dirname, 'node_modules', '@posthog', 'hedgehog-mode', 'assets'),
-    path.resolve(__dirname, 'dist', 'hedgehog-mode')
-)
-copyEmojibaseData()
-copyButtonSounds()
-copyWarehouseSourceIcons()
-copySnappyWASMFile(__dirname)
-copyRRWebWorkerFiles(__dirname)
+    copyPublicFolder(
+        path.resolve(__dirname, 'node_modules', '@posthog', 'hedgehog-mode', 'assets'),
+        path.resolve(__dirname, 'dist', 'hedgehog-mode')
+    )
+    copyEmojibaseData()
+    copyButtonSounds()
+    copyWarehouseSourceIcons()
+    copySnappyWASMFile(__dirname)
+    copyRRWebWorkerFiles(__dirname)
 
-writeIndexHtml()
-writeExporterHtml()
-writeRenderQueryHtml()
-writeInfrastructureAdminHtml()
+    writeIndexHtml()
+}
+if (includeBundle('extras')) {
+    writeExporterHtml()
+    writeRenderQueryHtml()
+    writeInfrastructureAdminHtml()
+}
 await import('./build-products.mjs')
 
 const common = {
@@ -104,52 +117,62 @@ const appBundle = {
     define: { ...commonConfig.define, __POSTHOG_WORKER_FILES__: JSON.stringify(await buildWorkers()) },
 }
 
+const selectedBuilds = [
+    ...(includeBundle('app')
+        ? [
+              {
+                  name: 'PostHog App',
+                  globalName: 'posthogApp',
+                  entryPoints: ['src/index.tsx', 'src/sharedChunkAnchors.ts'],
+                  splitting: true,
+                  format: 'esm',
+                  outdir: path.resolve(__dirname, 'dist'),
+                  heavy: true,
+                  ...appBundle,
+                  // minifyAppChunks minifies the identifiers of each chunk on its own, after the build.
+                  ...(isDev ? {} : { minify: false, minifyWhitespace: true, minifySyntax: true }),
+              },
+          ]
+        : []),
+    ...(includeBundle('extras')
+        ? [
+              {
+                  name: 'Exporter',
+                  entryPoints: {
+                      exporter: 'src/exporter/index.tsx',
+                      exporterSharedChunkAnchors: 'src/sharedChunkAnchors.ts',
+                  },
+                  splitting: true,
+                  format: 'esm',
+                  outdir: path.resolve(__dirname, 'dist'),
+                  heavy: true,
+                  ...appBundle,
+              },
+              {
+                  name: 'Render Query',
+                  globalName: 'posthogRenderQuery',
+                  entryPoints: ['src/render-query/index.tsx'],
+                  format: 'iife',
+                  outfile: path.resolve(__dirname, 'dist', 'render-query.js'),
+                  ...appBundle,
+              },
+              {
+                  name: 'Infrastructure Admin',
+                  entryPoints: ['../products/tasks/frontend/infrastructure/mountInfrastructureAdmin.tsx'],
+                  format: 'iife',
+                  outfile: path.resolve(__dirname, 'dist', 'infrastructure-admin.js'),
+                  ...appBundle,
+              },
+              {
+                  ...getToolbarAppBuildConfig(__dirname),
+                  ...common,
+              },
+          ]
+        : []),
+]
+
 await buildInParallel(
-    [
-        {
-            name: 'PostHog App',
-            globalName: 'posthogApp',
-            entryPoints: ['src/index.tsx', 'src/sharedChunkAnchors.ts'],
-            splitting: true,
-            format: 'esm',
-            outdir: path.resolve(__dirname, 'dist'),
-            heavy: true,
-            ...appBundle,
-            // minifyAppChunks minifies the identifiers of each chunk on its own, after the build.
-            ...(isDev ? {} : { minify: false, minifyWhitespace: true, minifySyntax: true }),
-        },
-        {
-            name: 'Exporter',
-            entryPoints: {
-                exporter: 'src/exporter/index.tsx',
-                exporterSharedChunkAnchors: 'src/sharedChunkAnchors.ts',
-            },
-            splitting: true,
-            format: 'esm',
-            outdir: path.resolve(__dirname, 'dist'),
-            heavy: true,
-            ...appBundle,
-        },
-        {
-            name: 'Render Query',
-            globalName: 'posthogRenderQuery',
-            entryPoints: ['src/render-query/index.tsx'],
-            format: 'iife',
-            outfile: path.resolve(__dirname, 'dist', 'render-query.js'),
-            ...appBundle,
-        },
-        {
-            name: 'Infrastructure Admin',
-            entryPoints: ['../products/tasks/frontend/infrastructure/mountInfrastructureAdmin.tsx'],
-            format: 'iife',
-            outfile: path.resolve(__dirname, 'dist', 'infrastructure-admin.js'),
-            ...appBundle,
-        },
-        {
-            ...getToolbarAppBuildConfig(__dirname),
-            ...common,
-        },
-    ],
+    selectedBuilds,
     {
         async onBuildComplete(config, buildResponse) {
             if (!buildResponse) {

@@ -182,6 +182,7 @@ pipeline: schema.#Pipeline & {
 			name:         "ABI-keyed verified prebuilt Node.js native addons"
 			paths:        [".enact/state/native-addons"]
 			scope:        "shared"
+			cache_pack:   true
 			key:          [_nativeAddonOutputsKey]
 			restore_keys: ["native-addon-outputs-v1-${{ runner.os }}-${{ runner.arch }}-"]
 			seed: {
@@ -211,9 +212,10 @@ pipeline: schema.#Pipeline & {
 				when:    "validated_failure"
 				command: "python3 showcase/scripts/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
 			}
-			paths:   ["~/.cache/enact/snapshots/live-v1"]
-			version: "1"
-			scope:   "shared"
+			paths:      ["~/.cache/enact/snapshots/live-v1"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
 			key: [
 				".enact/env/py/enve.lock",
 				"uv.lock",
@@ -249,9 +251,10 @@ pipeline: schema.#Pipeline & {
 				when:    "validated_failure"
 				command: "python3 showcase/scripts/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
 			}
-			paths:   ["~/.cache/enact/snapshots/ch-v1"]
-			version: "1"
-			scope:   "shared"
+			paths:      ["~/.cache/enact/snapshots/ch-v1"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
 			key: [
 				".enact/env/py/enve.lock",
 				"uv.lock",
@@ -331,11 +334,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"rust-affected-services": {
-			name:     "Compiled Rust affected-services selector"
-			paths:    [".enact/state/affected-services"]
-			version:  "1"
-			scope:    "shared"
-			optional: true
+			name:       "Compiled Rust affected-services selector"
+			paths:      [".enact/state/affected-services"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
+			optional:   true
 			key: [
 				"rust/affected-services/**",
 				"rust/Cargo.lock",

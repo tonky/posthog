@@ -240,6 +240,7 @@ _productsFrontendInputs: [
 _jestFrontendIgnore: "--modulePathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --modulePathIgnorePatterns='/([.]turbo|__pycache__)(/|$)' --watchPathIgnorePatterns='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)' --watchPathIgnorePatterns='/([.]turbo|__pycache__)(/|$)'"
 _mcpPrebuild: "pnpm exec tsx scripts/copy-instructions.ts"
 _frontendBuild: #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
+_frontendExtrasBuild: #"showcase/scripts/build_once.sh frontend-extras-build .enact/state/frontend-dist-extras/.enact-extras-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'rm -rf frontend/dist .enact/state/frontend-dist-extras && mkdir -p .enact/state && showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mv frontend/dist .enact/state/frontend-dist-extras && mkdir -p .enact/state/frontend-dist-extras/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json .enact/state/frontend-dist-extras/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\".enact/state/frontend-dist-extras/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
 
 _buildOnceKey: [
 	"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
@@ -1198,10 +1199,10 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/js/enve.cue"
 					services:         false
 					builds:           true
-					// Pin 261 MiB frontend:build artifact upload to GitHub-hosted runner (avoid home uplink on ibp8).
+					// Pin frontend:build artifact upload to GitHub-hosted runner (avoid home uplink on ibp8).
 					worker:    "github"
-					// Measured 11.0 GiB peak RSS on PR #212 (49465147703); 12288 MB prevents co-packing on 16 GiB hosted runners.
-					resources: {cpus: 4.0, memory_mb: 12288}
+					// Split PostHog App bundle (POSTHOG_BUILD_BUNDLES=app) with sourcemaps off; peak RAM drops from 8.3 GiB -> ~4-5 GiB.
+					resources: {cpus: 4.0, memory_mb: 8192}
 					outputs: {
 						arch_independent: true
 						paths: ["frontend/dist"]
@@ -1224,7 +1225,37 @@ pipeline: schema.#Pipeline & {
 						]
 					}
 					needs: ["quill:build"]
-					tasks: [{command: _frontendBuild, timeout: "20m", env: {GOMEMLIMIT: "6GiB", POSTHOG_DISABLE_SOURCEMAPS: "1"}}]
+					tasks: [{command: _frontendBuild, timeout: "20m", env: {GOMEMLIMIT: "5GiB", POSTHOG_DISABLE_SOURCEMAPS: "1", POSTHOG_BUILD_BUNDLES: "app"}}]
+				}
+				build_extras: {
+					environment_file: ".enact/env/js/enve.cue"
+					services:         false
+					builds:           true
+					worker:           "github"
+					resources:        {cpus: 4.0, memory_mb: 8192}
+					outputs: {
+						arch_independent: true
+						paths: [".enact/state/frontend-dist-extras"]
+						key: list.Concat([[
+							"frontend/**",
+							"common/esbuilder/**", "common/tailwind/**", "common/replay-shared/**",
+							"common/replay-headless/**", "common/plugin_transpiler/**",
+							"common/hogvm/typescript/**",
+							"packages/quill/**", "packages/llm-normalizer/**", "packages/agent/packages/agent-contracts/**",
+							"ee/frontend/**", "services/mcp/src/ui-apps/**",
+							"showcase/scripts/build_hogvm.sh", "showcase/scripts/build_products.sh",
+						], _productsFrontendInputs, _buildOnceKey])
+						exclude: [
+							"**/*.test.*",
+							"**/*.spec.*",
+							"**/__snapshots__/**",
+							"**/*.stories.*",
+							"**/test_*.py",
+							"**/*_test.py",
+						]
+					}
+					needs: ["quill:build"]
+					tasks: [{command: _frontendExtrasBuild, timeout: "20m", env: {GOMEMLIMIT: "5GiB", POSTHOG_DISABLE_SOURCEMAPS: "1", POSTHOG_BUILD_BUNDLES: "extras"}}]
 				}
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
@@ -2090,11 +2121,11 @@ pipeline: schema.#Pipeline & {
 					resources:        {cpus: 4, memory_mb: 10240}
 					worker:           "github"
 					record_resources: resources
-					needs:            ["frontend:build", "plugin_transpiler:build", "e2e_build:build", "test_db:template"]
+					needs:            ["frontend:build", "frontend:build_extras", "plugin_transpiler:build", "e2e_build:build", "test_db:template"]
 					tasks: [
 						{
 							name:    "Verify Restored E2E Outputs"
-							command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; for out in frontend/dist common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
+							command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; if [ -d .enact/state/frontend-dist-extras ]; then cp -af .enact/state/frontend-dist-extras/. frontend/dist/; fi; for out in frontend/dist frontend/dist/exporter.html frontend/dist/toolbar.js common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
 							timeout: "2m"
 						},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
@@ -2216,6 +2247,7 @@ pipeline: caches: {
 		name:             "frontend tsgo declaration-emit cache"
 		host:             true
 		arch_independent: true
+		cache_pack:       true
 		refresh:          "rolling"
 		key:              ["tsconfig.json", "package.json", "pnpm-lock.yaml"]
 		paths:            [_tsgoCache]
@@ -2227,6 +2259,7 @@ pipeline: caches: {
 		name:             "frontend kea-typegen cache"
 		host:             true
 		arch_independent: true
+		cache_pack:       true
 		refresh:          "rolling"
 		key:              ["tsconfig.json", "tsconfig.kea-typegen.json", ".kearc", "package.json", "pnpm-lock.yaml", "showcase/scripts/run_kea_typegen.py"]
 		paths:            [".typegen"]
@@ -2237,6 +2270,7 @@ pipeline: caches: {
 		name:             "Pyrefly content-keyed baseline"
 		arch_independent: true
 		scope:            "shared"
+		cache_pack:       true
 		// Content-hashed Python globs so non-Python merges skip warm-cache-pyrefly_baseline (~4s)
 		// instead of rebuilding for 3m 30s on every github.sha bump. Exact-content equivalence is
 		// additionally verified by pyrefly_scope.py against git diff.

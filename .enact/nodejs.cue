@@ -121,6 +121,7 @@ pipeline: caches: {
 		scope:            "shared"
 		host:             true
 		arch_independent: true
+		cache_pack:       true
 		optional:         true
 		refresh:          "rolling"
 		key: [
