@@ -675,13 +675,21 @@ def pytest_runtest_teardown(item):
         # Upstream's pytest-split scatters test_cluster.py across shards, masking tests that
         # INSERT 100 generateRandom() rows (~100 random toYYYYMM partitions) without TRUNCATE.
         # Under file-level sharding, 200-300+ accumulated parts push mutations_sync=1 past the
-        # 30s test send_receive_timeout; truncating sharded_events per cluster test restores
-        # per-shard isolation.
+        # 30s test send_receive_timeout, and lingering background mutations from materialized()
+        # column drops can hold the table lock across tests. Kill any in-flight mutations on
+        # sharded_events and TRUNCATE SYNC with a generous 120s timeout so every cluster test
+        # starts from an empty, unlocked table.
         try:
             from posthog.clickhouse.client import sync_execute
             from posthog.models.event.sql import EVENTS_DATA_TABLE
 
-            sync_execute(f"TRUNCATE TABLE IF EXISTS {EVENTS_DATA_TABLE()}")
+            table = EVENTS_DATA_TABLE()
+            sync_execute(
+                "KILL MUTATION WHERE database = currentDatabase() AND table = %(table)s AND is_done = 0 SYNC",
+                {"table": table},
+                send_receive_timeout=120,
+            )
+            sync_execute(f"TRUNCATE TABLE IF EXISTS {table} SYNC", send_receive_timeout=120)
         except Exception as exc:
             print(f"pytest_snapshot_worker: test_cluster truncate skipped: {exc}", file=sys.stderr)
 
