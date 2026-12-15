@@ -691,8 +691,9 @@ pipeline: schema.#Pipeline & {
 					pr_pass_reuse: true
 					// Measured nonreclaim peak 6.26 GiB on mac1-c2m6g (oom_kill=1 at 6 GiB when running
 					// ClickHouse-heavy test_property_skip_indexes.py); 6144M + services + 1024M reserve
-					// quantizes above 6 GiB so base:test never lands on c2m6g. >= 2 CPUs prevent starvation.
-					resources:        {cpus: 2.0, memory_mb: 6144}
+					// quantizes above 6 GiB so base:test never lands on c2m6g. 4 CPUs prevent ClickHouse
+					// TRUNCATE TABLE on 6 rootless services from exceeding the 30s test send_receive_timeout.
+					resources:        {cpus: 4.0, memory_mb: 6144}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [

@@ -676,20 +676,30 @@ def pytest_runtest_teardown(item):
         # INSERT 100 generateRandom() rows (~100 random toYYYYMM partitions) without TRUNCATE.
         # Under file-level sharding, 200-300+ accumulated parts push mutations_sync=1 past the
         # 30s test send_receive_timeout, and lingering background mutations from materialized()
-        # column drops can hold the table lock across tests. Kill any in-flight mutations on
-        # sharded_events and TRUNCATE SYNC with a generous 120s timeout so every cluster test
-        # starts from an empty, unlocked table.
+        # column drops can hold the table lock across tests. Check active part / in-flight
+        # mutation counts (~1ms) and only KILL MUTATION / TRUNCATE SYNC when needed so empty
+        # tables don't pay a redundant TRUNCATE per test.
         try:
             from posthog.clickhouse.client import sync_execute
             from posthog.models.event.sql import EVENTS_DATA_TABLE
 
             table = EVENTS_DATA_TABLE()
-            sync_execute(
-                "KILL MUTATION WHERE database = currentDatabase() AND table = %(table)s AND is_done = 0 SYNC",
+            pending_mutations = sync_execute(
+                "SELECT count() FROM system.mutations WHERE database = currentDatabase() AND table = %(table)s AND is_done = 0",
                 {"table": table},
-                send_receive_timeout=120,
-            )
-            sync_execute(f"TRUNCATE TABLE IF EXISTS {table} SYNC", send_receive_timeout=120)
+            )[0][0]
+            active_parts = sync_execute(
+                "SELECT count() FROM system.parts WHERE database = currentDatabase() AND table = %(table)s AND active",
+                {"table": table},
+            )[0][0]
+            if pending_mutations > 0:
+                sync_execute(
+                    "KILL MUTATION WHERE database = currentDatabase() AND table = %(table)s AND is_done = 0 SYNC",
+                    {"table": table},
+                    send_receive_timeout=120,
+                )
+            if active_parts > 20 or pending_mutations > 0:
+                sync_execute(f"TRUNCATE TABLE IF EXISTS {table} SYNC", send_receive_timeout=120)
         except Exception as exc:
             print(f"pytest_snapshot_worker: test_cluster truncate skipped: {exc}", file=sys.stderr)
 
