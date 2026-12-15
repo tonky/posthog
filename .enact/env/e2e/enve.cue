@@ -141,7 +141,10 @@ profiles: dev: schema.#Profile & {
 		// Match Redpanda's 3s initial rebalance delay, admit ClickHouse's 3s Kafka consumer sessions,
 		// cap JVM heap (770 MB -> ~240 MB), and bound SIGTERM shutdown to 4s so teardown never stalls.
 		kafka: {
-			environment: {KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m -XX:+UseSerialGC"}
+			environment: {
+				KAFKA_HEAP_OPTS:            "-Xms128m -Xmx256m"
+				KAFKA_JVM_PERFORMANCE_OPTS: "-server -XX:+UseSerialGC"
+			}
 			command:     "sh -c 'cd \"$DATA_DIR\" && trap \"kill -TERM \\$p 2>/dev/null || true; for i in 1 2 3 4 5 6 7 8; do kill -0 \\$p 2>/dev/null || exit 0; sleep 0.5; done; kill -KILL \\$p 2>/dev/null || true; wait \\$p 2>/dev/null || true; exit 0\" TERM INT; kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000 & p=$!; wait $p'"
 		}
 		temporal: {}
