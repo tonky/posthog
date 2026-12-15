@@ -2177,7 +2177,8 @@ class LazyWarmerAndFailureSemanticsTest(unittest.TestCase):
         self.assertNotIn("_frontendBuild", cmd)
         self.assertNotIn("build_e2e.sh", cmd)
         required = [
-            "frontend/dist",
+            "frontend/dist/exporter.html",
+            "frontend/dist/toolbar.js",
             "common/plugin_transpiler/dist",
             "nodejs/dist/index.js",
             "common/replay-headless/dist/player.html",
