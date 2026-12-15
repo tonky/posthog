@@ -37,6 +37,9 @@ package schema
 	arch_reason?: string
 	shards?:      #ShardingSpec
 	max_shards?:  int & >0
+	// Minimum shard count when cost-model-driven dynamic shard sizing collapses subcritical
+	// whole-suite or selected-target shards below `shards`/`max_shards` (`1 <= min_shards <= shards`).
+	min_shards?:  int & >0
 	// Targets a shard keeps together, one runner process per group.
 	shard_groups?: #ShardGroups
 	// How a recording run gets footprints of the job's tests.
@@ -106,6 +109,11 @@ package schema
 	collection_identity?: #CollectionIdentity
 	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
 	pr_pass_reuse?: bool
+	// Opt this job into concurrent execution across `component.depends_on` edges inside a
+	// dedicated stage (`--stage`) when it neither mutates shared workspace trees nor relies
+	// on undeclared side-effects from upstream components' jobs in the same stage.
+	// Defaults to false (preserves strict `component.depends_on` serialization).
+	parallel_safe?: bool
 	// Whether this job restores, prunes, and saves its component's Cargo target cache
 	// (`cargo-target`). Unset: automatically skipped for format-only jobs (`cargo fmt` /
 	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
@@ -129,12 +137,16 @@ package schema
 
 // Consumer-scoped narrowing of a producer's build outputs (`#BuildOutputs.consumer_scope`).
 #ConsumerOutputScope: {
-	env:       string & =~"^[A-Z][A-Z0-9_]*$"
-	consumers: [string, ...string]
-	separator?: string | *","
-	max_targets?: int & >0
-	max_percent?: int & >=1 & <=99
+	env:                          string & =~"^[A-Z][A-Z0-9_]*$"
+	consumers:                    [string, ...string]
+	separator?:                   string | *","
+	max_targets?:                 int & >0
+	max_percent?:                 int & >=1 & <=99
 	fallback_if_target_contains?: [...string]
+	// Opt in to consumer-scoped narrowing on `pull_request` runs for recorder-bearing
+	// consumers; governs both `Off` and `Auto` recording intents (`Every`, `warm_reach`,
+	// `seed_outputs`, and all non-`pull_request` events remain fail-closed to the full key).
+	scoped_recording?: bool | *false
 }
 
 // A job's build outputs: `paths` (repo-relative files, directories or globs it builds,
@@ -161,6 +173,8 @@ package schema
 	}
 	schedule?: [...string]
 	workflow_dispatch?: bool | *true
+	// Explicit protected branches for `enact-warm.yml` push/dispatch/cache-save guards.
+	warm_branches?: [...string]
 }
 
 // Worker / Runner pool definition in CI
@@ -282,6 +296,10 @@ package schema
 	// Optional runner sizing and worker preference for the `detect` job.
 	detect?: #CiDetect
 	gate?:                bool | *false
+	// Temporary dev mode: an authorized same-repo PR (`Enact-Scope:` lines) or dispatch
+	// (`scope` input) runs an exact subset; the normal plan's uncovered obligations become
+	// verification debt (IMPLEMENTATION#dev-scope). Off, generated workflows are unchanged.
+	dev_mode?: bool | *false
 	collector_inventory?: bool | *false
 	boot_surface_confirmation?: {
 		command:               string
@@ -400,6 +418,58 @@ package schema
 	// Dedicated ephemeral PR-only remote cache bucket (isolated from the protected primary
 	// bucket) for same-repo PR result reuse and local dev read-only pre-push reuse.
 	pr?: #PrRemoteCache
+	// Hosted (`runner.environment == 'github-hosted'`) Go jobs read the Go build cache through
+	// `enact ci go-cacheprog` (`GOCACHEPROG`, keyless via `public_url`) instead of restoring the
+	// `actions/cache` seed; `enact-warm.yml` gains a protected `warm-go-r2` writer job under
+	// `ci.publish_environment`. Needs `public_url` and `secrets.endpoint`.
+	go_cacheprog?: bool
+	// With `go_cacheprog: true`, keeps the R2 Go cache to named canaries while it is evaluated:
+	// hosted Go rows probe only a pointer named by `ci.yml`'s `go_cache_canary_pointer`
+	// dispatch input (otherwise they stay native), `warm-go-r2` runs only on a dispatch naming
+	// `go_cache_canary_tag` or `go_packages` (no daily R2 tick, no push warm), and publishing
+	// the unnamed default pointer is refused. Ignored unless `go_cacheprog: true` (off wins).
+	go_cacheprog_canary_only?: bool
+	// Experimental, with `go_cacheprog: true`: `warm-go-r2` first probes its own verified
+	// parent generation (same namespace and pointer name, within the readers' age bound) and
+	// its helper sessions bulk-prefetch it when the parent's `go env` exactly matches theirs,
+	// counting verified prefetches as journal evidence. Otherwise a cold full warm. Off by
+	// default; off generates byte-identical workflows.
+	go_cacheprog_writer_prefetch?: bool
+	// Experimental, with `go_cacheprog: true`: base-only zstd packfiles. `enact-warm.yml`
+	// gains a dispatch-only `pack-go-r2` job importing a named v1 generation
+	// (`go_cache_pack_source`) into a named v2 pack pointer (`go_cache_pack_pointer`), and a
+	// `ci.yml` dispatch with `go_cache_prefetch: pack:<name>` restores that generation into
+	// the helper's L1 before Go runs (per-object path on any refusal; no new `ci.yml` input).
+	// Off by default; off generates byte-identical workflows.
+	go_cacheprog_packs?: bool
+	// Experimental, with `go_cacheprog_packs: true`: the protected named Base writer.
+	// `enact-warm.yml` gains a dispatch-only `pack-go-base` job (input `go_cache_pack_base`
+	// naming the v2 pointer) that runs a v2-aware no-op, restores an exact-identity parent,
+	// warms the full roster in pack-capture mode (no remote, no v1 uploads) and publishes a
+	// v2 Base directly. Off by default; off generates byte-identical workflows.
+	go_cacheprog_pack_base?: bool
+	// Explicit v2 pack-reader environment-file aliases (`reader env_file -> writer env_file`).
+	// Lets a service-wrapper Go component (e.g. `.enact/env/pg/enve.cue`) read the v2 pack
+	// generation built for the Go writer env file (`.enact/env/go/enve.cue`). The row still
+	// runs `go env` verification and Execute in its own `environment_file`; the alias applies
+	// only to v2 pack lookup and requires `CGO_ENABLED=0` on both sides plus exact `GO_IDENTITY_VARS`.
+	go_cacheprog_pack_env_aliases?: [string]: string
+	// Optional default v2 pack pointer name (e.g. `"protected-v2-clean"`) read automatically on
+	// `pull_request`, `push`, and `workflow_dispatch` unless disabled by
+	// `vars.ENACT_GO_CACHE_PACKS_DISABLE == 'true'` or overridden by `go_cache_prefetch: pack:<name>`.
+	// Default reads enforce `inheritance_eligible: true`; with `go_cacheprog_pack_base: true`,
+	// protected default-branch pushes update this pointer automatically unless
+	// `vars.ENACT_GO_CACHE_PACKS_WRITER_DISABLE == 'true'`.
+	go_cacheprog_pack_default?: string
+	// Experimental: opt-in R2 streaming packfile cache for Go modules (`enact ci cache-pack`).
+	// Off by default; off generates byte-identical workflows. Requires `ci.publish_environment`,
+	// `ci.remote_cache.secrets.endpoint`, `ci.remote_cache.public_url`, and an eligible
+	// GitHub-hosted Linux Go worker. Publishes to the keyless `public_url` endpoint — enable
+	// ONLY for public Go module dependencies.
+	go_mod_pack?: bool
+	// With `go_mod_pack: true`, selects whether to pack `$GOMODCACHE/cache/download` only
+	// (`"download"`, default) or full `$GOMODCACHE` (`"full"`) for live canary A/B testing.
+	go_mod_pack_mode?: "download" | "full"
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
@@ -435,6 +505,11 @@ package schema
 	// or `"job_local"` (binds `ENACT_BINARIES_DIR=${{ runner.temp }}/enact-bin` on both
 	// fetch and install steps).
 	dest?: *"checkout" | "job_local"
+	// Explicit execution-semantics version matching the pinned `enact` binary's
+	// `EXECUTION_SEMANTICS_VERSION`. Pure perf/scheduler/telemetry `enact` pin bumps
+	// sharing the same `semantics_version` (and identical `S_enve` / script) do not
+	// invalidate `root` or Task CAS keys; omitted or mismatched fails closed.
+	semantics_version?: int & >=1
 }
 
 // Execution and fleet optimization scheduler configuration
