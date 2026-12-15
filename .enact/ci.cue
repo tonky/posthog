@@ -235,11 +235,12 @@ pipeline: schema.#Pipeline & {
 				"!products/*/clickhouse/**",
 			]
 			seed: {
-				worker:         "github"
-				install:        ["python"]
-				services:       ["postgres", "clickhouse", "redis"]
-				restore_caches: ["backend-templates"]
-				command:        "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				restore_caches:   ["backend-templates"]
+				command:          "python3 showcase/scripts/live_posthog.py seed-snapshots --only pg"
 			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
@@ -266,11 +267,12 @@ pipeline: schema.#Pipeline & {
 				"products/*/clickhouse/**",
 			]
 			seed: {
-				worker:         "github"
-				install:        ["python"]
-				services:       ["postgres", "clickhouse", "redis"]
-				restore_caches: ["backend-templates"]
-				command:        "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				restore_caches:   ["backend-templates"]
+				command:          "python3 showcase/scripts/live_posthog.py seed-snapshots --only ch"
 			}
 			used_by: {
 				components: ["e2e", "mcp_integration"]
@@ -307,10 +309,11 @@ pipeline: schema.#Pipeline & {
 				"posthog/management/commands/setup_test_environment.py",
 			]
 			seed: {
-				worker:   "github"
-				install:  ["python"]
-				services: ["postgres", "clickhouse", "redis"]
-				command:  "bash showcase/scripts/build_test_db_template.sh"
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				command:          "bash showcase/scripts/build_test_db_template.sh"
 			}
 			used_by: {
 				// All other backend/nodejs/rust/e2e suites consume the template via `needs: ["test_db:template"]`
