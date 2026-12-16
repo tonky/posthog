@@ -178,7 +178,10 @@ EOF
     printf '%s\n' "$@" > "$jest_targets_list"
 }
 
-pattern='^(?!evaluationBackfillsLogic anchors a relative preset on the project timezone$)'
+# Exclude upstream date-bomb tests at the pinned commit:
+# - evaluationBackfillsLogic: subtracts 7 days across US fall-back DST transition.
+# - broadcastNotSent: hardcodes runCreatedAt='2026-11-12T15:49:00Z' vs 30-day SEND_RETENTION_DAYS (expired 2026-12-12).
+pattern='^(?!(evaluationBackfillsLogic anchors a relative preset on the project timezone$|broadcastNotSent (opens a run that missed |opens a reader who picked |keeps the first view )))'
 ignore_dirs='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)'
 ignore_cache='/([.]turbo|__pycache__)(/|$)'
 jest_ignore=(

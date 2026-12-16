@@ -403,6 +403,26 @@ product_databases() {
     sed -n 's/^ *database: *\([a-z0-9_]*\) *$/\1/p' products/db_routing.yaml 2>/dev/null | sort -u
 }
 
+# enve run exports static default ENVE_SERVICE_*_PORT values for every service in enve.cue
+# even when enact's service-reach pruning skips launching clickhouse or kafka for a shard.
+# Probe localhost TCP reachability so pruned services are skipped cleanly instead of failing
+# with Connection refused.
+_service_port_open() { # <port>
+    local port="${1:-}"
+    [[ "$port" =~ ^[0-9]+$ ]] && (exec 3<>/dev/tcp/127.0.0.1/"$port") 2>/dev/null
+}
+
+_clickhouse_active() {
+    [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ] && _service_port_open "${CLICKHOUSE_TCP_PORT:-}"
+}
+
+_kafka_active() {
+    [ -n "${ENVE_SERVICE_KAFKA_PORT:-}" ] \
+        && [ "${KAFKA_HOSTS:-}" != "127.0.0.1:" ] \
+        && [ "${ENACT_COMPONENT:-}" != "dagster" ] \
+        && _service_port_open "${ENVE_SERVICE_KAFKA_PORT}"
+}
+
 clone_worker_databases() { # <worker>
     local posthog_db="test_posthog_$1" db
     # Every run starts from fresh clones and an empty ClickHouse database,
@@ -410,7 +430,7 @@ clone_worker_databases() { # <worker>
     for db in "posthog_$1" "${posthog_db}_persons" "test_dagster_$1" $(product_databases | sed "s/^/${posthog_db}_/"); do
         pg -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE);" >/dev/null || return 1
     done
-    if [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ]; then
+    if _clickhouse_active; then
         clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "DROP DATABASE IF EXISTS posthog_test_$1 SYNC;" >/dev/null || return 1
     fi
     fresh_django_clone "$posthog_db" || return 1
@@ -420,7 +440,7 @@ clone_worker_databases() { # <worker>
     # postgres destination).
     pg -d postgres -c "CREATE DATABASE posthog_$1;" >/dev/null || return 1
     pg -d postgres -c "CREATE DATABASE test_dagster_$1;" >/dev/null || return 1
-    if [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ]; then
+    if _clickhouse_active; then
         clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "CREATE DATABASE IF NOT EXISTS posthog_test_$1;" >/dev/null
     fi
 }
@@ -484,7 +504,7 @@ prepare_worker_databases() { # <worker>
         export AI_GATEWAY_TEST_REDIS_DB=$(( 32 + redis_n ))
     fi
 
-    if [ -n "${ENVE_SERVICE_KAFKA_PORT:-}" ] && [ "${KAFKA_HOSTS:-}" != "127.0.0.1:" ] && [ "${ENACT_COMPONENT:-}" != "dagster" ]; then
+    if _kafka_active; then
         [ -f "showcase/scripts/create_test_kafka_topics.py" ] && [ -x ".venv/bin/python" ] || {
             echo "Kafka preparation requires showcase/scripts/create_test_kafka_topics.py and .venv/bin/python. Provision the backend environment and rerun." >&2
             return 1
@@ -525,14 +545,14 @@ clone_xdist_worker_databases() { # <base> <num_workers>
         for db in "posthog_${w}" "${posthog_db}_persons" "test_dagster_${w}" $(product_databases | sed "s/^/${posthog_db}_/"); do
             pg -d postgres -c "DROP DATABASE IF EXISTS $db WITH (FORCE);" >/dev/null || return 1
         done
-        if [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ]; then
+        if _clickhouse_active; then
             clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "DROP DATABASE IF EXISTS posthog_test_${ch_w} SYNC;" >/dev/null || return 1
         fi
         fresh_django_clone "$posthog_db" || return 1
         clone_database "${posthog_db}_persons" "$TEMPLATE_PERSONS_DB" || return 1
         pg -d postgres -c "CREATE DATABASE posthog_${w};" >/dev/null || return 1
         pg -d postgres -c "CREATE DATABASE test_dagster_${w};" >/dev/null || return 1
-        if [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ]; then
+        if _clickhouse_active; then
             clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}" -q "CREATE DATABASE IF NOT EXISTS posthog_test_${ch_w};" >/dev/null || return 1
         fi
     done
@@ -564,14 +584,14 @@ prepare_xdist_worker_databases() { # <base> <num_workers>
     local pids=() i rc=0
     for ((i = 0; i < num_workers; i++)); do
         (
-            if [ -n "${ENVE_SERVICE_KAFKA_PORT:-}" ] && [ "${KAFKA_HOSTS:-}" != "127.0.0.1:" ] && [ "${ENACT_COMPONENT:-}" != "dagster" ]; then
+            if _kafka_active; then
                 [ -f "showcase/scripts/create_test_kafka_topics.py" ] && [ -x ".venv/bin/python" ] || {
                     echo "Kafka preparation requires showcase/scripts/create_test_kafka_topics.py and .venv/bin/python. Provision the backend environment and rerun." >&2
                     exit 1
                 }
                 .venv/bin/python showcase/scripts/create_test_kafka_topics.py --worker "gw${i}" || exit 1
             fi
-            if [ -n "${ENVE_SERVICE_CLICKHOUSE_PORT:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
+            if _clickhouse_active && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
                 PYTEST_XDIST_WORKER="gw${i}" CLICKHOUSE_DATABASE="posthog_test_gw${i}" \
                     TEST=1 .venv/bin/python manage.py setup_test_environment --only-clickhouse || exit 1
             fi
