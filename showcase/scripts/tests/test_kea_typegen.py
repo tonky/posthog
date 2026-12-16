@@ -267,3 +267,5 @@ class KeaTypegenWrapperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# canary commit 4: prove recording + deterministic pr_pass_reuse carry on 001d195a
