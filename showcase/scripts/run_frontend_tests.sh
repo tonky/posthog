@@ -54,6 +54,11 @@ elif [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_
 fi
 
 jest_path="$frontend_dir/node_modules/.bin:$repo/node_modules/.bin:$PATH"
+# Invoking jest.js directly (so we can pass `node --stack-size=2048`) bypasses pnpm's
+# `.bin/jest` shell shim, which normally exports `NODE_PATH` for cross-workspace imports
+# (`products/*/frontend/**/*.test.tsx` importing `@testing-library/jest-dom` etc. from
+# `frontend/node_modules`). Export the same `NODE_PATH` explicitly.
+export NODE_PATH="$frontend_dir/node_modules:$repo/node_modules/.pnpm/node_modules:$repo/node_modules${NODE_PATH:+:$NODE_PATH}"
 if [ -f "$frontend_dir/node_modules/jest/bin/jest.js" ]; then
     jest_cmd=(node --stack-size=2048 "$frontend_dir/node_modules/jest/bin/jest.js")
 elif [ -f "$repo/node_modules/jest/bin/jest.js" ]; then
