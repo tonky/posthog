@@ -267,3 +267,5 @@ class KeaTypegenWrapperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# canary commit 2: verify pr_pass_reuse carries untouched recording + deterministic suites
