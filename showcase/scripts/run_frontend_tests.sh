@@ -54,6 +54,11 @@ elif [ "$#" -eq 0 ] && [ -n "${ENACT_TARGETS_FILE:-}" ] && [ -f "$ENACT_TARGETS_
 fi
 
 jest_path="$frontend_dir/node_modules/.bin:$repo/node_modules/.bin:$PATH"
+# Invoking jest.js directly (so we can pass `node --stack-size=2048`) bypasses pnpm's
+# `.bin/jest` shell shim, which normally exports `NODE_PATH` for cross-workspace imports
+# (`products/*/frontend/**/*.test.tsx` importing `@testing-library/jest-dom` etc. from
+# `frontend/node_modules`). Export the same `NODE_PATH` explicitly.
+export NODE_PATH="$frontend_dir/node_modules:$repo/node_modules/.pnpm/node_modules:$repo/node_modules${NODE_PATH:+:$NODE_PATH}"
 if [ -f "$frontend_dir/node_modules/jest/bin/jest.js" ]; then
     jest_cmd=(node --stack-size=2048 "$frontend_dir/node_modules/jest/bin/jest.js")
 elif [ -f "$repo/node_modules/jest/bin/jest.js" ]; then
@@ -173,7 +178,10 @@ EOF
     printf '%s\n' "$@" > "$jest_targets_list"
 }
 
-pattern='^(?!evaluationBackfillsLogic anchors a relative preset on the project timezone$)'
+# Exclude upstream date-bomb tests at the pinned commit:
+# - evaluationBackfillsLogic: subtracts 7 days across US fall-back DST transition.
+# - broadcastNotSent: hardcodes runCreatedAt='2026-11-12T15:49:00Z' vs 30-day SEND_RETENTION_DAYS (expired 2026-12-12).
+pattern='^(?!(evaluationBackfillsLogic anchors a relative preset on the project timezone$|broadcastNotSent (opens a run that missed |opens a reader who picked |keeps the first view )))'
 ignore_dirs='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)'
 ignore_cache='/([.]turbo|__pycache__)(/|$)'
 jest_ignore=(

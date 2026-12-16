@@ -104,21 +104,26 @@ pipeline: components: {
 		title:            "PersonHog e2e gate"
 		description:      "The personhog stack under the test harness's chaos scenarios"
 		technology:       "rust"
-		// Deliberate root: compiles and runs personhog harness via Cargo against postgres, kafka, and etcd.
-		environment_file: "enve.cue"
+		// Slim Rust integration-test env (same Rust/OpenSSL compiler closure + postgres, kafka, etcd; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
+		environment_file: ".enact/env/rust-test/enve.cue"
 		root:             "rust/personhog-test-harness"
 		depends_on:      ["test_env", "proto"]
 		workspace_scope: include: ["rust", "proto"]
 		watch_paths: list.Concat([[
+			".enact/env/rust-test/**",
 			"rust/personhog-*/**",
 			"rust/common/{alloc,assignment-coordination,database,health,ingestion_warnings,k8s-awareness,kafka,keyed-stash,lifecycle,liveness,metrics,sqlx-macros,types}/**",
 			"showcase/scripts/run_personhog_gate.sh",
 			"showcase/scripts/free_ports.sh",
 		], _rustEveryCrate])
-		resources: {cpus: 4, memory_mb: 8192}
-		test: {
-			command: "../../showcase/scripts/run_personhog_gate.sh {targets}"
-			timeout: "40m"
+		// Measured 2.78c avg and 1.30 GiB task + 1.17 GiB svc peak on PR #235; 4c / 4096M unlocks l7.
+		resources: {cpus: 4, memory_mb: 4096}
+		jobs: test: {
+			pr_pass_reuse: true
+			tasks: [{
+				command: "../../showcase/scripts/run_personhog_gate.sh {targets}"
+				timeout: "40m"
+			}]
 		}
 		target_scope: {
 			tests: ["rust/personhog-test-harness/src/scenarios/gate.rs"]

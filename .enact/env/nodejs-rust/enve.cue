@@ -17,7 +17,8 @@ _seaweedfs_base: {
 // for nodejs_cdp, nodejs_replay, nodejs_servers, and nodejs.
 // Extends `.enact/env/nodejs/enve.cue` with Rust compile tools (rust, mold, sccache, libclang, lld,
 // protobuf, perl) while dropping Playwright browsers, GTK4/Mesa/GStreamer/FFmpeg, JDK17, Go,
-// temporal, azurite, etcd, pgbouncer, VictoriaMetrics, and shell/proto linters from root `enve.cue`.
+// temporal, azurite, etcd, pgbouncer, and shell/proto linters from root `enve.cue`.
+// Keeps VictoriaMetrics (victoria-metrics + vmalert) for nodejs_servers scenarios.
 profiles: dev: schema.#Profile & {
 	name: "posthog-ci-nodejs-rust"
 	tools: [
@@ -51,6 +52,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "brotli"},
 		{pname: "jdk21_headless"},
 		tools.DynamoDbLocal,
+		{pname: "VictoriaMetrics", attr: "victoriametrics"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

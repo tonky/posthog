@@ -247,6 +247,8 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/live_migrate_cache.py",
 				"showcase/scripts/test_databases.sh",
 				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/build_test_db_template.sh",
+				"posthog/management/commands/setup_test_environment.py",
 			], _pgMigrationKeyGlobs])
 			seed: {
 				worker:           "github"
@@ -335,15 +337,47 @@ pipeline: schema.#Pipeline & {
 		"rust-cargo-registry": {
 			name:             "Cargo registry cache"
 			paths:            ["~/.cargo/registry"]
-			version:          "2"
+			version:          "3"
 			scope:            "shared"
 			arch_independent: true
 			cache_pack:       true
 			optional:         true
 			refresh:          "rolling"
-			key:              ["rust/Cargo.lock"]
+			key: [
+				"rust/Cargo.lock",
+				"cli/Cargo.lock",
+				"funnel-udf/Cargo.lock",
+				"rust/common/hogvm/node/Cargo.lock",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/rust/enve.cue"
+				command:          "bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && cargo fetch --manifest-path cli/Cargo.toml --locked && cargo fetch --manifest-path funnel-udf/Cargo.toml --locked && cargo fetch --manifest-path rust/common/hogvm/node/Cargo.toml --locked'"
+			}
 			used_by: {
-				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "cli", "deltalite", "e2e_build"]
+				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "cli", "deltalite", "e2e_build", "funnel_udf"]
+				jobs:       [J.test_build, J.test, J.lint, J.build]
+			}
+		}
+		"rust-cargo-git": {
+			name:             "Cargo git dependencies cache"
+			paths:            ["~/.cargo/git"]
+			version:          "1"
+			scope:            "shared"
+			arch_independent: true
+			cache_pack:       true
+			optional:         true
+			refresh:          "rolling"
+			key: [
+				"rust/Cargo.lock",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/rust/enve.cue"
+				command:          "cargo fetch --manifest-path rust/Cargo.toml --locked"
+			}
+			used_by: {
+				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "deltalite", "e2e_build"]
 				jobs:       [J.test_build, J.test, J.lint, J.build]
 			}
 		}

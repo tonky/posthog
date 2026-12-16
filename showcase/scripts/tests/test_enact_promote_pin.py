@@ -30,7 +30,9 @@ class TestEnactPromotePin(unittest.TestCase):
             pin_source = ci_cue_text
             pin_label = ".enact/ci.cue"
 
-        cue_tag_m = re.search(r'tag="(enact-bin-[0-9a-f]+(?:-cb-[0-9a-f]+)?)"', pin_source)
+        cue_tag_m = re.search(
+            r'tag="(enact-bin-[0-9a-f]+(?:-cb-[0-9a-f]+)?(?:-[a-z0-9]+)?)"', pin_source
+        )
         x86_block_m = re.search(
             r'P=linux-x86_64[;\s]+S_enact="([0-9a-f]{64})"', pin_source
         )

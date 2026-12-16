@@ -36,6 +36,21 @@ def _run_one(target: str) -> tuple[str, int, str, str]:
     return target, proc.returncode, proc.stdout, proc.stderr
 
 
+def _effective_cpus() -> int:
+    """Return the effective CPU budget, respecting Linux cgroup v2 cpu.max."""
+    host = os.cpu_count() or 2
+    try:
+        with open("/sys/fs/cgroup/cpu.max", encoding="utf-8") as fh:
+            parts = fh.read().strip().split()
+        if len(parts) == 2 and parts[0] != "max":
+            quota, period = int(parts[0]), int(parts[1])
+            if quota > 0 and period > 0:
+                return max(1, min(host, quota // period or 1))
+    except OSError:
+        pass
+    return max(1, host)
+
+
 def main(argv: list[str]) -> int:
     targets = _expand_targets(argv)
     if len(targets) <= 1:
@@ -43,7 +58,7 @@ def main(argv: list[str]) -> int:
         cmd = [sys.executable, "-m", "unittest", *targets]
         os.execv(sys.executable, cmd)
 
-    workers = max(1, min(len(targets), os.cpu_count() or 2))
+    workers = max(1, min(len(targets), _effective_cpus()))
     failed: list[tuple[str, int, str, str]] = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         for target, rc, stdout, stderr in pool.map(_run_one, targets):

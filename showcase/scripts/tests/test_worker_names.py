@@ -23,6 +23,7 @@ SCRIPTS = Path(__file__).resolve().parents[1]
 # Runs prepare_worker_databases for one worker, the services stubbed, and prints what it named.
 PREPARE = r"""
 source "$SCRIPT"
+_service_port_open() { return 0; }
 pg() { printf 'pg %s\n' "${*: -1}" >> "$LOG"; }
 clickhouse-client() { printf 'ch %s\n' "${*: -1}" >> "$LOG"; }
 clone_database() { printf 'clone %s\n' "$1" >> "$LOG"; }

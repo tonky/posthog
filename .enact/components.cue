@@ -322,7 +322,7 @@ _mcpVitestJob: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	needs:       _mcpUiAppsNeeds
-	resources:   {cpus: 2.0, memory_mb: 3072}
+	resources:   *{cpus: 2.0, memory_mb: 3072} | _
 }
 
 _rustTestScopeRules: [
@@ -592,10 +592,12 @@ pipeline: schema.#Pipeline & {
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
 			jobs: test: {
-				name:          "Test"
-				test_suite:    true
-				services:      false
-				pr_pass_reuse: true
+				name:             "Test"
+				test_suite:       true
+				services:         false
+				pr_pass_reuse:    true
+				// Measured 1.25c avg / 0.51 GiB peak in c2m3g; 2c matches run_parallel_unittest.py cgroup cpu.max cap cleanly.
+				resources:        {cpus: 2.0, memory_mb: 1536}
 				tasks: [{command: ".venv/bin/python showcase/scripts/run_parallel_unittest.py {targets}"}]
 			}
 			recorder:         "trace"
@@ -650,13 +652,14 @@ pipeline: schema.#Pipeline & {
 			], _productsNonTestPy, _agentGuides, _baseData])
 			_pyExclude: ["products/**"]
 			max_shards: 12
-			shards:     8
+			shards:     12
 			jobs: {
 				audit: {
 					name:             "Audit"
 					environment_file: ".enact/env/py-lite/enve.cue"
 					direct:           false
 					services:         false
+					pr_pass_reuse:    true
 					shards:           1
 					recorder:         "trace"
 					// Pin to uncontended GitHub-hosted ubuntu-26.04 VM so test_startup_import_budget.py's
@@ -692,10 +695,8 @@ pipeline: schema.#Pipeline & {
 				test: {
 					name:          "Test"
 					pr_pass_reuse: true
-					// Measured nonreclaim peak 6.26 GiB on mac1-c2m6g (oom_kill=1 at 6 GiB when running
-					// ClickHouse-heavy test_property_skip_indexes.py); 6144M + services + 1024M reserve
-					// quantizes above 6 GiB so base:test never lands on c2m6g. 4 CPUs prevent ClickHouse
-					// TRUNCATE TABLE on 6 rootless services from exceeding the 30s test send_receive_timeout.
+					// 4.0c prevents ClickHouse/SeaweedFS/Temporal health-check starvation under eBPF tracing on mac1
+					// (c3m9g failed seaweedfs/temporal health checks on PR #235); 12 shards cuts critical path ~27.5m -> ~18m.
 					resources:        {cpus: 4.0, memory_mb: 6144}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
@@ -819,9 +820,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// 2 parallel pytest workers + 7 services (~7.0-7.5 GiB peak, ~1.4-1.7c avg CPU);
-			// 5120M + services + 1024M reserve quantizes to 9 GiB (c2m9g on mac1/ibp8/gh-hosted).
-			resources:        {cpus: 2.0, memory_mb: 5120}
+			// Keep cpus: 2.0 so task + services stay <= 4c (enables GitHub-hosted ubuntu-26.04 burst and 2x self-hosted
+			// concurrency; 3.0c quantized to c6m10g and starved all 16 shards for 37m on PR #235).
+			resources:        {cpus: 2.0, memory_mb: 7168}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]
@@ -1007,8 +1008,8 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			shards:    3
-			// P11 (#207) measured 2.67-2.97 GiB nonreclaim peak (4.54 GiB cgroup peak) across 3 shards; 3072 + 2048 reserve -> c2m5g.
-			resources: {cpus: 2.0, memory_mb: 3072}
+			// Measured 5.58 GiB task + 1.40 GiB svc peak across 3 shards on PR #235; 5120M prevents OOM flakes while staying l7-eligible.
+			resources: {cpus: 2.0, memory_mb: 5120}
 			scoping: {
 				domain_roots:    ["posthog", "products"]
 				service_markers: ["django_db", "BaseTest", "ClickhouseTestMixin", "posthog.test"]
@@ -1063,8 +1064,9 @@ pipeline: schema.#Pipeline & {
 				"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger", "tools/hoglint/**",
 			]
 			jobs: lint: {
-				direct:   true
-				services: false
+				direct:        true
+				services:      false
+				pr_pass_reuse: true
 				// Measured 2.6 GiB peak with 2,334 memory.events.max hits & 0.97c peg at 1c/3072M;
 				// 2c/4096M (c2m5g) removes throttling while staying l7-eligible.
 				resources: {cpus: 2.0, memory_mb: 4096}
@@ -1444,8 +1446,9 @@ pipeline: schema.#Pipeline & {
 					services:         false
 					pr_pass_reuse:    true
 					shards:           1
-					resources:        {cpus: 2.0, memory_mb: 3072}
-					record_resources: {cpus: 2.0, memory_mb: 3072}
+					// Measured 2.46c avg (CPU-pegged on 2c) and 1.25 GiB peak on PR #235; 3c / 2048M speeds up agent:test cleanly.
+					resources:        {cpus: 3.0, memory_mb: 2048}
+					record_resources: {cpus: 3.0, memory_mb: 2048}
 					recorder:         "own_linux"
 					recorded_by:      ["enact-node"]
 					tasks: [
@@ -1502,6 +1505,7 @@ pipeline: schema.#Pipeline & {
 			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["rust", "proto", ".github/rust-images.yml", ".github/workflows/ci.yml", ".github/workflows/enact-promote.yml", "frontend/src/lib/components/SignupReferralSource.tsx", "frontend/src/lib/constants.tsx", "nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([_rustNonDeltalitePy, [
 				".enact/env/rust/**",
+				".enact/env/rust-test/**",
 				"posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
@@ -1578,7 +1582,8 @@ pipeline: schema.#Pipeline & {
 					technology:         "rust"
 					cargo_target_cache: false
 					direct:             true
-					services:         false
+					services:           false
+					pr_pass_reuse:      true
 					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
@@ -1593,9 +1598,9 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					// Slim Rust integration-test env (same Rust/OpenSSL compiler closure as rust/enve.cue + Rust test services; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
 					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
-					environment_file:   "enve.cue"
+					environment_file:   ".enact/env/rust-test/enve.cue"
 					technology:         "rust"
 					cargo_target_cache: false
 					needs:              ["test_db:template", "rust_services:test_build"]
@@ -1683,15 +1688,17 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
-					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
-					environment_file:   "enve.cue"
+					// Slim Rust integration-test env (same Rust/OpenSSL compiler closure as rust/enve.cue + Rust test services; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
+					environment_file:   ".enact/env/rust-test/enve.cue"
 					cargo_target_cache: false
 					needs:              ["test_db:template", "rust_services:test_build"]
+					pr_pass_reuse:      true
 					worker:           "github"
 					arch:             "x86_64"
 					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 6144}
+					// Measured 1.27c avg and 0.58 GiB task + 1.58 GiB svc peak on PR #235; right-sized to 2c / 3072M.
+					resources:        {cpus: 2, memory_mb: 3072}
 					record_resources: resources
 					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
@@ -1704,6 +1711,7 @@ pipeline: schema.#Pipeline & {
 					environment_file:   ".enact/env/rust/enve.cue"
 					technology:         "rust"
 					cargo_target_cache: false
+					pr_pass_reuse:      true
 					worker:             "github"
 					arch:             "x86_64"
 					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
@@ -1740,6 +1748,7 @@ pipeline: schema.#Pipeline & {
 			target_scope:     tests: ["common/hogvm/python/**/test_*.py"]
 			jobs: {
 				test: {
+					technology:       "python"
 					pr_pass_reuse:    true
 					resources:        {cpus: 2.0, memory_mb: 1024}
 					record_resources: {cpus: 2.0, memory_mb: 1024}
@@ -1751,6 +1760,7 @@ pipeline: schema.#Pipeline & {
 				// hogvm is polyglot (typescript+python): RoleLockValidator::job checks component install_technology
 				// (python+node), so keep test_typescript on py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
 				environment_file: ".enact/env/py/enve.cue"
+				pr_pass_reuse:    true
 				recorder:         "trace"
 				record_resources: _recordJs
 				recorded_by:      ["enact-node"]
@@ -1928,18 +1938,20 @@ pipeline: schema.#Pipeline & {
 					name:             "Test"
 					pr_pass_reuse:    true
 					shards:           1
-					// Full-suite #133 peaked at 4,928 MB (3,012 MB avg); 6144 MB (+1024 reserve -> 7 GiB slot) unlocks l7
-					// while keeping full-suite headroom (narrow PRs use ~694 MB and will scale down further with Gate 115).
-					resources:        {cpus: 2.0, memory_mb: 6144}
-					record_resources: {cpus: 2.0, memory_mb: 6144}
+					// Measured 5.42c avg (CPU-pegged on 2c) and 6.57 GiB peak on PR #235; 4c / 7168M (c4m8g) stays l7-eligible.
+					resources:        {cpus: 4.0, memory_mb: 7168}
+					record_resources: {cpus: 4.0, memory_mb: 7168}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}"},
 					]
 				}
 				test_hono: _mcpVitestJob & {
-					name:          "Test (Hono)"
-					pr_pass_reuse: true
+					name:             "Test (Hono)"
+					pr_pass_reuse:    true
+					// Measured 2.17c avg and 4.84 GiB peak on PR #235; 3c / 5120M (c3m6g) gives headroom.
+					resources:        {cpus: 3.0, memory_mb: 5120}
+					record_resources: {cpus: 3.0, memory_mb: 5120}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --config vitest.hono.config.mts {relative_targets}"},
@@ -1952,7 +1964,6 @@ pipeline: schema.#Pipeline & {
 				}
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
-					direct:           true
 					pr_pass_reuse:    true
 					resources: {cpus: 2.0, memory_mb: 3072}
 					needs:     _mcpUiAppsNeeds
@@ -2033,8 +2044,8 @@ pipeline: schema.#Pipeline & {
 			name:             "e2e_build"
 			title:            "PostHog E2E Native & Rust Service Binaries"
 			technology:       ["typescript", "rust"]
-			// Deliberate root: builds Node native addons (pnpm/turbo) and Rust live services (cargo) together.
-			environment_file: "enve.cue"
+			// Slim Node.js + Rust env (drops Playwright/Chromium/GTK4/Mesa/FFmpeg/Go/Temporal/Azurite/etcd/pgbouncer from root enve.cue).
+			environment_file: ".enact/env/nodejs-rust/enve.cue"
 			root:             "."
 			cargo: workspace: "rust"
 			depends_on:       ["js-root", "proto", "plugin_transpiler", "build_once"]
@@ -2048,6 +2059,7 @@ pipeline: schema.#Pipeline & {
 			watch_paths: list.Concat([
 				_liveCaptureRust, _liveIngestionNode,
 				[
+					".enact/env/nodejs-rust/**",
 					"proto/**", "common/plugin_transpiler/**",
 					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
@@ -2072,6 +2084,7 @@ pipeline: schema.#Pipeline & {
 					key: list.Concat([
 						_liveCaptureRust, _liveIngestionNodeKey, _buildOnceKey,
 						[
+							".enact/env/nodejs-rust/enve.cue", ".enact/env/nodejs-rust/enve.lock",
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
@@ -2226,6 +2239,7 @@ pipeline: schema.#Pipeline & {
 			record_resources: {cpus: 1.0, memory_mb: 1024}
 			target_scope: {
 				incidental_reads: [
+					".env.development", ".env.services",
 					"livestream/**/*.go", "packages/agent/**/*.{ts,tsx}", "frontend/**/*.{ts,tsx}",
 					"nodejs/**/*.{ts,tsx}", "rust/**/*.rs", "cli/**/*.rs", "funnel-udf/**/*.rs",
 					"services/**/*.{ts,tsx,py}", "playwright/**/*.ts", "products/**/*.py",

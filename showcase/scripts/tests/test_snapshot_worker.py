@@ -216,6 +216,17 @@ class RuntimeHooksTest(unittest.TestCase):
 
         cls.plugin = pytest_snapshot_worker
 
+    def setUp(self) -> None:
+        from unittest.mock import patch
+
+        patcher = patch.object(
+            self.plugin,
+            "_clickhouse_port_open",
+            side_effect=lambda: bool(os.environ.get("ENVE_SERVICE_CLICKHOUSE_PORT")),
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_warehouse_table_url_rewrites_host_docker_internal(self) -> None:
         from types import ModuleType, SimpleNamespace
         from unittest.mock import patch
