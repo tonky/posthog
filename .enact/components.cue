@@ -2226,6 +2226,7 @@ pipeline: schema.#Pipeline & {
 			record_resources: {cpus: 1.0, memory_mb: 1024}
 			target_scope: {
 				incidental_reads: [
+					".env.development", ".env.services",
 					"livestream/**/*.go", "packages/agent/**/*.{ts,tsx}", "frontend/**/*.{ts,tsx}",
 					"nodejs/**/*.{ts,tsx}", "rust/**/*.rs", "cli/**/*.rs", "funnel-udf/**/*.rs",
 					"services/**/*.{ts,tsx,py}", "playwright/**/*.ts", "products/**/*.py",

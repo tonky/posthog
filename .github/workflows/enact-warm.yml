@@ -119,10 +119,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -207,6 +207,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-backend-templates:
     name: Warm Cache [Backend database templates]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     permissions:
       actions: write
       contents: read
@@ -373,10 +376,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -627,6 +630,8 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-geolite2-mmdb:
     name: Warm Cache [GeoLite2 City MMDB database]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
     permissions:
       actions: write
       contents: read
@@ -751,10 +756,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -877,6 +882,9 @@ jobs:
           share/GeoLite2-City.json
   warm-cache-live-ch-migrations:
     name: Warm Cache [Live ClickHouse migration snapshots]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     permissions:
       actions: write
       contents: read
@@ -1031,10 +1039,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1305,6 +1313,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-live-pg-migrations:
     name: Warm Cache [Live Postgres migration snapshots]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     permissions:
       actions: write
       contents: read
@@ -1468,10 +1479,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1742,6 +1753,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-native-addon-outputs:
     name: Warm Cache [ABI-keyed verified prebuilt Node.js native addons]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/nodejs/enve.cue
     permissions:
       actions: write
       contents: read
@@ -1947,10 +1961,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2190,6 +2204,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-pyrefly_baseline:
     name: Warm Cache [Pyrefly content-keyed baseline]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/py-lite/enve.cue
     permissions:
       actions: write
       contents: read
@@ -2341,10 +2358,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2587,6 +2604,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-rust-affected-services:
     name: Warm Cache [Compiled Rust affected-services selector]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     permissions:
       actions: write
       contents: read
@@ -2734,10 +2754,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2952,6 +2972,9 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-cache-storybook-runner-deps:
     name: Warm Cache [Storybook runner pnpm store]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+      ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     permissions:
       actions: write
       contents: read
@@ -3102,10 +3125,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3655,10 +3678,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4543,10 +4566,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5194,10 +5217,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5448,10 +5471,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="7a734068a8737e872580b966491af7037ccf33d8c0c7c6141196f047d3574e70"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="5c2797f963540cd83062193dd98688cabd3367742b0b658ff4262a2d0e8725c1"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
+        tag="enact-bin-b071b99d03464793-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
