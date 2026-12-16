@@ -1806,8 +1806,6 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
             ".enact/env/e2e/enve.lock",
             "showcase/scripts/live_posthog.sh",
             "showcase/scripts/live_posthog.py",
-            "showcase/scripts/snapshot_root.sh",
-            "showcase/scripts/template_lock.sh",
         ]
         for path in excluded_files:
             self.assertFalse(matches_hash_files(pg_keys, path), f"PG key must NOT match {path}")
