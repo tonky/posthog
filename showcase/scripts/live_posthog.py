@@ -591,6 +591,19 @@ def _fresh_django_clone_via_templates(
             fallback_tmp.cleanup()
 
 
+def _should_publish_live_pg_snapshot(env: Mapping[str, str]) -> bool:
+    """Skip dumping & publishing live-pg snapshots on throwaway hosted PR VMs that discard them."""
+    if env.get("ENACT_LIVE_PG_FORCE_PUBLISH") == "1":
+        return True
+    if (
+        env.get("GITHUB_ACTIONS") == "true"
+        and not env.get("ENACT_HOST_CACHE", "").strip()
+        and env.get("ENACT_SAVE_EVENT") != "true"
+    ):
+        return False
+    return True
+
+
 def migrate_pg(
     *,
     repo: Path,
@@ -761,42 +774,45 @@ def migrate_pg(
             check=True,
         )
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            tmp_dump = os.path.join(tmp_dir, "live-postgres.dump")
-            tmp_applied = os.path.join(tmp_dir, "applied.tsv")
-            _pg_dump(live_db, tmp_dump, e, runner=runner)
-            applied_text = q(
-                live_db,
-                "SELECT app, name FROM django_migrations ORDER BY app, name",
-                field_sep="\t",
-            )
-            Path(tmp_applied).write_text(applied_text + ("\n" if applied_text else ""), encoding="utf-8")
-            published_dir = runner(
-                [
-                    sys.executable,
-                    cache_script,
-                    "pg-publish",
-                    "--snapshot-root",
-                    str(snapshot_root),
-                    "--repo",
-                    ".",
-                    "--key",
-                    key,
-                    "--pg-major",
-                    pg_major,
-                    "--template-key",
-                    template_key,
-                    "--dump-file",
-                    tmp_dump,
-                    "--applied-file",
-                    tmp_applied,
-                ],
-                cwd=repo,
-                env=e,
-                capture_output=True,
-                check=True,
-            ).stdout.strip()
-            print(f"live-pg published snapshot: {published_dir}", file=sys.stderr)
+        if _should_publish_live_pg_snapshot(e):
+            with tempfile.TemporaryDirectory() as tmp_dir:
+                tmp_dump = os.path.join(tmp_dir, "live-postgres.dump")
+                tmp_applied = os.path.join(tmp_dir, "applied.tsv")
+                _pg_dump(live_db, tmp_dump, e, runner=runner)
+                applied_text = q(
+                    live_db,
+                    "SELECT app, name FROM django_migrations ORDER BY app, name",
+                    field_sep="\t",
+                )
+                Path(tmp_applied).write_text(applied_text + ("\n" if applied_text else ""), encoding="utf-8")
+                published_dir = runner(
+                    [
+                        sys.executable,
+                        cache_script,
+                        "pg-publish",
+                        "--snapshot-root",
+                        str(snapshot_root),
+                        "--repo",
+                        ".",
+                        "--key",
+                        key,
+                        "--pg-major",
+                        pg_major,
+                        "--template-key",
+                        template_key,
+                        "--dump-file",
+                        tmp_dump,
+                        "--applied-file",
+                        tmp_applied,
+                    ],
+                    cwd=repo,
+                    env=e,
+                    capture_output=True,
+                    check=True,
+                ).stdout.strip()
+                print(f"live-pg published snapshot: {published_dir}", file=sys.stderr)
+        else:
+            print("live-pg snapshot publish skipped on ephemeral PR runner", file=sys.stderr)
 
         if not wait_db_free(live_db, env=e, query_fn=q):
             raise RuntimeError(f"database {live_db} remained busy")
@@ -1311,6 +1327,7 @@ def seed_snapshots(
             }
             if migrate_pg_fn is migrate_pg:
                 pg_kwargs["base_env"] = seed_base_env
+            pg_kwargs["env"] = {**pg_kwargs["env"], "ENACT_LIVE_PG_FORCE_PUBLISH": "1"}
             pg_status = migrate_pg_fn(**pg_kwargs)
 
         ch_status = ""

@@ -247,6 +247,10 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/live_migrate_cache.py",
 				"showcase/scripts/test_databases.sh",
 				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/snapshot_root.sh",
+				"showcase/scripts/template_lock.sh",
+				"showcase/scripts/build_test_db_template.sh",
+				"posthog/management/commands/setup_test_environment.py",
 			], _pgMigrationKeyGlobs])
 			seed: {
 				worker:           "github"

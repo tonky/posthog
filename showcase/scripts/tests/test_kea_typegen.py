@@ -267,5 +267,3 @@ class KeaTypegenWrapperTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-# canary commit 6: prove sharded + unsharded recording + deterministic pr_pass_reuse carry on eab108e2
