@@ -119,10 +119,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -283,61 +283,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -366,11 +330,15 @@ jobs:
           +^showcase/scripts/template_lock\.sh$
           +^showcase/scripts/build_test_db_template\.sh$
           +^showcase/scripts/template_publications\.py$
-          +^rust/persons_migrations(/.*)?$
-          +^posthog/(.*/)?migrations(/.*)?$
-          +^ee/(.*/)?migrations(/.*)?$
-          +^products/(.*/)?migrations(/.*)?$
           +^posthog/management/commands/setup_test_environment\.py$
+          +^rust/persons_migrations(/.*)?$
+          +^posthog/(.*/)?migrations/[^/]*\.py$
+          -^posthog/clickhouse/migrations(/.*)?$
+          -^posthog/async_migrations/migrations(/.*)?$
+          +^ee/(.*/)?migrations/[^/]*\.py$
+          -^ee/clickhouse/migrations(/.*)?$
+          +^products/(.*/)?migrations/[^/]*\.py$
+          -^products/[^/]*/clickhouse(/.*)?$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
@@ -406,10 +374,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -499,7 +467,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -648,8 +616,9 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -783,10 +752,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -986,61 +955,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -1061,9 +994,9 @@ jobs:
           +^uv\.lock$
           +^infra/clickhouse/config\.xml$
           +^showcase/scripts/live_migrate_cache\.py$
-          +^posthog/clickhouse/migrations(/.*)?$
-          +^ee/clickhouse/migrations(/.*)?$
-          +^products/[^/]*/clickhouse(/.*)?$
+          +^posthog/clickhouse/migrations/[^/]*\.py$
+          +^ee/clickhouse/migrations/[^/]*\.py$
+          +^products/[^/]*/clickhouse/(.*/)?[^/]*\.py$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
@@ -1099,10 +1032,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1192,7 +1125,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', 'showcase/scripts/live_migrate_cache.py', 'posthog/clickhouse/migrations/**', 'ee/clickhouse/migrations/**', 'products/*/clickhouse/**') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', 'showcase/scripts/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py') }}
         ENACT_CACHE_PACK_SCOPE: live-ch-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/ch-v1
@@ -1235,7 +1168,7 @@ jobs:
         [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
-        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -1361,8 +1294,9 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', 'showcase/scripts/live_migrate_cache.py', 'posthog/clickhouse/migrations/**', 'ee/clickhouse/migrations/**', 'products/*/clickhouse/**') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', 'showcase/scripts/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py') }}
         ENACT_CACHE_PACK_SCOPE: live-ch-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/ch-v1
@@ -1449,61 +1383,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -1529,11 +1427,12 @@ jobs:
           +^showcase/scripts/test_databases\.sh$
           +^showcase/scripts/template_inputs\.py$
           +^rust/persons_migrations(/.*)?$
-          +^posthog/(.*/)?migrations(/.*)?$
+          +^posthog/(.*/)?migrations/[^/]*\.py$
           -^posthog/clickhouse/migrations(/.*)?$
-          +^ee/(.*/)?migrations(/.*)?$
+          -^posthog/async_migrations/migrations(/.*)?$
+          +^ee/(.*/)?migrations/[^/]*\.py$
           -^ee/clickhouse/migrations(/.*)?$
-          +^products/(.*/)?migrations(/.*)?$
+          +^products/(.*/)?migrations/[^/]*\.py$
           -^products/[^/]*/clickhouse(/.*)?$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
@@ -1570,10 +1469,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1663,7 +1562,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', '!posthog/clickhouse/migrations/**', 'ee/**/migrations/**', '!ee/clickhouse/migrations/**', 'products/**/migrations/**', '!products/*/clickhouse/**') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-pg-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/live-v1
@@ -1706,7 +1605,7 @@ jobs:
         [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
         enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
       env:
-        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', 'ee/**/migrations/**', 'products/**/migrations/**', 'posthog/management/commands/setup_test_environment.py') }}
+        ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('enve.lock', '.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py', 'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -1832,8 +1731,9 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/**', '!posthog/clickhouse/migrations/**', 'ee/**/migrations/**', '!ee/clickhouse/migrations/**', 'products/**/migrations/**', '!products/*/clickhouse/**') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-pg-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/live-v1
@@ -1919,61 +1819,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -2084,10 +1948,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2192,16 +2056,14 @@ jobs:
     - name: Pull Dependencies via enve
       id: enve_pull
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_native_addon_outputs.outputs.cache-hit != 'true' }}
-      run: enact ci deps pull --remote signed
+      run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILE: .enact/env/nodejs/enve.cue
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -2260,6 +2122,8 @@ jobs:
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
         $RUN_PREFIX bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/nodejs/enve.cue
     - name: Save R2 Cache Pack [ABI-keyed verified prebuilt Node.js native addons]
       if: steps.seed_cache_native_addon_outputs.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
       run: |
@@ -2315,6 +2179,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
@@ -2402,61 +2267,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -2513,10 +2342,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2748,6 +2577,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('**/*.py', '**/*.pyi', 'pyrefly.toml', 'pyproject.toml', 'uv.lock') }}
         ENACT_CACHE_PACK_SCOPE: pyrefly_baseline
@@ -2832,61 +2662,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -2941,10 +2735,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3049,16 +2843,13 @@ jobs:
     - name: Pull Dependencies via enve
       id: enve_pull
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_affected_services.outputs.cache-hit != 'true' }}
-      run: enact ci deps pull --remote signed
+      run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -3093,6 +2884,8 @@ jobs:
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
         $RUN_PREFIX bash showcase/scripts/rust_affected_crates.sh --build-only
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     - name: Save R2 Cache Pack [Compiled Rust affected-services selector]
       if: steps.seed_cache_rust_affected_services.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
       run: |
@@ -3148,6 +2941,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/affected-services/**', 'rust/Cargo.lock', '.enact/env/rust/enve.lock') }}
         ENACT_CACHE_PACK_SCOPE: rust-affected-services
@@ -3233,61 +3027,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$needed" = "false" ] && [ -n "${ENACT_WARM_CUSTOM_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_CUSTOM_PACK_SCOPE" "${ENACT_WARM_CUSTOM_PACK_VERSION:-}" "${ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT:-false}"; then
@@ -3345,10 +3103,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3454,16 +3212,13 @@ jobs:
     - name: Pull Dependencies via enve
       id: enve_pull
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_storybook_runner_deps.outputs.cache-hit != 'true' }}
-      run: enact ci deps pull --remote signed
+      run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/cli/enve.cue\",\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/js/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-lite/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\",\".enact/env/storybook/enve.cue\",\"enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/js/enve.cue\",\".enact/env/py-lite/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -3498,6 +3253,8 @@ jobs:
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
         $RUN_PREFIX bash showcase/scripts/setup_storybook_runner.sh --seed-store
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
     - name: Save R2 Cache Pack [Storybook runner pnpm store]
       if: steps.seed_cache_storybook_runner_deps.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
       run: |
@@ -3553,6 +3310,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/storybook/enve.lock', '.enact/storybook-runner/package.json', '.enact/storybook-runner/pnpm-workspace.yaml', '.enact/storybook-runner/pnpm-lock.yaml', '.enact/storybook-runner/patches/jest-junit@16.0.0.patch') }}
         ENACT_CACHE_PACK_SCOPE: storybook-runner-deps
@@ -5276,10 +5034,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5723,61 +5481,25 @@ jobs:
           done < "$files_tmp"
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$node" = "false" ] && [ -n "${ENACT_WARM_NODE_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_NODE_PACK_SCOPE" "${ENACT_WARM_NODE_PACK_VERSION:-}"; then
@@ -7411,10 +7133,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -7759,61 +7481,25 @@ jobs:
           ' "$files_tmp")
         fi
         probe_r2_pointer() {
-          _scope="$1"
-          _ver="$2"
-          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || {
-            echo "R2 pointer probe: missing_config for ${_scope}; failing open to warm"
-            return 1
-          }
-          _os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "${3:-false}" in
-            true)
-              _os_arch="${_os}"
-              ;;
-            rust)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x86_64" ;;
-                aarch64|arm64) _arch="aarch64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-            *)
-              case "$(uname -m)" in
-                x86_64|amd64) _arch="x64" ;;
-                aarch64|arm64) _arch="arm64" ;;
-                *) _arch="$(uname -m)" ;;
-              esac
-              _os_arch="${_os}-${_arch}"
-              ;;
-          esac
-          _base="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_scope}/${_os_arch}"
-          if [ -n "$_ver" ]; then
-            _base="${_base}/${_ver}"
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
           fi
-          _ptr_tmp="$(mktemp)"
-          _code="$(curl -sS -o "$_ptr_tmp" -w '%{http_code}' --max-time 10 "${_base}/pointers/protected.json" 2>/dev/null || echo 000)"
-          if [ "$_code" = "200" ]; then
-            if [ -n "${ENACT_WARM_WORKFLOW:-}" ]; then
-              _wf="$(jq -r '.provenance.workflow // empty' "$_ptr_tmp" 2>/dev/null || true)"
-              if [ "$_wf" != "$ENACT_WARM_WORKFLOW" ]; then
-                rm -f "$_ptr_tmp"
-                echo "R2 pointer probe: status=200 (provenance_mismatch: workflow=${_wf:-<none>} != ${ENACT_WARM_WORKFLOW}) for ${_scope}; forcing warm"
-                return 1
-              fi
-            fi
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=200 (pointer_present) for ${_scope}"
-            return 0
-          elif [ "$_code" = "404" ]; then
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=404 (pointer_missing) for ${_scope}; forcing warm"
-            return 1
-          else
-            rm -f "$_ptr_tmp"
-            echo "R2 pointer probe: status=${_code} (transient_error) for ${_scope}; failing open to warm"
-            return 1
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/protected.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
           fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
         }
         if [ "$node" = "false" ] && [ -n "${ENACT_WARM_NODE_PACK_SCOPE:-}" ]; then
           if ! probe_r2_pointer "$ENACT_WARM_NODE_PACK_SCOPE" "${ENACT_WARM_NODE_PACK_VERSION:-}"; then
@@ -9456,10 +9142,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -9710,10 +9396,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d7213307db1415a0fa312018aff75f5b05a4180a2788e691f662888974e9dfed"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="dabbc629a44b992b9b1c2203c323a66b79f86b2b7247117daef9ea09afb27211"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-7dc85d48323a0ced-cb-e21ae1a1dc65"
+        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
