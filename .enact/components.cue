@@ -652,7 +652,7 @@ pipeline: schema.#Pipeline & {
 			], _productsNonTestPy, _agentGuides, _baseData])
 			_pyExclude: ["products/**"]
 			max_shards: 12
-			shards:     8
+			shards:     12
 			jobs: {
 				audit: {
 					name:             "Audit"
@@ -695,9 +695,9 @@ pipeline: schema.#Pipeline & {
 				test: {
 					name:          "Test"
 					pr_pass_reuse: true
-					// Measured 1.14c avg (1.42c max) across 8 shards on PR #235; 3.0c frees 8 fleet cores while preserving
-					// ClickHouse TRUNCATE TABLE burst headroom on 6 rootless services.
-					resources:        {cpus: 3.0, memory_mb: 6144}
+					// 4.0c prevents ClickHouse/SeaweedFS/Temporal health-check starvation under eBPF tracing on mac1
+					// (c3m9g failed seaweedfs/temporal health checks on PR #235); 12 shards cuts critical path ~27.5m -> ~18m.
+					resources:        {cpus: 4.0, memory_mb: 6144}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
@@ -820,9 +820,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// Measured 2.04c avg (2.58c max, CPU-pegged) and 6.71 GiB task + 2.80 GiB svc across 16 shards on PR #235;
-			// 3c / 7168M unthrottles the 27m critical path and gives clean RAM headroom.
-			resources:        {cpus: 3.0, memory_mb: 7168}
+			// Keep cpus: 2.0 so task + services stay <= 4c (enables GitHub-hosted ubuntu-26.04 burst and 2x self-hosted
+			// concurrency; 3.0c quantized to c6m10g and starved all 16 shards for 37m on PR #235).
+			resources:        {cpus: 2.0, memory_mb: 7168}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]
