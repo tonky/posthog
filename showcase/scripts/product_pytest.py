@@ -97,8 +97,10 @@ GROUP_FLAGS = {
 #  marketing_analytics: SimpleTestCase tests hit DatabaseOperationForbidden when sharing a
 #  pytest process with other products that mutate Django caches/signals;
 #  tasks: caplog assertions break when sharing a pytest process with other products that reconfigure structlog;
-#  data_catalog, slack_app: sqlparse/temporal/caplog state isolation from sibling products).
-ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals", "metrics", "exports", "marketing_analytics", "tasks", "data_catalog", "slack_app"})
+#  data_catalog, slack_app: sqlparse/temporal/caplog state isolation from sibling products;
+#  cohorts: runs TestMigrations + mock.patch.stopall + importlib.reload;
+#  conversations: test_github_events.py @patch.object(Integration.objects, "using") breaks when collapsed with cohorts/knowledge_writer).
+ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals", "metrics", "exports", "marketing_analytics", "tasks", "data_catalog", "slack_app", "cohorts", "conversations"})
 
 
 # Full-catalog `warehouse_sources` tests call `SourceRegistry.get_all_sources()`,
