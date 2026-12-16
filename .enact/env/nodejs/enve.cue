@@ -17,8 +17,8 @@ _seaweedfs_base: {
 // nodejs_base, nodejs_ingestion_core, nodejs_ingestion, and nodejs_logs.
 // Keeps Python/uv (Django setup + Kafka topic init), Node/pnpm, and the 9 _nodejsServices
 // (postgres, redis, valkey-cluster, clickhouse, kafka, seaweedfs, seaweedfs-open, dynamodb, maildev).
-// Drops Rust, libclang, Go, Playwright browsers, temporal, azurite, etcd, pgbouncer, VictoriaMetrics,
-// and proto/shell linters.
+// Drops Rust, libclang, Go, Playwright browsers, temporal, azurite, etcd, pgbouncer,
+// and proto/shell linters. Keeps VictoriaMetrics (victoria-metrics + vmalert) for nodejs_servers scenarios.
 profiles: dev: schema.#Profile & {
 	name: "posthog-ci-nodejs"
 	tools: [
@@ -45,6 +45,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "brotli"},
 		{pname: "jdk21_headless"},
 		tools.DynamoDbLocal,
+		{pname: "VictoriaMetrics", attr: "victoriametrics"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

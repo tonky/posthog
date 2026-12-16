@@ -819,9 +819,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// 2 parallel pytest workers + 7 services (~7.0-7.5 GiB peak, ~1.4-1.7c avg CPU);
-			// 5120M + services + 1024M reserve quantizes to 9 GiB (c2m9g on mac1/ibp8/gh-hosted).
-			resources:        {cpus: 2.0, memory_mb: 5120}
+			// 2 parallel pytest workers + 7 services (~5.4 GiB pytest + ~2.8 GiB services = 8.2 GiB peak,
+			// OOM-killed in 8 GiB container on PR #235 shard 4/16); 6144M gives 10 GiB headroom.
+			resources:        {cpus: 2.0, memory_mb: 6144}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]

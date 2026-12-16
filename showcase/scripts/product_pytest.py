@@ -90,7 +90,14 @@ GROUP_FLAGS = {
 # - warehouse_sources (+ warehouse_sources_catalog): custom `-m` / `--reruns` and catalog isolation.
 # - signals: requires `SIGNALS_PRELOAD_SNIPPET` and repo-root `PYTHONPATH`.
 # (tasks_temporal and batch_exports_temporal are also isolated by path prefix below.)
-ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals"})
+# Products that must stay in their own isolated pytest processes from their product directory
+# (metrics: feature-flag autouse fixture collides with other products' patches;
+#  exports: exporter_utils._site_reachable_checked_at has an inverted 1m TTL check that trips
+#  if test_exporters.py ran >1m earlier in the same pytest process;
+#  marketing_analytics: SimpleTestCase tests hit DatabaseOperationForbidden when sharing a
+#  pytest process with other products that mutate Django caches/signals;
+#  tasks: caplog assertions break when sharing a pytest process with other products that reconfigure structlog).
+ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals", "metrics", "exports", "marketing_analytics", "tasks"})
 
 
 # Full-catalog `warehouse_sources` tests call `SourceRegistry.get_all_sources()`,

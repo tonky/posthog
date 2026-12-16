@@ -48,6 +48,12 @@ CORE_CASE_DESELECTS: tuple[tuple[str, str], ...] = (
         "posthog/clickhouse/test/test_cluster.py",
         "posthog/clickhouse/test/test_cluster.py::test_exception_summary",
     ),
+    # Upstream 90-day ClickHouse TTL date-bomb: test hardcodes BEFORE=2026-09-17 against
+    # LOG_ENTRIES_TTL_DAYS=90, so the kept row expires on 2026-12-16 during lightweight DELETE.
+    (
+        "products/cdp/backend/test/test_destination_debug_logs.py",
+        "products/cdp/backend/test/test_destination_debug_logs.py::TestDestinationDebugLogs::test_deletes_from_aux_data_table_on_the_local_node_when_topology_collapses",
+    ),
     (
         "posthog/clickhouse/test/test_cluster.py",
         "posthog/clickhouse/test/test_cluster.py::test_lightweight_delete",
