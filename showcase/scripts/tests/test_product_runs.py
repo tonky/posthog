@@ -357,21 +357,22 @@ class ProductRunsTest(unittest.TestCase):
         self.assertEqual(
             [
                 str(self.repo / "products/tasks"),
-                str(self.repo),
+                str(self.repo / "products/tasks"),
                 str(self.repo / "products/batch_exports"),
+                str(self.repo),
             ],
             [cwd for cwd, _, _ in runs],
         )
         self.assertEqual(
-            ["tasks_temporal", "products", "batch_exports_temporal"],
+            ["tasks_temporal", "tasks", "batch_exports_temporal", "products"],
             [group for _, group, _ in runs],
         )
-        tasks_temp, collapsed_products, be_temp = (args for _, _, args in runs)
+        tasks_temp, tasks_group, be_temp, collapsed_products = (args for _, _, args in runs)
         self.assertTrue(tasks_temp.endswith("backend/temporal/workflows/tests/test_wf.py"), tasks_temp)
+        self.assertTrue(tasks_group.endswith("backend/tests/test_api.py"), tasks_group)
         self.assertTrue(
             collapsed_products.endswith(
-                "products/batch_exports/backend/tests/management/test_update_batch_export_schedules.py "
-                "products/tasks/backend/tests/test_api.py"
+                "products/batch_exports/backend/tests/management/test_update_batch_export_schedules.py"
             ),
             collapsed_products,
         )

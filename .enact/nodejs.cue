@@ -327,8 +327,8 @@ pipeline: components: {
 			"nodejs/tests/helpers/ml-mirror-staged-batch.ts",
 		]
 		shards:    2
-		// Measured 3.00 GiB nonreclaim peak (1.85 GB task peak) on PR #151; 7 replay services (drops CDP-only valkey-cluster & maildev) quantize to c3m8g even under the uncalibrated multi-service floor, unlocking l7.
-		resources: {cpus: 3, memory_mb: 2048}
+		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 shard 2/2; 3584M gives ~7 GiB headroom.
+		resources: {cpus: 3, memory_mb: 3584}
 		uses:      _nodejsReplayServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
