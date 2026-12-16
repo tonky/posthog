@@ -104,12 +104,13 @@ pipeline: components: {
 		title:            "PersonHog e2e gate"
 		description:      "The personhog stack under the test harness's chaos scenarios"
 		technology:       "rust"
-		// Deliberate root: compiles and runs personhog harness via Cargo against postgres, kafka, and etcd.
-		environment_file: "enve.cue"
+		// Slim Rust integration-test env (same Rust/OpenSSL compiler closure + postgres, kafka, etcd; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
+		environment_file: ".enact/env/rust-test/enve.cue"
 		root:             "rust/personhog-test-harness"
 		depends_on:      ["test_env", "proto"]
 		workspace_scope: include: ["rust", "proto"]
 		watch_paths: list.Concat([[
+			".enact/env/rust-test/**",
 			"rust/personhog-*/**",
 			"rust/common/{alloc,assignment-coordination,database,health,ingestion_warnings,k8s-awareness,kafka,keyed-stash,lifecycle,liveness,metrics,sqlx-macros,types}/**",
 			"showcase/scripts/run_personhog_gate.sh",

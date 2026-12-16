@@ -368,8 +368,8 @@ pipeline: components: {
 			"nodejs/tests/helpers/mocks/job-queue.mock.ts",
 		]
 		shards: 2
-		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 shard 1/2; 3584M gives ~7 GiB headroom.
-		resources: {cpus: 3, memory_mb: 3584}
+		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 shard 1/2 (and 6 GiB flake); 4608M gives ~8 GiB headroom.
+		resources: {cpus: 3, memory_mb: 4608}
 		uses:      _nodejsCdpServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
