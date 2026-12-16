@@ -36,11 +36,15 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ] \
             --link-target "$_prior_dir" >/dev/null 2>&1; then
             if _prior_base="$(pg_template base "$_prior_dir" 2>/dev/null)" && [ -d "$_prior_base" ]; then
                 _prior_key="$(basename "$(dirname "$_prior_base")")"
-                if [ -n "$_prior_key" ] && [ "$_prior_key" != "$TEMPLATE_KEY" ] && [ ! -e "$SNAPSHOT_ROOT/v3/$_prior_key" ]; then
+                if [ -n "$_prior_key" ] && [ ! -e "$SNAPSHOT_ROOT/v3/$_prior_key" ]; then
                     mkdir -p "$SNAPSHOT_ROOT/v3"
                     mv "$(dirname "$_prior_base")" "$SNAPSHOT_ROOT/v3/$_prior_key"
-                    _prior_staged_key="$_prior_key"
-                    echo "build_test_db_template.sh: staged verified prior R2 backend-templates ancestor $_prior_key for incremental top-up" >&2
+                    if [ "$_prior_key" = "$TEMPLATE_KEY" ]; then
+                        echo "build_test_db_template.sh: promoted exact-key prior R2 backend-templates snapshot $_prior_key (skipping cold rebuild)" >&2
+                    else
+                        _prior_staged_key="$_prior_key"
+                        echo "build_test_db_template.sh: staged verified prior R2 backend-templates ancestor $_prior_key for incremental top-up" >&2
+                    fi
                 fi
             fi
         fi

@@ -120,6 +120,8 @@ class BuildTestDbTemplatePriorPackTests(unittest.TestCase):
         *,
         prior_migrations: dict[str, str],
         current_migrations: dict[str, str],
+        prior_key: str = "a" * 64,
+        current_key: str = "b" * 64,
     ) -> tuple[subprocess.CompletedProcess[str], Path, Path]:
         tmp = Path(tempfile.mkdtemp(prefix="test-pg-prior-"))
         repo = tmp / "repo"
@@ -133,8 +135,6 @@ class BuildTestDbTemplatePriorPackTests(unittest.TestCase):
         dst_script.write_text(BUILD_TEMPLATE_SH.read_text(encoding="utf-8"), encoding="utf-8")
         dst_script.chmod(0o755)
 
-        prior_key = "a" * 64
-        current_key = "b" * 64
         marker = tmp / "topup-marker.txt"
 
         # Minimal stub scripts sourced by build_test_db_template.sh.
@@ -155,6 +155,10 @@ pg_template() {{
     "${{ENACT_EXE}}" helper pg-template "$sub" "$@"
 }}
 with_templates() {{
+    if [ -f "$SNAPSHOT_DIR/current-v3" ]; then
+        echo "EXACT_HIT:$SNAPSHOT_DIR/$(cat "$SNAPSHOT_DIR/current-v3")" > "{marker}"
+        return 0
+    fi
     if base="$(pg_template base "$SNAPSHOT_ROOT/v3" 2>/dev/null)" && [ -d "$base" ]; then
         echo "TOPUP:$base" > "{marker}"
     else
@@ -273,6 +277,21 @@ sys.exit(1)
         self.assertEqual(res_del.returncode, 0, res_del.stderr + res_del.stdout)
         self.assertEqual(marker_del.read_text().strip(), "COLD")
         self.assertEqual([p.name for p in (snap_del / "v3").iterdir()], ["b" * 64])
+
+    def test_exact_key_prior_restore_promotes_directly_and_keeps_snapshot(self) -> None:
+        same_key = "c" * 64
+        res, snap_root, marker = self._run_harness(
+            prior_migrations={"posthog/migrations/0001_init.py": "sha1"},
+            current_migrations={"posthog/migrations/0001_init.py": "sha1"},
+            prior_key=same_key,
+            current_key=same_key,
+        )
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        self.assertTrue(marker.read_text().startswith("EXACT_HIT:"), marker.read_text())
+        self.assertIn("promoted exact-key prior R2 backend-templates snapshot", res.stderr)
+        # Must NOT prune the exact-key snapshot after build!
+        self.assertEqual([p.name for p in (snap_root / "v3").iterdir()], [same_key])
+        self.assertEqual((snap_root / "v3" / same_key / "current-v3").read_text().strip(), "v3.old12345")
 
 
 if __name__ == "__main__":
