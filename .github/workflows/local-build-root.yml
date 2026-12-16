@@ -65,10 +65,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d996198519b9a2c896a5362615432ae0594032542ae1d2a21fefbfa50f80cbee"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="e7d04b887d12c761ab3766ce167d17762836bd92912587703503f5af8bf79a27"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6f116f623123d9c8ea5ee59effca82cc4b1260b5a59d4a0df85a9eed22ee1a38"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="d3e379b6eca195c5c5cba63b7df0a07c19d48b3f3385e7a354fc56ffe9ecc924"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-32808580b3b5b500-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-6b082d0b01e6a1d5-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -738,6 +738,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         CI_COMPONENT: ${{ steps.plan.outputs.component }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
@@ -830,8 +831,36 @@ jobs:
         ENACT_RECOVER_HIT: ${{ steps.outputs-host-recover.outputs.cache-hit }}
         ENACT_REMOTE_HIT: ${{ steps.outputs-remote-lookup.outputs.cache-hit }}
         ENACT_TASK_ID: ${{ matrix.task_id }}
-    - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
-      if: ${{ (always()) && (!steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' || success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true')) }}
+    - parallel:
+      - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
+        id: upload_artifact_0
+        if: ${{ (always()) && (!steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' || success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true')) }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: telemetry-${{ matrix.task_id }}
+          path: |-
+            .enact/state/telemetry.json
+            .enact/state/recovered-failures.json
+            .enact/state/runs/*/services/*.log
+            .enact/state/nodejs/*.services.log
+            .enact/state/e2e/shard-*/failed/**
+            .enact/state/e2e/shard-*/run/test-results/**
+            playwright/test-results/**
+          retention-days: "1"
+      - name: Upload Observed Cache Keys
+        id: upload_artifact_1
+        if: ${{ (always() && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          if-no-files-found: ignore
+          name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
+          path: ${{ runner.temp }}/enact-key-index-observed.keys
+          retention-days: "1"
+    - name: Retry Upload Telemetry [telemetry-${{ matrix.task_id }}]
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -845,6 +874,15 @@ jobs:
           .enact/state/e2e/shard-*/failed/**
           .enact/state/e2e/shard-*/run/test-results/**
           playwright/test-results/**
+        retention-days: "1"
+    - name: Retry Upload Observed Cache Keys
+      if: ${{ (always() && !cancelled() && steps.upload_artifact_1.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        if-no-files-found: ignore
+        name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
+        path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
     - name: save Host Cache [frontend kea-typegen cache]
       id: save_host_cache_frontend_kea_typegen

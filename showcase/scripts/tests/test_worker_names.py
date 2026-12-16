@@ -163,3 +163,5 @@ class WorkerNamesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# 1410 detect shadow measurement push 1
