@@ -1833,3 +1833,5 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+# pass-reuse commit 10 canary (helper_tests only)
