@@ -96,384 +96,109 @@ env:
   CARGO_INCREMENTAL: "0"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_CONE_0: |-
-    .agents/agent-automation.md
-    .agents/architecture.md
-    .agents/ci.md
-    .agents/code-style.md
-    .agents/feature-usage-tracking.md
-    .agents/security.md
-    .agents/skills/triaging-merge-queue-failures/scripts/mq-queue-state.sh
-    .agents/skills/triaging-merge-queue-failures/scripts/mq-queue-state.test.sh
-    .agents/skills/triaging-merge-queue-failures/scripts/mq-triage-marker.sh
-    .claude/settings.json
-    .config
-    .config/.markdownlint-cli2.jsonc
-    .depot
-    .enact/env/cli
-    .enact/env/go
-    .enact/env/rust
-    .enact/recorders/rust_footprint.py
-    .github/scripts/flatten-parallel-steps-for-actionlint.awk
-    .github/workflows/update-ai-costs.yml
-    .semgrep
-    CLAUDE.md
-    Dockerfile
-    bin/deploy-hobby
-    bin/generate_personhog_proto.sh
-    bin/hobby-installer
-    cli
-    cli/.sampo/README.md
-    cli/CHANGELOG.md
-    cli/README.md
-    cli/lib
-    cli/src/experimental/logs/README.md
-    clippy.toml
-    common/AGENTS.md
-    common/CLAUDE.md
-    common/__init__.py
-    common/fixtures
-    common/hogql_parser
-    common/hogvm/__init__.py
-    common/hogvm/python
-    common/ingestion
-    common/migration_utils
-    common/mosaic
-    common/plugin_transpiler/src
-    docker/clickhouse/user_defined_function.xml
-    ee/AGENTS.md
-    ee/CLAUDE.md
-    ee/hogai/sandbox
-    ee/hogai/sandbox/turn_event_contract.json
-    ee/migrations
-    frontend/bin
-    frontend/jest.quarantine.ts
-    frontend/package.json
-    frontend/src/AGENTS.md
-    frontend/src/CLAUDE.md
-    frontend/src/generated
-    frontend/src/layout/navigation-3000/sidepanel/AGENTS.md
-    frontend/src/layout/navigation-3000/sidepanel/CLAUDE.md
-    frontend/src/layout/scenes/AGENTS.md
-    frontend/src/layout/scenes/CLAUDE.md
-    frontend/src/layout/today/AGENTS.md
-    frontend/src/layout/today/CLAUDE.md
-    frontend/src/lib/api-orval-mutator.ts
-    frontend/src/mocks
-    frontend/src/mocks/fixtures
-    frontend/src/scenes/max/AGENTS.md
-    frontend/src/scenes/max/CLAUDE.md
-    frontend/src/scenes/settings/SettingsMap.tsx
-    frontend/src/scenes/settings/types.ts
-    frontend/src/taxonomy
-    hog/AGENTS.md
-    hog/CLAUDE.md
-    hog/release/notices.generated.json
-    livestream
-    nodejs/src
-    nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
-    packages/agent
-    packages/agent/agent-shadow
-    packages/llm-normalizer
-    packages/owners-yaml/owners_yaml
-    packages/quill/AGENTS.md
-    packages/quill/CLAUDE.md
-    packages/quill/package.json
-    packages/quill/packages/blocks/AGENTS.md
-    packages/quill/packages/blocks/CLAUDE.md
-    packages/quill/packages/charts/AGENTS.md
-    packages/quill/packages/charts/CLAUDE.md
-    packages/quill/packages/components/AGENTS.md
-    packages/quill/packages/components/CLAUDE.md
-    packages/quill/packages/primitives/AGENTS.md
-    packages/quill/packages/primitives/CLAUDE.md
-    packages/quill/packages/tokens/AGENTS.md
-    packages/quill/packages/tokens/CLAUDE.md
-    posthog/admin/console/AGENTS.md
-    posthog/admin/console/CLAUDE.md
-    posthog/api/feature_flag.py
-    posthog/clickhouse/client/AGENTS.md
-    posthog/clickhouse/client/CLAUDE.md
-    posthog/clickhouse/migrations/AGENTS.md
-    posthog/clickhouse/migrations/CLAUDE.md
-    posthog/dags
-    posthog/egress/AGENTS.md
-    posthog/egress/CLAUDE.md
-    posthog/hogql/database/schema/AGENTS.md
-    posthog/hogql/database/schema/CLAUDE.md
-    posthog/ingress/AGENTS.md
-    posthog/ingress/CLAUDE.md
-    posthog/ingress/customerio/README.md
-    posthog/ingress/github/README.md
-    posthog/ingress/linear/README.md
-    posthog/ingress/mailgun/README.md
-    posthog/ingress/pandadoc/README.md
-    posthog/ingress/slack/README.md
-    posthog/ingress/sns/README.md
-    posthog/ingress/teams/README.md
-    posthog/ingress/vercel/README.md
-    posthog/integrations/AGENTS.md
-    posthog/integrations/CLAUDE.md
-    posthog/management/commands/setup_test_environment.py
-    posthog/migrations
-    posthog/models/feature_flag/feature_flag.py
-    posthog/models/feature_flag/flags_cache.py
-    posthog/models/flag_evaluations/crosslang/flag_evaluations.json
-    posthog/security/crosslang/oob_domains.json
-    posthog/tasks/alerts/detectors/AGENTS.md
-    posthog/tasks/alerts/detectors/CLAUDE.md
-    posthog/temporal/AGENTS.md
-    posthog/temporal/CLAUDE.md
-    posthog/test/AGENTS.md
-    posthog/test/CLAUDE.md
-    products/ai_observability/AGENTS.md
-    products/ai_observability/CLAUDE.md
-    products/ai_observability/backend/prompts/parser_recipe_examples.yaml
-    products/ai_observability/fixtures/sample_traces/AGENTS.md
-    products/ai_observability/fixtures/sample_traces/CLAUDE.md
-    products/ai_observability/shared/crosslang/ai_event_limits.json
-    products/alerts/AGENTS.md
-    products/alerts/CLAUDE.md
-    products/autoresearch/AGENTS.md
-    products/autoresearch/CLAUDE.md
-    products/autoresearch/backend/dataset/AGENTS.md
-    products/autoresearch/backend/dataset/CLAUDE.md
-    products/autoresearch/backend/evaluation/AGENTS.md
-    products/autoresearch/backend/evaluation/CLAUDE.md
-    products/autoresearch/backend/inference/AGENTS.md
-    products/autoresearch/backend/inference/CLAUDE.md
-    products/autoresearch/backend/management/AGENTS.md
-    products/autoresearch/backend/management/CLAUDE.md
-    products/autoresearch/backend/presentation/AGENTS.md
-    products/autoresearch/backend/presentation/CLAUDE.md
-    products/autoresearch/backend/temporal/AGENTS.md
-    products/autoresearch/backend/temporal/CLAUDE.md
-    products/autoresearch/backend/training/AGENTS.md
-    products/autoresearch/backend/training/CLAUDE.md
-    products/autoresearch/frontend/AGENTS.md
-    products/autoresearch/frontend/CLAUDE.md
-    products/autoresearch/mcp/AGENTS.md
-    products/autoresearch/mcp/CLAUDE.md
-    products/canvas/backend/sandbox
-    products/canvas/packages/canvas_builder/canvas-sdk.mjs
-    products/canvas/packages/canvas_builder/manifest.json
-    products/customer_analytics/backend/AGENTS.md
-    products/customer_analytics/backend/CLAUDE.md
-    products/customer_analytics/frontend/components/Accounts/AGENTS.md
-    products/customer_analytics/frontend/components/Accounts/CLAUDE.md
-    products/dashboards/AGENTS.md
-    products/dashboards/CLAUDE.md
-    products/dashboards/backend/api/dashboard_template_schema.json
-    products/dashboards_v2/AGENTS.md
-    products/dashboards_v2/CLAUDE.md
-    products/data_modeling/backend/temporal/AGENTS.md
-    products/data_modeling/backend/temporal/CLAUDE.md
-    products/db_routing.yaml
-    products/demo/backend/logic/dashboard_template_seeds
-    products/desktop
-    products/desktop/AGENTS.md
-    products/desktop/CLAUDE.md
-    products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md
-    products/desktop/packages/ui/src/features/browser-tabs/CLAUDE.md
-    products/desktop/packages/ui/src/features/canvas/AGENTS.md
-    products/desktop/packages/ui/src/features/canvas/CLAUDE.md
-    products/desktop/packages/ui/src/features/inbox/AGENTS.md
-    products/desktop/packages/ui/src/features/inbox/CLAUDE.md
-    products/engineering_analytics/AGENTS.md
-    products/engineering_analytics/CLAUDE.md
-    products/engineering_analytics/frontend/AGENTS.md
-    products/engineering_analytics/frontend/CLAUDE.md
-    products/knowledge_writer/AGENTS.md
-    products/knowledge_writer/CLAUDE.md
-    products/knowledge_writer/merge_check
-    products/mcp_analytics/shared/ai_labs.json
-    products/messaging/backend/tests/fixtures
-    products/mobile/AGENTS.md
-    products/mobile/CLAUDE.md
-    products/notebooks/frontend
-    products/notebooks/notebook-widget-catalog.json
-    products/posthog_ai
-    products/posthog_ai/eval_harness/harness/AGENTS.md
-    products/posthog_ai/eval_harness/harness/CLAUDE.md
-    products/posthog_ai/evals/AGENTS.md
-    products/posthog_ai/evals/CLAUDE.md
-    products/posthog_ai/frontend/AGENTS.md
-    products/posthog_ai/frontend/CLAUDE.md
-    products/product_analytics/AGENTS.md
-    products/product_analytics/CLAUDE.md
-    products/product_analytics/frontend/insights
-    products/ruff.toml
-    products/signals/backend/emission/AGENTS.md
-    products/signals/backend/emission/CLAUDE.md
-    products/signals/backend/management/AGENTS.md
-    products/signals/backend/management/CLAUDE.md
-    products/signals/backend/report_generation/AGENTS.md
-    products/signals/backend/report_generation/CLAUDE.md
-    products/signals/backend/scout_harness/AGENTS.md
-    products/signals/backend/scout_harness/CLAUDE.md
-    products/signals/dags/inbox_ranking/AGENTS.md
-    products/signals/dags/inbox_ranking/CLAUDE.md
-    products/signals/eval/AGENTS.md
-    products/signals/eval/CLAUDE.md
-    products/signals/frontend/AGENTS.md
-    products/signals/frontend/CLAUDE.md
-    products/signals/skills
-    products/signals/skills/AGENTS.md
-    products/signals/skills/CLAUDE.md
-    products/stamphog/AGENTS.md
-    products/stamphog/CLAUDE.md
-    products/stamphog/packages
-    products/support/scripts/AGENTS.md
-    products/support/scripts/CLAUDE.md
-    products/tasks/backend/models.py
-    products/today/AGENTS.md
-    products/today/CLAUDE.md
-    products/warehouse_sources/backend/temporal/data_imports/sources/AGENTS.md
-    products/warehouse_sources/backend/temporal/data_imports/sources/CLAUDE.md
-    products/warehouse_sources/sources
-    products/warehouse_sources/sources/AGENTS.md
-    products/warehouse_sources/sources/CLAUDE.md
-    products/web_analytics
-    proto/AGENTS.md
-    proto/CLAUDE.md
-    rust/AGENTS.md
-    rust/CLAUDE.md
-    rust/common/cookieless/src/test_cases.json
-    rust/common/ingestion_warnings/capture_envelope.fixture.json
-    rust/cyclotron-node-migrations/AGENTS.md
-    rust/cyclotron-node-migrations/CLAUDE.md
-    rust/cymbal/tests/static/native
-    rust/deltalite
-    rust/deltalite/python
-    rust/personhog-replica/AGENTS.md
-    rust/personhog-replica/CLAUDE.md
-    rust/personhog-router/AGENTS.md
-    rust/personhog-router/CLAUDE.md
-    services/agent-proxy
-    services/mcp/AGENTS.md
-    services/mcp/CLAUDE.md
-    services/mcp/README.md
-    services/mcp/definitions
-    services/mcp/package.json
-    services/mcp/schema/exec-command-reference.md
-    services/mcp/schema/tool-definitions-all.json
-    services/mcp/scripts
-    services/mcp/src
-    services/oauth-proxy
-    showcase/scripts/actionlint.sh
-    showcase/scripts/build_mcp_ui_apps.sh
-    showcase/scripts/build_quill.sh
-    showcase/scripts/build_rust_test_archives.sh
-    showcase/scripts/check_mcp_ui_apps.sh
-    showcase/scripts/fetch_test_durations.sh
-    showcase/scripts/hadolint.sh
-    showcase/scripts/merge_rust_footprints.py
-    showcase/scripts/repo_invariants.sh
-    showcase/scripts/run_cargo_tests.sh
-    showcase/scripts/run_go_tests.sh
-    showcase/scripts/run_rust_tests.sh
-    showcase/scripts/rust_ci_env.sh
-    showcase/scripts/rust_footprint.py
-    showcase/scripts/rust_nextest.toml
-    tools/hogli-commands/hogli_commands
-    tools/hogli/AGENTS.md
-    tools/hogli/CLAUDE.md
-    tools/openapi-codegen
-    tools/phrocs
-    tools/workflow-plan
-  ENACT_CONE_1: |-
     .dagster_home
-    .depot/workflows
-    .github/new-events-schema-targets.txt
     .github/rust-images.yml
     .github/scripts
-    .github/workflows/ci-python.yml
     .github/workflows/ci.yml
     .github/workflows/enact-promote.yml
-    .semgrep/rules/devex
     .semgrep/rules/security
-    .stamphog
     AGENTS.md
-    docker
     docker-compose.base.yml
     docker-compose.dev.yml
     docker-compose.profiles.yml
-    ee
     frontend/public/admin-console
     frontend/public/message-preferences.css
-    frontend/public/services
-    frontend/src/lib/agentScopes.generated.ts
     frontend/src/lib/components/AgentObjectTags/objectKinds.generated.ts
     frontend/src/lib/components/DomainConnect/templates
-    frontend/src/lib/components/SignupReferralSource.tsx
-    frontend/src/lib/constants.tsx
     frontend/src/lib/oauthScopes.generated.ts
     frontend/src/lib/scopeDocs.generated.ts
-    frontend/src/products.json
-    frontend/src/queries/schema.json
     frontend/src/queries/schema/latest-versions.json
-    frontend/src/taxonomy/core-filter-definitions-by-group.json
-    infra
-    livestream/bot
-    nodejs
-    nodejs/src/ingestion/pipelines/ai/costs/providers/llm-costs.json
     nodejs/src/logs/parity/fixtures/modules/internal_verify.json
     packages/agent/packages/agent-contracts/src/model-catalog.generated.ts
     packages/agent/packages/agent-contracts/src/objectTagKinds.generated.ts
     packages/agent/packages/agent/src/server/launch/run-policy-cases.json
     packages/agent/packages/agent/src/utils/gateway-routing-cases.json
     packages/agent/packages/harness
-    posthog
-    proto
-    pyrefly.toml
-    rust
-    rust/capture-logs/src/metrics_avro_schema.rs
     rust/common/ingestion_warnings/warning_types.generated.json
-    rust/feature-flags/src/properties
-    rust/feature-flags/tests/fixtures
     rust/persons_migrations
     services/credentials-service/tests/fixtures/content-digest-vectors.json
-    services/mcp/schema
     services/mcp/scripts/build-cli-agent-scopes.ts
     services/mcp/scripts/generate-ui-apps.ts
     services/mcp/src/lib/oauth-scopes.generated.ts
     services/mcp/src/lib/trace-property-allowlist.generated.ts
     services/mcp/src/resources/ui-apps.generated.ts
+    tools/change-prover/issuer.yml
+    tools/snob_backend_test_selection_shadow.py
+  ENACT_CONE_1: |-
+    .config
+    .enact/env/go
+    .github/workflows/update-ai-costs.yml
+    bin/hobby-installer
+    cli/lib
+    common/mosaic
+    docker/clickhouse/user_defined_function.xml
+    ee/hogai/sandbox
+    frontend/bin
+    frontend/jest.quarantine.ts
+    frontend/src/mocks
+    frontend/src/scenes/settings/types.ts
+    frontend/src/taxonomy
+    livestream
+    packages/agent
+    packages/llm-normalizer
+    posthog/models/flag_evaluations/crosslang/flag_evaluations.json
+    posthog/security/crosslang/oob_domains.json
+    products/ai_observability/shared/crosslang/ai_event_limits.json
+    products/canvas/backend/sandbox
+    products/canvas/packages/canvas_builder/canvas-sdk.mjs
+    products/canvas/packages/canvas_builder/manifest.json
+    products/db_routing.yaml
+    products/desktop
+    products/mcp_analytics/shared/ai_labs.json
+    products/messaging/backend/tests/fixtures
+    products/tasks/backend/models.py
+    products/web_analytics
+    rust/common/cookieless/src/test_cases.json
+    rust/common/ingestion_warnings/capture_envelope.fixture.json
+    services/agent-proxy
+    services/oauth-proxy
+    showcase/scripts/run_go_tests.sh
+    tools/openapi-codegen
+    tools/phrocs
+  ENACT_CONE_2: |-
+    .depot/workflows
+    .github/new-events-schema-targets.txt
+    .github/workflows/ci-python.yml
+    .semgrep/rules/devex
+    .stamphog
+    docker
+    ee
+    frontend/public/services
+    frontend/src/lib/agentScopes.generated.ts
+    frontend/src/lib/components/SignupReferralSource.tsx
+    frontend/src/lib/constants.tsx
+    frontend/src/products.json
+    frontend/src/queries/schema.json
+    frontend/src/taxonomy/core-filter-definitions-by-group.json
+    infra
+    livestream/bot
+    nodejs
+    nodejs/src/ingestion/pipelines/ai/costs/providers/llm-costs.json
+    posthog
+    proto
+    pyrefly.toml
+    rust
+    rust/capture-logs/src/metrics_avro_schema.rs
+    rust/feature-flags/src/properties
+    rust/feature-flags/tests/fixtures
+    services/mcp/schema
     services/mcp/src/templates
     services/stripe-app
     services/stripe-mock/tests/conftest.py
     showcase/scripts
     showcase/scripts/pyrefly_scope.py
     showcase/scripts/run_pyrefly.sh
-    tools/change-prover/issuer.yml
     tools/hogli-commands
-    tools/snob_backend_test_selection_shadow.py
-  ENACT_CONE_2: |-
-    .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
-    .github/scripts/jest-retries.cjs
-    bin/validate-setup-tasks.mjs
-    common/esbuilder
-    common/hogvm/typescript/package.json
-    common/hogvm/typescript/src
-    common/replay-shared
-    common/storybook/.storybook
-    common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
-    common/tailwind
-    docs/onboarding
-    frontend
-    frontend/src
-    packages
-    packages/llm-normalizer/package.json
-    packages/llm-normalizer/src
-    packages/quill
-    playwright
-    posthog/hogql_queries/utils/breakdowns.py
-    products/ai_observability/shared
-    products/canvas/packages
-    products/games
-    products/visual_review/cli
-    services/mcp
-    showcase/scripts/build_products.sh
-    showcase/scripts/run_kea_typegen.py
   ENACT_CONE_3: |-
     .kearc
     .nvmrc
@@ -513,6 +238,34 @@ env:
     tsconfig.kea-typegen.json
     turbo.json
     uv.lock
+  ENACT_CONE_4: |-
+    bin/validate-setup-tasks.mjs
+    common/hogvm/typescript/package.json
+    common/hogvm/typescript/src
+    common/storybook/.storybook
+    common/storybook/.storybook/plugins/vite-module-graph-plugin.test.ts
+    common/tailwind
+    frontend/src
+    packages/llm-normalizer/package.json
+    packages/llm-normalizer/src
+    products/canvas/packages
+    products/games
+    products/visual_review/cli
+    showcase/scripts/build_products.sh
+    showcase/scripts/run_kea_typegen.py
+  ENACT_CONE_5: |-
+    .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
+    .github/scripts/jest-retries.cjs
+    common/esbuilder
+    common/replay-shared
+    docs/onboarding
+    frontend
+    packages
+    packages/quill
+    playwright
+    posthog/hogql_queries/utils/breakdowns.py
+    products/ai_observability/shared
+    services/mcp
   ENACT_FOOTPRINT_BOOT_SHADOW: "1"
   ENACT_FOOTPRINT_REGISTRATION_MODULES: posthog.api.rest_router
   ENACT_PR_PASS_REUSE: "on"
@@ -796,10 +549,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -851,7 +604,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -861,7 +614,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1414,7 +1167,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') || contains(github.event.pull_request.labels.*.name, 'showcase') || startsWith(github.head_ref, 'showcase/') || startsWith(github.ref_name, 'showcase/') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa\",\"x86_64-linux\":\"sha256:4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7\",\"x86_64-linux\":\"sha256:b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1591,6 +1344,44 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-shard-manifest
         ENACT_HANDOFF_ARTIFACT_ID: ${{ steps.upload_shard_manifest.outputs.artifact-id || steps.upload_shard_manifest_retry.outputs.artifact-id }}
+  dev-scope-guard:
+    name: Dev Scope Guard
+    if: github.event_name == 'pull_request'
+    runs-on:
+    - self-hosted
+    - Linux
+    - tonky-ci
+    - tonky-ci-c2m6g
+    timeout-minutes: 5
+    steps:
+    - name: Block Merge When PR Is Dev-Scoped
+      run: |-
+        set -eu
+        body_file="${RUNNER_TEMP:-/tmp}/enact-dev-scope-pr-body.txt"
+        jq -r '.pull_request.body // ""' "$GITHUB_EVENT_PATH" > "$body_file"
+        matched=$(awk '
+          {
+            line = $0
+            sub(/^[ \t\r]+/, "", line)
+            sub(/[ \t\r]+$/, "", line)
+            if (substr(line, 1, 3) == "```" || substr(line, 1, 3) == "~~~") {
+              fenced = !fenced
+              next
+            }
+            if (fenced) next
+            lower = tolower(line)
+            if (index(lower, "enact-scope:") == 1 || index(lower, "enact-scope-files:") == 1) {
+              print line
+            }
+          }
+        ' "$body_file")
+        rm -f "$body_file"
+        if [ -n "$matched" ]; then
+          echo "::error::PR is dev-scoped via Enact-Scope directives and is not eligible to merge. Remove Enact-Scope:/Enact-Scope-Files: lines from the PR description to run the full CI plan before merging."
+          printf '%s\n' "$matched"
+          exit 1
+        fi
+        echo "PR has no Enact-Scope directives; merge-eligibility guard passed."
   enact-gate:
     name: enact-gate
     permissions:
@@ -1630,10 +1421,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2016,7 +1807,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa\",\"x86_64-linux\":\"sha256:4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7\",\"x86_64-linux\":\"sha256:b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -2074,10 +1865,259 @@ jobs:
     name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
     env:
       ENACT_JOB_SPARSE_CONE: |-
+        .agents/agent-automation.md
+        .agents/architecture.md
+        .agents/ci.md
+        .agents/code-style.md
+        .agents/feature-usage-tracking.md
+        .agents/security.md
+        .agents/skills/triaging-merge-queue-failures/scripts/mq-queue-state.sh
+        .agents/skills/triaging-merge-queue-failures/scripts/mq-queue-state.test.sh
+        .agents/skills/triaging-merge-queue-failures/scripts/mq-triage-marker.sh
+        .claude/settings.json
+        .config/.markdownlint-cli2.jsonc
+        .depot
         .enact
+        .enact/env/cli
+        .enact/env/rust
+        .enact/recorders/rust_footprint.py
         .github
+        .github/scripts/flatten-parallel-steps-for-actionlint.awk
+        .semgrep
+        CLAUDE.md
+        Dockerfile
         bin
+        bin/deploy-hobby
+        bin/generate_personhog_proto.sh
+        cli
+        cli/.sampo/README.md
+        cli/CHANGELOG.md
+        cli/README.md
+        cli/src/experimental/logs/README.md
+        clippy.toml
+        common/AGENTS.md
+        common/CLAUDE.md
+        common/__init__.py
+        common/fixtures
+        common/hogql_parser
+        common/hogvm/__init__.py
+        common/hogvm/python
+        common/ingestion
+        common/migration_utils
+        common/plugin_transpiler/src
         cue.mod
+        ee/AGENTS.md
+        ee/CLAUDE.md
+        ee/hogai/sandbox/turn_event_contract.json
+        ee/migrations
+        frontend/package.json
+        frontend/src/AGENTS.md
+        frontend/src/CLAUDE.md
+        frontend/src/generated
+        frontend/src/layout/navigation-3000/sidepanel/AGENTS.md
+        frontend/src/layout/navigation-3000/sidepanel/CLAUDE.md
+        frontend/src/layout/scenes/AGENTS.md
+        frontend/src/layout/scenes/CLAUDE.md
+        frontend/src/layout/today/AGENTS.md
+        frontend/src/layout/today/CLAUDE.md
+        frontend/src/lib/api-orval-mutator.ts
+        frontend/src/mocks/fixtures
+        frontend/src/scenes/max/AGENTS.md
+        frontend/src/scenes/max/CLAUDE.md
+        frontend/src/scenes/settings/SettingsMap.tsx
+        hog/AGENTS.md
+        hog/CLAUDE.md
+        hog/release/notices.generated.json
+        nodejs/src
+        nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json
+        packages/agent/agent-shadow
+        packages/owners-yaml/owners_yaml
+        packages/quill/AGENTS.md
+        packages/quill/CLAUDE.md
+        packages/quill/package.json
+        packages/quill/packages/blocks/AGENTS.md
+        packages/quill/packages/blocks/CLAUDE.md
+        packages/quill/packages/charts/AGENTS.md
+        packages/quill/packages/charts/CLAUDE.md
+        packages/quill/packages/components/AGENTS.md
+        packages/quill/packages/components/CLAUDE.md
+        packages/quill/packages/primitives/AGENTS.md
+        packages/quill/packages/primitives/CLAUDE.md
+        packages/quill/packages/tokens/AGENTS.md
+        packages/quill/packages/tokens/CLAUDE.md
+        posthog/admin/console/AGENTS.md
+        posthog/admin/console/CLAUDE.md
+        posthog/api/feature_flag.py
+        posthog/clickhouse/client/AGENTS.md
+        posthog/clickhouse/client/CLAUDE.md
+        posthog/clickhouse/migrations/AGENTS.md
+        posthog/clickhouse/migrations/CLAUDE.md
+        posthog/dags
+        posthog/egress/AGENTS.md
+        posthog/egress/CLAUDE.md
+        posthog/hogql/database/schema/AGENTS.md
+        posthog/hogql/database/schema/CLAUDE.md
+        posthog/ingress/AGENTS.md
+        posthog/ingress/CLAUDE.md
+        posthog/ingress/customerio/README.md
+        posthog/ingress/github/README.md
+        posthog/ingress/linear/README.md
+        posthog/ingress/mailgun/README.md
+        posthog/ingress/pandadoc/README.md
+        posthog/ingress/slack/README.md
+        posthog/ingress/sns/README.md
+        posthog/ingress/teams/README.md
+        posthog/ingress/vercel/README.md
+        posthog/integrations/AGENTS.md
+        posthog/integrations/CLAUDE.md
+        posthog/management/commands/setup_test_environment.py
+        posthog/migrations
+        posthog/models/feature_flag/feature_flag.py
+        posthog/models/feature_flag/flags_cache.py
+        posthog/tasks/alerts/detectors/AGENTS.md
+        posthog/tasks/alerts/detectors/CLAUDE.md
+        posthog/temporal/AGENTS.md
+        posthog/temporal/CLAUDE.md
+        posthog/test/AGENTS.md
+        posthog/test/CLAUDE.md
+        products/ai_observability/AGENTS.md
+        products/ai_observability/CLAUDE.md
+        products/ai_observability/backend/prompts/parser_recipe_examples.yaml
+        products/ai_observability/fixtures/sample_traces/AGENTS.md
+        products/ai_observability/fixtures/sample_traces/CLAUDE.md
+        products/alerts/AGENTS.md
+        products/alerts/CLAUDE.md
+        products/autoresearch/AGENTS.md
+        products/autoresearch/CLAUDE.md
+        products/autoresearch/backend/dataset/AGENTS.md
+        products/autoresearch/backend/dataset/CLAUDE.md
+        products/autoresearch/backend/evaluation/AGENTS.md
+        products/autoresearch/backend/evaluation/CLAUDE.md
+        products/autoresearch/backend/inference/AGENTS.md
+        products/autoresearch/backend/inference/CLAUDE.md
+        products/autoresearch/backend/management/AGENTS.md
+        products/autoresearch/backend/management/CLAUDE.md
+        products/autoresearch/backend/presentation/AGENTS.md
+        products/autoresearch/backend/presentation/CLAUDE.md
+        products/autoresearch/backend/temporal/AGENTS.md
+        products/autoresearch/backend/temporal/CLAUDE.md
+        products/autoresearch/backend/training/AGENTS.md
+        products/autoresearch/backend/training/CLAUDE.md
+        products/autoresearch/frontend/AGENTS.md
+        products/autoresearch/frontend/CLAUDE.md
+        products/autoresearch/mcp/AGENTS.md
+        products/autoresearch/mcp/CLAUDE.md
+        products/customer_analytics/backend/AGENTS.md
+        products/customer_analytics/backend/CLAUDE.md
+        products/customer_analytics/frontend/components/Accounts/AGENTS.md
+        products/customer_analytics/frontend/components/Accounts/CLAUDE.md
+        products/dashboards/AGENTS.md
+        products/dashboards/CLAUDE.md
+        products/dashboards/backend/api/dashboard_template_schema.json
+        products/dashboards_v2/AGENTS.md
+        products/dashboards_v2/CLAUDE.md
+        products/data_modeling/backend/temporal/AGENTS.md
+        products/data_modeling/backend/temporal/CLAUDE.md
+        products/demo/backend/logic/dashboard_template_seeds
+        products/desktop/AGENTS.md
+        products/desktop/CLAUDE.md
+        products/desktop/packages/ui/src/features/browser-tabs/AGENTS.md
+        products/desktop/packages/ui/src/features/browser-tabs/CLAUDE.md
+        products/desktop/packages/ui/src/features/canvas/AGENTS.md
+        products/desktop/packages/ui/src/features/canvas/CLAUDE.md
+        products/desktop/packages/ui/src/features/inbox/AGENTS.md
+        products/desktop/packages/ui/src/features/inbox/CLAUDE.md
+        products/engineering_analytics/AGENTS.md
+        products/engineering_analytics/CLAUDE.md
+        products/engineering_analytics/frontend/AGENTS.md
+        products/engineering_analytics/frontend/CLAUDE.md
+        products/knowledge_writer/AGENTS.md
+        products/knowledge_writer/CLAUDE.md
+        products/knowledge_writer/merge_check
+        products/mobile/AGENTS.md
+        products/mobile/CLAUDE.md
+        products/notebooks/frontend
+        products/notebooks/notebook-widget-catalog.json
+        products/posthog_ai
+        products/posthog_ai/eval_harness/harness/AGENTS.md
+        products/posthog_ai/eval_harness/harness/CLAUDE.md
+        products/posthog_ai/evals/AGENTS.md
+        products/posthog_ai/evals/CLAUDE.md
+        products/posthog_ai/frontend/AGENTS.md
+        products/posthog_ai/frontend/CLAUDE.md
+        products/product_analytics/AGENTS.md
+        products/product_analytics/CLAUDE.md
+        products/product_analytics/frontend/insights
+        products/ruff.toml
+        products/signals/backend/emission/AGENTS.md
+        products/signals/backend/emission/CLAUDE.md
+        products/signals/backend/management/AGENTS.md
+        products/signals/backend/management/CLAUDE.md
+        products/signals/backend/report_generation/AGENTS.md
+        products/signals/backend/report_generation/CLAUDE.md
+        products/signals/backend/scout_harness/AGENTS.md
+        products/signals/backend/scout_harness/CLAUDE.md
+        products/signals/dags/inbox_ranking/AGENTS.md
+        products/signals/dags/inbox_ranking/CLAUDE.md
+        products/signals/eval/AGENTS.md
+        products/signals/eval/CLAUDE.md
+        products/signals/frontend/AGENTS.md
+        products/signals/frontend/CLAUDE.md
+        products/signals/skills
+        products/signals/skills/AGENTS.md
+        products/signals/skills/CLAUDE.md
+        products/stamphog/AGENTS.md
+        products/stamphog/CLAUDE.md
+        products/stamphog/packages
+        products/support/scripts/AGENTS.md
+        products/support/scripts/CLAUDE.md
+        products/today/AGENTS.md
+        products/today/CLAUDE.md
+        products/warehouse_sources/backend/temporal/data_imports/sources/AGENTS.md
+        products/warehouse_sources/backend/temporal/data_imports/sources/CLAUDE.md
+        products/warehouse_sources/sources
+        products/warehouse_sources/sources/AGENTS.md
+        products/warehouse_sources/sources/CLAUDE.md
+        proto/AGENTS.md
+        proto/CLAUDE.md
+        rust/AGENTS.md
+        rust/CLAUDE.md
+        rust/cyclotron-node-migrations/AGENTS.md
+        rust/cyclotron-node-migrations/CLAUDE.md
+        rust/cymbal/tests/static/native
+        rust/deltalite
+        rust/deltalite/python
+        rust/personhog-replica/AGENTS.md
+        rust/personhog-replica/CLAUDE.md
+        rust/personhog-router/AGENTS.md
+        rust/personhog-router/CLAUDE.md
+        services/mcp/AGENTS.md
+        services/mcp/CLAUDE.md
+        services/mcp/README.md
+        services/mcp/definitions
+        services/mcp/package.json
+        services/mcp/schema/exec-command-reference.md
+        services/mcp/schema/tool-definitions-all.json
+        services/mcp/scripts
+        services/mcp/src
+        showcase/scripts/actionlint.sh
+        showcase/scripts/build_mcp_ui_apps.sh
+        showcase/scripts/build_quill.sh
+        showcase/scripts/build_rust_test_archives.sh
+        showcase/scripts/check_mcp_ui_apps.sh
+        showcase/scripts/fetch_test_durations.sh
+        showcase/scripts/hadolint.sh
+        showcase/scripts/merge_rust_footprints.py
+        showcase/scripts/repo_invariants.sh
+        showcase/scripts/run_cargo_tests.sh
+        showcase/scripts/run_rust_tests.sh
+        showcase/scripts/rust_ci_env.sh
+        showcase/scripts/rust_footprint.py
+        showcase/scripts/rust_nextest.toml
+        tools/hogli-commands/hogli_commands
+        tools/hogli/AGENTS.md
+        tools/hogli/CLAUDE.md
+        tools/workflow-plan
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
@@ -2110,10 +2150,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2165,7 +2205,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2175,7 +2215,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2510,10 +2550,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2634,10 +2674,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2760,10 +2800,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2815,7 +2855,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -2825,7 +2865,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_4 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -3119,10 +3159,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3590,77 +3630,23 @@ jobs:
     name: Warm Hosted Caches
     env:
       ENACT_JOB_SPARSE_CONE: |-
-        .depot/actions
         .enact
+        .enact/env/js
+        .enact/env/py
         .enact/env/py-lite
         .enact/env/py-lite/enve.cue
         .flox/env/on-activate.sh
         .github
-        .github/actions
-        .github/scripts/migration-deletion-allowlist.txt
-        .github/scripts/post-duplication-section.mjs
-        .github/workflows
-        .semgrep/rules/security/idor-team-scoped-models.yaml
         bin
-        bin/lint-duplication.limits.json
-        bin/lint_duplication.py
         bin/turbo
-        cli/Cargo.toml
-        cli/src/main.rs
-        cli/src/utils/throttler.rs
         clickhouse-udfs
         common/hogvm
         common/plugin_transpiler
         common/replay-headless
         cue.mod
-        devenv
-        docs
-        docs/onboarding/package.json
         ee/frontend
-        frontend/@posthog/lemon-ui/package.json
-        frontend/bin/ci-report
-        frontend/jest.config.ts
-        frontend/src/generated/core/api.ts
-        frontend/src/lib/api-ratchet-baseline.txt
-        frontend/src/lib/api.ts
         frontend/src/queries
-        frontend/src/scenes/dashboard/DashboardHeader.test.tsx
-        frontend/src/scenes/sceneTypes.ts
-        frontend/src/test/jest.quarantine.runtime.fixture.ts
-        frontend/src/test/jest.quarantine.test.ts
-        frontend/src/toolbar/extension/release/package.json
-        funnel-udf
-        funnel-udf/Cargo.toml
-        funnel-udf/src/lib.rs
-        hog/evals/fixtures/storefront/package.json
-        hog/package.json
-        hoglint.exceptions.toml
-        hoglint.ledger
-        hoglint.toml
-        infra/clickhouse/config.xml
-        livestream/events/filter_test.go
-        nodejs/package.json
-        nodejs/tests/cdp/cdp-api.test.ts
-        packages/agent/biome.jsonc
-        packages/agent/package.json
-        packages/agent/packages/agent/package.json
-        packages/agent/packages/agent/src/utils/gateway.test.ts
-        packages/agent/pnpm-lock.yaml
-        packages/agent/pnpm-workspace.yaml
-        packages/quill/apps/storybook/package.json
-        packages/quill/packages/blocks/package.json
-        packages/quill/packages/charts/package.json
-        packages/quill/packages/components/package.json
-        packages/quill/packages/primitives/package.json
-        packages/quill/packages/quill/package.json
-        packages/quill/packages/tokens/package.json
-        playwright/e2e
-        playwright/package.json
-        posthog/api/test/rust_integration
-        posthog/logging
-        posthog/product_db_config.py
-        posthog/product_db_router.py
-        posthog/settings/base_variables.py
+        hog
         posthog/templates/replay_player_frame
         products/__init__.py
         products/access_control/backend
@@ -3702,6 +3688,7 @@ jobs:
         products/endpoints/backend
         products/engineering_analytics/backend
         products/error_tracking/backend
+        products/error_tracking/frontend/generated
         products/event_definitions/backend
         products/experiments/backend
         products/experiments/stats
@@ -3710,7 +3697,6 @@ jobs:
         products/field_notes/backend
         products/groups/backend
         products/growth/backend
-        products/isolation_baseline.txt
         products/knowledge_writer/backend
         products/legal_documents/backend
         products/links/backend
@@ -3726,12 +3712,13 @@ jobs:
         products/messaging/backend
         products/metrics/backend
         products/ml_inference/backend
+        products/mobile
         products/mobile/src/features/replay/web/phonePlayer.generated.replay
-        products/model_crossing_uses_baseline.txt
         products/notebooks/backend
         products/notifications/backend
         products/platform_features/backend
         products/posthog_ai/backend
+        products/posthog_ai/frontend/generated
         products/product_analytics/backend
         products/product_tours/backend
         products/pulse/backend
@@ -3743,6 +3730,7 @@ jobs:
         products/review_hog/backend
         products/security/backend
         products/signals/backend
+        products/signals/frontend/generated
         products/skills/backend
         products/slack_app/backend
         products/stamphog/backend
@@ -3764,43 +3752,13 @@ jobs:
         products/webmcp/backend
         products/wizard/backend
         products/workflows/backend
-        rust/capture/Cargo.toml
-        rust/capture/src
-        rust/capture/tests/events.rs
-        rust/personhog-test-harness
-        services
-        services/agent-proxy/package.json
-        services/credentials-service/package.json
-        services/credentials-service/src/catalogue.ts
         services/mcp/src/ui-apps
         services/mcp/tests
-        services/mcp/tests/hono
-        services/mcp/tsconfig.json
-        services/oauth-proxy/package.json
-        services/stripe-app/package.json
-        services/stripe-mock
         showcase/scripts/backend_runtime.py
-        showcase/scripts/live_stage_rust.sh
         showcase/scripts/setup.sh
-        tools
-        tools/dagster_test_selection.py
         tools/deploy-requirements
-        tools/hedgebox-dummy/package.json
-        tools/hedgebox-dummy/pnpm-workspace.yaml
+        tools/hedgebox-dummy
         tools/herdr-devbox-plugin
-        tools/hoglint
-        tools/hoglint/presets
-        tools/openapi-codegen/package.json
-        tools/phrocs/go.mod
-        tools/phrocs/internal/tui/app_test.go
-        tools/query-performance-ai
-        tools/query-performance-ai/query_performance_ai/sandboxed_autoresearch_agent/pi_plugin/package.json
-        tools/test_dagster_test_selection.py
-        tools/test_selection_verdict.py
-        tools/test_snob_backend_test_selection_shadow.py
-        tools/test_test_selection_verdict.py
-        tools/testmon_high_fanout_files.txt
-        tools/workflow-plan/package.json
     permissions:
       actions: write
       contents: read
@@ -3834,10 +3792,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="2d48b5d3d4a5ceaed99ffb3a76511e406d38e18614d45b24954f2809c56688aa"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="4e12a7fa6184e69c3f55a20fb7488b48ae68a286d56244dd2afe9dd03371ae3a"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0337bd8132c5661d94970dae5dd7b390284d2c2ffdfc41365b0ddf230f2704c7"; S_enve="3ba0c1e55a67866dee484db5bfe0631db509b0284b11043463a5aab51f47f07f"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="b979f756ca0ccfddc7686ff90844d7fac1cea8e74d1b61b0347f7c77b56608c4"; S_enve="4d2e6ffb38b7a1e6020c2e9baf58daa116870d2c69083a5213045c36a727b7ed"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-b15a0bed519f6e1c-cb-e21ae1a1dc65"
+        tag="enact-bin-dc463c7885fc1337-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3884,25 +3842,11 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse) from the Host Mirror
-      id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
-      continue-on-error: true
-      run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Checkout Repository (sparse)
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_CONE_1 --cone-env ENACT_CONE_2 --cone-env ENACT_CONE_3 --cone-env ENACT_CONE_5 --cone-env ENACT_JOB_SPARSE_CONE
       env:
-        ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
-        ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
         ENACT_FETCH_DEPTH: "1"
         ENACT_GIT_TOKEN: ${{ github.token }}
         ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}

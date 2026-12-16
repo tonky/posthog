@@ -26,6 +26,8 @@ mkdir -p "$store_dir"
 
 if [ "$seed_only" -eq 1 ]; then
     pnpm --dir "$runner_dir" fetch --frozen-lockfile --store-dir "$store_dir"
+    # Strip pnpm v11+ ephemeral external GC symlinks before R2 cache-pack snapshots the store (209-sol).
+    rm -rf "$store_dir"/v*/projects
     exit 0
 fi
 

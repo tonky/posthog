@@ -1722,8 +1722,27 @@ class ClickHouseKeepAliveRestoreTest(unittest.TestCase):
 
         ci_cue = (SCRIPTS.parents[1] / ".enact" / "ci.cue").read_text(encoding="utf-8")
 
+        def extract_cue_list(ident: str) -> list[str]:
+            m = re.search(rf"(?m)^{re.escape(ident)}:\s*\[(.*?)\]", ci_cue, re.DOTALL)
+            self.assertIsNotNone(m, f"CUE list {ident!r} not found in ci.cue")
+            assert m is not None
+            return re.findall(r'"([^"]+)"', m.group(1))
+
         def extract_cache_key(cache_name: str) -> list[str]:
-            m = re.search(rf'"{re.escape(cache_name)}":\s*\{{.*?key:\s*\[(.*?)\]', ci_cue, re.DOTALL)
+            start_m = re.search(rf'"{re.escape(cache_name)}":\s*\{{', ci_cue)
+            self.assertIsNotNone(start_m, f"cache {cache_name!r} not found in ci.cue")
+            assert start_m is not None
+            # Slice just this cache block up to the next sibling cache entry.
+            next_m = re.search(r'\n\t\t"[^"]+":\s*\{', ci_cue[start_m.end() :])
+            block = ci_cue[start_m.end() : start_m.end() + next_m.start()] if next_m else ci_cue[start_m.end() :]
+            mc = re.search(r"key:\s*list\.Concat\(\[(.*?)\]\)\s*$", block, re.DOTALL | re.MULTILINE)
+            if mc is not None:
+                body = mc.group(1)
+                items = re.findall(r'"([^"]+)"', body)
+                for ref in re.findall(r"(?<![\"'\w])(_[A-Za-z0-9_]+)", body):
+                    items.extend(extract_cue_list(ref))
+                return items
+            m = re.search(r"key:\s*\[(.*?)\]", block, re.DOTALL)
             self.assertIsNotNone(m, f"cache {cache_name!r} key not found in ci.cue")
             assert m is not None
             return re.findall(r'"([^"]+)"', m.group(1))

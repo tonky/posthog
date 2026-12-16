@@ -761,6 +761,13 @@ package schema
 }
 
 // Complete Pipeline specification.
+#ReachPolicy: {
+	// Glob patterns ignored ONLY during reach-map diff-aging (never during recording or PR selection).
+	ignore_paths?: [...string]
+	// Optional reach policy version; bumping it intentionally ages all existing footprints.
+	version?: string
+}
+
 #Pipeline: {
 	name:         string
 	description?: string
@@ -798,6 +805,9 @@ package schema
 
 	// Pipeline-wide default resource forecasting policy inherited by components and jobs
 	resource_forecast?: #ResourceForecastPolicy
+
+	// Reach-map aging policy (`ignore_paths` and `version`)
+	reach?: #ReachPolicy
 
 	// Dynamic component discovery command (optional)
 	components_discovery?: string | [...string]

@@ -24,6 +24,8 @@ _pgMigrationKeyGlobs: [
 	"!products/*/clickhouse/**",
 ]
 
+pipeline: reach: ignore_paths: [".enact/ci.cue"]
+
 _preflightStage: {
 	name: "preflight"
 	select: list.Concat([
@@ -302,7 +304,6 @@ pipeline: schema.#Pipeline & {
 			version: "4"
 			scope:   "shared"
 			key: list.Concat([[
-				"enve.lock",
 				".enact/env/py/enve.lock",
 				"uv.lock",
 				"products/db_routing.yaml",
