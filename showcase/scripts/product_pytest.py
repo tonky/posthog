@@ -96,8 +96,9 @@ GROUP_FLAGS = {
 #  if test_exporters.py ran >1m earlier in the same pytest process;
 #  marketing_analytics: SimpleTestCase tests hit DatabaseOperationForbidden when sharing a
 #  pytest process with other products that mutate Django caches/signals;
-#  tasks: caplog assertions break when sharing a pytest process with other products that reconfigure structlog).
-ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals", "metrics", "exports", "marketing_analytics", "tasks"})
+#  tasks: caplog assertions break when sharing a pytest process with other products that reconfigure structlog;
+#  data_catalog, slack_app: sqlparse/temporal/caplog state isolation from sibling products).
+ISOLATED_PRODUCTS = frozenset({"business_knowledge", "warehouse_sources", "signals", "metrics", "exports", "marketing_analytics", "tasks", "data_catalog", "slack_app"})
 
 
 # Full-catalog `warehouse_sources` tests call `SourceRegistry.get_all_sources()`,

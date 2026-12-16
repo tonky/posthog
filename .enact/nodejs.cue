@@ -368,8 +368,8 @@ pipeline: components: {
 			"nodejs/tests/helpers/mocks/job-queue.mock.ts",
 		]
 		shards: 2
-		// Measured 3.17 GiB nonreclaim peak (1897.4 MB task peak); 7 CDP services (drops replay-only seaweedfs-open & dynamodb) quantize to c3m8g even under the uncalibrated multi-service floor (3584 + 6*512 + 1024 = 7680M -> 8G), unlocking l7.
-		resources: {cpus: 3, memory_mb: 2048}
+		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 shard 1/2; 3584M gives ~7 GiB headroom.
+		resources: {cpus: 3, memory_mb: 3584}
 		uses:      _nodejsCdpServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
@@ -444,8 +444,8 @@ pipeline: components: {
 			"nodejs/tests/scenarios/**",
 			".flox/env/on-activate.sh",
 		]
-		// Measured 3.14 GiB nonreclaim peak on PR #162; 8 server services (drops replay-only dynamodb) quantize to c3m8g even under the uncalibrated multi-service floor (3584 + 7*512 + 1024 = 8192M -> 8G), unlocking l7.
-		resources: {cpus: 3, memory_mb: 2048}
+		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 with VictoriaMetrics; 3584M gives ~7 GiB headroom.
+		resources: {cpus: 3, memory_mb: 3584}
 		uses:      _nodejsServerServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
