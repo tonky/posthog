@@ -150,7 +150,7 @@ _nodejsArea: {
 	shards:      int | *1
 	recorder:         "own_linux"
 	recorded_by:      ["enact-node"]
-	resources:        {cpus: 3, memory_mb: int | *3072}
+	resources:        {cpus: int | *2, memory_mb: int | *3584}
 	record_resources: resources
 	target_scope?: {
 		default_target?: string
@@ -410,8 +410,8 @@ pipeline: components: {
 		environment_file: ".enact/env/nodejs/enve.cue"
 		depends_on:       ["nodejs_cdp", "nodejs_ingestion_core"]
 		watch_paths: ["nodejs/src/logs/**", "nodejs/tests/logs/**"]
-		// Measured 3.56 GiB nonreclaim peak (1606.6 MB task peak) with all 9 services; logs tests only use postgres, redis, clickhouse, kafka (drops CDP/replay-only services -> c3m8g, unlocking l7).
-		resources: {cpus: 3, memory_mb: 2048}
+		// Measured 1.61c avg and 2.70 GiB task + 0.75 GiB svc peak on PR #235; 2c / 3584M gives headroom while staying l7-eligible.
+		resources: {cpus: 2, memory_mb: 3584}
 		uses:      _nodejsLogsServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {
@@ -536,7 +536,8 @@ pipeline: components: {
 		]])
 		jobs: {
 			rust_ingestion_e2e: {
-				shards: 1
+				shards:        1
+				pr_pass_reuse: true
 				target_scope: {
 					tests: ["nodejs/tests/service-e2e/rust-ingestion-consumer.serial.test.ts"]
 					// Jest's HasteMap crawl reads unrelated Node.js test files; ignore them so
@@ -547,16 +548,18 @@ pipeline: components: {
 						{match: ["**"], engine: "reach"},
 					]
 				}
-				resources:        {cpus: 4, memory_mb: 8192}
+				// Measured 2.33c avg and 2.76 GiB task + 1.16 GiB svc peak on PR #235; 3c / 5120M unlocks l7.
+				resources:        {cpus: 3, memory_mb: 5120}
 				recorder:         "own_linux"
 				record_resources: resources
 				needs:            ["test_db:template"]
 				tasks: [{command: "showcase/scripts/run_nodejs_tests.sh --rust-ingestion-e2e {targets}", timeout: "45m"}]
 			}
 			build: {
-				technology:        ["typescript", "rust"]
-				services:          false
+				technology:         ["typescript", "rust"]
+				services:           false
 				cargo_target_cache: false
+				pr_pass_reuse:      true
 				resources:         {cpus: 4, memory_mb: 6144}
 				tasks: [{
 					name:    "Build Package"

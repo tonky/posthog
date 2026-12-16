@@ -107,9 +107,10 @@ pipeline: components: {
 			"hog/evals/fixtures/storefront/package.json",
 		]
 		jobs: test: {
-			name:       "Test"
-			test_suite: true
-			services:   false
+			name:          "Test"
+			test_suite:    true
+			services:      false
+			pr_pass_reuse: true
 			resources:  {cpus: 2.0, memory_mb: 2560}
 			tasks: [{
 				name:    "Run Tests"
@@ -255,6 +256,8 @@ pipeline: components: {
 			test: {
 				environment_file: ".enact/env/cli/enve.cue"
 				pr_pass_reuse:    true
+				// Measured 2.27c avg CPU and 3.98/4.00 GiB nonreclaim peak (695k max-reclaims, 1 OOM) in c2m4g on PR #235; 3c/5120M (c3m6g) gives headroom while staying l7-eligible.
+				resources:        {cpus: 3.0, memory_mb: 5120}
 				tasks: [{command: "../showcase/scripts/run_cargo_tests.sh cli --all-features -- {targets}"}]
 			}
 		}
@@ -276,7 +279,10 @@ pipeline: components: {
 		resources:        {cpus: 2.0, memory_mb: 1024}
 		record_resources: {cpus: 2.0, memory_mb: 1024}
 		watch_paths:      [".enact/env/rust/**", "funnel-udf/**", "showcase/scripts/run_cargo_tests.sh"]
-		test:        "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"
+		jobs: test: {
+			pr_pass_reuse: true
+			tasks: [{command: "../showcase/scripts/run_cargo_tests.sh funnel-udf -- {targets}"}]
+		}
 		target_scope: {
 			tests: ["funnel-udf/src/main.rs"]
 			rules: [{match: ["funnel-udf/**"], engine: "reach"}]
@@ -400,16 +406,25 @@ pipeline: components: {
 	"hobby_installer": _goModule & {
 		name:  "hobby_installer", title: "Hobby installer", root: "bin/hobby-installer"
 		lint:  _golangciLint
-		build: "go build -ldflags \"-s -w\" -o ../hobby-installer-development . && rm -f ../hobby-installer-development"
-		jobs: test: tasks: [{command: "../../showcase/scripts/run_go_tests.sh {targets}"}]
+		jobs: {
+			build: {
+				services:      false
+				pr_pass_reuse: true
+				tasks: [{command: "go build -ldflags \"-s -w\" -o ../hobby-installer-development . && rm -f ../hobby-installer-development"}]
+			}
+			test: tasks: [{command: "../../showcase/scripts/run_go_tests.sh {targets}"}]
+		}
 	}
 	"query_performance_ai": {
 		name: "query_performance_ai", title: "Query performance AI", technology: "python"
 		environment_file: ".enact/env/py-lite/enve.cue"
 		root: "tools/query-performance-ai", depends_on: ["py-root"]
-		test: {
-			dir:     "."
-			command: "uv run --no-sync pytest {targets}"
+		jobs: test: {
+			pr_pass_reuse: true
+			tasks: [{
+				dir:     "."
+				command: "uv run --no-sync pytest {targets}"
+			}]
 		}
 		recorder: "trace", record_resources: _recordPy
 		target_scope: {
@@ -489,6 +504,7 @@ pipeline: components: {
 		], _liveFlagsRust])
 		jobs: {
 			test: {
+				pr_pass_reuse:    true
 				recorder:         "own"
 				recorded_by:      ["live_footprint.py"]
 				resources:        {cpus: 2, memory_mb: 6144}

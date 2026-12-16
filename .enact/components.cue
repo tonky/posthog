@@ -322,7 +322,7 @@ _mcpVitestJob: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	needs:       _mcpUiAppsNeeds
-	resources:   {cpus: 2.0, memory_mb: 3072}
+	resources:   *{cpus: 2.0, memory_mb: 3072} | _
 }
 
 _rustTestScopeRules: [
@@ -592,10 +592,12 @@ pipeline: schema.#Pipeline & {
 				"packages/personhog-proto/pyproject.toml", "packages/owners-yaml/pyproject.toml", "tools/hogli/pyproject.toml",
 			]
 			jobs: test: {
-				name:          "Test"
-				test_suite:    true
-				services:      false
-				pr_pass_reuse: true
+				name:             "Test"
+				test_suite:       true
+				services:         false
+				pr_pass_reuse:    true
+				// Measured 1.25c avg / 0.51 GiB peak in c2m3g; 2c matches run_parallel_unittest.py cgroup cpu.max cap cleanly.
+				resources:        {cpus: 2.0, memory_mb: 1536}
 				tasks: [{command: ".venv/bin/python showcase/scripts/run_parallel_unittest.py {targets}"}]
 			}
 			recorder:         "trace"
@@ -657,6 +659,7 @@ pipeline: schema.#Pipeline & {
 					environment_file: ".enact/env/py-lite/enve.cue"
 					direct:           false
 					services:         false
+					pr_pass_reuse:    true
 					shards:           1
 					recorder:         "trace"
 					// Pin to uncontended GitHub-hosted ubuntu-26.04 VM so test_startup_import_budget.py's
@@ -692,11 +695,9 @@ pipeline: schema.#Pipeline & {
 				test: {
 					name:          "Test"
 					pr_pass_reuse: true
-					// Measured nonreclaim peak 6.26 GiB on mac1-c2m6g (oom_kill=1 at 6 GiB when running
-					// ClickHouse-heavy test_property_skip_indexes.py); 6144M + services + 1024M reserve
-					// quantizes above 6 GiB so base:test never lands on c2m6g. 4 CPUs prevent ClickHouse
-					// TRUNCATE TABLE on 6 rootless services from exceeding the 30s test send_receive_timeout.
-					resources:        {cpus: 4.0, memory_mb: 6144}
+					// Measured 1.14c avg (1.42c max) across 8 shards on PR #235; 3.0c frees 8 fleet cores while preserving
+					// ClickHouse TRUNCATE TABLE burst headroom on 6 rootless services.
+					resources:        {cpus: 3.0, memory_mb: 6144}
 					record_resources: resources
 					needs:            ["plugin_transpiler:build", "test_db:template"]
 					tasks: [
@@ -819,9 +820,9 @@ pipeline: schema.#Pipeline & {
 			max_shards:   16
 			shards:       16
 			shard_groups: {by: "products/*/", overhead_s: 1}
-			// 2 parallel pytest workers + 7 services (~5.4 GiB pytest + ~2.8 GiB services = 8.2 GiB peak,
-			// OOM-killed in 8 GiB container on PR #235 shard 4/16); 6144M gives 10 GiB headroom.
-			resources:        {cpus: 2.0, memory_mb: 6144}
+			// Measured 2.04c avg (2.58c max, CPU-pegged) and 6.71 GiB task + 2.80 GiB svc across 16 shards on PR #235;
+			// 3c / 7168M unthrottles the 27m critical path and gives clean RAM headroom.
+			resources:        {cpus: 3.0, memory_mb: 7168}
 			record_resources: resources
 			scoping: {
 				domain_roots:    ["posthog", "ee", "products"]
@@ -1007,8 +1008,8 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			shards:    3
-			// P11 (#207) measured 2.67-2.97 GiB nonreclaim peak (4.54 GiB cgroup peak) across 3 shards; 3072 + 2048 reserve -> c2m5g.
-			resources: {cpus: 2.0, memory_mb: 3072}
+			// Measured 5.58 GiB task + 1.40 GiB svc peak across 3 shards on PR #235; 5120M prevents OOM flakes while staying l7-eligible.
+			resources: {cpus: 2.0, memory_mb: 5120}
 			scoping: {
 				domain_roots:    ["posthog", "products"]
 				service_markers: ["django_db", "BaseTest", "ClickhouseTestMixin", "posthog.test"]
@@ -1063,8 +1064,9 @@ pipeline: schema.#Pipeline & {
 				"hoglint.toml", "hoglint.exceptions.toml", "hoglint.ledger", "tools/hoglint/**",
 			]
 			jobs: lint: {
-				direct:   true
-				services: false
+				direct:        true
+				services:      false
+				pr_pass_reuse: true
 				// Measured 2.6 GiB peak with 2,334 memory.events.max hits & 0.97c peg at 1c/3072M;
 				// 2c/4096M (c2m5g) removes throttling while staying l7-eligible.
 				resources: {cpus: 2.0, memory_mb: 4096}
@@ -1444,8 +1446,9 @@ pipeline: schema.#Pipeline & {
 					services:         false
 					pr_pass_reuse:    true
 					shards:           1
-					resources:        {cpus: 2.0, memory_mb: 3072}
-					record_resources: {cpus: 2.0, memory_mb: 3072}
+					// Measured 2.46c avg (CPU-pegged on 2c) and 1.25 GiB peak on PR #235; 3c / 2048M speeds up agent:test cleanly.
+					resources:        {cpus: 3.0, memory_mb: 2048}
+					record_resources: {cpus: 3.0, memory_mb: 2048}
 					recorder:         "own_linux"
 					recorded_by:      ["enact-node"]
 					tasks: [
@@ -1579,7 +1582,8 @@ pipeline: schema.#Pipeline & {
 					technology:         "rust"
 					cargo_target_cache: false
 					direct:             true
-					services:         false
+					services:           false
+					pr_pass_reuse:      true
 					worker:           "github"
 					resources:        {cpus: 2.0, memory_mb: 4096}
 					target_scope: {
@@ -1688,11 +1692,13 @@ pipeline: schema.#Pipeline & {
 					environment_file:   ".enact/env/rust-test/enve.cue"
 					cargo_target_cache: false
 					needs:              ["test_db:template", "rust_services:test_build"]
+					pr_pass_reuse:      true
 					worker:           "github"
 					arch:             "x86_64"
 					arch_reason:      "Consumes native Linux-x86_64 cargo-nextest test archives produced by rust_services:test_build on GitHub-hosted ubuntu-26.04 without self-hosted ibp8 queueing"
 					recorder:         "own_linux"
-					resources:        {cpus: 4, memory_mb: 6144}
+					// Measured 1.27c avg and 0.58 GiB task + 1.58 GiB svc peak on PR #235; right-sized to 2c / 3072M.
+					resources:        {cpus: 2, memory_mb: 3072}
 					record_resources: resources
 					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 					target_scope: {
@@ -1705,6 +1711,7 @@ pipeline: schema.#Pipeline & {
 					environment_file:   ".enact/env/rust/enve.cue"
 					technology:         "rust"
 					cargo_target_cache: false
+					pr_pass_reuse:      true
 					worker:             "github"
 					arch:             "x86_64"
 					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
@@ -1753,6 +1760,7 @@ pipeline: schema.#Pipeline & {
 				// hogvm is polyglot (typescript+python): RoleLockValidator::job checks component install_technology
 				// (python+node), so keep test_typescript on py (has node+pnpm+python+uv) until RoleLockValidator uses job tech.
 				environment_file: ".enact/env/py/enve.cue"
+				pr_pass_reuse:    true
 				recorder:         "trace"
 				record_resources: _recordJs
 				recorded_by:      ["enact-node"]
@@ -1930,18 +1938,20 @@ pipeline: schema.#Pipeline & {
 					name:             "Test"
 					pr_pass_reuse:    true
 					shards:           1
-					// Full-suite #133 peaked at 4,928 MB (3,012 MB avg); 6144 MB (+1024 reserve -> 7 GiB slot) unlocks l7
-					// while keeping full-suite headroom (narrow PRs use ~694 MB and will scale down further with Gate 115).
-					resources:        {cpus: 2.0, memory_mb: 6144}
-					record_resources: {cpus: 2.0, memory_mb: 6144}
+					// Measured 5.42c avg (CPU-pegged on 2c) and 6.57 GiB peak on PR #235; 4c / 7168M (c4m8g) stays l7-eligible.
+					resources:        {cpus: 4.0, memory_mb: 7168}
+					record_resources: {cpus: 4.0, memory_mb: 7168}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}"},
 					]
 				}
 				test_hono: _mcpVitestJob & {
-					name:          "Test (Hono)"
-					pr_pass_reuse: true
+					name:             "Test (Hono)"
+					pr_pass_reuse:    true
+					// Measured 2.17c avg and 4.84 GiB peak on PR #235; 3c / 5120M (c3m6g) gives headroom.
+					resources:        {cpus: 3.0, memory_mb: 5120}
+					record_resources: {cpus: 3.0, memory_mb: 5120}
 					tasks: [
 						{name: "Build", command: _mcpPrebuild},
 						{name: "Run Tests", command: "../../.enact/vitest/vitest.sh run --config vitest.hono.config.mts {relative_targets}"},
