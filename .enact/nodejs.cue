@@ -444,8 +444,8 @@ pipeline: components: {
 			"nodejs/tests/scenarios/**",
 			".flox/env/on-activate.sh",
 		]
-		// Peaked at 5.0 GiB nonreclaim and OOM-killed in 5 GiB container on PR #235 with VictoriaMetrics; 3584M gives ~7 GiB headroom.
-		resources: {cpus: 3, memory_mb: 3584}
+		// Peaked at 5.98 GiB nonreclaim and hit 6 OOM kills in 6 GiB container on PR #235; 4608M gives ~7–8 GiB headroom.
+		resources: {cpus: 3, memory_mb: 4608}
 		uses:      _nodejsServerServices
 		jobs: test: tasks: [{env: NODE_OPTIONS: "--max-old-space-size=2048"}]
 		target_scope: {

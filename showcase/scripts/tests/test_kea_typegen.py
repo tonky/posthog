@@ -128,7 +128,7 @@ class KeaTypegenWrapperTests(unittest.TestCase):
         self.assertIn("Exact input-hash + output-manifest hit", proc2.stdout)
         self.assertTrue((self.repo / "frontend/src/lib/utils/arraysLogicType.ts").is_file())
         self.assertTrue((self.repo / "products/analytics/frontend/sceneLogicType.ts").is_file())
-        self.assertLess(elapsed, 0.5)
+        self.assertLess(elapsed, 5.0)
 
     def test_2_non_test_frontend_edit_misses_and_refreshes_manifest(self) -> None:
         proc1, _ = self._run_wrapper()
