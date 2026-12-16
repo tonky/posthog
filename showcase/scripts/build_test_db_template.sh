@@ -15,11 +15,50 @@ source showcase/scripts/test_databases.sh
 # shellcheck source=template_lock.sh
 source showcase/scripts/template_lock.sh
 
+# On hosted runners where `$SNAPSHOT_ROOT/v3/$TEMPLATE_KEY` missed (e.g. a new PG migration
+# landed), best-effort restore the newest verified protected R2 `backend-templates` pack into
+# disposable staging and promote only a strict migration ancestor (`pg_template base`) so
+# `bootstrap_templates` tops up only the new migration instead of running a ~14m cold rebuild.
+_prior_staged_key=""
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ] \
+    && [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ]; then
+    if configure_template_cache 2>/dev/null && [ -n "${SNAPSHOT_DIR:-}" ] && [ ! -f "$SNAPSHOT_DIR/current-v3" ]; then
+        _prior_dir="$(mktemp -d "${TMPDIR:-/tmp}/enact-pg-prior.XXXXXXXX")"
+        trap 'rm -rf "$_prior_dir"' EXIT
+        if "${ENACT_EXE:-${ENACT_BIN:-enact}}" ci cache-pack restore \
+            --scope backend-templates \
+            --short-os-arch \
+            --require-inheritance-eligible \
+            --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH:-enact}" \
+            --expected-workflow "${ENACT_WARM_WORKFLOW:-posthog-platform - Warm Hosted Caches}" \
+            --symlinks deny \
+            --version "${ENACT_BACKEND_TEMPLATES_VERSION:-4}" \
+            --link-target "$_prior_dir" >/dev/null 2>&1; then
+            if _prior_base="$(pg_template base "$_prior_dir" 2>/dev/null)" && [ -d "$_prior_base" ]; then
+                _prior_key="$(basename "$(dirname "$_prior_base")")"
+                if [ -n "$_prior_key" ] && [ "$_prior_key" != "$TEMPLATE_KEY" ] && [ ! -e "$SNAPSHOT_ROOT/v3/$_prior_key" ]; then
+                    mkdir -p "$SNAPSHOT_ROOT/v3"
+                    mv "$(dirname "$_prior_base")" "$SNAPSHOT_ROOT/v3/$_prior_key"
+                    _prior_staged_key="$_prior_key"
+                    echo "build_test_db_template.sh: staged verified prior R2 backend-templates ancestor $_prior_key for incremental top-up" >&2
+                fi
+            fi
+        fi
+        rm -rf "$_prior_dir"
+        trap - EXIT
+    fi
+fi
+
 with_templates true
 
 configure_template_cache
 if [ ! -f "$SNAPSHOT_DIR/current-v3" ]; then
     with_templates dump_snapshots
+fi
+
+# Keep `$SNAPSHOT_ROOT/v3` non-accumulating so R2 cache-pack save uploads only `$TEMPLATE_KEY`.
+if [ -n "$_prior_staged_key" ] && [ "$_prior_staged_key" != "$TEMPLATE_KEY" ]; then
+    rm -rf "${SNAPSHOT_ROOT:?}/v3/$_prior_staged_key"
 fi
 
 gen=$(cat "$SNAPSHOT_DIR/current-v3")

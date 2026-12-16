@@ -7,6 +7,23 @@ import (
 
 let J = pipeline.#jobs
 
+// Shared ordered PG migration path globs (matching `enact helper pg-template`'s
+// `migration_re`, `not_postgres_re`, and `rust/persons_migrations/` prefix).
+// Referenced by both `live-pg-migrations` (live-v1) and `backend-templates` (v3)
+// so ClickHouse-only or async_migrations edits never invalidate PG templates.
+// Use `*.py` (never `**`) on Django migration directories so `__pycache__/*.pyc`
+// written during `Seed Cache` never mutates `hashFiles(...)` between Probe and Save.
+_pgMigrationKeyGlobs: [
+	"rust/persons_migrations/**",
+	"posthog/**/migrations/*.py",
+	"!posthog/clickhouse/migrations/**",
+	"!posthog/async_migrations/migrations/**",
+	"ee/**/migrations/*.py",
+	"!ee/clickhouse/migrations/**",
+	"products/**/migrations/*.py",
+	"!products/*/clickhouse/**",
+]
+
 _preflightStage: {
 	name: "preflight"
 	select: list.Concat([
@@ -171,8 +188,9 @@ pipeline: schema.#Pipeline & {
 				".enact/storybook-runner/patches/jest-junit@16.0.0.patch",
 			]
 			seed: {
-				worker:  "github"
-				command: "bash showcase/scripts/setup_storybook_runner.sh --seed-store"
+				worker:           "github"
+				environment_file: ".enact/env/js/enve.cue"
+				command:          "bash showcase/scripts/setup_storybook_runner.sh --seed-store"
 			}
 			used_by: {
 				components: ["storybook"]
@@ -187,9 +205,10 @@ pipeline: schema.#Pipeline & {
 			cache_pack: true
 			key:        _nativeAddonOutputsInputs
 			seed: {
-				worker:  "github"
-				install: ["node"]
-				command: "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
+				worker:           "github"
+				environment_file: ".enact/env/nodejs/enve.cue"
+				install:          ["node"]
+				command:          "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
 			}
 			used_by: {
 				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]
@@ -217,7 +236,7 @@ pipeline: schema.#Pipeline & {
 			version:    "1"
 			scope:      "shared"
 			cache_pack: true
-			key: [
+			key: list.Concat([[
 				".enact/env/py/enve.lock",
 				"uv.lock",
 				"products/db_routing.yaml",
@@ -226,14 +245,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/live_migrate_cache.py",
 				"showcase/scripts/test_databases.sh",
 				"showcase/scripts/template_inputs.py",
-				"rust/persons_migrations/**",
-				"posthog/**/migrations/**",
-				"!posthog/clickhouse/migrations/**",
-				"ee/**/migrations/**",
-				"!ee/clickhouse/migrations/**",
-				"products/**/migrations/**",
-				"!products/*/clickhouse/**",
-			]
+			], _pgMigrationKeyGlobs])
 			seed: {
 				worker:           "github"
 				environment_file: ".enact/env/py/enve.cue"
@@ -262,9 +274,9 @@ pipeline: schema.#Pipeline & {
 				"uv.lock",
 				"infra/clickhouse/config.xml",
 				"showcase/scripts/live_migrate_cache.py",
-				"posthog/clickhouse/migrations/**",
-				"ee/clickhouse/migrations/**",
-				"products/*/clickhouse/**",
+				"posthog/clickhouse/migrations/*.py",
+				"ee/clickhouse/migrations/*.py",
+				"products/*/clickhouse/**/*.py",
 			]
 			seed: {
 				worker:           "github"
@@ -289,7 +301,7 @@ pipeline: schema.#Pipeline & {
 			paths:   ["~/.cache/enact/snapshots/v3"]
 			version: "4"
 			scope:   "shared"
-			key: [
+			key: list.Concat([[
 				"enve.lock",
 				".enact/env/py/enve.lock",
 				"uv.lock",
@@ -302,12 +314,8 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/template_lock.sh",
 				"showcase/scripts/build_test_db_template.sh",
 				"showcase/scripts/template_publications.py",
-				"rust/persons_migrations/**",
-				"posthog/**/migrations/**",
-				"ee/**/migrations/**",
-				"products/**/migrations/**",
 				"posthog/management/commands/setup_test_environment.py",
-			]
+			], _pgMigrationKeyGlobs])
 			seed: {
 				worker:           "github"
 				environment_file: ".enact/env/py/enve.cue"
@@ -351,8 +359,9 @@ pipeline: schema.#Pipeline & {
 				".enact/env/rust/enve.lock",
 			]
 			seed: {
-				worker:  "github"
-				command: "bash showcase/scripts/rust_affected_crates.sh --build-only"
+				worker:           "github"
+				environment_file: ".enact/env/rust/enve.cue"
+				command:          "bash showcase/scripts/rust_affected_crates.sh --build-only"
 			}
 			used_by: {
 				components: ["rust_services"]
