@@ -1502,6 +1502,7 @@ pipeline: schema.#Pipeline & {
 			workspace_scope: {include_dependencies: false, include: list.Concat([_python_monolith_include, ["rust", "proto", ".github/rust-images.yml", ".github/workflows/ci.yml", ".github/workflows/enact-promote.yml", "frontend/src/lib/components/SignupReferralSource.tsx", "frontend/src/lib/constants.tsx", "nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts"]])}
 			watch_paths: list.Concat([_rustNonDeltalitePy, [
 				".enact/env/rust/**",
+				".enact/env/rust-test/**",
 				"posthog/api/feature_flag.py",
 				"posthog/models/feature_flag/flags_cache.py", "posthog/models/feature_flag/feature_flag.py",
 				"showcase/scripts/build_rust_test_archives.sh", "showcase/scripts/merge_rust_footprints.py",
@@ -1593,9 +1594,9 @@ pipeline: schema.#Pipeline & {
 					}]
 				}
 				test: {
-					// Deliberate root: runs cargo-nextest against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
+					// Slim Rust integration-test env (same Rust/OpenSSL compiler closure as rust/enve.cue + Rust test services; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
 					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
-					environment_file:   "enve.cue"
+					environment_file:   ".enact/env/rust-test/enve.cue"
 					technology:         "rust"
 					cargo_target_cache: false
 					needs:              ["test_db:template", "rust_services:test_build"]
@@ -1683,8 +1684,8 @@ pipeline: schema.#Pipeline & {
 					}
 				}
 				test_ignored: {
-					// Deliberate root: runs cargo-nextest --ignored against etcd, valkey-cluster, seaweedfs-open, and ingestion services.
-					environment_file:   "enve.cue"
+					// Slim Rust integration-test env (same Rust/OpenSSL compiler closure as rust/enve.cue + Rust test services; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
+					environment_file:   ".enact/env/rust-test/enve.cue"
 					cargo_target_cache: false
 					needs:              ["test_db:template", "rust_services:test_build"]
 					worker:           "github"
@@ -1952,7 +1953,6 @@ pipeline: schema.#Pipeline & {
 				}
 				typecheck: {
 					environment_file: ".enact/env/js/enve.cue"
-					direct:           true
 					pr_pass_reuse:    true
 					resources: {cpus: 2.0, memory_mb: 3072}
 					needs:     _mcpUiAppsNeeds
@@ -2033,8 +2033,8 @@ pipeline: schema.#Pipeline & {
 			name:             "e2e_build"
 			title:            "PostHog E2E Native & Rust Service Binaries"
 			technology:       ["typescript", "rust"]
-			// Deliberate root: builds Node native addons (pnpm/turbo) and Rust live services (cargo) together.
-			environment_file: "enve.cue"
+			// Slim Node.js + Rust env (drops Playwright/Chromium/GTK4/Mesa/FFmpeg/Go/Temporal/Azurite/etcd/pgbouncer from root enve.cue).
+			environment_file: ".enact/env/nodejs-rust/enve.cue"
 			root:             "."
 			cargo: workspace: "rust"
 			depends_on:       ["js-root", "proto", "plugin_transpiler", "build_once"]
@@ -2048,6 +2048,7 @@ pipeline: schema.#Pipeline & {
 			watch_paths: list.Concat([
 				_liveCaptureRust, _liveIngestionNode,
 				[
+					".enact/env/nodejs-rust/**",
 					"proto/**", "common/plugin_transpiler/**",
 					"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 					"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
@@ -2072,6 +2073,7 @@ pipeline: schema.#Pipeline & {
 					key: list.Concat([
 						_liveCaptureRust, _liveIngestionNodeKey, _buildOnceKey,
 						[
+							".enact/env/nodejs-rust/enve.cue", ".enact/env/nodejs-rust/enve.lock",
 							"proto/**", "common/plugin_transpiler/**",
 							"showcase/scripts/build_e2e.sh", "showcase/scripts/build_hogvm.sh", "showcase/scripts/native_addon_cache.py",
 							"showcase/scripts/live_stage_rust.sh", "showcase/scripts/rust_ci_env.sh",
