@@ -116,10 +116,14 @@ pipeline: components: {
 			"showcase/scripts/run_personhog_gate.sh",
 			"showcase/scripts/free_ports.sh",
 		], _rustEveryCrate])
-		resources: {cpus: 4, memory_mb: 8192}
-		test: {
-			command: "../../showcase/scripts/run_personhog_gate.sh {targets}"
-			timeout: "40m"
+		// Measured 2.78c avg and 1.30 GiB task + 1.17 GiB svc peak on PR #235; 4c / 4096M unlocks l7.
+		resources: {cpus: 4, memory_mb: 4096}
+		jobs: test: {
+			pr_pass_reuse: true
+			tasks: [{
+				command: "../../showcase/scripts/run_personhog_gate.sh {targets}"
+				timeout: "40m"
+			}]
 		}
 		target_scope: {
 			tests: ["rust/personhog-test-harness/src/scenarios/gate.rs"]
