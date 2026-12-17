@@ -375,31 +375,6 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.template, J.test]
 			}
 		}
-		"rust-cargo-registry": {
-			name:             "Cargo registry cache (standalone cli & funnel_udf)"
-			paths:            ["~/.cargo/registry"]
-			version:          "3"
-			scope:            "shared"
-			arch_independent: true
-			cache_pack:       true
-			optional:         true
-			refresh:          "rolling"
-			key: [
-				"rust/Cargo.lock",
-				"cli/Cargo.lock",
-				"funnel-udf/Cargo.lock",
-				"rust/common/hogvm/node/Cargo.lock",
-			]
-			seed: {
-				worker:           "github"
-				environment_file: ".enact/env/rust/enve.cue"
-				command:          "bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && cargo fetch --manifest-path cli/Cargo.toml --locked && cargo fetch --manifest-path funnel-udf/Cargo.toml --locked && cargo fetch --manifest-path rust/common/hogvm/node/Cargo.toml --locked'"
-			}
-			used_by: {
-				components: ["cli", "funnel_udf"]
-				jobs:       [J.test, J.lint]
-			}
-		}
 		"rust-affected-services": {
 			name:       "Compiled Rust affected-services selector"
 			paths:      [".enact/state/affected-services"]

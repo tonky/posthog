@@ -391,6 +391,7 @@ pipeline: schema.#Pipeline & {
 				".github/workflows/enact-promote.yml",
 				".github/workflows/enact-pr-cleanup.yml",
 				"showcase/scripts/warm_rust_clippy_target.sh",
+				"showcase/scripts/warm_rust_test_target.sh",
 			]
 		}
 		"build_once": _harness & {
@@ -1528,7 +1529,7 @@ pipeline: schema.#Pipeline & {
 					arch:             "x86_64"
 					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives on GitHub-hosted ubuntu-26.04 with R2 sccache for x86_64 rust_services test consumers (avoids 40 Mbit/s home-uplink archive upload bottleneck)"
 					resources:        {cpus: 4, memory_mb: 11264}
-					caches:           _rustJobCaches
+					caches:           list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by

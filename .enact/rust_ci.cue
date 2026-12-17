@@ -52,6 +52,31 @@ _rustClippyTarget: schema.#BuildCachePack & {
 	}
 }
 
+// Typed `#BuildCachePack` (`rust/target` test-build pack, mtime-preserved via
+// `save-rust-mtimes` / `restore-rust-mtimes`) consumed by `rust_services:test_build`.
+_rustTestTarget: schema.#BuildCachePack & {
+	kind:             schema.#CacheKind.Build
+	id:               "rust-test-target"
+	driver:           schema.#CacheDriver.Pack
+	trust:            schema.#CacheTrust.Protected
+	arch_independent: false
+	version:          "1"
+	path:             "rust/target"
+	key: [
+		"rust/Cargo.lock",
+		"rust/Cargo.toml",
+		".enact/env/rust/enve.lock",
+		"showcase/scripts/warm_rust_test_target.sh",
+	]
+	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
+	seed: {
+		worker:           "github"
+		environment_file: ".enact/env/rust/enve.cue"
+		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
+		command:          "bash showcase/scripts/warm_rust_test_target.sh"
+	}
+}
+
 _rustJobCaches: [
 	{target: _rustCaches.registry},
 	{target: _rustCaches.git},

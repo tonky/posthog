@@ -671,6 +671,43 @@ jobs:
           ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
           ENACT_CACHE_PACK_VERSION: "4"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Restore R2 Cache Pack [rust-test-target]
+        id: cache_rust_test_target
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-test-target,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: |
+          set -eu
+          _m=--link-target
+          [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && _m=--materialize-at
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" "$_m" "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+          if _out="$(enact "$@")"; then
+            printf '%s\n' "$_out"
+            _restored=false
+            case "$(printf '%s\n' "$_out" | tail -n 1)" in
+              *'"status":"ok"'*) _restored=true ;;
+            esac
+            if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$_restored" = true ] && [ -f "$ENACT_CACHE_PACK_TARGET/.enact-source-mtimes.json" ]; then
+              if ! enact cache restore-rust-mtimes --target-dir "$ENACT_CACHE_PACK_TARGET"; then
+                echo "::warning::Discarding restored target ($ENACT_CACHE_PACK_TARGET): invalid .enact-source-mtimes.json" >&2
+                rm -rf "$ENACT_CACHE_PACK_TARGET"
+                echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+                echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
+              fi
+            fi
+          else
+            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+            echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
+          ENACT_CACHE_PACK_SCOPE: rust-test-target
+          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+          ENACT_CACHE_PACK_TARGET: rust/target
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [rust-workspace-cargo-git]
         id: cache_rust_workspace_cargo_git
         if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-workspace-cargo-git,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
