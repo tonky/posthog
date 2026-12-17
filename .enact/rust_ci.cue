@@ -161,6 +161,7 @@ _rustLintDomain: {
 	_domainDepDirs: [...string] | *[]
 	_domainPkgs: [...string]
 	_extraCaches: [...schema.#CacheRef] | *[]
+	_extraScopeInclude: [...string] | *[]
 	title:            "PostHog Rust Lint (\(_domainTitle))"
 	kind:             "library"
 	domain:           "ingestion"
@@ -170,7 +171,7 @@ _rustLintDomain: {
 	// Structural isolation: depends ONLY on `proto` (NEVER `test_db`/`test_env`/`geoip`/`py-root`),
 	// and runs in parallel with other domains (cross-domain edges live in `watch_paths`, not `depends_on`).
 	depends_on:      ["proto"]
-	workspace_scope: {include_dependencies: false, include: _rustBuildScopeInclude}
+	workspace_scope: {include_dependencies: false, include: list.Concat([_rustBuildScopeInclude, _extraScopeInclude])}
 	watch_paths: list.Concat([
 		_rustLintSharedWatchPaths,
 		[for d in _domainDirs {"rust/\(d)/**"}],
@@ -245,6 +246,7 @@ _rustTestDomain: {
 	_domainPkgs:     [...string] | *[]
 	_domainDepDirs:  [...string] | *[]
 	_extraWatchPaths: [...string] | *[]
+	_extraScopeInclude: [...string] | *[]
 	_domainExclude:  [...string] | *[]
 	_domainNotRun:   [...{tests: [...string], reason: string}] | *[]
 	_domainNeeds:    [...string] | *[]
@@ -259,7 +261,7 @@ _rustTestDomain: {
 	environment_file: _domainEnvFile
 	root:             "."
 	cargo: workspace: "rust"
-	workspace_scope: {include_dependencies: false, include: _rustTestScopeInclude}
+	workspace_scope: {include_dependencies: false, include: list.Concat([_rustTestScopeInclude, _extraScopeInclude])}
 	watch_paths: list.Concat([
 		_rustTestSharedWatchPaths,
 		[for d in _domainDirs {"rust/\(d)/**"}],
@@ -616,8 +618,9 @@ pipeline: components: {
 		]
 	}
 	"rust_lint_replay": _rustLintDomain & {
-		name:           "rust_lint_replay"
-		_domainTitle:   "replay"
+		name:               "rust_lint_replay"
+		_domainTitle:       "replay"
+		_extraScopeInclude: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json"]
 		_domainDepDirs: ["common", "capture"]
 		_domainDirs: [
 			"replay-anonymizer", "replay-anonymizer-node", "ai-research/replay-core-v4",
@@ -806,8 +809,9 @@ pipeline: components: {
 		]
 	}
 	"rust_test_replay": _rustTestDomain & {
-		name:              "rust_test_replay"
-		_domainTitle:      "replay"
+		name:               "rust_test_replay"
+		_domainTitle:       "replay"
+		_extraScopeInclude: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json"]
 		_domainDepDirs:    ["common", "capture"]
 		_domainDirs:       pipeline.components.rust_lint_replay._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_replay._domainPkgs

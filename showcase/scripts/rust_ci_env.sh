@@ -128,3 +128,5 @@ rust_no_assertions() {
             "debug-assertions = false", "overflow-checks = false"' <<<"$meta" >"$file.$$" &&
         mv "$file.$$" "$file" && echo "$file"
 }
+
+# re-warm rust-clippy-target + rust-test-target-* with pattern-order inputs digest

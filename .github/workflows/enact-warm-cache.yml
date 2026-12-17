@@ -472,13 +472,18 @@ jobs:
           digest="$(python3 -c '
         import glob, hashlib, json, os, sys
         patterns = json.loads(os.environ["ENACT_WARM_KEY_PATTERNS"])
-        include, exclude = set(), set()
+        exclude = set()
         for pat in patterns:
             if pat.startswith("!"):
                 exclude.update(glob.glob(pat[1:], recursive=True))
-            else:
-                include.update(glob.glob(pat, recursive=True))
-        files = sorted(p for p in (include - exclude) if os.path.isfile(p))
+        files, seen = [], set()
+        for pat in patterns:
+            if pat.startswith("!"):
+                continue
+            for p in sorted(glob.glob(pat, recursive=True)):
+                if p not in exclude and p not in seen and os.path.isfile(p):
+                    seen.add(p)
+                    files.append(p)
         if files:
             outer = hashlib.sha256()
             for p in files:
@@ -593,13 +598,18 @@ jobs:
             dep_digest="$(ENACT_WARM_KEY_PATTERNS="$dep_patterns" python3 -c '
         import glob, hashlib, json, os, sys
         patterns = json.loads(os.environ["ENACT_WARM_KEY_PATTERNS"])
-        include, exclude = set(), set()
+        exclude = set()
         for pat in patterns:
             if pat.startswith("!"):
                 exclude.update(glob.glob(pat[1:], recursive=True))
-            else:
-                include.update(glob.glob(pat, recursive=True))
-        files = sorted(p for p in (include - exclude) if os.path.isfile(p))
+        files, seen = [], set()
+        for pat in patterns:
+            if pat.startswith("!"):
+                continue
+            for p in sorted(glob.glob(pat, recursive=True)):
+                if p not in exclude and p not in seen and os.path.isfile(p):
+                    seen.add(p)
+                    files.append(p)
         if files:
             outer = hashlib.sha256()
             for p in files:

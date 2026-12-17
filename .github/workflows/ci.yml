@@ -460,6 +460,7 @@ jobs:
         .github
         bin
         cue.mod
+        nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json
         posthog/cloud_utils.py
         posthog/conftest.py
         showcase/scripts/collection_identity.py
