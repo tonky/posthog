@@ -248,6 +248,7 @@ e2e_run_batch() { # <workers> [spec...]
     [ -z "${ENACT_SKIPS_FILE:-}" ] || reporters=("--reporter=list,$root/showcase/scripts/node_reads.mjs")
     (cd playwright && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES=1 \
         PLAYWRIGHT_RESULTS_DIR="$results/run" \
+        NODE_PATH="$root/.enact/e2e-frontend-shims/node_modules${NODE_PATH:+:$NODE_PATH}" \
         NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $root/.enact/vitest/node_env_preload.cjs" \
         pnpm exec playwright test --config "$root/showcase/playwright.enact.config.ts" "$@" \
         ${reporters[@]+"${reporters[@]}"} --workers="$workers" --update-snapshots) || rc=$?

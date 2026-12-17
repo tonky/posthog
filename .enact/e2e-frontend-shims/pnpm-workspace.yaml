@@ -1,0 +1,19 @@
+packages:
+  - '.'
+
+overrides:
+  kea: 4.0.0-pre.6
+  react-dom: 18.3.1
+
+patchedDependencies:
+  dayjs@1.11.11: patches/dayjs@1.11.11.patch
+
+supportedArchitectures:
+  os:
+    - linux
+    - darwin
+  cpu:
+    - x64
+    - arm64
+  libc:
+    - glibc

@@ -430,6 +430,15 @@ jobs:
       env:
         ENACT_HANDOFF_ARTIFACT: enact-reach-map
         GH_TOKEN: ${{ github.token }}
+    - name: restore Host Cache [E2E scoped pnpm store]
+      id: host_cache_e2e_pnpm_store
+      if: steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',e2e-pnpm-store,')
+      continue-on-error: true
+      run: enact ci host-cache restore
+      env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+        ENACT_HOST_CACHE_KEY: e2e-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/e2e/enve.lock', '.enact/env/js/enve.lock', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'nodejs/package.json', 'playwright/package.json', '.enact/e2e-frontend-shims/package.json', '.enact/e2e-frontend-shims/pnpm-workspace.yaml', '.enact/e2e-frontend-shims/pnpm-lock.yaml', '.enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch', 'showcase/scripts/setup_e2e_runner.sh') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/e2e-pnpm-store
     - name: restore Host Cache [frontend kea-typegen cache]
       id: host_cache_frontend_kea_typegen
       if: steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,')
@@ -761,6 +770,23 @@ jobs:
           ENACT_CACHE_PACK_SCOPE: desktop-pnpm-store
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
           ENACT_CACHE_PACK_TARGET: .enact/state/desktop-pnpm-store
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Restore R2 Cache Pack [E2E scoped pnpm store]
+        id: cache_e2e_pnpm_store
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',e2e-pnpm-store,') && steps.host_cache_e2e_pnpm_store.outputs.hit != 'true'
+        continue-on-error: true
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_SCOPE: e2e-pnpm-store
+          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+          ENACT_CACHE_PACK_TARGET: .enact/state/e2e-pnpm-store
           ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [frontend kea-typegen cache]
@@ -1772,6 +1798,14 @@ jobs:
         name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
+    - name: save Host Cache [E2E scoped pnpm store]
+      id: save_host_cache_e2e_pnpm_store
+      if: steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',e2e-pnpm-store,')
+      continue-on-error: true
+      run: enact ci host-cache save
+      env:
+        ENACT_HOST_CACHE_KEY: e2e-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/e2e/enve.lock', '.enact/env/js/enve.lock', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'nodejs/package.json', 'playwright/package.json', '.enact/e2e-frontend-shims/package.json', '.enact/e2e-frontend-shims/pnpm-workspace.yaml', '.enact/e2e-frontend-shims/pnpm-lock.yaml', '.enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch', 'showcase/scripts/setup_e2e_runner.sh') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/e2e-pnpm-store
     - name: save Host Cache [frontend kea-typegen cache]
       id: save_host_cache_frontend_kea_typegen
       if: steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',frontend-kea-typegen,')
@@ -2082,6 +2116,7 @@ jobs:
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
         ENACT_ADVISORY_STEPS: |-
+          save_host_cache_e2e_pnpm_store|save Host Cache [E2E scoped pnpm store]|${{ steps.save_host_cache_e2e_pnpm_store.outcome }}||
           save_host_cache_frontend_kea_typegen|save Host Cache [frontend kea-typegen cache]|${{ steps.save_host_cache_frontend_kea_typegen.outcome }}||
           save_host_cache_frontend_tsgo|save Host Cache [frontend tsgo declaration-emit cache]|${{ steps.save_host_cache_frontend_tsgo.outcome }}||
           save_host_cache_nodejs_turbo_build|save Host Cache [Node.js Turbo build cache (@posthog/hogvm + @posthog/replay-headless)]|${{ steps.save_host_cache_nodejs_turbo_build.outcome }}||
