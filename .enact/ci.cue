@@ -115,7 +115,7 @@ pipeline: schema.#Pipeline & {
 		cpu_margin:    1.25
 		min_attempts:  3
 		min: {cpus: 1.0, memory_mb: 2048}
-		max: {cpus: 8.0, memory_mb: 16384}
+		max: {cpus: 16.0, memory_mb: 32768}
 	}
 
 	env: {
