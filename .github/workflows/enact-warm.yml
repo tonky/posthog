@@ -119,10 +119,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -376,10 +376,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -587,10 +587,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -763,10 +781,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1046,10 +1064,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1277,10 +1295,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -1495,10 +1531,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1726,10 +1762,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -1984,10 +2038,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2185,10 +2239,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -2389,10 +2461,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2593,10 +2665,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -2792,10 +2882,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2967,10 +3057,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -3165,10 +3273,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3341,10 +3449,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -3543,10 +3669,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -3719,10 +3845,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -3922,10 +4066,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -4098,10 +4242,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -4482,10 +4644,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5370,10 +5532,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -5524,106 +5686,124 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
         ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
-    - parallel:
-      - name: Prune R2 Node Store
-        id: node_store_prune
-        if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
-        run: |-
-          RUN_PREFIX=""
-          ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-          ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-          if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-            echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+    - name: Prune R2 Node Store
+      id: node_store_prune
+      if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) }}
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
             exit 1
           fi
-          if [ -f "$ENACT_ENV_FILE" ]; then
-            if ! command -v enve >/dev/null 2>&1; then
-              echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-              exit 1
-            fi
-            if [ ! -f "$ENACT_LOCK_FILE" ]; then
-              echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-              exit 1
-            fi
-            RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-          fi
-          $RUN_PREFIX pnpm store prune
-        env:
-          ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
-          npm_config_store_dir: .enact/state/pnpm-store
-      - name: Save R2 Node Cache Pack
-        if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
-        run: |
-          set -eu
-          target="$ENACT_CACHE_PACK_TARGET"
-          case "$target" in
-            '~/'*) target="$HOME/${target#'~/'}" ;;
-            '~') target="$HOME" ;;
-          esac
-          if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
-            echo "::error::cache-pack source directory missing or empty: $target" >&2
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
             exit 1
           fi
-          if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
-            for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
-              if [ -L "$_link" ]; then
-                case "$(readlink "$_link")" in
-                  /*|..|../*) rm -f "$_link" ;;
-                esac
-              fi
-            done
-          fi
-          if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-            _rp="${RUN_PREFIX:-}"
-            if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-            $_rp pnpm store status --store-dir "$target"
-            touch "$target/.enact-pnpm-store-verified"
-          fi
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX pnpm store prune
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
+        npm_config_store_dir: .enact/state/pnpm-store
+    - name: Save R2 Node Cache Pack
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact')) && steps.warm_select.outputs.any == 'true' && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.node_store_prune.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
+      run: |
+        set -eu
+        target="$ENACT_CACHE_PACK_TARGET"
+        case "$target" in
+          '~/'*) target="$HOME/${target#'~/'}" ;;
+          '~') target="$HOME" ;;
+        esac
+        if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
+          echo "::error::cache-pack source directory missing or empty: $target" >&2
+          exit 1
+        fi
+        if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
+          for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
+            if [ -L "$_link" ]; then
+              case "$(readlink "$_link")" in
+                /*|..|../*) rm -f "$_link" ;;
+              esac
+            fi
+          done
+        fi
+        if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
+          rm -f "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
           else
-            os_arch="${os}-${arch}"
+            _status_rc=127
           fi
-          set -- ci cache-pack save \
-            --source "$target" \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer protected \
-            --inheritance-eligible \
-            --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
           fi
-          if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
-          fi
-          if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
-            set -- "$@" --allow-hardlinks
-          fi
-          enact "$@"
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERIFY_PNPM_STORE: "true"
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        fi
+        os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+        case "$(uname -m)" in
+          x86_64|amd64) arch="x64" ;;
+          aarch64|arm64) arch="arm64" ;;
+          *) arch="$(uname -m)" ;;
+        esac
+        if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
+          os_arch="$os"
+        else
+          os_arch="${os}-${arch}"
+        fi
+        set -- ci cache-pack save \
+          --source "$target" \
+          --scope "$ENACT_CACHE_PACK_SCOPE" \
+          --os-arch "$os_arch" \
+          --pointer protected \
+          --inheritance-eligible \
+          --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
+          --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
+        if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
+          set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        fi
+        if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
+          set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
+        fi
+        if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
+          set -- "$@" --allow-hardlinks
+        fi
+        enact "$@"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
+        ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+        ENACT_CACHE_PACK_SCOPE: node-cache
+        ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+        ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
+        ENACT_CACHE_PACK_VERIFY_PNPM_STORE: "true"
+        ENACT_CACHE_PACK_VERSION: v4
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        ENACT_ENVIRONMENT_FILE: .enact/env/js/enve.cue
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-hosted-python:
     name: Warm Hosted Caches (Python)
     permissions:
@@ -6030,10 +6210,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -6193,10 +6373,28 @@ jobs:
         fi
         if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
           rm -f "$target/.enact-pnpm-store-verified"
-          _rp="${RUN_PREFIX:-}"
-          if [ -z "$_rp" ] && command -v enve >/dev/null 2>&1; then _rp="enve run --locked --"; fi
-          $_rp pnpm store status --store-dir "$target"
-          touch "$target/.enact-pnpm-store-verified"
+          _status_rc=0
+          if [ -n "${RUN_PREFIX:-}" ]; then
+            $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
+          elif command -v enve >/dev/null 2>&1; then
+            if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+              enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
+            else
+              enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
+            fi
+          elif command -v pnpm >/dev/null 2>&1; then
+            pnpm store status --store-dir "$target" || _status_rc=$?
+          else
+            _status_rc=127
+          fi
+          if [ "$_status_rc" -eq 0 ]; then
+            touch "$target/.enact-pnpm-store-verified"
+          elif [ "$_status_rc" -eq 127 ]; then
+            echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
+          else
+            echo "::error::pnpm store status verification failed (exit $_status_rc) for $target; preserving existing R2 pointer" >&2
+            exit "$_status_rc"
+          fi
         fi
         os="$(uname -s | tr '[:upper:]' '[:lower:]')"
         case "$(uname -m)" in
@@ -6291,10 +6489,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -7045,10 +7243,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5a1d214a1039d85df9de0395305789d9c35fbb12676d5831bb0324052b8402dd"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="806e5de5deac802d6159c3ec5905fb09aa690d87da44fd0aca8de32e91bbe7fb"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="0c9b5a58515935c8839da58775170311a84472bd1512490c06deb76bf8159b6e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="4af3a9a34c58990d436db9e62359f2593e84c4896e52c32a4535b46162dd7da4"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-2c237924b032d231-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-f4014e22b9c72007-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
