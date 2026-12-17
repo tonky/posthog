@@ -39,3 +39,5 @@ pub mod v1;
 
 // Re-export timestamp parsing from common-types for backwards compatibility
 pub use common_types::timestamp;
+
+// dev-mode sparse-coverage batch1 probe

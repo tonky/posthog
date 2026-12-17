@@ -12,3 +12,5 @@ pub mod query_tags;
 pub mod storage_error;
 
 pub use pool_monitor::{spawn_pool_monitor, MonitoredPool};
+
+// dev-mode sparse-coverage batch1 probe

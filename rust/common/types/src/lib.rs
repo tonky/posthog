@@ -56,3 +56,5 @@ pub mod format {
     pub use crate::formats::parse_datetime_assuming_utc;
     pub use crate::formats::CH_FORMAT;
 }
+
+// dev-mode sparse-coverage batch1 probe

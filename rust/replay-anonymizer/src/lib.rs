@@ -113,3 +113,5 @@ pub(crate) mod testkit {
         format!("data:image/png;base64,{}", png_base64(w, h, color))
     }
 }
+
+// dev-mode sparse-coverage batch1 probe
