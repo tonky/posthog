@@ -1054,7 +1054,7 @@ jobs:
           ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-registry
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: ~/.cargo/registry
-          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_CACHE_PACK_VERSION: "2"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Download the Selected CI History
         id: history-download

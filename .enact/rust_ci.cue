@@ -20,9 +20,9 @@ _rustCaches: schema.#RustCaches & {
 	registry_seed: {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
-		command:          "cargo fetch --manifest-path rust/Cargo.toml --locked"
+		command:          "bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && rm -rf \"${CARGO_HOME:-$HOME/.cargo}/registry/src\"'"
 	}
-	registry: version: "1"
+	registry: version: "2"
 	git:      version: "1"
 }
 

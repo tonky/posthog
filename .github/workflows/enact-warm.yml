@@ -4332,7 +4332,7 @@ jobs:
           ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-registry
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: ~/.cargo/registry
-          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_CACHE_PACK_VERSION: "2"
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
@@ -4793,7 +4793,7 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX cargo fetch --manifest-path rust/Cargo.toml --locked
+        $RUN_PREFIX bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && rm -rf "${CARGO_HOME:-$HOME/.cargo}/registry/src"'
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     - name: Save R2 Cache Pack [rust-workspace-cargo-git]
@@ -5013,7 +5013,7 @@ jobs:
         ENACT_PUSH_SHA: ${{ github.sha }}
         ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT: "true"
         ENACT_WARM_CUSTOM_PACK_SCOPE: rust-workspace-cargo-registry
-        ENACT_WARM_CUSTOM_PACK_VERSION: "1"
+        ENACT_WARM_CUSTOM_PACK_VERSION: "2"
         ENACT_WARM_RULES: +^rust/Cargo\.lock$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
@@ -5148,7 +5148,7 @@ jobs:
         ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-registry
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cargo/registry
-        ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_PACK_VERSION: "2"
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
@@ -5199,7 +5199,7 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX cargo fetch --manifest-path rust/Cargo.toml --locked
+        $RUN_PREFIX bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && rm -rf "${CARGO_HOME:-$HOME/.cargo}/registry/src"'
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     - name: Save R2 Cache Pack [rust-workspace-cargo-registry]
@@ -5302,7 +5302,7 @@ jobs:
         ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-registry
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cargo/registry
-        ENACT_CACHE_PACK_VERSION: "1"
+        ENACT_CACHE_PACK_VERSION: "2"
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
