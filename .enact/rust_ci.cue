@@ -46,7 +46,7 @@ _rustClippyTarget: schema.#BuildCachePack & {
 	]
 	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
 	seed: {
-		worker:           "github"
+		worker:           "ax102"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
 		command:          "bash showcase/scripts/warm_rust_clippy_target.sh"
@@ -72,7 +72,7 @@ _rustTestTarget: schema.#BuildCachePack & {
 	]
 	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
 	seed: {
-		worker:           "github"
+		worker:           "ax102"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
 		command:          "env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
