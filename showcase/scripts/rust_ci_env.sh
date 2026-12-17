@@ -57,9 +57,9 @@ if command -v mold >/dev/null 2>&1; then
 fi
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
 export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=gcc
-export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
-export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
-export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
+export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable -C linker-features=-lld -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
+export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --cfg aes_armv8 --cfg polyval_armv8 -C link-arg=-fuse-ld=$_linux_ld$_linux_rpath"
+export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable -C link-arg=-fuse-ld=lld"
 unset _linux_ld _linux_rpath
 
 # Rust compilation caching is handled via typed `#PackageCache` + `#BuildCachePack`
