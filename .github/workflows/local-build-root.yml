@@ -65,10 +65,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="216c612a732b4650c4d4aacdb4462e4340e59fadd35fe1b987f0d3087247262e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="73cd57e7bd657cc8383e2edcbad3b7b4305da7751514e20dab418077bfe94cd1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="c456d3e46ba5b857c428800cefe1e24e372f86f788b3dd0a79c4f3cdb09bab6b"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="72386daf6026ac8e1c16d7fad527c45b4cb7b667f0fbe4546b78f4f90b106112"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-75d2357aeacc7cb3-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-06f3810665794db2-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -671,41 +671,47 @@ jobs:
           ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
           ENACT_CACHE_PACK_VERSION: "4"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      - name: Restore R2 Cache Pack [Cargo git dependencies cache]
-        id: cache_rust_cargo_git
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-cargo-git,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      - name: Restore R2 Cache Pack [rust-workspace-cargo-git]
+        id: cache_rust_workspace_cargo_git
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-workspace-cargo-git,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         run: |
           set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          _m=--link-target
+          [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && _m=--materialize-at
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" "$_m" "$ENACT_CACHE_PACK_TARGET"
           [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
           [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
           [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
           enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
         env:
           ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
-          ENACT_CACHE_PACK_SCOPE: rust-cargo-git
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock') }}
+          ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-git
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: ~/.cargo/git
           ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      - name: Restore R2 Cache Pack [Cargo registry cache]
-        id: cache_rust_cargo_registry
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-cargo-registry,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      - name: Restore R2 Cache Pack [rust-workspace-cargo-registry]
+        id: cache_rust_workspace_cargo_registry
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',rust-workspace-cargo-registry,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         run: |
           set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          _m=--link-target
+          [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && _m=--materialize-at
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" "$_m" "$ENACT_CACHE_PACK_TARGET"
           [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
           [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
           [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
           enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
         env:
           ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
-          ENACT_CACHE_PACK_SCOPE: rust-cargo-registry
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock') }}
+          ENACT_CACHE_PACK_SCOPE: rust-workspace-cargo-registry
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: ~/.cargo/registry
-          ENACT_CACHE_PACK_VERSION: "3"
+          ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
     - name: Record Restored Package Caches
       if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -740,6 +746,48 @@ jobs:
           ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
+    - name: Start sccache Daemon
+      id: start_sccache_sccache
+      if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',sccache,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |
+        set -eu
+        if [ -z "${SCCACHE_BUCKET:-}" ] || [ -z "${ENACT_SCCACHE_AWS_ACCESS_KEY_ID:-}" ] || [ -z "${ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY:-}" ]; then
+          if [ "${SCCACHE_REQUIRE_REMOTE:-}" = 1 ]; then
+            echo "::error::sccache warm daemon requires SCCACHE_BUCKET and R2 write credentials" >&2
+            exit 1
+          fi
+          exit 0
+        fi
+        _dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/enact-sc.XXXXXX")"
+        uds="${_dir}/s.sock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && command -v enve >/dev/null 2>&1; then
+          SCCACHE_SERVER_UDS="$uds" enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- env \
+            AWS_ACCESS_KEY_ID="$ENACT_SCCACHE_AWS_ACCESS_KEY_ID" \
+            AWS_SECRET_ACCESS_KEY="$ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY" \
+            sccache --start-server || { rm -rf "$_dir"; exit 1; }
+        else
+          SCCACHE_SERVER_UDS="$uds" env \
+            AWS_ACCESS_KEY_ID="$ENACT_SCCACHE_AWS_ACCESS_KEY_ID" \
+            AWS_SECRET_ACCESS_KEY="$ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY" \
+            sccache --start-server || { rm -rf "$_dir"; exit 1; }
+        fi
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then
+          echo "uds=$uds" >> "$GITHUB_OUTPUT"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
+        ENACT_SCCACHE_AWS_ACCESS_KEY_ID: ${{ (secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID) }}
+        ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY) }}
+        SCCACHE_BASEDIRS: ${{ github.workspace }}
+        SCCACHE_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        SCCACHE_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        SCCACHE_IDLE_TIMEOUT: "0"
+        SCCACHE_REGION: auto
+        SCCACHE_S3_KEY_PREFIX: sccache/posthog/
+        SCCACHE_S3_RW_MODE: READ_ONLY
+        SCCACHE_S3_USE_SSL: "true"
     - name: Execute Component Task
       if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
@@ -769,6 +817,27 @@ jobs:
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
+        RUSTC_WRAPPER: ${{ steps.start_sccache_sccache.outputs.ready == 'true' && 'sccache' || '' }}
+        SCCACHE_BASEDIRS: ${{ github.workspace }}
+        SCCACHE_SERVER_UDS: ${{ steps.start_sccache_sccache.outputs.ready == 'true' && steps.start_sccache_sccache.outputs.uds || '' }}
+    - name: Stop sccache Daemon & Show Stats
+      if: ${{ (always() && steps.start_sccache_sccache.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |
+        set -u
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && command -v enve >/dev/null 2>&1; then
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- sccache --show-stats || true
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- sccache --stop-server || true
+        else
+          sccache --show-stats || true
+          sccache --stop-server || true
+        fi
+        if [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
+          rm -rf "$(dirname "$SCCACHE_SERVER_UDS")"
+        fi
+      env:
+        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
+        SCCACHE_SERVER_UDS: ${{ steps.start_sccache_sccache.outputs.uds }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-

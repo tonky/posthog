@@ -1516,14 +1516,6 @@ pipeline: schema.#Pipeline & {
 				"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 			], _djangoMigrations])
 			jobs: {
-				fmt: {
-					environment_file: ".enact/env/rust/enve.cue"
-					technology:       "rust"
-					direct:           true
-					services:         false
-					resources:        {cpus: 1.0, memory_mb: 1024}
-					tasks: [{dir: "rust", command: "cargo fmt --check"}]
-				}
 				test_build: {
 					name:               "Test Build"
 					environment_file:   ".enact/env/rust/enve.cue"
@@ -1535,6 +1527,7 @@ pipeline: schema.#Pipeline & {
 					arch:             "x86_64"
 					arch_reason:      "Compiles native Linux-x86_64 cargo-nextest test archives on GitHub-hosted ubuntu-26.04 with R2 sccache for x86_64 rust_services test consumers (avoids 40 Mbit/s home-uplink archive upload bottleneck)"
 					resources:        {cpus: 4, memory_mb: 11264}
+					caches:           _rustJobCaches
 					outputs: {
 						// Arch-bound (arch_independent defaults to false): compiles native Rust
 						// test binaries into per-package cargo-nextest archives keyed by
@@ -1577,32 +1570,13 @@ pipeline: schema.#Pipeline & {
 						timeout: "45m"
 					}]
 				}
-				lint: {
-					environment_file:   ".enact/env/rust/enve.cue"
-					technology:         "rust"
-					cargo_target_cache: false
-					direct:             true
-					services:           false
-					pr_pass_reuse:      true
-					worker:           "github"
-					resources:        {cpus: 2.0, memory_mb: 4096}
-					target_scope: {
-						select_in_job: true
-						tests:         _rustCrates
-						rules:         list.Concat([[{match: ["clippy.toml"], action: "full_component"}], _rustCrateRules])
-					}
-					tasks: [{
-						dir:     "rust"
-						command: "set -- {targets}; p=--workspace; case \" $* \" in *Cargo.toml*|'  ') ;; *) p=$(printf -- '-p %s ' \"$@\") ;; esac; bash -c 'cd .. && source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --all-targets --all-features $1 -- -D warnings && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear' _ \"$p\""
-						timeout: "45m"
-					}]
-				}
 				test: {
 					// Slim Rust integration-test env (same Rust/OpenSSL compiler closure as rust/enve.cue + Rust test services; drops Node/Playwright/Go/Temporal/Azurite/DynamoDB/VictoriaMetrics/Maildev).
 					// technology: "rust" skips Python venv seed restore & uv sync (~2 min/shard); non-ignored Rust tests use stdlib python3 only.
 					environment_file:   ".enact/env/rust-test/enve.cue"
 					technology:         "rust"
 					cargo_target_cache: false
+					caches:             _rustPackOnlyCaches
 					needs:              ["test_db:template", "rust_services:test_build"]
 					pr_pass_reuse:    true
 					worker:           "github"
@@ -1705,24 +1679,6 @@ pipeline: schema.#Pipeline & {
 						fallback: "none"
 						rules:    _rustTestScopeRules
 						tests:    list.Concat([["rust/cymbal/src/modes/processing/stages/rate_limiting/limiter.rs"], _rustIgnoredBinaries])
-					}
-				}
-				build: {
-					environment_file:   ".enact/env/rust/enve.cue"
-					technology:         "rust"
-					cargo_target_cache: false
-					pr_pass_reuse:      true
-					worker:             "github"
-					arch:             "x86_64"
-					arch_reason:      "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
-					shards:           1
-					services:         false
-					resources:        {cpus: 4, memory_mb: 8192}
-					tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
-					target_scope: {
-						select_in_job: true
-						tests:         _rustCrates
-						rules:         list.Concat([[{match: ["clippy.toml"], action: "ignore"}], _rustCrateRules])
 					}
 				}
 			}
@@ -2076,6 +2032,7 @@ pipeline: schema.#Pipeline & {
 				technology: ["typescript", "rust"]
 				// Measured memory.events.max=28,721 on l7-c4m5g (PR #170); 5120 + 1024 reserve -> c4m6g.
 				resources:  {cpus: 4, memory_mb: 5120}
+				caches:     _rustPackOnlyCaches
 				needs:      ["plugin_transpiler:build"]
 				outputs: {
 					paths: [

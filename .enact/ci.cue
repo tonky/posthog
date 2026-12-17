@@ -2,6 +2,7 @@ package replay
 
 import (
 	"list"
+	"strings"
 	"enact.dev/schema"
 )
 
@@ -34,10 +35,10 @@ _preflightStage: {
 			{component: "agent_proxy", job: J.typecheck},
 			{component: "oauth_proxy", job: J.typecheck},
 		],
-		// Keep heavy Rust `cargo clippy` lints (`rust_services:lint`, `cli:lint`) and cold
-		// `hoglint compare` (`product_structure:lint`, ~2.6 GiB) in the matrix stage so
-		// `Stage: Preflight` stays lightweight and avoids pulling Rust caches or stalling on memory.
-		[for name, c in pipeline.components if name != "rust_services" && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
+		// Keep heavy Rust `cargo clippy`/`cargo shear` lints (`rust_build:lint`, `rust_lint_*:lint`,
+		// `cli:lint`) and cold `hoglint compare` (`product_structure:lint`, ~2.6 GiB) in the matrix
+		// stage so `Stage: Preflight` stays lightweight and avoids pulling Rust caches or stalling on memory.
+		[for name, c in pipeline.components if name != "rust_build" && !strings.HasPrefix(name, "rust_lint_") && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
 			component: name, job: J.lint
 		}],
 	])
@@ -56,7 +57,15 @@ _testStage: {
 			{component: "mcp", job: J.typecheck},
 			{component: "desktop", job: J.typecheck},
 			{component: "dagster", job: J.typecheck},
-			{component: "rust_services", job: J.lint},
+			{component: "rust_build", job: J.lint},
+			{component: "rust_lint_common", job: J.lint},
+			{component: "rust_lint_personhog", job: J.lint},
+			{component: "rust_lint_ingestion", job: J.lint},
+			{component: "rust_lint_capture", job: J.lint},
+			{component: "rust_lint_replay", job: J.lint},
+			{component: "rust_lint_cohorts", job: J.lint},
+			{component: "rust_lint_flags", job: J.lint},
+			{component: "rust_lint_misc", job: J.lint},
 			{component: "cli", job: J.lint},
 			{component: "product_structure", job: J.lint},
 			J.audit, J.jscpd,
@@ -367,7 +376,7 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		"rust-cargo-registry": {
-			name:             "Cargo registry cache"
+			name:             "Cargo registry cache (standalone cli & funnel_udf)"
 			paths:            ["~/.cargo/registry"]
 			version:          "3"
 			scope:            "shared"
@@ -387,30 +396,8 @@ pipeline: schema.#Pipeline & {
 				command:          "bash -ec 'cargo fetch --manifest-path rust/Cargo.toml --locked && cargo fetch --manifest-path cli/Cargo.toml --locked && cargo fetch --manifest-path funnel-udf/Cargo.toml --locked && cargo fetch --manifest-path rust/common/hogvm/node/Cargo.toml --locked'"
 			}
 			used_by: {
-				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "cli", "deltalite", "e2e_build", "funnel_udf"]
-				jobs:       [J.test_build, J.test, J.lint, J.build]
-			}
-		}
-		"rust-cargo-git": {
-			name:             "Cargo git dependencies cache"
-			paths:            ["~/.cargo/git"]
-			version:          "1"
-			scope:            "shared"
-			arch_independent: true
-			cache_pack:       true
-			optional:         true
-			refresh:          "rolling"
-			key: [
-				"rust/Cargo.lock",
-			]
-			seed: {
-				worker:           "github"
-				environment_file: ".enact/env/rust/enve.cue"
-				command:          "cargo fetch --manifest-path rust/Cargo.toml --locked"
-			}
-			used_by: {
-				components: ["rust_services", "live_flags_rust", "personhog_gate", "flags_integration", "deltalite", "e2e_build"]
-				jobs:       [J.test_build, J.test, J.lint, J.build]
+				components: ["cli", "funnel_udf"]
+				jobs:       [J.test, J.lint]
 			}
 		}
 		"rust-affected-services": {
@@ -431,8 +418,18 @@ pipeline: schema.#Pipeline & {
 				command:          "bash showcase/scripts/rust_affected_crates.sh --build-only"
 			}
 			used_by: {
-				components: ["rust_services"]
-				jobs:       [J.lint, J.build]
+				components: [
+					"rust_build",
+					"rust_lint_common",
+					"rust_lint_personhog",
+					"rust_lint_ingestion",
+					"rust_lint_capture",
+					"rust_lint_replay",
+					"rust_lint_cohorts",
+					"rust_lint_flags",
+					"rust_lint_misc",
+				]
+				jobs: [J.lint, J.build]
 			}
 		}
 		"geolite2-mmdb": {

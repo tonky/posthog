@@ -2,8 +2,125 @@ package replay
 
 import (
 	"list"
+	"strings"
 	"enact.dev/schema"
 )
+
+// Typed Rust workspace caches (`impl/cache-schema.md`):
+// - `registry` (`rust-workspace-cargo-registry`, arch_independent) keyed strictly on `rust/Cargo.lock`
+//   so every `rust/` workspace consumer's sparse checkout cone contains the key file.
+// - `git` (`rust-workspace-cargo-git`, arch_independent) auto-detects git deps from `rust/Cargo.lock`.
+// - `cas` (`sccache`, `trust: Protected`, namespace `"posthog"`) starts a job-private UDS daemon
+//   (`Start sccache Daemon`) with scoped `ENACT_SCCACHE_AWS_*` creds and `always()` teardown.
+_rustCaches: schema.#RustCaches & {
+	lockfiles:        ["rust/Cargo.lock"]
+	environment_file: ".enact/env/rust/enve.cue"
+	namespace:        "posthog"
+	registry_id:      "rust-workspace-cargo-registry"
+	git_id:           "rust-workspace-cargo-git"
+	trust:            schema.#CacheTrust.Protected
+	registry_seed: {
+		worker:           "github"
+		environment_file: ".enact/env/rust/enve.cue"
+		command:          "cargo fetch --manifest-path rust/Cargo.toml --locked"
+	}
+	registry: version: "1"
+	git:      version: "1"
+	cas: seed: {
+		worker:           "github"
+		environment_file: ".enact/env/rust/enve.cue"
+		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
+		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy --workspace --all-targets --all-features -- -D warnings'"
+	}
+}
+
+_rustJobCaches: [
+	{target: _rustCaches.registry},
+	{target: _rustCaches.git},
+	{target: _rustCaches.cas},
+]
+_rustPackOnlyCaches: [
+	{target: _rustCaches.registry},
+	{target: _rustCaches.git},
+]
+
+_rustBuildWatchPaths: list.Concat([_rustNonDeltalitePy, [
+	".enact/env/rust/**",
+	"showcase/scripts/rust_ci_env.sh",
+	"showcase/scripts/run_rust_lint.sh",
+	"showcase/scripts/{run_rust_release_build.sh,rust_affected_crates.sh}",
+	"clippy.toml",
+	"products/mcp_analytics/shared/ai_labs.json",
+	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+]])
+
+_rustBuildScopeInclude: [
+	"rust", "proto", ".github/rust-images.yml", ".github/workflows/ci.yml",
+	".github/workflows/enact-promote.yml",
+	"frontend/src/lib/components/SignupReferralSource.tsx",
+	"frontend/src/lib/constants.tsx",
+	"nodejs/src/session-recording",
+	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+	"products/mcp_analytics/shared/ai_labs.json",
+	"clippy.toml", "showcase/scripts",
+]
+
+_rustLintSharedWatchPaths: list.Concat([_rustWorkspaceEveryCrate, [
+	".enact/env/rust/**",
+	"showcase/scripts/rust_ci_env.sh",
+	"showcase/scripts/run_rust_lint.sh",
+	"showcase/scripts/rust_affected_crates.sh",
+	"clippy.toml",
+	"proto/**/*.proto",
+	"products/mcp_analytics/shared/ai_labs.json",
+	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+]])
+
+_rustLintDomain: {
+	_domainTitle: string
+	_domainDirs: [...string]
+	_domainDepDirs: [...string] | *[]
+	_domainPkgs: [...string]
+	title:            "PostHog Rust Lint (\(_domainTitle))"
+	kind:             "library"
+	domain:           "ingestion"
+	technology:       "rust"
+	root:             "."
+	cargo: workspace: "rust"
+	// Structural isolation: depends ONLY on `proto` (NEVER `test_db`/`test_env`/`geoip`/`py-root`),
+	// and runs in parallel with other domains (cross-domain edges live in `watch_paths`, not `depends_on`).
+	depends_on:      ["proto"]
+	workspace_scope: {include_dependencies: false, include: _rustBuildScopeInclude}
+	watch_paths: list.Concat([
+		_rustLintSharedWatchPaths,
+		[for d in _domainDirs {"rust/\(d)/**"}],
+		[for d in _domainDepDirs {"rust/\(d)/**"}],
+	])
+	jobs: lint: {
+		environment_file:   ".enact/env/rust/enve.cue"
+		technology:         "rust"
+		cargo_target_cache: false
+		direct:             true
+		services:           false
+		pr_pass_reuse:      true
+		worker:             "github"
+		resources:          {cpus: 4.0, memory_mb: 8192}
+		caches:             _rustJobCaches
+		target_scope: {
+			select_in_job: true
+			tests:         [for d in _domainDirs {"rust/\(d)/Cargo.toml"}]
+			rules: list.Concat([
+				[{match: ["clippy.toml", "showcase/scripts/run_rust_lint.sh"], action: "full_component"}],
+				_rustCrateRules,
+			])
+		}
+		tasks: [{
+			dir:     "rust"
+			command: "../showcase/scripts/run_rust_lint.sh --packages \(strings.Join(_domainPkgs, ",")) {targets}"
+			timeout: "30m"
+		}]
+	}
+}
 
 _rustWorkspaceEveryCrate: [
 	"rust/Cargo.toml", "rust/Cargo.lock", "rust/.cargo/**", "rust/.sqlx/**",
@@ -75,6 +192,7 @@ pipeline: components: {
 			services:         false
 			builds:           true
 			resources:        {cpus: 4, memory_mb: 4096}
+			caches:           _rustJobCaches
 			outputs: {
 				paths: [".enact/state/live-bin/live_flags_rust"]
 				key: list.Concat([
@@ -120,6 +238,7 @@ pipeline: components: {
 		resources: {cpus: 4, memory_mb: 4096}
 		jobs: test: {
 			pr_pass_reuse: true
+			caches:        _rustPackOnlyCaches
 			tasks: [{
 				command: "../../showcase/scripts/run_personhog_gate.sh {targets}"
 				timeout: "40m"
@@ -164,6 +283,7 @@ pipeline: components: {
 		jobs: test: {
 			technology:    "python"
 			pr_pass_reuse: true
+			caches:        _rustPackOnlyCaches
 			needs:         ["test_db:template", "live_flags_rust:build"]
 			tasks: [{
 				command: "../../../../showcase/scripts/run_flags_integration.sh {targets}"
@@ -178,5 +298,188 @@ pipeline: components: {
 			}
 		}
 		uses: _ingestionServices
+	}
+	"rust_build": {
+		name:             "rust_build"
+		title:            "PostHog Rust Format, Shear & Release Build"
+		kind:             "service"
+		domain:           "ingestion"
+		technology:       "rust"
+		root:             "."
+		cargo: workspace: "rust"
+		// Structural isolation: depends ONLY on `proto` (NEVER `test_db`/`test_env`/`geoip`/`py-root`).
+		depends_on:      ["proto"]
+		workspace_scope: {include_dependencies: false, include: _rustBuildScopeInclude}
+		watch_paths:     _rustBuildWatchPaths
+		jobs: {
+			fmt: {
+				environment_file: ".enact/env/rust/enve.cue"
+				technology:       "rust"
+				direct:           true
+				services:         false
+				resources:        {cpus: 1.0, memory_mb: 1024}
+				tasks: [{dir: "rust", command: "cargo fmt --check"}]
+			}
+			lint: {
+				name:               "Cargo Shear"
+				environment_file:   ".enact/env/rust/enve.cue"
+				technology:         "rust"
+				cargo_target_cache: false
+				direct:             true
+				services:           false
+				pr_pass_reuse:      true
+				worker:             "github"
+				resources:          {cpus: 2.0, memory_mb: 2048}
+				caches:             _rustPackOnlyCaches
+				tasks: [{
+					dir:     "rust"
+					command: "bash -euo pipefail -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear'"
+					timeout: "15m"
+				}]
+			}
+			build: {
+				environment_file:   ".enact/env/rust/enve.cue"
+				technology:         "rust"
+				cargo_target_cache: false
+				pr_pass_reuse:      true
+				worker:             "github"
+				arch:               "x86_64"
+				arch_reason:        "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
+				shards:             1
+				services:           false
+				resources:          {cpus: 4, memory_mb: 8192}
+				caches:             _rustJobCaches
+				tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
+				target_scope: {
+					select_in_job: true
+					tests:         _rustCrates
+					rules:         list.Concat([[{match: ["clippy.toml"], action: "ignore"}], _rustCrateRules])
+				}
+			}
+		}
+	}
+	"rust_lint_common": _rustLintDomain & {
+		name:         "rust_lint_common"
+		_domainTitle: "common/*"
+		_domainDirs: [
+			"common/alloc", "common/assignment-coordination", "common/cache",
+			"common/cohort-team-access", "common/compression", "common/continuous_profiling",
+			"common/cookieless", "common/database", "common/dns", "common/geoip",
+			"common/grpc", "common/health", "common/hogvm", "common/hypercache",
+			"common/ingestion-response", "common/ingestion_warnings", "common/k8s-awareness",
+			"common/kafka", "common/kafka-consumer", "common/keyed-stash", "common/lifecycle",
+			"common/limiters", "common/liveness", "common/metrics", "common/posthog",
+			"common/profiler", "common/redis", "common/s3", "common/serve_metrics",
+			"common/sqlx-macros", "common/symbol_data", "common/temporal", "common/types",
+		]
+		_domainPkgs: [
+			"common-alloc", "assignment-coordination", "common-cache",
+			"common-cohort-team-access", "common-compression", "common-continuous-profiling",
+			"common-cookieless", "common-database", "common-dns", "common-geoip",
+			"common-grpc", "health", "hogvm", "common-hypercache",
+			"common-ingestion-response", "common-ingestion-warnings", "k8s-awareness",
+			"common-kafka", "common-kafka-consumer", "keyed-stash", "lifecycle",
+			"limiters", "common-liveness", "common-metrics", "common-posthog",
+			"common-profiler", "common-redis", "common-s3", "serve-metrics",
+			"common-sqlx-macros", "posthog-symbol-data", "common-temporal", "common-types",
+		]
+	}
+	"rust_lint_personhog": _rustLintDomain & {
+		name:           "rust_lint_personhog"
+		_domainTitle:   "personhog"
+		_domainDepDirs: ["common"]
+		_domainDirs: [
+			"personhog-changelog-relay", "personhog-common", "personhog-coordination",
+			"personhog-identity", "personhog-leader", "personhog-parity-monitor",
+			"personhog-proto", "personhog-replica", "personhog-router",
+			"personhog-stateright", "personhog-test-harness", "personhog-writer",
+		]
+		_domainPkgs: [
+			"personhog-changelog-relay", "personhog-common", "personhog-coordination",
+			"personhog-identity", "personhog-leader", "personhog-parity-monitor",
+			"personhog-proto", "personhog-replica", "personhog-router",
+			"personhog-stateright", "personhog-test-harness", "personhog-writer",
+		]
+	}
+	"rust_lint_ingestion": _rustLintDomain & {
+		name:           "rust_lint_ingestion"
+		_domainTitle:   "ingestion"
+		_domainDepDirs: ["common", "personhog-*"]
+		_domainDirs: [
+			"ingestion-consumer", "ingestion-control-plane", "ingestion-framework",
+			"ingestion-worker-proto", "kafka-assigner", "kafka-assigner-proto",
+			"kafka-deduplicator", "logs-ingestion", "usage-ingestion", "usage-ingestion-proto",
+		]
+		_domainPkgs: [
+			"ingestion-consumer", "ingestion-control-plane", "ingestion-framework",
+			"ingestion-worker-proto", "kafka-assigner", "kafka-assigner-proto",
+			"kafka-deduplicator", "logs-ingestion", "usage-ingestion", "usage-ingestion-proto",
+		]
+	}
+	"rust_lint_capture": _rustLintDomain & {
+		name:           "rust_lint_capture"
+		_domainTitle:   "capture"
+		_domainDepDirs: ["common"]
+		_domainDirs: [
+			"capture", "capture-apm-metrics", "capture-load-gen", "capture-logs",
+			"prometheus-rw-proto",
+		]
+		_domainPkgs: [
+			"capture", "capture-apm-metrics", "capture-load-gen", "capture-logs",
+			"prometheus-rw-proto",
+		]
+	}
+	"rust_lint_replay": _rustLintDomain & {
+		name:           "rust_lint_replay"
+		_domainTitle:   "replay"
+		_domainDepDirs: ["common", "capture"]
+		_domainDirs: [
+			"replay-anonymizer", "replay-anonymizer-node", "ai-research/replay-core-v4",
+			"ai-research/replay-core-v4-node", "ai-research/replay-parquet-sink-v4",
+			"ai-research/replay-recorder-v4",
+		]
+		_domainPkgs: [
+			"posthog-replay-anonymizer", "replay-anonymizer-node", "replay-core-v4",
+			"replay-core-v4-node", "replay-parquet-sink-v4", "replay-recorder-v4",
+		]
+	}
+	"rust_lint_cohorts": _rustLintDomain & {
+		name:           "rust_lint_cohorts"
+		_domainTitle:   "cohorts"
+		_domainDepDirs: ["common"]
+		_domainDirs: [
+			"cohort-core", "cohort-event-shuffler", "cohort-seeder",
+			"cohort-stream-processor", "hypercache-server",
+		]
+		_domainPkgs: [
+			"cohort-core", "cohort-event-shuffler", "cohort-seeder",
+			"cohort-stream-processor", "hypercache-server",
+		]
+	}
+	"rust_lint_flags": _rustLintDomain & {
+		name:           "rust_lint_flags"
+		_domainTitle:   "flags & cymbal"
+		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
+		_domainDirs: [
+			"feature-flags", "flags-consumer", "property-defs-rs", "property-vals-rs",
+			"cymbal", "cymbal-proto",
+		]
+		_domainPkgs: [
+			"feature-flags", "flags-consumer", "property-defs-rs", "property-vals-rs",
+			"cymbal", "cymbal-proto",
+		]
+	}
+	"rust_lint_misc": _rustLintDomain & {
+		name:           "rust_lint_misc"
+		_domainTitle:   "misc"
+		_domainDepDirs: ["common"]
+		_domainDirs: [
+			"affected-services", "batch-import-worker", "deltalite/core", "deltalite/python",
+			"embedding-worker", "hogql/parser", "pgapi", "pgcollector",
+		]
+		_domainPkgs: [
+			"affected-services", "batch-import-worker", "deltalite-core", "deltalite-python",
+			"embedding-worker", "hogql_parser_rs", "pgapi", "pgcollector",
+		]
 	}
 }

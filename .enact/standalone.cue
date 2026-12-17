@@ -319,6 +319,7 @@ pipeline: components: {
 				technology:       "rust"
 				// Measured 2.73 GiB nonreclaim peak; 5120M quantizes to c4m6g (unlocks l7).
 				resources:        {cpus: 4.0, memory_mb: 5120}
+				caches:           _rustJobCaches
 				outputs: {
 					paths: ["rust/deltalite/python/dist"]
 					key: [

@@ -233,6 +233,60 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
         self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
         self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
 
+    def test_prestarted_uds_daemon_is_preserved_without_restarting(self) -> None:
+        log = self.tmp / "sccache-calls.log"
+        _write_exec(
+            self.fake_bin / "sccache",
+            f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nexit 0\n',
+        )
+        env = {
+            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
+            "HOME": str(self.tmp),
+            "GITHUB_ACTIONS": "true",
+            "RUSTC_WRAPPER": "sccache",
+            "SCCACHE_SERVER_UDS": "/tmp/enact-sccache-123-1.sock",
+            "ENACT_PR_R2_BUCKET": "pr-bucket",
+            "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
+            "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
+        }
+        cmd = (
+            f'source "{RUST_CI_ENV}"\n'
+            'printf "%s|%s|%s|%s\\n" '
+            '"${RUSTC_WRAPPER:-}" "${SCCACHE_SERVER_UDS:-}" '
+            '"${SCCACHE_BUCKET-__UNSET__}" "${SCCACHE_DIR-__UNSET__}"\n'
+        )
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(
+            proc.stdout.strip(),
+            "sccache|/tmp/enact-sccache-123-1.sock|__UNSET__|__UNSET__",
+        )
+        self.assertFalse(log.exists(), "must not invoke sccache --start-server/--stop-server")
+
+
+class RustLintDomainPartitionTest(unittest.TestCase):
+    def test_all_rust_workspace_members_covered_by_lint_domains(self) -> None:
+        import re
+
+        repo_root = SCRIPTS.parent.parent
+        cargo_toml = (repo_root / "rust/Cargo.toml").read_text(encoding="utf-8")
+        members_block = re.search(r"members\s*=\s*\[(.*?)\]", cargo_toml, re.S)
+        assert members_block is not None
+        members = re.findall(r'"([^"]+)"', members_block.group(1))
+        rust_ci = (repo_root / ".enact/rust_ci.cue").read_text(encoding="utf-8")
+        domain_blocks = re.findall(r"_domainDirs:\s*\[(.*?)\]", rust_ci, re.S)
+        mapped: list[str] = []
+        for blk in domain_blocks:
+            mapped.extend(re.findall(r'"([^"]+)"', blk))
+        self.assertEqual(len(mapped), len(set(mapped)), "duplicate crate dir across rust_lint_* domains")
+        self.assertEqual(set(mapped), set(members), "rust_lint_* domains must cover all rust/Cargo.toml members")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -51,79 +51,94 @@ export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap
 unset _linux_ld _linux_rpath
 
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
-# In CI with R2 credentials, prefer the writable PR R2 bucket (`ENACT_PR_R2_*`, injected on
-# same-repo PRs) so PR builds both read and populate `sccache/posthog/` instead of hitting
-# 403 write errors against the read-only main token (`ENACT_R2_BUCKET` + `AWS_*`), falling
-# back to `ENACT_R2_BUCKET` when PR R2 creds are absent. Credentials are scoped to
-# `sccache --start-server` so the shell's own `AWS_*` stay untouched. Probing `--start-server`
-# fails open to local disk `SCCACHE_DIR` if R2 is denied or unreachable so PR builds never
-# fail on cache storage errors. Local dev stays on local disk.
+# When the workflow's typed `#BuildCacheCas` (`Start sccache Daemon`) step already started a
+# job-private UDS daemon (`RUSTC_WRAPPER=sccache` + `SCCACHE_SERVER_UDS`), attach directly to
+# it without touching its backend/creds or stopping it (the workflow's `always()` teardown
+# step prints `--show-stats` and stops the daemon cleanly).
+# Otherwise (local dev or non-typed callers), fall back to legacy R2/local-disk sccache setup.
 if command -v sccache >/dev/null 2>&1; then
-    _sccache_remote=0
-    _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
-    _sccache_bucket=""
-    _sccache_ak=""
-    _sccache_sk=""
-    _sccache_rw_mode=""
-    if [ -n "${ENACT_PR_R2_BUCKET:-}" ] \
-        && [ -n "${ENACT_PR_R2_ACCESS_KEY_ID:-}" ] \
-        && [ -n "${ENACT_PR_R2_SECRET_ACCESS_KEY:-}" ]; then
-        _sccache_bucket="$ENACT_PR_R2_BUCKET"
-        _sccache_ak="$ENACT_PR_R2_ACCESS_KEY_ID"
-        _sccache_sk="$ENACT_PR_R2_SECRET_ACCESS_KEY"
-        _sccache_rw_mode="READ_WRITE"
-    elif [ -n "${ENACT_R2_BUCKET:-}" ] \
-        && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
-        && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
-        _sccache_bucket="$ENACT_R2_BUCKET"
-        _sccache_ak="$AWS_ACCESS_KEY_ID"
-        _sccache_sk="$AWS_SECRET_ACCESS_KEY"
-        _sccache_rw_mode="READ_ONLY"
-    fi
-    # Only use R2 sccache from GitHub-hosted runners (or self-hosted runners that explicitly
-    # opt in via ENACT_SCCACHE_REMOTE=1, e.g. high-uplink AX102). Home self-hosted runners
-    # (ENACT_HOST_CACHE set) use local disk $ENACT_HOST_CACHE/repo/sccache to avoid
-    # saturating the 40 Mbit uplink with cold-miss uploads.
-    if [ "${GITHUB_ACTIONS:-}" = "true" ] \
-        && { [ -z "${ENACT_HOST_CACHE:-}" ] || [ "${ENACT_SCCACHE_REMOTE:-}" = "1" ]; } \
-        && [ -n "$_sccache_bucket" ] \
-        && [ -n "$_sccache_endpoint" ]; then
-        export SCCACHE_BUCKET="$_sccache_bucket"
-        export SCCACHE_ENDPOINT="$_sccache_endpoint"
-        export SCCACHE_REGION="auto"
-        export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
-        export SCCACHE_S3_USE_SSL="true"
-        export SCCACHE_S3_RW_MODE="$_sccache_rw_mode"
-        export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
-        export SCCACHE_BASEDIRS="$PWD"
-        unset SCCACHE_DIR SCCACHE_CACHE_SIZE
-        if AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1 \
-            && sccache rustc -vV >/dev/null 2>&1; then
-            export RUSTC_WRAPPER=sccache
-            _sccache_remote=1
-        else
-            echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
-            sccache --stop-server >/dev/null 2>&1 || true
-            unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_S3_RW_MODE SCCACHE_CACHE_READ_TIMEOUT_SECS
+    if [ "${RUSTC_WRAPPER:-}" = "sccache" ] && [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
+        echo "rust_ci_env.sh: using pre-started sccache daemon ($SCCACHE_SERVER_UDS)" >&2
+    else
+        _sccache_remote=0
+        _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
+        _sccache_bucket=""
+        _sccache_ak=""
+        _sccache_sk=""
+        _sccache_rw_mode=""
+        if [ -n "${ENACT_PR_R2_BUCKET:-}" ] \
+            && [ -n "${ENACT_PR_R2_ACCESS_KEY_ID:-}" ] \
+            && [ -n "${ENACT_PR_R2_SECRET_ACCESS_KEY:-}" ]; then
+            _sccache_bucket="$ENACT_PR_R2_BUCKET"
+            _sccache_ak="$ENACT_PR_R2_ACCESS_KEY_ID"
+            _sccache_sk="$ENACT_PR_R2_SECRET_ACCESS_KEY"
+            _sccache_rw_mode="READ_WRITE"
+        elif [ -n "${ENACT_R2_BUCKET:-}" ] \
+            && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
+            && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
+            _sccache_bucket="$ENACT_R2_BUCKET"
+            _sccache_ak="$AWS_ACCESS_KEY_ID"
+            _sccache_sk="$AWS_SECRET_ACCESS_KEY"
+            _sccache_rw_mode="READ_ONLY"
         fi
-    fi
-    if [ "$_sccache_remote" -eq 0 ]; then
-        unset SCCACHE_S3_RW_MODE
-        _sccache_dir="$PWD/.enact/state/sccache"
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
-            _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
-        else
-            mkdir -p "$_sccache_dir" 2>/dev/null || true
-        fi
-        if [ -w "$_sccache_dir" ]; then
-            export RUSTC_WRAPPER=sccache
-            export SCCACHE_DIR="$_sccache_dir"
-            export SCCACHE_CACHE_SIZE="10G"
+        # Only use R2 sccache from GitHub-hosted runners (or self-hosted runners that explicitly
+        # opt in via ENACT_SCCACHE_REMOTE=1, e.g. high-uplink AX102). Home self-hosted runners
+        # (ENACT_HOST_CACHE set) use local disk $ENACT_HOST_CACHE/repo/sccache to avoid
+        # saturating the 40 Mbit uplink with cold-miss uploads.
+        if [ "${GITHUB_ACTIONS:-}" = "true" ] \
+            && { [ -z "${ENACT_HOST_CACHE:-}" ] || [ "${ENACT_SCCACHE_REMOTE:-}" = "1" ]; } \
+            && [ -n "$_sccache_bucket" ] \
+            && [ -n "$_sccache_endpoint" ]; then
+            export SCCACHE_BUCKET="$_sccache_bucket"
+            export SCCACHE_ENDPOINT="$_sccache_endpoint"
+            export SCCACHE_REGION="auto"
+            export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
+            export SCCACHE_S3_USE_SSL="true"
+            export SCCACHE_S3_RW_MODE="$_sccache_rw_mode"
+            export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
             export SCCACHE_BASEDIRS="$PWD"
+            unset SCCACHE_DIR SCCACHE_CACHE_SIZE
+            if AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1 \
+                && sccache rustc -vV >/dev/null 2>&1; then
+                export RUSTC_WRAPPER=sccache
+                _sccache_remote=1
+            else
+                echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
+                sccache --stop-server >/dev/null 2>&1 || true
+                unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_S3_RW_MODE SCCACHE_CACHE_READ_TIMEOUT_SECS
+            fi
         fi
-        unset _sccache_dir
+        if [ "$_sccache_remote" -eq 0 ]; then
+            unset SCCACHE_S3_RW_MODE
+            _sccache_dir="$PWD/.enact/state/sccache"
+            if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
+                _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
+            else
+                mkdir -p "$_sccache_dir" 2>/dev/null || true
+            fi
+            if [ -w "$_sccache_dir" ]; then
+                export RUSTC_WRAPPER=sccache
+                export SCCACHE_DIR="$_sccache_dir"
+                export SCCACHE_CACHE_SIZE="10G"
+                export SCCACHE_BASEDIRS="$PWD"
+            fi
+            unset _sccache_dir
+        fi
+        unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk _sccache_rw_mode
     fi
-    unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk _sccache_rw_mode
+fi
+
+# Diagnostic logging for Cargo registry/git layout on GitHub-hosted runners.
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${_ENACT_RUST_CARGO_LOGGED:-}" ]; then
+    export _ENACT_RUST_CARGO_LOGGED=1
+    _cargo_home="${CARGO_HOME:-$HOME/.cargo}"
+    echo "rust_ci_env.sh: CARGO_HOME=$_cargo_home entries=($(ls -A "$_cargo_home" 2>/dev/null | tr '\n' ' '))" >&2
+    for _sub in registry git; do
+        if [ -e "$_cargo_home/$_sub" ]; then
+            echo "rust_ci_env.sh: realpath $_cargo_home/$_sub -> $(realpath "$_cargo_home/$_sub" 2>/dev/null || echo "$_cargo_home/$_sub")" >&2
+        fi
+    done
+    unset _cargo_home _sub
 fi
 
 # Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.
