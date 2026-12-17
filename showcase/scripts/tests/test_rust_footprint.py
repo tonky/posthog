@@ -421,16 +421,8 @@ sys.exit(1)
                 text=True,
             )
             self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertEqual(res.stdout, "sccache|pr-rw-bucket|ro-key|ro-secret")
-            daemon_env = json.loads(sccache_env_log.read_text())
-            self.assertEqual(
-                daemon_env,
-                {
-                    "SCCACHE_BUCKET": "pr-rw-bucket",
-                    "AWS_ACCESS_KEY_ID": "pr-rw-key",
-                    "AWS_SECRET_ACCESS_KEY": "pr-rw-secret",
-                },
-            )
+            self.assertEqual(res.stdout, "||ro-key|ro-secret")
+            self.assertFalse(sccache_env_log.exists(), "rust_ci_env.sh must not start sccache")
 
     def test_archive_mode_skips_cargo_and_batches_workspace_binaries(self) -> None:
         scripts_src = Path(__file__).resolve().parent.parent

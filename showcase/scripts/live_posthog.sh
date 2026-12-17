@@ -437,7 +437,7 @@ live_each_spec() { # <start> <run> <spec...>
     echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] footprint map written" >&2
     each_status=0
     live_rust_footprint "$live_recording/maps" || each_status=1
-    rm -rf "$live_recording"
+    rm -rf "$live_recording" 2>/dev/null || true
     [ "$each_status" -eq 0 ] || return 1
     for each_result in "${each_results[@]}"; do [ "${each_result##*=}" = 0 ] || return 1; done
 }
