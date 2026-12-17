@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "329eef487f90005a1195049eeaa9c5be6bafe5403f521b8dcc1db6365f505640",
-        "inventory_sha256": "b9762bde24e42e0ae619d056840d586c6199c465825c712bed500fe180575808",
+        "environment_sha256": "f307b87d39ebb78552e605a44c76dadd409b723776f0adaa1981555a30ea1a17",
+        "inventory_sha256": "67253fcaee2c07a9380276fb96370bcb0a8a45dd52f71e78b6c76e69977f2d47",
         "profile": null,
         "version": 2
       },
@@ -3817,7 +3817,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1ba636f26750cecb16584a150e2ee2f973b1078143f5cfb766bb9096b6265828"
+        "projectSha256": "e00e9c27469c4ad8b54676516883d56f97362b0893bd3e0835606fd217692747"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -4904,8 +4904,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "329eef487f90005a1195049eeaa9c5be6bafe5403f521b8dcc1db6365f505640",
-        "inventory_sha256": "02568669145b2d316d01a4ff281751dfb9e331ca7069c6259fa8cd9da96a05d5",
+        "environment_sha256": "f307b87d39ebb78552e605a44c76dadd409b723776f0adaa1981555a30ea1a17",
+        "inventory_sha256": "051c56b68503d74c895235864619283bc6929f1467f77e260887349c783d604c",
         "profile": null,
         "version": 2
       },
@@ -8747,6 +8747,9 @@
           ]
         },
         {
+          "hash_name": "iam2zw7jll9wyy1nm12x70k8rhxhm0j4-playwright-browsers-1.60.0"
+        },
+        {
           "hash_name": "iarddq59pbzvxp364bpgj5l9cs450glr-libde265-1.1.2",
           "nar_hash": "sha256:11w9nr9p4qv7z9mbnbdbmimcxia5qjpxr297b0irrn1y37af3vq4",
           "nar_size": 841048,
@@ -8803,9 +8806,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "igyjhpir19kwc71zqcnpvw16d5jl5nyv-perl5.42.3-Crypt-URandom-0.55"
           ]
-        },
-        {
-          "hash_name": "ii41dp942q7p04jr0f9m89a8f8pkm4r7-playwright-browsers-1.60.0"
         },
         {
           "hash_name": "ijbpixrnm9cbf24ylvp3aiwxrjjlrajc-spandsp-0.0.6",
@@ -12827,39 +12827,6 @@
               "constraint": {
                 "attr": "gcc-unwrapped",
                 "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "gcc-unwrapped",
-                "name": "gcc",
-                "origin": {
-                  "Channel": {
-                    "build": 347105984,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "checksum": "/nix/store/jkaf16j8s5mbjp4qd0h5x6fgwvcgl1d6-gcc-16.2.0-checksum",
-                  "info": "/nix/store/5xpvv0w06wqn9m2h9yj52va0mxf5xzxi-gcc-16.2.0-info",
-                  "lib": "/nix/store/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
-                  "libgcc": "/nix/store/bylbi6s4mq0gxrw4fwawbhw3ffzhpllf-gcc-16.2.0-libgcc",
-                  "man": "/nix/store/m1x1hm9mhnx93n3zfkrd33lsvk4zdx1q-gcc-16.2.0-man",
-                  "out": "/nix/store/70xc727xbli0162ggrmpsysmdw90qcsa-gcc-16.2.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/70xc727xbli0162ggrmpsysmdw90qcsa-gcc-16.2.0"
-                ],
-                "version": "16.2.0"
-              }
-            },
-            {
-              "constraint": {
-                "attr": "gcc-unwrapped",
-                "context": "profiles.dev",
                 "output": "lib",
                 "system": "aarch64-linux",
                 "version": null
@@ -15272,7 +15239,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1ba636f26750cecb16584a150e2ee2f973b1078143f5cfb766bb9096b6265828"
+        "projectSha256": "e00e9c27469c4ad8b54676516883d56f97362b0893bd3e0835606fd217692747"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -15366,7 +15333,7 @@
         "ETCD_HOST": "127.0.0.1",
         "ETCD_PORT": "2379",
         "ETCD_URL": "http://127.0.0.1:2379",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/ii41dp942q7p04jr0f9m89a8f8pkm4r7-playwright-browsers-1.60.0/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/iam2zw7jll9wyy1nm12x70k8rhxhm0j4-playwright-browsers-1.60.0/fonts.conf",
         "IDENTITY_MATCHING_S3_ENDPOINT": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
         "KAFKA_BROKERS": "127.0.0.1:9092",
         "KAFKA_HOST": "127.0.0.1",
@@ -15390,7 +15357,7 @@
         "PGPORT": "${ENVE_SERVICE_POSTGRES_PORT}",
         "PGTZ": "UTC",
         "PGUSER": "posthog",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/ii41dp942q7p04jr0f9m89a8f8pkm4r7-playwright-browsers-1.60.0",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/iam2zw7jll9wyy1nm12x70k8rhxhm0j4-playwright-browsers-1.60.0",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "POSTGRES_HOST": "127.0.0.1",
         "POSTGRES_PORT": "5432",
@@ -16062,7 +16029,6 @@
             "5qnyf74bq8vxba5n92v6r7mdf19r3zp3-pango-1.57.1-bin",
             "68jf3hgyp64r6inxfzjvqdz495019i8y-libsecret-0.21.7-dev",
             "6pv315yv0ccxd5h26zhj0i6mgn7q3brj-nghttp2-1.70.0-lib",
-            "70xc727xbli0162ggrmpsysmdw90qcsa-gcc-16.2.0",
             "74r7ps7mmjw10fl23xsgcp7ss09jrkjr-sqlite-3.53.3-dev",
             "7720pia6yslqs061v31smcpxwx3c730p-libxdamage-1.1.7-dev",
             "7cymsp67cnp84xwa7nigdd1hrnqmh0cy-glibc-2.44-25-dev",
@@ -16161,7 +16127,7 @@
             "zvslra1w3iwm9hvrmnyrz85dvsj5bkgl-systemd-minimal-libs-261.3-dev",
             "zxxlg1hpnbpzl5lrmaxc0qdnw72pz5i5-libtasn1-4.21.0"
           ],
-          "closure": "ii41dp942q7p04jr0f9m89a8f8pkm4r7-playwright-browsers-1.60.0",
+          "closure": "iam2zw7jll9wyy1nm12x70k8rhxhm0j4-playwright-browsers-1.60.0",
           "version": "1.60.0"
         },
         "pnpm": {
@@ -16509,8 +16475,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "329eef487f90005a1195049eeaa9c5be6bafe5403f521b8dcc1db6365f505640",
-        "inventory_sha256": "01b21abe65fbd22ebc21ce343df82bec36156e2e0fc7dc54fa5d61319371aeee",
+        "environment_sha256": "f307b87d39ebb78552e605a44c76dadd409b723776f0adaa1981555a30ea1a17",
+        "inventory_sha256": "55cfadc6b6356488efa8868eafdb76a00a0ecc0da9528096fd958c71ef8175e2",
         "profile": null,
         "version": 2
       },
@@ -21071,9 +21037,6 @@
           ]
         },
         {
-          "hash_name": "my4zs453gqpqi4n48yrfzx4zl5ybgrc6-playwright-browsers-1.60.0"
-        },
-        {
           "hash_name": "mykdyfv1c4vv6mvc8j6k0cg9pvkazi3y-gupnp-igd-1.6.0",
           "nar_hash": "sha256:1kmw9nqkqzgc48km12knwkvjmcdq4bhcrh0s1258hnf0i1w2xjxk",
           "nar_size": 52160,
@@ -21349,6 +21312,9 @@
             "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8",
             "plzb49mwsq8443vrzdmyzjsz8fgg97jy-bzip2-1.0.8-dev"
           ]
+        },
+        {
+          "hash_name": "pnv08i9mnk0bkixvyfhs56x9lq39bqz9-playwright-browsers-1.60.0"
         },
         {
           "hash_name": "pqx68sqq6n53vlz2q9qb0xssnc2p3bmv-perl5.42.3-Test-Needs-0.002010",
@@ -24408,39 +24374,6 @@
               "constraint": {
                 "attr": "gcc-unwrapped",
                 "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "gcc-unwrapped",
-                "name": "gcc",
-                "origin": {
-                  "Channel": {
-                    "build": 347105979,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "checksum": "/nix/store/m093wk48ix49crlpnriyr8lvxpkhnhs7-gcc-16.2.0-checksum",
-                  "info": "/nix/store/k7s2rdc3gzli5j0g5y6knsfrxm5mwj7a-gcc-16.2.0-info",
-                  "lib": "/nix/store/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
-                  "libgcc": "/nix/store/q2mkz6ca1alqfqf750dygvakmq8kjrwz-gcc-16.2.0-libgcc",
-                  "man": "/nix/store/s22n97smsn3ilg8azajj8vv21j4fbis1-gcc-16.2.0-man",
-                  "out": "/nix/store/5q6bdxkp7lc70gn9mnf4yiybrx8ry5xq-gcc-16.2.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/5q6bdxkp7lc70gn9mnf4yiybrx8ry5xq-gcc-16.2.0"
-                ],
-                "version": "16.2.0"
-              }
-            },
-            {
-              "constraint": {
-                "attr": "gcc-unwrapped",
-                "context": "profiles.dev",
                 "output": "lib",
                 "system": "x86_64-linux",
                 "version": null
@@ -26853,7 +26786,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "1ba636f26750cecb16584a150e2ee2f973b1078143f5cfb766bb9096b6265828"
+        "projectSha256": "e00e9c27469c4ad8b54676516883d56f97362b0893bd3e0835606fd217692747"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -26947,7 +26880,7 @@
         "ETCD_HOST": "127.0.0.1",
         "ETCD_PORT": "2379",
         "ETCD_URL": "http://127.0.0.1:2379",
-        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/my4zs453gqpqi4n48yrfzx4zl5ybgrc6-playwright-browsers-1.60.0/fonts.conf",
+        "FONTCONFIG_FILE": "$ENVE_STORE_DIR/pnv08i9mnk0bkixvyfhs56x9lq39bqz9-playwright-browsers-1.60.0/fonts.conf",
         "IDENTITY_MATCHING_S3_ENDPOINT": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
         "KAFKA_BROKERS": "127.0.0.1:9092",
         "KAFKA_HOST": "127.0.0.1",
@@ -26971,7 +26904,7 @@
         "PGPORT": "${ENVE_SERVICE_POSTGRES_PORT}",
         "PGTZ": "UTC",
         "PGUSER": "posthog",
-        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/my4zs453gqpqi4n48yrfzx4zl5ybgrc6-playwright-browsers-1.60.0",
+        "PLAYWRIGHT_BROWSERS_PATH": "$ENVE_STORE_DIR/pnv08i9mnk0bkixvyfhs56x9lq39bqz9-playwright-browsers-1.60.0",
         "PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS": "1",
         "POSTGRES_HOST": "127.0.0.1",
         "POSTGRES_PORT": "5432",
@@ -27635,7 +27568,6 @@
             "4wcvpxq1gqy0fwyygwyzg4jxj7lsl0wr-gst-plugins-good-1.28.7",
             "58afjz2qz0b5q5465jjdrqi2cb2xlfkc-libgpg-error-1.61-dev",
             "5km0hqviyr3994y2z6r7bpn7vln1yfgp-libxcomposite-0.4.7-dev",
-            "5q6bdxkp7lc70gn9mnf4yiybrx8ry5xq-gcc-16.2.0",
             "5qnb8il4nvc6gsn55k4n1rg3sqn5izbd-gst-plugins-good-1.28.7-dev",
             "6258qrsicd2vjcqfwq1pc5zn2hdpf73l-graphene-1.10.8",
             "68zxfjq4ikzim1lmvang0r289zv3clwm-flite-2.2-lib",
@@ -27742,7 +27674,7 @@
             "znrm90algr0fvnnnp130am1qfg59nl1f-libx11-1.8.13",
             "zrkqwk0989k5wa1gn3cjb76jfga3d8i3-expat-2.8.5"
           ],
-          "closure": "my4zs453gqpqi4n48yrfzx4zl5ybgrc6-playwright-browsers-1.60.0",
+          "closure": "pnv08i9mnk0bkixvyfhs56x9lq39bqz9-playwright-browsers-1.60.0",
           "version": "1.60.0"
         },
         "pnpm": {

@@ -492,6 +492,119 @@ sys.exit(0)
             self.assertIn("seed python_prefix mismatch", cons_res.stderr)
             self.assertIn("falling back to uv sync", cons_res.stderr)
 
+    def _produce_seed(self, root: Path, bin_dir: Path, uv_cache: Path, seed_dir: Path) -> Path:
+        producer = self._init_repo(root / f"producer-{seed_dir.name}")
+        marker = self._make_fake_uv(bin_dir)
+        uv_bin = bin_dir / "uv"
+        uv_bin.write_text(
+            uv_bin.read_text().replace(
+                'if args and args[0] == "sync":\n',
+                'if args and args[0] == "sync":\n'
+                "    venv = Path.cwd() / '.venv'\n"
+                "    if not venv.exists():\n"
+                "        py = args[args.index('--python') + 1]\n"
+                "        (venv / 'bin').mkdir(parents=True, exist_ok=True)\n"
+                "        os.symlink(py, venv / 'bin' / 'python')\n"
+                "        os.symlink(py, venv / 'bin' / 'python3')\n"
+                "        (venv / 'bin' / 'pytest').write_text('#!/old/producer/.venv/bin/python3\\nprint(1)\\n')\n"
+                "        (venv / 'pyvenv.cfg').write_text(f'home = {Path(py).parent}\\n')\n",
+            )
+        )
+        uv_bin.chmod(uv_bin.stat().st_mode | stat.S_IXUSR)
+        res = self._run_setup_backend(
+            producer,
+            uv_cache,
+            bin_dir,
+            extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_EXPORT": str(seed_dir)},
+        )
+        self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
+        marker.unlink()
+        return marker
+
+    def test_venv_seed_restore_moves_on_ephemeral_hosted_clones_on_self_hosted_and_falls_back_on_exdev(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            uv_cache = root / "uv-cache"
+
+            # (a) Ephemeral github-hosted (no ENACT_HOST_CACHE) uses O(1) mv: source moved, links & shebangs intact.
+            bin_hosted = root / "bin-hosted"
+            bin_hosted.mkdir()
+            seed_hosted = root / "seed-hosted"
+            marker_hosted = self._produce_seed(root, bin_hosted, uv_cache, seed_hosted)
+            consumer_hosted = self._init_repo(root / "consumer-hosted")
+            res_hosted = self._run_setup_backend(
+                consumer_hosted,
+                uv_cache,
+                bin_hosted,
+                extra_env={
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "ENACT_HOST_CACHE": "",
+                    "ENACT_PYTHON_VENV_SEED_DIR": str(seed_hosted),
+                },
+            )
+            self.assertEqual(res_hosted.returncode, 0, res_hosted.stderr + res_hosted.stdout)
+            self.assertFalse(
+                (seed_hosted / "venv").exists(),
+                "ephemeral github-hosted restore should move seed_dir/venv instead of cloning",
+            )
+            self.assertTrue((consumer_hosted / ".venv/bin/python3").is_symlink())
+            self.assertTrue(
+                (consumer_hosted / ".venv/bin/pytest")
+                .read_text()
+                .startswith(f"#!{consumer_hosted.resolve() / '.venv/bin/python3'}\n")
+            )
+            hosted_calls = marker_hosted.read_text().splitlines() if marker_hosted.exists() else []
+            self.assertFalse(any(c.startswith("sync ") for c in hosted_calls), hosted_calls)
+
+            # (b) Self-hosted (ENACT_HOST_CACHE set) keeps clone_tree so shared seed source is preserved.
+            bin_self = root / "bin-self"
+            bin_self.mkdir()
+            seed_self = root / "seed-self"
+            self._produce_seed(root, bin_self, uv_cache, seed_self)
+            consumer_self = self._init_repo(root / "consumer-self")
+            res_self = self._run_setup_backend(
+                consumer_self,
+                uv_cache,
+                bin_self,
+                extra_env={
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "ENACT_HOST_CACHE": str(root / "host-cache"),
+                    "ENACT_PYTHON_VENV_SEED_DIR": str(seed_self),
+                },
+            )
+            self.assertEqual(res_self.returncode, 0, res_self.stderr + res_self.stdout)
+            self.assertTrue(
+                (seed_self / "venv/pyvenv.cfg").is_file(),
+                "self-hosted restore with ENACT_HOST_CACHE must preserve seed_dir/venv",
+            )
+            self.assertTrue((consumer_self / ".venv/pyvenv.cfg").is_file())
+
+            # (c) Cross-device EXDEV / mv failure on github-hosted falls back cleanly to clone_tree.
+            bin_exdev = root / "bin-exdev"
+            bin_exdev.mkdir()
+            seed_exdev = root / "seed-exdev"
+            marker_exdev = self._produce_seed(root, bin_exdev, uv_cache, seed_exdev)
+            fake_mv = bin_exdev / "mv"
+            fake_mv.write_text("#!/bin/sh\nexit 1\n")
+            fake_mv.chmod(0o755)
+            consumer_exdev = self._init_repo(root / "consumer-exdev")
+            res_exdev = self._run_setup_backend(
+                consumer_exdev,
+                uv_cache,
+                bin_exdev,
+                extra_env={
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "ENACT_HOST_CACHE": "",
+                    "ENACT_PYTHON_VENV_SEED_DIR": str(seed_exdev),
+                },
+            )
+            self.assertEqual(res_exdev.returncode, 0, res_exdev.stderr + res_exdev.stdout)
+            self.assertTrue((seed_exdev / "venv/pyvenv.cfg").is_file())
+            self.assertTrue((consumer_exdev / ".venv/pyvenv.cfg").is_file())
+            self.assertIn("skipped uv sync + bytecode compile", res_exdev.stderr)
+            exdev_calls = marker_exdev.read_text().splitlines() if marker_exdev.exists() else []
+            self.assertFalse(any(c.startswith("sync ") for c in exdev_calls), exdev_calls)
+
 
 if __name__ == "__main__":
     unittest.main()

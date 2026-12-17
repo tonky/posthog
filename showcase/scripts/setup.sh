@@ -47,6 +47,13 @@ case "${1:-frontend}" in
                 cp -a --reflink=auto "$1" "$2"
             fi
         }
+        restore_venv_seed() {
+            rm -rf "$2"
+            if [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ] && [ -z "${ENACT_HOST_CACHE:-}" ] && [ -z "${ENACT_PYTHON_VENV_SEED_EXPORT:-}" ]; then
+                mv "$1" "$2" 2>/dev/null && return 0
+            fi
+            clone_tree "$1" "$2"
+        }
         write_venv_lease() {
             # Only managed CI workers (`ENACT_HOST_CACHE` + `GITHUB_ACTIONS=true`) have
             # entrypoint/cache-gc lease cleanup; unmanaged local runs rely on bounded `-mmin +120` expiry.
@@ -215,7 +222,7 @@ sys.exit(rc)
         CLONED_CACHE_INO=""
         if [ -n "${ENACT_PYTHON_VENV_SEED_DIR:-}" ] && [ ! -e .venv ]; then
             if verify_venv_seed_manifest "$ENACT_PYTHON_VENV_SEED_DIR"; then
-                if clone_tree "$ENACT_PYTHON_VENV_SEED_DIR/venv" .venv; then
+                if restore_venv_seed "$ENACT_PYTHON_VENV_SEED_DIR/venv" .venv; then
                     relink_venv_python "$PWD/.venv"
                     rewrite_venv_shebangs "$PWD/.venv" "$PWD/.venv/bin/python3"
                     if uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
