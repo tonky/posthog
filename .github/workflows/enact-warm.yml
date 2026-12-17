@@ -4084,8 +4084,8 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-  warm-cache-rust-test-target:
-    name: Warm Cache [rust-test-target]
+  warm-cache-rust-test-target-flags:
+    name: Warm Cache [rust-test-target-flags]
     env:
       ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
       ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
@@ -4100,7 +4100,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     concurrency:
-      group: warm-cache-rust-test-target
+      group: warm-cache-rust-test-target-flags
       cancel-in-progress: false
     steps:
     - name: Select Warm Target
@@ -4198,7 +4198,7 @@ jobs:
         ENACT_EVENT_NAME: ${{ github.event_name }}
         ENACT_PUSH_BEFORE: ${{ github.event.before }}
         ENACT_PUSH_SHA: ${{ github.sha }}
-        ENACT_WARM_CUSTOM_PACK_SCOPE: rust-test-target
+        ENACT_WARM_CUSTOM_PACK_SCOPE: rust-test-target-flags
         ENACT_WARM_CUSTOM_PACK_VERSION: "1"
         ENACT_WARM_RULES: |-
           +^rust/Cargo\.lock$
@@ -4291,8 +4291,8 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Probe R2 Cache Pack Freshness [rust-test-target]
-      id: cache_rust_test_target
+    - name: Probe R2 Cache Pack Freshness [rust-test-target-flags]
+      id: cache_rust_test_target_flags
       if: ${{ steps.warm_select.outputs.needed == 'true' }}
       continue-on-error: true
       run: |
@@ -4334,7 +4334,7 @@ jobs:
         fi
       env:
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
-        ENACT_CACHE_PACK_SCOPE: rust-test-target
+        ENACT_CACHE_PACK_SCOPE: rust-test-target-flags
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: rust/target
         ENACT_CACHE_PACK_VERSION: "1"
@@ -4343,11 +4343,11 @@ jobs:
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true' }}
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -4365,7 +4365,7 @@ jobs:
     - parallel:
       - name: Restore R2 Cache Pack [rust-workspace-cargo-registry]
         id: cache_rust_workspace_cargo_registry
-        if: steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true'
+        if: steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
           set -eu
@@ -4388,7 +4388,7 @@ jobs:
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
       - name: Restore R2 Cache Pack [rust-workspace-cargo-git]
         id: cache_rust_workspace_cargo_git
-        if: steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true'
+        if: steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true'
         continue-on-error: true
         run: |
           set -eu
@@ -4411,11 +4411,11 @@ jobs:
           ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true' }}
       run: enact ci check-store
-    - name: Seed Cache [rust-test-target]
-      id: seed_cache_rust_test_target
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target.outputs.cache-hit != 'true' }}
+    - name: Seed Cache [rust-test-target-flags]
+      id: seed_cache_rust_test_target_flags
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_rust_test_target_flags.outputs.cache-hit != 'true' }}
       run: |-
         RUN_PREFIX=""
         ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
@@ -4435,11 +4435,11 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX bash showcase/scripts/warm_rust_test_target.sh
+        $RUN_PREFIX ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
-    - name: Save R2 Cache Pack [rust-test-target]
-      if: steps.seed_cache_rust_test_target.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
+    - name: Save R2 Cache Pack [rust-test-target-flags]
+      if: steps.seed_cache_rust_test_target_flags.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact'))
       run: |
         set -eu
         target="$ENACT_CACHE_PACK_TARGET"
@@ -4537,7 +4537,7 @@ jobs:
         ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
         ENACT_CACHE_PACK_PRESERVE_MTIMES: "true"
         ENACT_CACHE_PACK_RUST_MTIMES: "true"
-        ENACT_CACHE_PACK_SCOPE: rust-test-target
+        ENACT_CACHE_PACK_SCOPE: rust-test-target-flags
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: rust/target
         ENACT_CACHE_PACK_VERSION: "1"

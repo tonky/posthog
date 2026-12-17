@@ -994,9 +994,9 @@ jobs:
           ENACT_CACHE_PACK_TARGET: rust/target
           ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      - name: Restore R2 Cache Pack [rust-test-target]
-        id: cache_rust_test_target
-        if: contains(format(',{0},', steps.plan.outputs.caches), ',rust-test-target,')
+      - name: Restore R2 Cache Pack [rust-test-target-flags]
+        id: cache_rust_test_target_flags
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',rust-test-target-flags,')
         continue-on-error: true
         run: |
           set -eu
@@ -1026,7 +1026,7 @@ jobs:
           fi
         env:
           ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
-          ENACT_CACHE_PACK_SCOPE: rust-test-target
+          ENACT_CACHE_PACK_SCOPE: rust-test-target-flags
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
           ENACT_CACHE_PACK_TARGET: rust/target
           ENACT_CACHE_PACK_VERSION: "1"

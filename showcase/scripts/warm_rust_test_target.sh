@@ -12,12 +12,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Incremental prior-pack restore (best-effort; cold builds start clean when absent).
+scope="${ENACT_RUST_TEST_TARGET_SCOPE:-rust-test-target-flags}"
 if command -v enact >/dev/null 2>&1 && [ ! -d rust/target ]; then
-    echo "warm_rust_test_target.sh: attempting incremental prior-pack restore (rust-test-target v1)" >&2
+    echo "warm_rust_test_target.sh: attempting incremental prior-pack restore ($scope v1)" >&2
     ENACT_CACHE_PUBLIC_URL="${ENACT_CACHE_PUBLIC_URL:-https://posthog-cache.tonky.dev}" \
         enact ci cache-pack restore \
             --repo "${GITHUB_REPOSITORY:-tonky/posthog}" \
-            --scope rust-test-target \
+            --scope "$scope" \
             --short-os-arch \
             --version 1 \
             --require-inheritance-eligible \
@@ -33,40 +34,34 @@ fi
 # shellcheck source=rust_ci_env.sh
 source showcase/scripts/rust_ci_env.sh
 
-# Domain-aligned warm: build each domain's exact `-p` package set into `rust/target`
-# so Cargo computes identical dependency unit hashes to `rust_test_*` jobs running
-# `run_rust_tests.sh` with `ENACT_RUST_DOMAIN_PKGS` (zero third-party dep rebuilds),
-# then surgically prune linked test executables so deps (.rlib/.rmeta/.so/build-script-*)
-# stay warm without bloating the pack with large linked test binaries.
+# Per-domain warm (Option B): build ONLY this domain's exact `-p` package set into `rust/target`
+# (1x dep compilation, ~400-600 MiB pack instead of 2.6+ GiB workspace pack) so Cargo computes
+# identical dependency unit hashes to `rust_test_<domain>` running `run_rust_tests.sh`.
 cd "$repo_root/rust"
 
-domain_pkg_sets=(
-    "feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
-    "capture-apm-metrics capture-load-gen capture-logs prometheus-rw-proto"
-    "posthog-replay-anonymizer replay-anonymizer-node replay-core-v4 replay-core-v4-node replay-parquet-sink-v4 replay-recorder-v4"
-    "cohort-core cohort-event-shuffler cohort-stream-processor hypercache-server"
-    "affected-services batch-import-worker deltalite-core deltalite-python embedding-worker hogql_parser_rs pgapi pgcollector"
-)
-for pkg_set in "${domain_pkg_sets[@]}"; do
-    pkg_args=()
-    for pkg in $pkg_set; do
-        pkg_args+=(-p "$pkg")
-    done
-    echo "warm_rust_test_target.sh: warming domain set: $pkg_set" >&2
-    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-        cargo nextest run --no-run "${pkg_args[@]}"
+if [ "$#" -gt 0 ]; then
+    packages=("$@")
+else
+    packages=(feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto)
+fi
+pkg_args=()
+for pkg in "${packages[@]}"; do
+    pkg_args+=(-p "$pkg")
 done
+echo "warm_rust_test_target.sh: warming $scope (${packages[*]})" >&2
+env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+    cargo nextest run --no-run "${pkg_args[@]}"
 
 # Surgically prune ONLY linked test executables (keeping 100% of .rlib, .rmeta, .so
-# proc-macros, and build-script-build-* artifacts untouched so downstream `test_build`
+# proc-macros, and build-script-build-* artifacts untouched so downstream `rust_test_*`
 # only re-links the affected test binaries in seconds without recompiling deps).
 echo "warm_rust_test_target.sh: target size BEFORE pruning test binaries: $(du -sh target | awk '{print $1}')" >&2
 mapfile -t test_bins < <(
     (
         env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-            cargo nextest list --list-type binaries-only --message-format json --workspace \
+            cargo nextest list --list-type binaries-only --message-format json "${pkg_args[@]}" \
         || env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-            cargo nextest list --message-format json --workspace
+            cargo nextest list --message-format json "${pkg_args[@]}"
     ) \
         | jq -r '(.["rust-binaries"] // .["rust-suites"] // {}) | to_entries[] | .value["binary-path"]' \
         | sort -u

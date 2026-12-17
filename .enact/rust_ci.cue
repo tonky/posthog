@@ -53,10 +53,10 @@ _rustClippyTarget: schema.#BuildCachePack & {
 }
 
 // Typed `#BuildCachePack` (`rust/target` test-build pack, mtime-preserved via
-// `save-rust-mtimes` / `restore-rust-mtimes`) consumed by `rust_services:test_build`.
+// `save-rust-mtimes` / `restore-rust-mtimes`) — per-domain Option B canary (`flags` domain).
 _rustTestTarget: schema.#BuildCachePack & {
 	kind:             schema.#CacheKind.Build
-	id:               "rust-test-target"
+	id:               "rust-test-target-flags"
 	driver:           schema.#CacheDriver.Pack
 	trust:            schema.#CacheTrust.Protected
 	arch_independent: false
@@ -73,7 +73,7 @@ _rustTestTarget: schema.#BuildCachePack & {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "bash showcase/scripts/warm_rust_test_target.sh"
+		command:          "ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
 	}
 }
 
