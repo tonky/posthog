@@ -23,4 +23,5 @@ pub mod tokio_monitor;
 // or make it a separate feature using cfg(feature = "integration-tests")
 // and then use this feature only in tests.
 // For now, ok to just include in binary
+// dev-mode clippy cache validation
 pub mod utils;
