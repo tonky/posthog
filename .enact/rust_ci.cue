@@ -165,6 +165,91 @@ _rustLintDomain: {
 	}
 }
 
+_rustTestSharedWatchPaths: list.Concat([_rustWorkspaceEveryCrate, [
+	".enact/env/rust/**",
+	".enact/env/rust-test/**",
+	"showcase/scripts/build_rust_test_archives.sh",
+	"showcase/scripts/merge_rust_footprints.py",
+	"showcase/scripts/run_rust_tests.sh",
+	".enact/recorders/rust_footprint.py",
+	"showcase/scripts/rust_footprint.py",
+	"showcase/scripts/rust_ci_env.sh",
+	"showcase/scripts/rust_nextest.toml",
+	"proto/**/*.proto",
+	"products/mcp_analytics/shared/ai_labs.json",
+	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+]])
+
+_rustTestServices: list.Concat([_ingestionServices, [
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
+	{protocol: schema.#Protocol.Grpc, target: pipeline.services.etcd},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
+]])
+
+_rustTestScopeInclude: list.Concat([_python_monolith_include, [
+	"rust", "proto", ".github/rust-images.yml", ".github/workflows/ci.yml",
+	".github/workflows/enact-promote.yml",
+	"frontend/src/lib/components/SignupReferralSource.tsx",
+	"frontend/src/lib/constants.tsx",
+	"nodejs", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "patches", "showcase/scripts",
+]])
+
+_rustTestDomain: {
+	_domainTitle:    string
+	_domainDirs:     [...string]
+	_domainDepDirs:  [...string] | *[]
+	_extraWatchPaths: [...string] | *[]
+	_domainExclude:  [...string] | *[]
+	_domainNotRun:   [...{tests: [...string], reason: string}] | *[]
+	_domainNeeds:    [...string] | *[]
+	_domainShards:   int | *1
+	title:           "PostHog Rust Tests (\(_domainTitle))"
+	kind:            "service"
+	domain:          "ingestion"
+	technology:      "rust"
+	root:            "."
+	cargo: workspace: "rust"
+	workspace_scope: {include_dependencies: false, include: _rustTestScopeInclude}
+	watch_paths: list.Concat([
+		_rustTestSharedWatchPaths,
+		[for d in _domainDirs {"rust/\(d)/**"}],
+		[for d in _domainDepDirs {"rust/\(d)/**"}],
+		_extraWatchPaths,
+	])
+	uses: _rustTestServices
+	jobs: test: {
+		environment_file:   ".enact/env/rust-test/enve.cue"
+		technology:         "rust"
+		cargo_target_cache: false
+		caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+		if len(_domainNeeds) > 0 {
+			needs: _domainNeeds
+		}
+		pr_pass_reuse:    true
+		worker:           "github"
+		arch:             "x86_64"
+		arch_reason:      "Compiles & runs domain Rust tests in-place on GitHub-hosted ubuntu-26.04 using warm full-workspace rust-test-target pack"
+		shards:           _domainShards
+		max_shards:       _domainShards
+		recorder:         "own_linux"
+		resources:        {cpus: 4, memory_mb: 8192}
+		record_resources: resources
+		tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "60m"}]
+		target_scope: {
+			fallback: "none"
+			rules:    _rustTestScopeRules
+			tests:    [for d in _domainDirs for f in ["src/lib.rs", "src/main.rs", "src/bin/*.rs", "tests/*.rs"] {"rust/\(d)/\(f)"}]
+			if len(_domainExclude) > 0 {
+				exclude: _domainExclude
+			}
+			if len(_domainNotRun) > 0 {
+				not_run: _domainNotRun
+			}
+		}
+	}
+}
+
 _rustWorkspaceEveryCrate: [
 	"rust/Cargo.toml", "rust/Cargo.lock", "rust/.cargo/**", "rust/.sqlx/**",
 	"rust/Dockerfile", "rust/Dockerfile.sqlx-migrate",
@@ -523,6 +608,253 @@ pipeline: components: {
 		_domainPkgs: [
 			"affected-services", "batch-import-worker", "deltalite-core", "deltalite-python",
 			"embedding-worker", "hogql_parser_rs", "pgapi", "pgcollector",
+		]
+	}
+
+	// Per-domain Rust test suites (mirroring `rust_lint_*`), each consuming the shared
+	// full-workspace `rust-test-target` pack and only the services its tests need.
+	"rust_test_common": _rustTestDomain & {
+		name:         "rust_test_common"
+		_domainTitle: "common/*"
+		_domainDirs:  pipeline.components.rust_lint_common._domainDirs
+		depends_on:   ["test_env", "proto", "geoip", "test_db"]
+		_domainNeeds: ["test_db:template"]
+		_domainNotRun: [
+			{
+				tests:  ["rust/common/k8s-awareness/tests/k3s_integration.rs"]
+				reason: "needs a container runtime (k3s in Docker via testcontainers); services here run rootless under enve, without one"
+			},
+			{
+				tests: [
+					"rust/common/alloc/src/lib.rs",
+					"rust/common/continuous_profiling/src/lib.rs",
+					"rust/common/hogvm/src/bin/debug_rule.rs",
+					"rust/common/hogvm/src/bin/run.rs",
+					"rust/common/hogvm/src/bin/stl_dump.rs",
+					"rust/common/lifecycle/src/lib.rs",
+					"rust/common/liveness/src/lib.rs",
+					"rust/common/profiler/src/lib.rs",
+					"rust/common/serve_metrics/src/lib.rs",
+					"rust/common/symbol_data/src/lib.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+	}
+	"rust_test_personhog": _rustTestDomain & {
+		name:           "rust_test_personhog"
+		_domainTitle:   "personhog"
+		_domainDepDirs: ["common"]
+		_domainDirs:    pipeline.components.rust_lint_personhog._domainDirs
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
+		_domainNeeds:   ["test_db:template"]
+		_domainNotRun: [
+			{
+				tests:  ["rust/personhog-coordination/tests/k3s_integration.rs"]
+				reason: "needs a container runtime (k3s in Docker via testcontainers); services here run rootless under enve, without one"
+			},
+			{
+				tests: [
+					"rust/personhog-changelog-relay/src/main.rs",
+					"rust/personhog-identity/src/bin/publisher.rs",
+					"rust/personhog-identity/src/main.rs",
+					"rust/personhog-leader/src/main.rs",
+					"rust/personhog-parity-monitor/src/main.rs",
+					"rust/personhog-proto/src/lib.rs",
+					"rust/personhog-replica/src/main.rs",
+					"rust/personhog-stateright/src/lib.rs",
+					"rust/personhog-stateright/src/main.rs",
+					"rust/personhog-writer/src/main.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+	}
+	"rust_test_ingestion": _rustTestDomain & {
+		name:           "rust_test_ingestion"
+		_domainTitle:   "ingestion"
+		_domainDepDirs: ["common", "personhog-*"]
+		_domainDirs:    pipeline.components.rust_lint_ingestion._domainDirs
+		depends_on:     ["test_env", "proto", "test_db"]
+		_domainNeeds:   ["test_db:template"]
+		_domainExclude: ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
+		_domainNotRun: [
+			{
+				tests:  ["rust/kafka-assigner/tests/k3s_integration.rs"]
+				reason: "needs a container runtime (k3s in Docker via testcontainers); services here run rootless under enve, without one"
+			},
+			{
+				tests: [
+					"rust/ingestion-consumer/src/main.rs",
+					"rust/ingestion-control-plane/src/main.rs",
+					"rust/ingestion-worker-proto/src/lib.rs",
+					"rust/kafka-assigner-proto/src/lib.rs",
+					"rust/kafka-assigner/src/main.rs",
+					"rust/kafka-deduplicator/src/main.rs",
+					"rust/logs-ingestion/src/bin/logs-ingestion-bench.rs",
+					"rust/logs-ingestion/src/bin/logs-ingestion.rs",
+					"rust/usage-ingestion-proto/src/lib.rs",
+					"rust/usage-ingestion/src/main.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			needs:              ["test_db:template"]
+			pr_pass_reuse:      true
+			worker:             "github"
+			arch:               "x86_64"
+			arch_reason:        "Runs usage-ingestion ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 2, memory_mb: 3072}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
+			}
+		}
+	}
+	"rust_test_capture": _rustTestDomain & {
+		name:           "rust_test_capture"
+		_domainTitle:   "capture"
+		_domainDepDirs: ["common"]
+		_domainDirs:    pipeline.components.rust_lint_capture._domainDirs
+		depends_on:     ["test_env", "proto", "geoip"]
+		_domainNotRun: [
+			{
+				tests: [
+					"rust/capture-apm-metrics/src/main.rs",
+					"rust/capture-logs/src/main.rs",
+					"rust/capture/src/main.rs",
+					"rust/prometheus-rw-proto/src/lib.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+	}
+	"rust_test_replay": _rustTestDomain & {
+		name:           "rust_test_replay"
+		_domainTitle:   "replay"
+		_domainDepDirs: ["common", "capture"]
+		_domainDirs:    pipeline.components.rust_lint_replay._domainDirs
+		depends_on:     ["test_env", "proto"]
+	}
+	"rust_test_cohorts": _rustTestDomain & {
+		name:           "rust_test_cohorts"
+		_domainTitle:   "cohorts"
+		_domainDepDirs: ["common"]
+		_domainDirs:    pipeline.components.rust_lint_cohorts._domainDirs
+		depends_on:     ["test_env", "proto", "test_db"]
+		_domainNeeds:   ["test_db:template"]
+		_domainExclude: ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
+		_domainNotRun: [
+			{
+				tests: [
+					"rust/cohort-event-shuffler/src/main.rs",
+					"rust/cohort-seeder/src/main.rs",
+					"rust/cohort-stream-processor/src/main.rs",
+					"rust/hypercache-server/src/main.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			needs:              ["test_db:template"]
+			pr_pass_reuse:      true
+			worker:             "github"
+			arch:               "x86_64"
+			arch_reason:        "Runs cohort-stream-processor ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 2, memory_mb: 3072}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
+			}
+		}
+	}
+	"rust_test_flags": _rustTestDomain & {
+		name:           "rust_test_flags"
+		_domainTitle:   "flags & cymbal"
+		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
+		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
+		_extraWatchPaths: [
+			"posthog/api/feature_flag.py",
+			"posthog/models/feature_flag/flags_cache.py",
+			"posthog/models/feature_flag/feature_flag.py",
+		]
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
+		_domainNeeds:   ["test_db:template"]
+		_domainExclude: ["rust/feature-flags/tests/stall_recovery.rs"]
+		_domainNotRun: [
+			{
+				tests:  ["rust/feature-flags/src/bin/flags_cache_builder.rs", "rust/feature-flags/src/bin/warm-flags-cache.rs"]
+				reason: "built only with its required feature, which ci-rust.yml's test job doesn't enable: cargo builds no test binary of it"
+			},
+			{
+				tests: [
+					"rust/cymbal-proto/src/lib.rs",
+					"rust/cymbal/src/bin/hermes.rs",
+					"rust/cymbal/src/main.rs",
+					"rust/cymbal/tests/utils.rs",
+					"rust/feature-flags/src/main.rs",
+					"rust/flags-consumer/src/main.rs",
+					"rust/property-defs-rs/src/main.rs",
+					"rust/property-vals-rs/src/main.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			needs:              ["test_db:template"]
+			pr_pass_reuse:      true
+			worker:             "github"
+			arch:               "x86_64"
+			arch_reason:        "Runs feature-flags & cymbal ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 2, memory_mb: 3072}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests: [
+					"rust/cymbal/src/modes/processing/stages/rate_limiting/limiter.rs",
+					"rust/feature-flags/tests/stall_recovery.rs",
+				]
+			}
+		}
+	}
+	"rust_test_misc": _rustTestDomain & {
+		name:           "rust_test_misc"
+		_domainTitle:   "misc"
+		_domainDepDirs: ["common"]
+		_domainDirs:    pipeline.components.rust_lint_misc._domainDirs
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
+		_domainNeeds:   ["test_db:template"]
+		_domainNotRun: [
+			{
+				tests: [
+					"rust/affected-services/src/main.rs",
+					"rust/batch-import-worker/src/main.rs",
+					"rust/deltalite/python/src/lib.rs",
+					"rust/embedding-worker/src/main.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
 		]
 	}
 }

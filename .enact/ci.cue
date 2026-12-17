@@ -422,7 +422,7 @@ pipeline: schema.#Pipeline & {
 				command: "bash bin/download-mmdb"
 			}
 			used_by: {
-				components: ["rust_services", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
+				components: ["rust_test_common", "rust_test_personhog", "rust_test_capture", "rust_test_flags", "rust_test_misc", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
 				jobs:       [J.test, J.test_ignored]
 			}
 		}

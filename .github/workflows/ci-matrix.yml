@@ -390,7 +390,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"frontend--build_extras":{"job":"frontend:build_extras","paths":".enact/state/frontend-dist-extras\n.enact/state/outputs/frontend--build_extras.key\n.enact/state/outputs/frontend--build_extras.manifest-v1.json","arch_independent":true},"live_flags_rust--build":{"job":"live_flags_rust:build","paths":".enact/state/live-bin/live_flags_rust\n.enact/state/outputs/live_flags_rust--build.key\n.enact/state/outputs/live_flags_rust--build.manifest-v1.json"},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"rust_services--test_build":{"job":"rust_services:test_build","paths":".enact/state/rust-test-archives\n.enact/state/outputs/rust_services--test_build.key\n.enact/state/outputs/rust_services--test_build.manifest-v1.json"},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"deltalite--build":{"job":"deltalite:build","paths":"rust/deltalite/python/dist\n.enact/state/outputs/deltalite--build.key\n.enact/state/outputs/deltalite--build.manifest-v1.json"},"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\nrust/replay-anonymizer-node/dist\nrust/replay-anonymizer-node/index.node\nrust/common/hogvm/node/index.node\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"frontend--build_extras":{"job":"frontend:build_extras","paths":".enact/state/frontend-dist-extras\n.enact/state/outputs/frontend--build_extras.key\n.enact/state/outputs/frontend--build_extras.manifest-v1.json","arch_independent":true},"live_flags_rust--build":{"job":"live_flags_rust:build","paths":".enact/state/live-bin/live_flags_rust\n.enact/state/outputs/live_flags_rust--build.key\n.enact/state/outputs/live_flags_rust--build.manifest-v1.json"},"mcp--ui_apps":{"job":"mcp:ui_apps","paths":"services/mcp/public/ui-apps\n.enact/state/outputs/mcp--ui_apps.key\n.enact/state/outputs/mcp--ui_apps.manifest-v1.json","arch_independent":true},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"storybook--build":{"job":"storybook:build","paths":"common/storybook/dist\ncommon/hogvm/typescript/dist\nfrontend/.cache/products.hash\n.enact/state/outputs/storybook--build.key\n.enact/state/outputs/storybook--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -994,6 +994,43 @@ jobs:
           ENACT_CACHE_PACK_TARGET: rust/target
           ENACT_CACHE_PACK_VERSION: "1"
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Restore R2 Cache Pack [rust-test-target]
+        id: cache_rust_test_target
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',rust-test-target,')
+        continue-on-error: true
+        run: |
+          set -eu
+          _m=--link-target
+          [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && _m=--materialize-at
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" "$_m" "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+          if _out="$(enact "$@")"; then
+            printf '%s\n' "$_out"
+            _restored=false
+            case "$(printf '%s\n' "$_out" | tail -n 1)" in
+              *'"status":"ok"'*) _restored=true ;;
+            esac
+            if [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$_restored" = true ] && [ -f "$ENACT_CACHE_PACK_TARGET/.enact-source-mtimes.json" ]; then
+              if ! enact cache restore-rust-mtimes --target-dir "$ENACT_CACHE_PACK_TARGET"; then
+                echo "::warning::Discarding restored target ($ENACT_CACHE_PACK_TARGET): invalid .enact-source-mtimes.json" >&2
+                rm -rf "$ENACT_CACHE_PACK_TARGET"
+                echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+                echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
+              fi
+            fi
+          else
+            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
+            echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
+          ENACT_CACHE_PACK_SCOPE: rust-test-target
+          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+          ENACT_CACHE_PACK_TARGET: rust/target
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [rust-workspace-cargo-git]
         id: cache_rust_workspace_cargo_git
         if: contains(format(',{0},', steps.plan.outputs.caches), ',rust-workspace-cargo-git,')
@@ -1182,17 +1219,6 @@ jobs:
             packages/quill/packages/quill/dist/.enact-build-key
             .enact/state/outputs/quill--build.key
             .enact/state/outputs/quill--build.manifest-v1.json
-      - name: Restore Built Outputs (rust_services:test_build)
-        id: outputs-rust_services--test_build
-        if: ${{ fromJson(steps.plan.outputs.output_keys)['rust_services--test_build'] != '' && steps.outputs-host.outputs['rust_services--test_build'] != 'true' && steps.outputs-remote.outputs['rust_services--test_build'] != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: enact-outputs-rust_services--test_build-${{ runner.os }}-${{ runner.arch }}-${{ fromJson(steps.plan.outputs.output_keys)['rust_services--test_build'] }}
-          path: |-
-            .enact/state/rust-test-archives
-            .enact/state/outputs/rust_services--test_build.key
-            .enact/state/outputs/rust_services--test_build.manifest-v1.json
       - name: Restore Built Outputs (storybook:build)
         id: outputs-storybook--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['storybook--build'] != '' && steps.outputs-host.outputs['storybook--build'] != 'true' && steps.outputs-remote.outputs['storybook--build'] != 'true' }}
@@ -1231,7 +1257,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         set -eu
-        for slug in deltalite--build e2e_build--build frontend--build frontend--build_extras live_flags_rust--build mcp--ui_apps plugin_transpiler--build quill--build rust_services--test_build storybook--build test_db--template; do
+        for slug in deltalite--build e2e_build--build frontend--build frontend--build_extras live_flags_rust--build mcp--ui_apps plugin_transpiler--build quill--build storybook--build test_db--template; do
           rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
         done
     - parallel:
@@ -1299,14 +1325,6 @@ jobs:
         with:
           name: enact-outputs-quill--build-${{ runner.os }}
           path: ${{ runner.temp }}/enact-outputs-quill--build
-      - name: Restore Built Outputs Artifact (rust_services:test_build)
-        id: outputs-artifact-rust_services--test_build
-        if: ${{ fromJson(steps.plan.outputs.output_keys)['rust_services--test_build'] != '' && steps.outputs-host.outputs['rust_services--test_build'] != 'true' && steps.outputs-remote.outputs['rust_services--test_build'] != 'true' && (steps.outputs-rust_services--test_build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['rust_services--test_build'] != 'true') }}
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: enact-outputs-rust_services--test_build-${{ runner.os }}-${{ runner.arch }}
-          path: ${{ runner.temp }}/enact-outputs-rust_services--test_build
       - name: Restore Built Outputs Artifact (storybook:build)
         id: outputs-artifact-storybook--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['storybook--build'] != '' && steps.outputs-host.outputs['storybook--build'] != 'true' && steps.outputs-remote.outputs['storybook--build'] != 'true' && (steps.outputs-storybook--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['storybook--build'] != 'true') }}
@@ -1387,14 +1405,6 @@ jobs:
       with:
         name: enact-outputs-quill--build-${{ runner.os }}
         path: ${{ runner.temp }}/enact-outputs-retry-quill--build
-    - name: Retry Built Outputs Artifact (rust_services:test_build)
-      id: outputs-artifact-retry-rust_services--test_build
-      if: ${{ steps.outputs-artifact-rust_services--test_build.outcome == 'failure' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-rust_services--test_build-${{ runner.os }}-${{ runner.arch }}
-        path: ${{ runner.temp }}/enact-outputs-retry-rust_services--test_build
     - name: Retry Built Outputs Artifact (storybook:build)
       id: outputs-artifact-retry-storybook--build
       if: ${{ steps.outputs-artifact-storybook--build.outcome == 'failure' }}
@@ -1424,32 +1434,29 @@ jobs:
         _i mcp--ui_apps "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
         _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_6:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_6:-}"
         _i quill--build "${ENACT_ARTIFACT_OUTCOME_7:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_7:-}"
-        _i rust_services--test_build "${ENACT_ARTIFACT_OUTCOME_8:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_8:-}"
-        _i storybook--build "${ENACT_ARTIFACT_OUTCOME_9:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_9:-}"
-        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_10:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_10:-}"
+        _i storybook--build "${ENACT_ARTIFACT_OUTCOME_8:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_8:-}"
+        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_9:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_9:-}"
       env:
         ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-deltalite--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-e2e_build--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_10: ${{ steps.outputs-artifact-test_db--template.outcome }}
         ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-frontend--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-frontend--build_extras.outcome }}
         ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-live_flags_rust--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-mcp--ui_apps.outcome }}
         ENACT_ARTIFACT_OUTCOME_6: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_7: ${{ steps.outputs-artifact-quill--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_8: ${{ steps.outputs-artifact-rust_services--test_build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_9: ${{ steps.outputs-artifact-storybook--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_8: ${{ steps.outputs-artifact-storybook--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_9: ${{ steps.outputs-artifact-test_db--template.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-deltalite--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-e2e_build--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_10: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-frontend--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-frontend--build_extras.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-live_flags_rust--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-mcp--ui_apps.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_6: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_7: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_8: ${{ steps.outputs-artifact-retry-rust_services--test_build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_9: ${{ steps.outputs-artifact-retry-storybook--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_8: ${{ steps.outputs-artifact-retry-storybook--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_9: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
     - name: Require Built Outputs
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: enact ci host-outputs require
@@ -1685,7 +1692,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e_build frontend-build frontend-build_extras frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint jest_quarantine live_flags_rust livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps nodejs-build nodejs_lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_build rust_lint_capture rust_lint_cohorts rust_lint_common rust_lint_flags rust_lint_ingestion rust_lint_misc rust_lint_personhog rust_lint_replay rust_services-test_build shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
+        ENACT_GATE_NON_RECORDING_SCOPES: agent-build agent_proxy-fmt agent_proxy-lint agent_proxy-typecheck agent_skills base-fmt base-lint base-migrate cli-fmt cli-lint dagster-fmt dagster-lint dagster-typecheck deltalite-build desktop dockerfiles duplication e2e_build frontend-build frontend-build_extras frontend-fmt frontend-lint frontend-typecheck hobby_installer-build hobby_installer-lint jest_quarantine live_flags_rust livestream-lint mcp-build mcp-fmt mcp-lint mcp-schema_check mcp-typecheck mcp-ui_apps nodejs-build nodejs_lint oauth_proxy-typecheck openapi_types phrocs-lint plugin_transpiler product_structure products-fmt products-lint products-typecheck proto quill rust_build rust_lint_capture rust_lint_cohorts rust_lint_common rust_lint_flags rust_lint_ingestion rust_lint_misc rust_lint_personhog rust_lint_replay shellcheck storybook-build storybook-webkit test_db warehouse_sources-fmt warehouse_sources-lint workflows
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}
