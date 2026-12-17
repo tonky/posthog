@@ -333,7 +333,7 @@ pipeline: components: {
 				caches:             _rustPackOnlyCaches
 				tasks: [{
 					dir:     "rust"
-					command: "bash -euo pipefail -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear'"
+					command: "bash -euo pipefail -c 'cd .. && ENACT_SCCACHE_DISABLE=1 source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear'"
 					timeout: "15m"
 				}]
 			}

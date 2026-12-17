@@ -50,14 +50,25 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
 unset _linux_ld _linux_rpath
 
+# GitHub Actions sets `SCCACHE_SERVER_UDS=""` when `Start sccache Daemon` is skipped on a job.
+# An empty `SCCACHE_SERVER_UDS` makes `sccache` call `connect("")` -> `Invalid argument (os error 22)`.
+if [ -z "${SCCACHE_SERVER_UDS:-}" ]; then
+    unset SCCACHE_SERVER_UDS
+fi
+
 # Compilation cache across worktrees/runs when sccache is provided by the environment.
 # When the workflow's typed `#BuildCacheCas` (`Start sccache Daemon`) step already started a
-# job-private UDS daemon (`RUSTC_WRAPPER=sccache` + `SCCACHE_SERVER_UDS`), attach directly to
-# it without touching its backend/creds or stopping it (the workflow's `always()` teardown
-# step prints `--show-stats` and stops the daemon cleanly).
-# Otherwise (local dev or non-typed callers), fall back to legacy R2/local-disk sccache setup.
-if command -v sccache >/dev/null 2>&1; then
-    if [ "${RUSTC_WRAPPER:-}" = "sccache" ] && [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
+# job-private UDS daemon (`SCCACHE_SERVER_UDS` non-empty), attach directly to it (re-exporting
+# `RUSTC_WRAPPER=sccache` in case the runner sanitized caller build state) without touching its
+# backend/creds or stopping it (the workflow's `always()` teardown step prints `--show-stats`
+# and stops the daemon cleanly).
+# Otherwise (local dev or non-typed callers), fall back to legacy R2/local-disk sccache setup
+# unless `ENACT_SCCACHE_DISABLE=1` (e.g. `cargo shear`).
+if [ "${ENACT_SCCACHE_DISABLE:-}" = "1" ]; then
+    unset RUSTC_WRAPPER
+elif command -v sccache >/dev/null 2>&1; then
+    if [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
+        export RUSTC_WRAPPER=sccache
         echo "rust_ci_env.sh: using pre-started sccache daemon ($SCCACHE_SERVER_UDS)" >&2
     else
         _sccache_remote=0

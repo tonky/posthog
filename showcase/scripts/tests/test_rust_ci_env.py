@@ -233,7 +233,7 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
         self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
         self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
 
-    def test_prestarted_uds_daemon_is_preserved_without_restarting(self) -> None:
+    def test_prestarted_uds_daemon_is_preserved_even_when_rustc_wrapper_stripped(self) -> None:
         log = self.tmp / "sccache-calls.log"
         _write_exec(
             self.fake_bin / "sccache",
@@ -243,7 +243,7 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
             "PATH": f"{self.fake_bin}:/usr/bin:/bin",
             "HOME": str(self.tmp),
             "GITHUB_ACTIONS": "true",
-            "RUSTC_WRAPPER": "sccache",
+            # Simulate enact's caller_build_state.rs stripping RUSTC_WRAPPER while keeping UDS.
             "SCCACHE_SERVER_UDS": "/tmp/enact-sccache-123-1.sock",
             "ENACT_PR_R2_BUCKET": "pr-bucket",
             "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
@@ -268,6 +268,55 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
             "sccache|/tmp/enact-sccache-123-1.sock|__UNSET__|__UNSET__",
         )
         self.assertFalse(log.exists(), "must not invoke sccache --start-server/--stop-server")
+
+    def test_empty_sccache_server_uds_is_unset_cleanly(self) -> None:
+        _write_exec(self.fake_bin / "sccache", "#!/usr/bin/env bash\nexit 0\n")
+        env = {
+            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
+            "HOME": str(self.tmp),
+            "SCCACHE_SERVER_UDS": "",
+        }
+        cmd = (
+            f'source "{RUST_CI_ENV}"\n'
+            'printf "%s|%s\\n" "${SCCACHE_SERVER_UDS-__UNSET__}" "${RUSTC_WRAPPER-__UNSET__}"\n'
+        )
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), "__UNSET__|sccache")
+
+    def test_sccache_disable_skips_sccache_probe(self) -> None:
+        log = self.tmp / "sccache-calls.log"
+        _write_exec(
+            self.fake_bin / "sccache",
+            f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nexit 0\n',
+        )
+        env = {
+            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
+            "HOME": str(self.tmp),
+            "ENACT_SCCACHE_DISABLE": "1",
+            "SCCACHE_SERVER_UDS": "",
+            "RUSTC_WRAPPER": "sccache",
+        }
+        cmd = (
+            f'source "{RUST_CI_ENV}"\n'
+            'printf "%s|%s\\n" "${SCCACHE_SERVER_UDS-__UNSET__}" "${RUSTC_WRAPPER-__UNSET__}"\n'
+        )
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), "__UNSET__|__UNSET__")
+        self.assertFalse(log.exists(), "ENACT_SCCACHE_DISABLE=1 must not invoke sccache")
 
 
 class RustLintDomainPartitionTest(unittest.TestCase):
