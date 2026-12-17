@@ -7,23 +7,35 @@ case "${1:-frontend}" in
         pnpm --filter=@posthog/frontend build:products
         pnpm --filter=@posthog/frontend exec jest --version
         ;;
-    backend)
+    backend|backend-e2e)
         # The environment's interpreter, by path: uv's own discovery prefers a uv-managed
         # Python (~/.local/share/uv/python) and downloads one when none fits requires-python.
-        # Bytecode compiled once here: the test runs set PYTHONDONTWRITEBYTECODE (as may a
-        # developer's shell), so each process would compile every package it imports again,
-        # which also put chardet and pydantic over test_startup_import_budget's 100 ms.
+        # Bytecode compiled once here for `backend` (pytest runs set PYTHONDONTWRITEBYTECODE);
+        # `backend-e2e` skips `--dev`, Python `playwright`, and `--compile-bytecode` for a
+        # slimmer, faster E2E / live-server venv (`python-venv-e2e-seed`).
+        SETUP_MODE="$1"
         PY_BIN="$(command -v python3)"
         VENV_CACHE=""
         CACHE_VENV_WRITE=0
+        if [ "$SETUP_MODE" = "backend-e2e" ]; then
+            VENV_CACHE_PREFIX="venv-e2e-v1-"
+            # Keep Python `playwright` (used by Temporal image_exporter in trends.spec.ts),
+            # while dropping `--dev` (~106 packages) and `--compile-bytecode` (~45K .pyc files).
+            UV_SYNC_WARM_FLAGS=(--frozen --no-dev)
+            UV_SYNC_COLD_FLAGS=(--frozen --no-dev)
+        else
+            VENV_CACHE_PREFIX="venv-v3-"
+            UV_SYNC_WARM_FLAGS=(--frozen --dev --no-install-package pytest-split)
+            UV_SYNC_COLD_FLAGS=(--frozen --dev --no-install-package pytest-split --compile-bytecode)
+        fi
         prune_venv_cache() {
-            { ls -1dt "$UV_CACHE_DIR"/venv-v3-* 2>/dev/null || true; } | tail -n +3 | while IFS= read -r stale_venv; do
+            { ls -1dt "$UV_CACHE_DIR"/"${VENV_CACHE_PREFIX}"* 2>/dev/null || true; } | tail -n +3 | while IFS= read -r stale_venv; do
                 rm -rf -- "$stale_venv" 2>/dev/null || true
             done
         }
         if [ -n "${UV_CACHE_DIR:-}" ] && { [ "${GITHUB_ACTIONS:-}" != "true" ] || [ -n "${ENACT_HOST_CACHE:-}" ]; }; then
-            VENV_KEY="$({ printf '%s\n' "$PY_BIN"; sha256sum uv.lock pyproject.toml 2>/dev/null || shasum -a 256 uv.lock pyproject.toml; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)"
-            VENV_CACHE="${UV_CACHE_DIR}/venv-v3-${VENV_KEY}"
+            VENV_KEY="$({ printf '%s\n%s\n' "$SETUP_MODE" "$PY_BIN"; sha256sum uv.lock pyproject.toml 2>/dev/null || shasum -a 256 uv.lock pyproject.toml; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)"
+            VENV_CACHE="${UV_CACHE_DIR}/${VENV_CACHE_PREFIX}${VENV_KEY}"
             CACHE_VENV_WRITE=1
             UV_WORK_BASE="${ENACT_UV_WORK_DIR:-$UV_CACHE_DIR/work}"
             mkdir -p "$UV_WORK_BASE"
@@ -139,6 +151,7 @@ import hashlib, json, platform, sys
 from pathlib import Path
 
 seed_dir = Path(sys.argv[1])
+want_mode = sys.argv[2]
 manifest_path = seed_dir / "seed-manifest.json"
 venv_cfg = seed_dir / "venv" / "pyvenv.cfg"
 if not manifest_path.is_file() or not venv_cfg.is_file():
@@ -156,6 +169,11 @@ if not isinstance(manifest, dict) or manifest.get("version") != 1:
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+got_mode = manifest.get("mode", "backend")
+if got_mode != want_mode:
+    print(f"seed mode mismatch: got={got_mode!r} want={want_mode!r}", file=sys.stderr)
+    sys.exit(1)
+
 expected = {
     "os": platform.system().lower(),
     "arch": platform.machine().lower(),
@@ -169,7 +187,7 @@ for field, want in expected.items():
     if got != want:
         print(f"seed {field} mismatch: got={got!r} want={want!r}", file=sys.stderr)
         sys.exit(1)
-' "$seed_dir"
+' "$seed_dir" "$SETUP_MODE"
         }
         write_venv_seed_manifest() {
             local seed_dir="$1"
@@ -179,12 +197,14 @@ from pathlib import Path
 
 seed_dir = Path(sys.argv[1])
 py_bin = sys.argv[2]
+setup_mode = sys.argv[3]
 
 def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 payload = {
     "version": 1,
+    "mode": setup_mode,
     "os": platform.system().lower(),
     "arch": platform.machine().lower(),
     "python_version": platform.python_version(),
@@ -197,7 +217,7 @@ out = seed_dir / "seed-manifest.json"
 tmp = seed_dir / f".seed-manifest.json.tmp.{os.getpid()}"
 tmp.write_text(json.dumps(payload, sort_keys=True, indent=2) + "\n", encoding="utf-8")
 tmp.replace(out)
-' "$seed_dir" "$PY_BIN"
+' "$seed_dir" "$PY_BIN" "$SETUP_MODE"
         }
         venv_cache_inode() {
             stat -c '%d:%i' "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null || true
@@ -269,7 +289,7 @@ sys.exit(rc)
                 # unchanged third-party scripts such as `bin/pytest`) so they invoke this checkout.
                 rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
                 ln -sfn "$WORK_VENV" .venv
-                if uv sync --frozen --dev --no-install-package pytest-split --python "$PY_BIN" && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                if uv sync "${UV_SYNC_WARM_FLAGS[@]}" --python "$PY_BIN" && { [ "$SETUP_MODE" != "backend-e2e" ] || { _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1)"; [ -z "$_tm" ] || uv pip install --python "$PWD/.venv/bin/python3" "$_tm"; }; } && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
                     RESTORED=1
                 else
                     # Recheck cache identity under the per-key lock before evicting so a fresh
@@ -296,7 +316,15 @@ sys.exit(rc)
                 write_venv_lease "$WORK_VENV"
                 ln -sfn "$WORK_VENV" .venv
             fi
-            uv sync --frozen --dev --no-install-package pytest-split --compile-bytecode --python "$PY_BIN"
+            uv sync "${UV_SYNC_COLD_FLAGS[@]}" --python "$PY_BIN"
+            if [ "$SETUP_MODE" = "backend-e2e" ]; then
+                # posthog/test/playwright_setup_functions.py -> posthog/test/persons.py imports time_machine
+                # (declared in [dependency-groups].dev). Install just this 35 KB pinned wheel.
+                _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1 || true)"
+                if [ -n "$_tm" ]; then
+                    uv pip install --python "$PWD/.venv/bin/python3" "$_tm"
+                fi
+            fi
             uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'
             if [ "$CACHE_VENV_WRITE" -eq 1 ] && [ -n "$VENV_CACHE" ]; then
                 TMP_CACHE="$(mktemp -d "$UV_CACHE_DIR/venv-tmp.XXXXXX")"
@@ -326,8 +354,14 @@ sys.exit(rc)
             SRC_VENV="$(realpath .venv)"
             if clone_tree "$SRC_VENV" "$ENACT_PYTHON_VENV_SEED_EXPORT/venv"; then
                 rm -f "$ENACT_PYTHON_VENV_SEED_EXPORT/venv/.gha-job-lease"
+                # Strip external interpreter symlinks (pointing into /nix/store or enve store)
+                # so `cache-pack save --symlinks relative-within-root` packs cleanly;
+                # `relink_venv_python` recreates python/python3/pythonX.Y on consumer restore.
+                if [ -d "$ENACT_PYTHON_VENV_SEED_EXPORT/venv/bin" ]; then
+                    find "$ENACT_PYTHON_VENV_SEED_EXPORT/venv/bin" -maxdepth 1 -type l -name 'python*' -delete 2>/dev/null || true
+                fi
                 write_venv_seed_manifest "$ENACT_PYTHON_VENV_SEED_EXPORT"
-                echo "setup.sh: exported verified python venv seed to $ENACT_PYTHON_VENV_SEED_EXPORT" >&2
+                echo "setup.sh: exported verified python venv seed ($SETUP_MODE) to $ENACT_PYTHON_VENV_SEED_EXPORT" >&2
             fi
         fi
         python3 showcase/scripts/backend_runtime.py record

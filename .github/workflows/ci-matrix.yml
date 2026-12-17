@@ -931,6 +931,23 @@ jobs:
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: .enact/state/pyrefly-baseline
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - name: Restore R2 Cache Pack [E2E slim Python venv seed]
+        id: cache_python_venv_e2e_seed
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',python-venv-e2e-seed,')
+        continue-on-error: true
+        run: |
+          set -eu
+          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+        env:
+          ENACT_CACHE_PACK_SCOPE: python-venv-e2e-seed
+          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+          ENACT_CACHE_PACK_TARGET: .enact/state/python-venv-e2e-seed
+          ENACT_CACHE_PACK_VERSION: "1"
+          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       - name: Restore R2 Cache Pack [Compiled Rust affected-services selector]
         id: cache_rust_affected_services
         if: contains(format(',{0},', steps.plan.outputs.caches), ',rust-affected-services,')

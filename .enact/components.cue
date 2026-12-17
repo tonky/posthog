@@ -1872,9 +1872,12 @@ pipeline: schema.#Pipeline & {
 			title:            "PostHog Playwright End-to-End Suite"
 			kind:             "verification"
 			domain:           "verification"
-			// Scoped E2E pnpm install (`e2e-pnpm-store` via `setup_e2e_runner.sh`) replaces the
-			// 3.14 GB full 137-workspace `node-cache/v4` pack and unfiltered `pnpm install`.
-			technology:       "python"
+			// Scoped E2E pnpm (`e2e-pnpm-store` via `setup_e2e_runner.sh`) and slim Python venv
+			// (`python-venv-e2e-seed` via `setup.sh backend-e2e`) replace both the 3.14 GB
+			// `node-cache/v4` pack and the 1.17 GB `--dev` `python-venv-seed` pack.
+			// Explicit `technology: "playwright"` keeps steps.plan.outputs.technology non-empty so
+			// ci-matrix.yml skips both Node (`typescript`) and full Python (`python`) auto-installs.
+			technology:       "playwright"
 			environment_file: ".enact/env/e2e/enve.cue"
 			root:             "."
 			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "e2e_build", "test_db"]
@@ -1908,6 +1911,7 @@ pipeline: schema.#Pipeline & {
 							command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; if [ -d .enact/state/frontend-dist-extras ]; then cp -af .enact/state/frontend-dist-extras/. frontend/dist/; fi; for out in frontend/dist frontend/dist/exporter.html frontend/dist/toolbar.js common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
 							timeout: "2m"
 						},
+						{name: "Setup E2E Python Venv", command: "ENACT_PYTHON_VENV_SEED_DIR=.enact/state/python-venv-e2e-seed bash showcase/scripts/setup.sh backend-e2e", timeout: "10m"},
 						{name: "Setup E2E Node Dependencies", command: "showcase/scripts/setup_e2e_runner.sh", timeout: "10m"},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
 					]
@@ -2053,10 +2057,18 @@ pipeline: caches: {
 		arch_independent: true
 		scope:            "shared"
 		cache_pack:       true
-		// Content-hashed Python globs so non-Python merges skip warm-cache-pyrefly_baseline (~4s)
-		// instead of rebuilding for 3m 30s on every github.sha bump. Exact-content equivalence is
-		// additionally verified by pyrefly_scope.py against git diff.
-		key:   ["**/*.py", "**/*.pyi", "pyrefly.toml", "pyproject.toml", "uv.lock"]
+		// Scope to pyrefly.toml's project-includes (never repo-wide `**/*.py`, which matched
+		// showcase/scripts/tests/*.py on Rust commits and walked .venv/** during Save's hashFiles()).
+		// Exact-content equivalence is additionally verified by pyrefly_scope.py against git diff.
+		key: [
+			"posthog/**/*.py", "posthog/**/*.pyi",
+			"ee/**/*.py", "ee/**/*.pyi",
+			"common/**/*.py", "common/**/*.pyi",
+			"products/**/*.py", "products/**/*.pyi",
+			"services/stripe-mock/tests/conftest.py",
+			"pyrefly.toml", "pyproject.toml", "uv.lock",
+			"showcase/scripts/run_pyrefly.sh",
+		]
 		paths: [".enact/state/pyrefly-baseline"]
 		seed: {
 			worker:           "github"
