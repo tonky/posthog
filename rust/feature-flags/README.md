@@ -60,3 +60,5 @@ Members of `team-feature-flags` can comment `/pr-canary` on an approved PR autho
 The default target is `dev`. `/pr-canary help` lists the `weight=` and `env=` options.
 Send a request with the `X-PostHog-Fleet: canary` header to reach the canary pods, or `X-PostHog-Fleet: stable` to skip them.
 The canary stops when the PR closes, or after 48 hours.
+
+<!-- dev-mode rust-clippy-target reader probe -->
