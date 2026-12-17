@@ -30,7 +30,8 @@ profiles: dev: schema.#Profile & {
 		tools.Pnpm,
 		// Chromium-only Playwright browsers (uses pre-cached posthog-cache.tonky.dev NAR).
 		pkgs.#PlaywrightBrowsers & {version: "1.60.0", features: ["chromium-headless-shell", "chromium"]},
-		pkgs.git,
+		// Core git only (drops ~250 MB of perl, gettext, and duplicate python3 pulled by full pkgs.git).
+		{pname: "git-minimal", attr: "gitMinimal"},
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and prebuilt native/Rust binaries.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		// libomp for xgboost's macOS wheel.
