@@ -322,6 +322,25 @@ nextest() {
     local own
     own_build "$package"
     local effective_filter="$filter"
+    # When ENACT_RUST_DOMAIN_PKGS is set (by per-domain rust_test_* jobs), pass the domain's
+    # exact `-p` set for non-isolated packages so Cargo computes the same feature unification
+    # hash as warm_rust_test_target.sh (0 third-party dep rebuilds), while scoping nextest
+    # execution to this package via `-E package(=$package)`.
+    if [ -n "${ENACT_RUST_DOMAIN_PKGS:-}" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
+        own=()
+        local _dp
+        for _dp in ${ENACT_RUST_DOMAIN_PKGS//,/ }; do
+            case "$_dp" in
+                cohort-seeder|capture|personhog-router|personhog-common) continue ;;
+            esac
+            own+=(-p "$_dp")
+        done
+        if [ -n "$effective_filter" ]; then
+            effective_filter="package(=$package) & ($effective_filter)"
+        else
+            effective_filter="package(=$package)"
+        fi
+    fi
     local nextest=(cargo nextest run "${own[@]}")
     if [ -n "$prebuilt" ]; then
         nextest=(cargo-nextest nextest run --binaries-metadata "$prebuilt"

@@ -204,6 +204,7 @@ _rustTestScopeInclude: list.Concat([_python_monolith_include, [
 _rustTestDomain: {
 	_domainTitle:    string
 	_domainDirs:     [...string]
+	_domainPkgs:     [...string] | *[]
 	_domainDepDirs:  [...string] | *[]
 	_extraWatchPaths: [...string] | *[]
 	_domainExclude:  [...string] | *[]
@@ -244,7 +245,16 @@ _rustTestDomain: {
 		recorder:         "own_linux"
 		resources:        {cpus: 4, memory_mb: 8192}
 		record_resources: resources
-		tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh {targets}", timeout: "60m"}]
+		tasks: [{
+			dir: "rust"
+			if len(_domainPkgs) > 0 {
+				command: "ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+			}
+			if len(_domainPkgs) == 0 {
+				command: "../showcase/scripts/run_rust_tests.sh {targets}"
+			}
+			timeout: "60m"
+		}]
 		target_scope: {
 			fallback: "none"
 			rules:    _rustTestScopeRules
@@ -801,6 +811,7 @@ pipeline: components: {
 		_domainTitle:   "flags & cymbal"
 		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
 		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
+		_domainPkgs:    pipeline.components.rust_lint_flags._domainPkgs
 		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
 		_domainUses:    _rustPgRedisServices
 		_extraWatchPaths: [
@@ -842,7 +853,7 @@ pipeline: components: {
 			recorder:           "own_linux"
 			resources:          {cpus: 2, memory_mb: 3072}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "ENACT_RUST_DOMAIN_PKGS=\(strings.Join(pipeline.components.rust_lint_flags._domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules

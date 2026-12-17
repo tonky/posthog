@@ -33,12 +33,29 @@ fi
 # shellcheck source=rust_ci_env.sh
 source showcase/scripts/rust_ci_env.sh
 
-# Full workspace warm: build all tested workspace crates into `rust/target`,
+# Domain-aligned warm: build each domain's exact `-p` package set into `rust/target`
+# so Cargo computes identical dependency unit hashes to `rust_test_*` jobs running
+# `run_rust_tests.sh` with `ENACT_RUST_DOMAIN_PKGS` (zero third-party dep rebuilds),
 # then surgically prune linked test executables so deps (.rlib/.rmeta/.so/build-script-*)
 # stay warm without bloating the pack with large linked test binaries.
 cd "$repo_root/rust"
-env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-    cargo nextest run --no-run --workspace
+
+domain_pkg_sets=(
+    "feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
+    "capture-apm-metrics capture-load-gen capture-logs prometheus-rw-proto"
+    "posthog-replay-anonymizer replay-anonymizer-node replay-core-v4 replay-core-v4-node replay-parquet-sink-v4 replay-recorder-v4"
+    "cohort-core cohort-event-shuffler cohort-stream-processor hypercache-server"
+    "affected-services batch-import-worker deltalite-core deltalite-python embedding-worker hogql_parser_rs pgapi pgcollector"
+)
+for pkg_set in "${domain_pkg_sets[@]}"; do
+    pkg_args=()
+    for pkg in $pkg_set; do
+        pkg_args+=(-p "$pkg")
+    done
+    echo "warm_rust_test_target.sh: warming domain set: $pkg_set" >&2
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+        cargo nextest run --no-run "${pkg_args[@]}"
+done
 
 # Surgically prune ONLY linked test executables (keeping 100% of .rlib, .rmeta, .so
 # proc-macros, and build-script-build-* artifacts untouched so downstream `test_build`
