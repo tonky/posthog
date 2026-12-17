@@ -50,94 +50,9 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable --remap-path-prefix=$PWD=. -C link-arg=-fuse-ld=lld"
 unset _linux_ld _linux_rpath
 
-# GitHub Actions sets `SCCACHE_SERVER_UDS=""` when `Start sccache Daemon` is skipped on a job.
-# An empty `SCCACHE_SERVER_UDS` makes `sccache` call `connect("")` -> `Invalid argument (os error 22)`.
-if [ -z "${SCCACHE_SERVER_UDS:-}" ]; then
-    unset SCCACHE_SERVER_UDS
-fi
-
-# Compilation cache across worktrees/runs when sccache is provided by the environment.
-# When the workflow's typed `#BuildCacheCas` (`Start sccache Daemon`) step already started a
-# job-private UDS daemon (`SCCACHE_SERVER_UDS` non-empty), attach directly to it (re-exporting
-# `RUSTC_WRAPPER=sccache` in case the runner sanitized caller build state) without touching its
-# backend/creds or stopping it (the workflow's `always()` teardown step prints `--show-stats`
-# and stops the daemon cleanly).
-# Otherwise (local dev or non-typed callers), fall back to legacy R2/local-disk sccache setup
-# unless `ENACT_SCCACHE_DISABLE=1` (e.g. `cargo shear`).
-if [ "${ENACT_SCCACHE_DISABLE:-}" = "1" ]; then
-    unset RUSTC_WRAPPER
-elif command -v sccache >/dev/null 2>&1; then
-    if [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
-        export RUSTC_WRAPPER=sccache
-        echo "rust_ci_env.sh: using pre-started sccache daemon ($SCCACHE_SERVER_UDS)" >&2
-    else
-        _sccache_remote=0
-        _sccache_endpoint="${ENACT_CACHE_S3_ENDPOINT:-${AWS_ENDPOINT_URL_S3:-${R2_ENDPOINT:-}}}"
-        _sccache_bucket=""
-        _sccache_ak=""
-        _sccache_sk=""
-        _sccache_rw_mode=""
-        if [ -n "${ENACT_PR_R2_BUCKET:-}" ] \
-            && [ -n "${ENACT_PR_R2_ACCESS_KEY_ID:-}" ] \
-            && [ -n "${ENACT_PR_R2_SECRET_ACCESS_KEY:-}" ]; then
-            _sccache_bucket="$ENACT_PR_R2_BUCKET"
-            _sccache_ak="$ENACT_PR_R2_ACCESS_KEY_ID"
-            _sccache_sk="$ENACT_PR_R2_SECRET_ACCESS_KEY"
-            _sccache_rw_mode="READ_WRITE"
-        elif [ -n "${ENACT_R2_BUCKET:-}" ] \
-            && [ -n "${AWS_ACCESS_KEY_ID:-}" ] \
-            && [ -n "${AWS_SECRET_ACCESS_KEY:-}" ]; then
-            _sccache_bucket="$ENACT_R2_BUCKET"
-            _sccache_ak="$AWS_ACCESS_KEY_ID"
-            _sccache_sk="$AWS_SECRET_ACCESS_KEY"
-            _sccache_rw_mode="READ_ONLY"
-        fi
-        # Only use R2 sccache from GitHub-hosted runners (or self-hosted runners that explicitly
-        # opt in via ENACT_SCCACHE_REMOTE=1, e.g. high-uplink AX102). Home self-hosted runners
-        # (ENACT_HOST_CACHE set) use local disk $ENACT_HOST_CACHE/repo/sccache to avoid
-        # saturating the 40 Mbit uplink with cold-miss uploads.
-        if [ "${GITHUB_ACTIONS:-}" = "true" ] \
-            && { [ -z "${ENACT_HOST_CACHE:-}" ] || [ "${ENACT_SCCACHE_REMOTE:-}" = "1" ]; } \
-            && [ -n "$_sccache_bucket" ] \
-            && [ -n "$_sccache_endpoint" ]; then
-            export SCCACHE_BUCKET="$_sccache_bucket"
-            export SCCACHE_ENDPOINT="$_sccache_endpoint"
-            export SCCACHE_REGION="auto"
-            export SCCACHE_S3_KEY_PREFIX="sccache/posthog/"
-            export SCCACHE_S3_USE_SSL="true"
-            export SCCACHE_S3_RW_MODE="$_sccache_rw_mode"
-            export SCCACHE_CACHE_READ_TIMEOUT_SECS="15"
-            export SCCACHE_BASEDIRS="$PWD"
-            unset SCCACHE_DIR SCCACHE_CACHE_SIZE
-            if AWS_ACCESS_KEY_ID="$_sccache_ak" AWS_SECRET_ACCESS_KEY="$_sccache_sk" sccache --start-server >/dev/null 2>&1 \
-                && sccache rustc -vV >/dev/null 2>&1; then
-                export RUSTC_WRAPPER=sccache
-                _sccache_remote=1
-            else
-                echo "rust_ci_env.sh: R2 sccache backend unavailable (403/denied); falling back to local SCCACHE_DIR" >&2
-                sccache --stop-server >/dev/null 2>&1 || true
-                unset SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_REGION SCCACHE_S3_KEY_PREFIX SCCACHE_S3_USE_SSL SCCACHE_S3_RW_MODE SCCACHE_CACHE_READ_TIMEOUT_SECS
-            fi
-        fi
-        if [ "$_sccache_remote" -eq 0 ]; then
-            unset SCCACHE_S3_RW_MODE
-            _sccache_dir="$PWD/.enact/state/sccache"
-            if [ -n "${ENACT_HOST_CACHE:-}" ] && mkdir -p "$ENACT_HOST_CACHE/repo/sccache" 2>/dev/null; then
-                _sccache_dir="$ENACT_HOST_CACHE/repo/sccache"
-            else
-                mkdir -p "$_sccache_dir" 2>/dev/null || true
-            fi
-            if [ -w "$_sccache_dir" ]; then
-                export RUSTC_WRAPPER=sccache
-                export SCCACHE_DIR="$_sccache_dir"
-                export SCCACHE_CACHE_SIZE="10G"
-                export SCCACHE_BASEDIRS="$PWD"
-            fi
-            unset _sccache_dir
-        fi
-        unset _sccache_remote _sccache_endpoint _sccache_bucket _sccache_ak _sccache_sk _sccache_rw_mode
-    fi
-fi
+# Rust compilation caching is handled via typed `#PackageCache` + `#BuildCachePack`
+# (`rust/target` R2 directory packs with preserved mtimes); sccache is retired.
+unset RUSTC_WRAPPER SCCACHE_SERVER_UDS SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_S3_RW_MODE SCCACHE_DIR
 
 # Diagnostic logging for Cargo registry/git layout on GitHub-hosted runners.
 if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${_ENACT_RUST_CARGO_LOGGED:-}" ]; then
@@ -152,13 +67,8 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${_ENACT_RUST_CARGO_LOGGED:-}" ];
     unset _cargo_home _sub
 fi
 
-# Non-fatal sccache summary for Rust build/lint jobs; safe to call from an EXIT trap.
-rust_sccache_stats() {
-    if [ "${RUSTC_WRAPPER:-}" = "sccache" ] && command -v sccache >/dev/null 2>&1; then
-        echo "=== sccache stats ===" >&2
-        sccache --show-stats >&2 || true
-    fi
-}
+# Compatibility no-op kept for callers with `trap 'rust_sccache_stats' EXIT`.
+rust_sccache_stats() { :; }
 
 # Reclaim unused preinstalled SDKs on GitHub-hosted runners when workspace free space is < 35 GiB
 # so large Rust workspace builds/archives never run out of disk.

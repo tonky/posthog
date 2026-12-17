@@ -65,10 +65,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="5713c64ee54ac67c18bdeff475d155f4b6d0accb760ea3005edf291ca43aef2b"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="33b44f27c18aa62a7ff17bb3b0541247a313eba9e873696bf73357606386b77d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d0a4a855537c68085909de460526604cdf3e028b5857aa3381d493f53257d3d6"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="03644402847a334b29706bcd68e119f4fa7c781ea74e5e7191641c2bb2efcae1"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-78aa396c07586e48-cb-e21ae1a1dc65-fast"
+        tag="enact-bin-085d1d1630303c69-cb-e21ae1a1dc65-fast"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -746,48 +746,6 @@ jobs:
           ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
-    - name: Start sccache Daemon
-      id: start_sccache_sccache
-      if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',sccache,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: |
-        set -eu
-        if [ -z "${SCCACHE_BUCKET:-}" ] || [ -z "${ENACT_SCCACHE_AWS_ACCESS_KEY_ID:-}" ] || [ -z "${ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY:-}" ]; then
-          if [ "${SCCACHE_REQUIRE_REMOTE:-}" = 1 ]; then
-            echo "::error::sccache warm daemon requires SCCACHE_BUCKET and R2 write credentials" >&2
-            exit 1
-          fi
-          exit 0
-        fi
-        _dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/enact-sc.XXXXXX")"
-        uds="${_dir}/s.sock"
-        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && command -v enve >/dev/null 2>&1; then
-          SCCACHE_SERVER_UDS="$uds" enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- env \
-            AWS_ACCESS_KEY_ID="$ENACT_SCCACHE_AWS_ACCESS_KEY_ID" \
-            AWS_SECRET_ACCESS_KEY="$ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY" \
-            sccache --start-server || { rm -rf "$_dir"; exit 1; }
-        else
-          SCCACHE_SERVER_UDS="$uds" env \
-            AWS_ACCESS_KEY_ID="$ENACT_SCCACHE_AWS_ACCESS_KEY_ID" \
-            AWS_SECRET_ACCESS_KEY="$ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY" \
-            sccache --start-server || { rm -rf "$_dir"; exit 1; }
-        fi
-        if [ -n "${GITHUB_OUTPUT:-}" ]; then
-          echo "uds=$uds" >> "$GITHUB_OUTPUT"
-          echo "ready=true" >> "$GITHUB_OUTPUT"
-        fi
-      env:
-        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
-        ENACT_SCCACHE_AWS_ACCESS_KEY_ID: ${{ (secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID) }}
-        ENACT_SCCACHE_AWS_SECRET_ACCESS_KEY: ${{ (secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY) }}
-        SCCACHE_BASEDIRS: ${{ github.workspace }}
-        SCCACHE_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        SCCACHE_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        SCCACHE_IDLE_TIMEOUT: "0"
-        SCCACHE_REGION: auto
-        SCCACHE_S3_KEY_PREFIX: sccache/posthog/
-        SCCACHE_S3_RW_MODE: READ_ONLY
-        SCCACHE_S3_USE_SSL: "true"
     - name: Execute Component Task
       if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
@@ -817,27 +775,6 @@ jobs:
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
-        RUSTC_WRAPPER: ${{ steps.start_sccache_sccache.outputs.ready == 'true' && 'sccache' || '' }}
-        SCCACHE_BASEDIRS: ${{ github.workspace }}
-        SCCACHE_SERVER_UDS: ${{ steps.start_sccache_sccache.outputs.ready == 'true' && steps.start_sccache_sccache.outputs.uds || '' }}
-    - name: Stop sccache Daemon & Show Stats
-      if: ${{ (always() && steps.start_sccache_sccache.outputs.ready == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: |
-        set -u
-        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && command -v enve >/dev/null 2>&1; then
-          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- sccache --show-stats || true
-          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- sccache --stop-server || true
-        else
-          sccache --show-stats || true
-          sccache --stop-server || true
-        fi
-        if [ -n "${SCCACHE_SERVER_UDS:-}" ]; then
-          rm -rf "$(dirname "$SCCACHE_SERVER_UDS")"
-        fi
-      env:
-        ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
-        SCCACHE_SERVER_UDS: ${{ steps.start_sccache_sccache.outputs.uds }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-

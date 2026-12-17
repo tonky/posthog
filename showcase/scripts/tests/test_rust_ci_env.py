@@ -1,8 +1,9 @@
-"""Unit tests for linker/RUNPATH flags in showcase/scripts/rust_ci_env.sh."""
+"""Unit tests for linker/RUNPATH flags and Rust lint domains in showcase/scripts/rust_ci_env.sh."""
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -42,8 +43,6 @@ class RustCiEnvLinkerFlagsTest(unittest.TestCase):
         elif mold_bin.exists():
             mold_bin.unlink()
 
-        # Restrict PATH to fake_bin + standard system dirs that don't have mold on macOS,
-        # and ensure mold is not picked up from elsewhere when with_mold is False.
         safe_path_dirs = [str(self.fake_bin)]
         for candidate in ("/usr/bin", "/bin"):
             if with_mold or not (Path(candidate) / "mold").exists():
@@ -109,9 +108,9 @@ class RustCiEnvLinkerFlagsTest(unittest.TestCase):
         self.assertEqual(out["LINUX_RPATH"], "__UNSET__")
 
 
-class RustCiEnvSccacheRwModeTest(unittest.TestCase):
+class RustCiEnvNoSccacheTest(unittest.TestCase):
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="rust-ci-env-sccache-")).resolve()
+        self.tmp = Path(tempfile.mkdtemp(prefix="rust-ci-env-nosccache-")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp)
         self.fake_bin = self.tmp / "bin"
         self.fake_bin.mkdir()
@@ -124,116 +123,7 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
             "#!/usr/bin/env bash\nprintf 'DUMMY_VAR\\n'\n",
         )
 
-    def _source_sccache(
-        self,
-        extra_env: dict[str, str],
-        *,
-        start_server_ok: bool = True,
-    ) -> dict[str, str]:
-        exit_code = 0 if start_server_ok else 1
-        _write_exec(
-            self.fake_bin / "sccache",
-            "#!/usr/bin/env bash\n"
-            'if [ "${1:-}" = "--start-server" ]; then\n'
-            f"    exit {exit_code}\n"
-            "fi\n"
-            "exit 0\n",
-        )
-        env = {
-            "PATH": os.pathsep.join([str(self.fake_bin), "/usr/bin", "/bin"]),
-            "HOME": str(self.tmp),
-            "ENACT_RUST_DISK_CHECKED": "1",
-        }
-        env.update(extra_env)
-
-        cmd = (
-            f'source "{RUST_CI_ENV}"\n'
-            'printf \'%s\\n\' '
-            '"WRAPPER=${RUSTC_WRAPPER-__UNSET__}" '
-            '"BUCKET=${SCCACHE_BUCKET-__UNSET__}" '
-            '"RW_MODE=${SCCACHE_S3_RW_MODE-__UNSET__}" '
-            '"DIR=${SCCACHE_DIR-__UNSET__}" '
-            '"TMP_RW_MODE=${_sccache_rw_mode-__UNSET__}"\n'
-        )
-        proc = subprocess.run(
-            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
-            cwd=self.tmp,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        result: dict[str, str] = {}
-        for line in proc.stdout.splitlines():
-            key, _, value = line.partition("=")
-            result[key] = value
-        return result
-
-    def test_pr_r2_sets_read_write_mode(self) -> None:
-        out = self._source_sccache(
-            {
-                "GITHUB_ACTIONS": "true",
-                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
-                "ENACT_PR_R2_BUCKET": "pr-bucket",
-                "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
-                "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
-                "ENACT_R2_BUCKET": "main-bucket",
-                "AWS_ACCESS_KEY_ID": "main-ak",
-                "AWS_SECRET_ACCESS_KEY": "main-sk",
-            }
-        )
-        self.assertEqual(out["WRAPPER"], "sccache")
-        self.assertEqual(out["BUCKET"], "pr-bucket")
-        self.assertEqual(out["RW_MODE"], "READ_WRITE")
-        self.assertEqual(out["DIR"], "__UNSET__")
-        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
-
-    def test_main_r2_fallback_sets_read_only_mode(self) -> None:
-        out = self._source_sccache(
-            {
-                "GITHUB_ACTIONS": "true",
-                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
-                "ENACT_R2_BUCKET": "main-bucket",
-                "AWS_ACCESS_KEY_ID": "main-ak",
-                "AWS_SECRET_ACCESS_KEY": "main-sk",
-            }
-        )
-        self.assertEqual(out["WRAPPER"], "sccache")
-        self.assertEqual(out["BUCKET"], "main-bucket")
-        self.assertEqual(out["RW_MODE"], "READ_ONLY")
-        self.assertEqual(out["DIR"], "__UNSET__")
-        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
-
-    def test_remote_probe_failure_unsets_rw_mode_on_local_fallback(self) -> None:
-        out = self._source_sccache(
-            {
-                "GITHUB_ACTIONS": "true",
-                "ENACT_CACHE_S3_ENDPOINT": "https://r2.example.invalid",
-                "ENACT_PR_R2_BUCKET": "pr-bucket",
-                "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
-                "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
-            },
-            start_server_ok=False,
-        )
-        self.assertEqual(out["WRAPPER"], "sccache")
-        self.assertEqual(out["BUCKET"], "__UNSET__")
-        self.assertEqual(out["RW_MODE"], "__UNSET__")
-        self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
-        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
-
-    def test_local_disk_fallback_unsets_preexisting_rw_mode(self) -> None:
-        out = self._source_sccache(
-            {
-                "SCCACHE_S3_RW_MODE": "READ_WRITE",
-            }
-        )
-        self.assertEqual(out["WRAPPER"], "sccache")
-        self.assertEqual(out["BUCKET"], "__UNSET__")
-        self.assertEqual(out["RW_MODE"], "__UNSET__")
-        self.assertEqual(out["DIR"], str(self.tmp / ".enact/state/sccache"))
-        self.assertEqual(out["TMP_RW_MODE"], "__UNSET__")
-
-    def test_prestarted_uds_daemon_is_preserved_even_when_rustc_wrapper_stripped(self) -> None:
+    def test_sccache_env_is_cleared_and_not_invoked(self) -> None:
         log = self.tmp / "sccache-calls.log"
         _write_exec(
             self.fake_bin / "sccache",
@@ -242,70 +132,16 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
         env = {
             "PATH": f"{self.fake_bin}:/usr/bin:/bin",
             "HOME": str(self.tmp),
-            "GITHUB_ACTIONS": "true",
-            # Simulate enact's caller_build_state.rs stripping RUSTC_WRAPPER while keeping UDS.
-            "SCCACHE_SERVER_UDS": "/tmp/enact-sccache-123-1.sock",
-            "ENACT_PR_R2_BUCKET": "pr-bucket",
-            "ENACT_PR_R2_ACCESS_KEY_ID": "pr-ak",
-            "ENACT_PR_R2_SECRET_ACCESS_KEY": "pr-sk",
-        }
-        cmd = (
-            f'source "{RUST_CI_ENV}"\n'
-            'printf "%s|%s|%s|%s\\n" '
-            '"${RUSTC_WRAPPER:-}" "${SCCACHE_SERVER_UDS:-}" '
-            '"${SCCACHE_BUCKET-__UNSET__}" "${SCCACHE_DIR-__UNSET__}"\n'
-        )
-        proc = subprocess.run(
-            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
-            cwd=self.tmp,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertEqual(
-            proc.stdout.strip(),
-            "sccache|/tmp/enact-sccache-123-1.sock|__UNSET__|__UNSET__",
-        )
-        self.assertFalse(log.exists(), "must not invoke sccache --start-server/--stop-server")
-
-    def test_empty_sccache_server_uds_is_unset_cleanly(self) -> None:
-        _write_exec(self.fake_bin / "sccache", "#!/usr/bin/env bash\nexit 0\n")
-        env = {
-            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
-            "HOME": str(self.tmp),
-            "SCCACHE_SERVER_UDS": "",
-        }
-        cmd = (
-            f'source "{RUST_CI_ENV}"\n'
-            'printf "%s|%s\\n" "${SCCACHE_SERVER_UDS-__UNSET__}" "${RUSTC_WRAPPER-__UNSET__}"\n'
-        )
-        proc = subprocess.run(
-            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
-            cwd=self.tmp,
-            env=env,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-        self.assertEqual(proc.stdout.strip(), "__UNSET__|sccache")
-
-    def test_sccache_disable_skips_sccache_probe(self) -> None:
-        log = self.tmp / "sccache-calls.log"
-        _write_exec(
-            self.fake_bin / "sccache",
-            f'#!/usr/bin/env bash\necho "$*" >> "{log}"\nexit 0\n',
-        )
-        env = {
-            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
-            "HOME": str(self.tmp),
-            "ENACT_SCCACHE_DISABLE": "1",
-            "SCCACHE_SERVER_UDS": "",
             "RUSTC_WRAPPER": "sccache",
+            "SCCACHE_SERVER_UDS": "",
+            "SCCACHE_BUCKET": "bucket",
         }
         cmd = (
             f'source "{RUST_CI_ENV}"\n'
-            'printf "%s|%s\\n" "${SCCACHE_SERVER_UDS-__UNSET__}" "${RUSTC_WRAPPER-__UNSET__}"\n'
+            "rust_sccache_stats\n"
+            'printf "%s|%s|%s\\n" '
+            '"${RUSTC_WRAPPER-__UNSET__}" "${SCCACHE_SERVER_UDS-__UNSET__}" '
+            '"${SCCACHE_BUCKET-__UNSET__}"\n'
         )
         proc = subprocess.run(
             ["/bin/bash", "-euo", "pipefail", "-c", cmd],
@@ -315,14 +151,12 @@ class RustCiEnvSccacheRwModeTest(unittest.TestCase):
             text=True,
             check=True,
         )
-        self.assertEqual(proc.stdout.strip(), "__UNSET__|__UNSET__")
-        self.assertFalse(log.exists(), "ENACT_SCCACHE_DISABLE=1 must not invoke sccache")
+        self.assertEqual(proc.stdout.strip(), "__UNSET__|__UNSET__|__UNSET__")
+        self.assertFalse(log.exists(), "rust_ci_env.sh must not invoke sccache")
 
 
 class RustLintDomainPartitionTest(unittest.TestCase):
     def test_all_rust_workspace_members_covered_by_lint_domains(self) -> None:
-        import re
-
         repo_root = SCRIPTS.parent.parent
         cargo_toml = (repo_root / "rust/Cargo.toml").read_text(encoding="utf-8")
         members_block = re.search(r"members\s*=\s*\[(.*?)\]", cargo_toml, re.S)

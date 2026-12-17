@@ -10,8 +10,6 @@ import (
 // - `registry` (`rust-workspace-cargo-registry`, arch_independent) keyed strictly on `rust/Cargo.lock`
 //   so every `rust/` workspace consumer's sparse checkout cone contains the key file.
 // - `git` (`rust-workspace-cargo-git`, arch_independent) auto-detects git deps from `rust/Cargo.lock`.
-// - `cas` (`sccache`, `trust: Protected`, namespace `"posthog"`) starts a job-private UDS daemon
-//   (`Start sccache Daemon`) with scoped `ENACT_SCCACHE_AWS_*` creds and `always()` teardown.
 _rustCaches: schema.#RustCaches & {
 	lockfiles:        ["rust/Cargo.lock"]
 	environment_file: ".enact/env/rust/enve.cue"
@@ -26,23 +24,17 @@ _rustCaches: schema.#RustCaches & {
 	}
 	registry: version: "1"
 	git:      version: "1"
-	cas: seed: {
-		worker:           "github"
-		environment_file: ".enact/env/rust/enve.cue"
-		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git", "rust-clippy-target-smoke"]
-		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 CARGO_LOG=cargo::core::compiler::fingerprint=info cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
-	}
 }
 
-// Typed `#BuildCachePack` smoke experiment (`rust/target` pack for `-p common-types`) to A/B
-// against the 2m 17s (100% sccache R2) baseline on hosted `ubuntu-26.04`.
-_rustClippyTargetSmoke: schema.#BuildCachePack & {
+// Typed `#BuildCachePack` (`rust/target` pack, mtime-preserved via `save-rust-mtimes` /
+// `restore-rust-mtimes`) shared across `rust_lint_*` domains; progressively warmed domain-by-domain.
+_rustClippyTarget: schema.#BuildCachePack & {
 	kind:             schema.#CacheKind.Build
-	id:               "rust-clippy-target-smoke"
+	id:               "rust-clippy-target"
 	driver:           schema.#CacheDriver.Pack
 	trust:            schema.#CacheTrust.Protected
 	arch_independent: false
-	version:          "2"
+	version:          "1"
 	path:             "rust/target"
 	key: [
 		"rust/Cargo.lock",
@@ -55,14 +47,13 @@ _rustClippyTargetSmoke: schema.#BuildCachePack & {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
+		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p feature-flags -p flags-consumer -p property-defs-rs -p property-vals-rs -p cymbal -p cymbal-proto --all-targets --all-features -- -D warnings'"
 	}
 }
 
 _rustJobCaches: [
 	{target: _rustCaches.registry},
 	{target: _rustCaches.git},
-	{target: _rustCaches.cas},
 ]
 _rustPackOnlyCaches: [
 	{target: _rustCaches.registry},
@@ -131,7 +122,7 @@ _rustLintDomain: {
 		pr_pass_reuse:      true
 		worker:             "github"
 		resources:          {cpus: 4.0, memory_mb: 8192}
-		caches:             list.Concat([_rustJobCaches, _extraCaches])
+		caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}], _extraCaches])
 		target_scope: {
 			select_in_job: true
 			tests:         [for d in _domainDirs {"rust/\(d)/Cargo.toml"}]
@@ -359,7 +350,7 @@ pipeline: components: {
 				caches:             _rustPackOnlyCaches
 				tasks: [{
 					dir:     "rust"
-					command: "bash -euo pipefail -c 'cd .. && ENACT_SCCACHE_DISABLE=1 source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear'"
+					command: "bash -euo pipefail -c 'cd .. && source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo shear'"
 					timeout: "15m"
 				}]
 			}
@@ -387,7 +378,6 @@ pipeline: components: {
 	"rust_lint_common": _rustLintDomain & {
 		name:         "rust_lint_common"
 		_domainTitle: "common/*"
-		_extraCaches: [{target: _rustClippyTargetSmoke}]
 		_domainDirs: [
 			"common/alloc", "common/assignment-coordination", "common/cache",
 			"common/cohort-team-access", "common/compression", "common/continuous_profiling",
