@@ -58,6 +58,10 @@ name: posthog-platform - Warm Cache Pack
         type: string
         required: false
         default: "1"
+      warm_rules:
+        type: string
+        required: false
+        default: ""
 permissions:
   actions: write
   contents: read
@@ -102,7 +106,7 @@ jobs:
     steps:
     - name: Select Warm Target
       id: warm_select
-      if: ${{ inputs.key_patterns_json != '' }}
+      if: ${{ inputs.warm_rules != '' }}
       run: |-
         set -eu
         zero_sha="0000000000000000000000000000000000000000"
@@ -173,16 +177,12 @@ jobs:
         ENACT_WARM_CUSTOM_PACK_ARCH_INDEPENDENT: ${{ inputs.arch_independent }}
         ENACT_WARM_CUSTOM_PACK_SCOPE: ${{ inputs.cache_id }}
         ENACT_WARM_CUSTOM_PACK_VERSION: ${{ inputs.version }}
-        ENACT_WARM_RULES: |-
-          ${{ join(fromJSON(inputs.key_patterns_json), '
-          ') }}
+        ENACT_WARM_RULES: ${{ inputs.warm_rules }}
         ENACT_WARM_WORKFLOW: ${{ github.workflow }}
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
       id: runner_caches
-      if: >-
-        ${{ inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true' }}
+      if: ${{ inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -201,8 +201,8 @@ jobs:
     - name: Checkout from the Host Mirror
       id: host_checkout
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && inputs.use_host_mirror }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        inputs.use_host_mirror }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -384,8 +384,8 @@ jobs:
         ENACT_SPARSE_CONE: ""
     - name: Checkout
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && !inputs.use_host_mirror }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        !inputs.use_host_mirror }}
       uses: actions/checkout@v7
       with:
         fetch-depth: "1"
@@ -395,8 +395,8 @@ jobs:
         submodules: "false"
     - name: Checkout Submodules
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && inputs.submodules != '' }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        inputs.submodules != '' }}
       run: |-
         # shellcheck disable=SC2086 # one word per declared submodule path
         git submodule update --init --depth 1 --recommend-shallow --jobs 4 -- $ENACT_SUBMODULES
@@ -405,10 +405,44 @@ jobs:
         GIT_CONFIG_COUNT: "1"
         GIT_CONFIG_KEY_0: safe.directory
         GIT_CONFIG_VALUE_0: ${{ github.workspace }}
+    - name: Fetch enact & enve
+      if: ${{ inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true' }}
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="e34e2ab68932b344b5728f4b3b12c9528cc0477f50f3f4ba8f08a2e23e16381f"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="1fc1ffd6c455943af0fcb2ab56979e7c12eed1b737762acf66f36e8c25c35a8c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+        esac
+        tag="enact-bin-728afa8f712bde45-cb-e21ae1a1dc65"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
+            fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+          ) 9>"$cdir/.lock"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
-      if: >-
-        ${{ inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true' }}
+      if: ${{ inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -426,11 +460,11 @@ jobs:
         "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
         "$E" ci install-binaries
         fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Compute Cache Inputs Digest
       id: cache_inputs
-      if: >-
-        ${{ inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true' }}
+      if: ${{ inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true' }}
       run: |
         set -eu
         digest=""
@@ -469,9 +503,7 @@ jobs:
         ENACT_WARM_KEY_PATTERNS: ${{ inputs.key_patterns_json }}
     - name: Probe R2 Cache Pack Freshness [${{ inputs.label }}]
       id: cache_pack_probe
-      if: >-
-        ${{ inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true' }}
+      if: ${{ inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true' }}
       continue-on-error: true
       run: |
         set -eu
@@ -523,14 +555,14 @@ jobs:
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && steps.cache_pack_probe.outputs.cache-hit != 'true' }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        steps.cache_pack_probe.outputs.cache-hit != 'true' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && steps.cache_pack_probe.outputs.cache-hit != 'true' }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        steps.cache_pack_probe.outputs.cache-hit != 'true' }}
       run: |-
         if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
           enact ci deps pull --component
@@ -539,9 +571,9 @@ jobs:
         fi
     - name: Restore Prerequisite R2 Cache Packs
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && steps.cache_pack_probe.outputs.cache-hit != 'true' &&
-        inputs.restore_caches_json != '[]' }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        steps.cache_pack_probe.outputs.cache-hit != 'true' && inputs.restore_caches_json
+        != '[]' }}
       run: |
         set -eu
         count="$(printf '%s' "$ENACT_WARM_RESTORE_CACHES" | jq 'length')"
@@ -581,19 +613,19 @@ jobs:
     - name: Seed Cache [${{ inputs.label }}]
       id: seed_cache
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && steps.cache_pack_probe.outputs.cache-hit != 'true' }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        steps.cache_pack_probe.outputs.cache-hit != 'true' }}
       run: bash -euo pipefail -c "$ENACT_WARM_SEED_COMMAND"
       env:
         ENACT_WARM_SEED_COMMAND: ${{ inputs.command }}
     - name: Save R2 Cache Pack [${{ inputs.label }}]
       if: >-
-        ${{ (inputs.key_patterns_json == '' || steps.warm_select.outputs.needed ==
-        'true') && steps.cache_pack_probe.outputs.cache-hit != 'true' &&
-        steps.seed_cache.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name ==
-        'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch'
-        && (github.ref_name == github.event.repository.default_branch || github.ref_name
-        == 'enact')) }}
+        ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
+        steps.cache_pack_probe.outputs.cache-hit != 'true' && steps.seed_cache.outcome ==
+        'success' && (github.event_name == 'schedule' || (github.event_name == 'push' ||
+        github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' &&
+        (github.ref_name == github.event.repository.default_branch || github.ref_name ==
+        'enact')) }}
       run: |
         set -eu
         target="$ENACT_CACHE_PACK_TARGET"
