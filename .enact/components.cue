@@ -523,7 +523,6 @@ pipeline: schema.#Pipeline & {
 			}
 			uses: [
 				{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
-				{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse, title: "Pytest session setup touches ClickHouse"},
 				{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
 			]
 		}
