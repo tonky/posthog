@@ -38,7 +38,7 @@ _preflightStage: {
 		// Keep heavy Rust `cargo clippy`/`cargo shear` lints (`rust_build:lint`, `rust_lint_*:lint`,
 		// `cli:lint`) and cold `hoglint compare` (`product_structure:lint`, ~2.6 GiB) in the matrix
 		// stage so `Stage: Preflight` stays lightweight and avoids pulling Rust caches or stalling on memory.
-		[for name, c in pipeline.components if name != "rust_build" && !strings.HasPrefix(name, "rust_lint_") && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
+		[for name, c in pipeline.components if !strings.HasPrefix(name, "rust_") && name != "cli" && name != "product_structure" && (c.lint != _|_ || c.jobs.lint != _|_) {
 			component: name, job: J.lint
 		}],
 	])
@@ -66,6 +66,9 @@ _testStage: {
 			{component: "rust_lint_cohorts", job: J.lint},
 			{component: "rust_lint_flags", job: J.lint},
 			{component: "rust_lint_misc", job: J.lint},
+			{component: "rust_feature_flags", job: J.lint},
+			{component: "rust_cymbal", job: J.lint},
+			{component: "rust_replay_core_v4", job: J.lint},
 			{component: "cli", job: J.lint},
 			{component: "product_structure", job: J.lint},
 			J.audit, J.jscpd,
@@ -401,6 +404,9 @@ pipeline: schema.#Pipeline & {
 					"rust_lint_cohorts",
 					"rust_lint_flags",
 					"rust_lint_misc",
+					"rust_feature_flags",
+					"rust_cymbal",
+					"rust_replay_core_v4",
 				]
 				jobs: [J.lint, J.build]
 			}
@@ -420,7 +426,7 @@ pipeline: schema.#Pipeline & {
 				command: "bash bin/download-mmdb"
 			}
 			used_by: {
-				components: ["rust_test_common", "rust_test_personhog", "rust_test_capture", "rust_test_flags", "rust_test_misc", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
+				components: ["rust_test_common", "rust_test_personhog", "rust_test_capture", "rust_test_flags", "rust_test_misc", "rust_feature_flags", "rust_cymbal", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
 				jobs:       [J.test, J.test_ignored]
 			}
 		}

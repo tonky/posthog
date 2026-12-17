@@ -3483,8 +3483,8 @@ jobs:
       cache_id: rust-test-target-flags
       command: >-
         env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash
-        showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs
-        property-vals-rs cymbal cymbal-proto
+        showcase/scripts/warm_rust_test_target.sh flags-consumer property-defs-rs property-vals-rs
+        feature-flags cymbal cymbal-proto
       environment_file: .enact/env/rust/enve.cue
       key_patterns_json: "[\"rust/Cargo.lock\",\"rust/Cargo.toml\",\".enact/env/rust/enve.lock\",\"showcase/scripts/rust_ci_env.sh\",\"showcase/scripts/warm_rust_test_target.sh\"]"
       label: rust-test-target-flags
@@ -3658,7 +3658,7 @@ jobs:
       command: >-
         env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-replay bash
         showcase/scripts/warm_rust_test_target.sh posthog-replay-anonymizer replay-anonymizer-node
-        replay-core-v4 replay-core-v4-node replay-parquet-sink-v4 replay-recorder-v4
+        replay-core-v4-node replay-parquet-sink-v4 replay-recorder-v4 replay-core-v4
       environment_file: .enact/env/rust/enve.cue
       key_patterns_json: "[\"rust/Cargo.lock\",\"rust/Cargo.toml\",\".enact/env/rust/enve.lock\",\"showcase/scripts/rust_ci_env.sh\",\"showcase/scripts/warm_rust_test_target.sh\"]"
       label: rust-test-target-replay

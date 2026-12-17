@@ -99,20 +99,24 @@ if [ -f showcase/scripts/template_lock.sh ]; then
     source showcase/scripts/template_lock.sh
 fi
 
-pg_url="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}"
-persons="$pg_url/posthog_persons"
-if [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; then
-# ci-rust.yml's setup_test_environment migrates test_posthog, which feature-flags reads
-# (TEST_DATABASE_URL) and the behavioral cohorts migrate into. Here test_posthog is the
-# backend's template, so the tests get a clone of it.
-    with_templates fresh_django_clone test_posthog_rust
-    export TEST_DATABASE_URL="$pg_url/test_posthog_rust"
-    DATABASE_URL="$TEST_DATABASE_URL" sqlx migrate run --source rust/behavioral_cohorts_migrations
-    sqlx database reset -y -D "$persons" --source rust/persons_migrations
-    # As ci-rust.yml: the persons database feature-flags reads and writes.
-    export PERSONS_READ_DATABASE_URL="$persons" PERSONS_WRITE_DATABASE_URL="$persons"
-    # As ci-rust.yml: the GeoIP database the feature-flags handler tests resolve (share/ is ignored).
-    showcase/scripts/exclusive.sh geoip bin/download-mmdb
+pg_url=""
+persons=""
+if [ -n "${PGHOST:-}" ] && [ -n "${PGPORT:-}" ]; then
+    pg_url="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}"
+    persons="$pg_url/posthog_persons"
+    if [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; then
+    # ci-rust.yml's setup_test_environment migrates test_posthog, which feature-flags reads
+    # (TEST_DATABASE_URL) and the behavioral cohorts migrate into. Here test_posthog is the
+    # backend's template, so the tests get a clone of it.
+        with_templates fresh_django_clone test_posthog_rust
+        export TEST_DATABASE_URL="$pg_url/test_posthog_rust"
+        DATABASE_URL="$TEST_DATABASE_URL" sqlx migrate run --source rust/behavioral_cohorts_migrations
+        sqlx database reset -y -D "$persons" --source rust/persons_migrations
+        # As ci-rust.yml: the persons database feature-flags reads and writes.
+        export PERSONS_READ_DATABASE_URL="$persons" PERSONS_WRITE_DATABASE_URL="$persons"
+        # As ci-rust.yml: the GeoIP database the feature-flags handler tests resolve (share/ is ignored).
+        showcase/scripts/exclusive.sh geoip bin/download-mmdb
+    fi
 fi
 if [ "$ignored" -ne 0 ]; then
     if [[ " $* " == *" rust/usage-ingestion/"* ]]; then
@@ -138,9 +142,6 @@ source showcase/scripts/rust_ci_env.sh
 # addresses a bucket on a host name as `<bucket>.<host>` (common-s3's), which glibc doesn't
 # resolve for localhost; on an IP it uses the path.
 endpoints=(
-    DATABASE_URL="$pg_url/posthog"
-    TEST_PERSONS_DATABASE_URL="$persons"
-    TEST_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_REDIS_PORT:?redis is not running}/"
     CHECKPOINT_S3_REGION=us-east-1
     CHECKPOINT_S3_BUCKET=posthog
     CHECKPOINT_S3_ACCESS_KEY_ID=object_storage_root_user
@@ -151,6 +152,11 @@ endpoints=(
     # TEST_REDIS_URL instead (patches/0003).
     DOCKER_HOST="unix:///nonexistent/docker.sock"
 )
+[ -n "$pg_url" ] && endpoints+=(
+    DATABASE_URL="$pg_url/posthog"
+    TEST_PERSONS_DATABASE_URL="$persons"
+)
+[ -n "${ENVE_SERVICE_REDIS_PORT:-}" ] && endpoints+=(TEST_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_REDIS_PORT:-}/")
 [ -n "${ENVE_SERVICE_KAFKA_PORT:-}" ] && endpoints+=(KAFKA_HOSTS="127.0.0.1:${ENVE_SERVICE_KAFKA_PORT:-}")
 [ -n "${ENVE_SERVICE_SEAWEEDFS_PORT:-}" ] && endpoints+=(
     OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:-}"
@@ -390,7 +396,7 @@ nextest() {
             ;;
         # The rate limiter's tests each empty their Redis first (patches/0003): a database of
         # their own (enve.cue's redis).
-        1:cymbal) run+=(TEST_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_REDIS_PORT}/2") ;;
+        1:cymbal) run+=(TEST_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_REDIS_PORT:-}/2") ;;
         # The e2e, load and counters tests, on this job's database and topic, and the
         # cluster-enabled Valkey (the counters' default 127.0.0.1:6390, compose's).
         1:usage-ingestion)

@@ -83,7 +83,7 @@ _rustTestTargetPack: schema.#BuildCachePack & {
 
 _rustTestTargetFlags: _rustTestTargetPack & {
 	_domain: "flags"
-	_pkgs:   pipeline.components.rust_lint_flags._domainPkgs
+	_pkgs:   list.Concat([pipeline.components.rust_lint_flags._domainPkgs, ["feature-flags", "cymbal", "cymbal-proto"]])
 }
 _rustTestTargetCommon: _rustTestTargetPack & {
 	_domain: "common"
@@ -103,7 +103,7 @@ _rustTestTargetCapture: _rustTestTargetPack & {
 }
 _rustTestTargetReplay: _rustTestTargetPack & {
 	_domain: "replay"
-	_pkgs:   pipeline.components.rust_lint_replay._domainPkgs
+	_pkgs:   list.Concat([pipeline.components.rust_lint_replay._domainPkgs, ["replay-core-v4"]])
 }
 _rustTestTargetCohorts: _rustTestTargetPack & {
 	_domain: "cohorts"
@@ -624,17 +624,16 @@ pipeline: components: {
 		]
 	}
 	"rust_lint_replay": _rustLintDomain & {
-		name:               "rust_lint_replay"
-		_domainTitle:       "replay"
-		_extraScopeInclude: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json"]
-		_domainDepDirs: ["common", "capture"]
+		name:           "rust_lint_replay"
+		_domainTitle:   "replay"
+		_domainDepDirs: ["common", "capture", "ai-research/replay-core-v4"]
 		_domainDirs: [
-			"replay-anonymizer", "replay-anonymizer-node", "ai-research/replay-core-v4",
+			"replay-anonymizer", "replay-anonymizer-node",
 			"ai-research/replay-core-v4-node", "ai-research/replay-parquet-sink-v4",
 			"ai-research/replay-recorder-v4",
 		]
 		_domainPkgs: [
-			"posthog-replay-anonymizer", "replay-anonymizer-node", "replay-core-v4",
+			"posthog-replay-anonymizer", "replay-anonymizer-node",
 			"replay-core-v4-node", "replay-parquet-sink-v4", "replay-recorder-v4",
 		]
 	}
@@ -653,15 +652,13 @@ pipeline: components: {
 	}
 	"rust_lint_flags": _rustLintDomain & {
 		name:           "rust_lint_flags"
-		_domainTitle:   "flags & cymbal"
-		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
+		_domainTitle:   "flags & property-defs"
+		_domainDepDirs: ["common", "personhog-*"]
 		_domainDirs: [
-			"feature-flags", "flags-consumer", "property-defs-rs", "property-vals-rs",
-			"cymbal", "cymbal-proto",
+			"flags-consumer", "property-defs-rs", "property-vals-rs",
 		]
 		_domainPkgs: [
-			"feature-flags", "flags-consumer", "property-defs-rs", "property-vals-rs",
-			"cymbal", "cymbal-proto",
+			"flags-consumer", "property-defs-rs", "property-vals-rs",
 		]
 	}
 	"rust_lint_misc": _rustLintDomain & {
@@ -815,16 +812,15 @@ pipeline: components: {
 		]
 	}
 	"rust_test_replay": _rustTestDomain & {
-		name:               "rust_test_replay"
-		_domainTitle:       "replay"
-		_extraScopeInclude: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json"]
-		_domainDepDirs:    ["common", "capture"]
+		name:              "rust_test_replay"
+		_domainTitle:      "replay"
+		_domainDepDirs:    ["common", "capture", "ai-research/replay-core-v4"]
 		_domainDirs:       pipeline.components.rust_lint_replay._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_replay._domainPkgs
 		_domainTestTarget: _rustTestTargetReplay
-		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
-		_domainUses:    _rustPgRedisServices
-		depends_on:     ["test_env", "proto"]
+		_domainEnvFile:    ".enact/env/rust-test-pg-redis/enve.cue"
+		_domainUses:       _rustPgRedisServices
+		depends_on:        ["test_env", "proto"]
 	}
 	"rust_test_cohorts": _rustTestDomain & {
 		name:              "rust_test_cohorts"
@@ -869,31 +865,16 @@ pipeline: components: {
 	}
 	"rust_test_flags": _rustTestDomain & {
 		name:              "rust_test_flags"
-		_domainTitle:      "flags & cymbal"
-		_domainDepDirs:    ["common", "personhog-*", "usage-ingestion-proto"]
+		_domainTitle:      "flags & property-defs"
+		_domainDepDirs:    ["common", "personhog-*"]
 		_domainDirs:       pipeline.components.rust_lint_flags._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_flags._domainPkgs
 		_domainTestTarget: _rustTestTargetFlags
-		_extraWatchPaths: [
-			"posthog/api/feature_flag.py",
-			"posthog/models/feature_flag/flags_cache.py",
-			"posthog/models/feature_flag/feature_flag.py",
-		]
-		depends_on:     ["test_env", "proto", "geoip", "test_db"]
-		_domainNeeds:   ["test_db:template"]
-		_domainExclude: ["rust/feature-flags/tests/stall_recovery.rs"]
+		depends_on:        ["test_env", "proto", "geoip", "test_db"]
+		_domainNeeds:      ["test_db:template"]
 		_domainNotRun: [
 			{
-				tests:  ["rust/feature-flags/src/bin/flags_cache_builder.rs", "rust/feature-flags/src/bin/warm-flags-cache.rs"]
-				reason: "built only with its required feature, which ci-rust.yml's test job doesn't enable: cargo builds no test binary of it"
-			},
-			{
 				tests: [
-					"rust/cymbal-proto/src/lib.rs",
-					"rust/cymbal/src/bin/hermes.rs",
-					"rust/cymbal/src/main.rs",
-					"rust/cymbal/tests/utils.rs",
-					"rust/feature-flags/src/main.rs",
 					"rust/flags-consumer/src/main.rs",
 					"rust/property-defs-rs/src/main.rs",
 					"rust/property-vals-rs/src/main.rs",
@@ -901,28 +882,6 @@ pipeline: components: {
 				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
 			},
 		]
-		jobs: test_ignored: {
-			environment_file:   ".enact/env/rust-test/enve.cue"
-			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
-			needs:              ["test_db:template"]
-			pr_pass_reuse:      true
-			worker:             "ax102"
-			arch:               "x86_64"
-			arch_reason:        "Runs feature-flags & cymbal ignored tests on ax102 X64 using warm rust-test-target pack"
-			recorder:           "own_linux"
-			resources:          {cpus: 4, memory_mb: 8192}
-			record_resources:   resources
-			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(pipeline.components.rust_lint_flags._domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
-			target_scope: {
-				fallback: "none"
-				rules:    _rustTestScopeRules
-				tests: [
-					"rust/cymbal/src/modes/processing/stages/rate_limiting/limiter.rs",
-					"rust/feature-flags/tests/stall_recovery.rs",
-				]
-			}
-		}
 	}
 	"rust_test_misc": _rustTestDomain & {
 		name:              "rust_test_misc"
@@ -944,5 +903,246 @@ pipeline: components: {
 				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
 			},
 		]
+	}
+
+	// RFC 1486 per-service Rust pilot: 3 dedicated `#Component`s with exact Cargo.toml
+	// transitive local path deps, minimal service stacks, and tight sparse cones.
+	"rust_feature_flags": _rustService & {
+		name:           "rust_feature_flags"
+		_svcTitle:      "feature-flags"
+		_svcDirs:       ["feature-flags"]
+		_svcPkgs:       ["feature-flags"]
+		_svcDepDirs: [
+			"common/alloc", "common/cache", "common/compression", "common/continuous_profiling",
+			"common/cookieless", "common/database", "common/geoip", "common/health",
+			"common/hypercache", "common/kafka", "common/lifecycle", "common/limiters",
+			"common/liveness", "common/metrics", "common/redis", "common/s3",
+			"common/types", "usage-ingestion-proto",
+		]
+		_svcTestTarget:  _rustTestTargetFlags
+		_svcTestEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
+		_svcUses:        _rustPgRedisServices
+		_svcNeeds:       ["test_db:template"]
+		_svcScopeBase:   _rustTestScopeInclude
+		_svcExtraWatchPaths: [
+			".enact/env/rust-test-pg-redis/**",
+			"proto/**/*.proto",
+			"posthog/api/feature_flag.py",
+			"posthog/models/feature_flag/flags_cache.py",
+			"posthog/models/feature_flag/feature_flag.py",
+		]
+		depends_on:  ["test_env", "proto", "geoip", "test_db"]
+		_svcExclude: ["rust/feature-flags/tests/stall_recovery.rs"]
+		_svcNotRun: [
+			{
+				tests:  ["rust/feature-flags/src/bin/flags_cache_builder.rs", "rust/feature-flags/src/bin/warm-flags-cache.rs"]
+				reason: "built only with its required feature, which ci-rust.yml's test job doesn't enable: cargo builds no test binary of it"
+			},
+			{
+				tests:  ["rust/feature-flags/src/main.rs"]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test-pg-redis/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
+			needs:              ["test_db:template"]
+			pr_pass_reuse:      true
+			worker:             "ax102"
+			arch:               "x86_64"
+			arch_reason:        "Runs feature-flags ignored tests on ax102 X64 using warm rust-test-target-flags pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 4, memory_mb: 8192}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=feature-flags ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    ["rust/feature-flags/tests/stall_recovery.rs"]
+			}
+		}
+	}
+	"rust_cymbal": _rustService & {
+		name:      "rust_cymbal"
+		_svcTitle: "cymbal"
+		_svcDirs:  ["cymbal", "cymbal-proto"]
+		_svcPkgs:  ["cymbal", "cymbal-proto"]
+		_svcDepDirs: [
+			"common/alloc", "common/compression", "common/continuous_profiling", "common/database",
+			"common/dns", "common/health", "common/hogvm", "common/ingestion-response",
+			"common/ingestion_warnings", "common/kafka", "common/lifecycle", "common/liveness",
+			"common/metrics", "common/posthog", "common/redis", "common/symbol_data",
+			"common/temporal", "common/types", "personhog-common", "personhog-proto",
+		]
+		_svcTestTarget:  _rustTestTargetFlags
+		_svcTestEnvFile: ".enact/env/rust-test/enve.cue"
+		_svcUses:        _rustPgRedisKafkaServices
+		_svcNeeds:       ["test_db:template"]
+		_svcScopeBase:   _rustTestScopeInclude
+		_svcExtraWatchPaths: [
+			".enact/env/rust-test/**",
+			"proto/**/*.proto",
+		]
+		depends_on: ["test_env", "proto", "geoip", "test_db"]
+		_svcNotRun: [
+			{
+				tests: [
+					"rust/cymbal-proto/src/lib.rs",
+					"rust/cymbal/src/bin/hermes.rs",
+					"rust/cymbal/src/main.rs",
+					"rust/cymbal/tests/utils.rs",
+				]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
+			needs:              ["test_db:template"]
+			pr_pass_reuse:      true
+			worker:             "ax102"
+			arch:               "x86_64"
+			arch_reason:        "Runs cymbal ignored tests on ax102 X64 using warm rust-test-target-flags pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 4, memory_mb: 8192}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=cymbal,cymbal-proto ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    ["rust/cymbal/src/modes/processing/stages/rate_limiting/limiter.rs"]
+			}
+		}
+	}
+	"rust_replay_core_v4": _rustService & {
+		name:           "rust_replay_core_v4"
+		_svcTitle:      "replay-core-v4"
+		_svcDirs:       ["ai-research/replay-core-v4"]
+		_svcPkgs:       ["replay-core-v4"]
+		_svcDepDirs:    []
+		_svcTestTarget: _rustTestTargetReplay
+		_svcTestEnvFile: ".enact/env/rust/enve.cue"
+		_svcUses:        []
+		_svcTestMemMb:   8192
+		_svcScopeBase:   _rustBuildScopeInclude
+		_svcExtraScopeInclude: [
+			"nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json",
+		]
+		_svcExtraWatchPaths: [
+			"nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror/keys/encryption-vector.json",
+			"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
+		]
+		depends_on: ["root"]
+	}
+}
+
+_rustService: {
+	_svcTitle:             string
+	_svcDirs:              [...string]
+	_svcPkgs:              [...string]
+	_svcDepDirs:           [...string] | *[]
+	_svcTestTarget:        schema.#BuildCachePack
+	_svcTestEnvFile:       string | *".enact/env/rust/enve.cue"
+	_svcUses:              [...] | *[]
+	_svcNeeds:             [...string] | *[]
+	_svcExclude:           [...string] | *[]
+	_svcNotRun:            [...{tests: [...string], reason: string}] | *[]
+	_svcExtraWatchPaths:   [...string] | *[]
+	_svcExtraScopeInclude: [...string] | *[]
+	_svcScopeBase:         [...string] | *_rustBuildScopeInclude
+	_svcTestMemMb:         int | *12288
+	_svcShards:            int | *1
+	title:                 "PostHog Rust Service (\(_svcTitle))"
+	kind:                  "service"
+	domain:                "ingestion"
+	technology:            "rust"
+	environment_file:      _svcTestEnvFile
+	root:                  "."
+	cargo: workspace:      "rust"
+	workspace_scope: {include_dependencies: false, include: list.Concat([_svcScopeBase, _svcExtraScopeInclude])}
+	watch_paths: list.Concat([
+		_rustWorkspaceEveryCrate,
+		[
+			".enact/env/rust/**",
+			"clippy.toml",
+			"showcase/scripts/rust_ci_env.sh",
+			"showcase/scripts/run_rust_lint.sh",
+			"showcase/scripts/rust_affected_crates.sh",
+			"showcase/scripts/run_rust_tests.sh",
+			".enact/recorders/rust_footprint.py",
+			"showcase/scripts/rust_footprint.py",
+			"showcase/scripts/rust_nextest.toml",
+		],
+		[for d in _svcDirs {"rust/\(d)/**"}],
+		[for d in _svcDepDirs {"rust/\(d)/**"}],
+		_svcExtraWatchPaths,
+	])
+	if len(_svcUses) > 0 {
+		uses: _svcUses
+	}
+	jobs: {
+		lint: {
+			environment_file:   ".enact/env/rust/enve.cue"
+			technology:         "rust"
+			cargo_target_cache: false
+			direct:             true
+			services:           false
+			pr_pass_reuse:      true
+			arch:               "x86_64"
+			arch_reason:        "Reuses warm linux-x86_64 rust-clippy-target cache pack"
+			resources:          {cpus: 4.0, memory_mb: 10240}
+			caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}]])
+			target_scope: {
+				select_in_job: true
+				tests:         [for d in _svcDirs {"rust/\(d)/Cargo.toml"}]
+				rules: list.Concat([
+					[{match: ["clippy.toml", "showcase/scripts/run_rust_lint.sh"], action: "full_component"}],
+					_rustCrateRules,
+				])
+			}
+			tasks: [{
+				dir:     "rust"
+				command: "../showcase/scripts/run_rust_lint.sh --packages \(strings.Join(_svcPkgs, ",")) {targets}"
+				timeout: "30m"
+			}]
+		}
+		test: {
+			environment_file:   _svcTestEnvFile
+			technology:         "rust"
+			cargo_target_cache: false
+			if len(_svcUses) == 0 {
+				services: false
+			}
+			caches: list.Concat([_rustJobCaches, [{target: _svcTestTarget}]])
+			if len(_svcNeeds) > 0 {
+				needs: _svcNeeds
+			}
+			pr_pass_reuse:    true
+			arch:             "x86_64"
+			arch_reason:      "Compiles & runs per-service Rust tests in-place on X64 using warm rust-test-target pack"
+			shards:           _svcShards
+			max_shards:       _svcShards
+			recorder:         "own_linux"
+			resources:        {cpus: 4, memory_mb: _svcTestMemMb}
+			record_resources: resources
+			tasks: [{
+				dir:     "rust"
+				command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_svcPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				timeout: "60m"
+			}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    [for d in _svcDirs for f in ["src/lib.rs", "src/main.rs", "src/bin/*.rs", "tests/*.rs"] {"rust/\(d)/\(f)"}]
+				if len(_svcExclude) > 0 {
+					exclude: _svcExclude
+				}
+				if len(_svcNotRun) > 0 {
+					not_run: _svcNotRun
+				}
+			}
+		}
 	}
 }
