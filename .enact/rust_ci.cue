@@ -29,8 +29,33 @@ _rustCaches: schema.#RustCaches & {
 	cas: seed: {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
-		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
+		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git", "rust-clippy-target-smoke"]
 		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
+	}
+}
+
+// Typed `#BuildCachePack` smoke experiment (`rust/target` pack for `-p common-types`) to A/B
+// against the 2m 17s (100% sccache R2) baseline on hosted `ubuntu-26.04`.
+_rustClippyTargetSmoke: schema.#BuildCachePack & {
+	kind:             schema.#CacheKind.Build
+	id:               "rust-clippy-target-smoke"
+	driver:           schema.#CacheDriver.Pack
+	trust:            schema.#CacheTrust.Protected
+	arch_independent: false
+	version:          "1"
+	path:             "rust/target"
+	key: [
+		"rust/Cargo.lock",
+		"rust/Cargo.toml",
+		"clippy.toml",
+		".enact/env/rust/enve.lock",
+	]
+	symlinks: schema.#SymlinkPolicy.None
+	seed: {
+		worker:           "github"
+		environment_file: ".enact/env/rust/enve.cue"
+		restore_caches:   ["rust-cargo-registry"]
+		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
 	}
 }
 
@@ -81,6 +106,7 @@ _rustLintDomain: {
 	_domainDirs: [...string]
 	_domainDepDirs: [...string] | *[]
 	_domainPkgs: [...string]
+	_extraCaches: [...schema.#CacheRef] | *[]
 	title:            "PostHog Rust Lint (\(_domainTitle))"
 	kind:             "library"
 	domain:           "ingestion"
@@ -105,7 +131,7 @@ _rustLintDomain: {
 		pr_pass_reuse:      true
 		worker:             "github"
 		resources:          {cpus: 4.0, memory_mb: 8192}
-		caches:             _rustJobCaches
+		caches:             list.Concat([_rustJobCaches, _extraCaches])
 		target_scope: {
 			select_in_job: true
 			tests:         [for d in _domainDirs {"rust/\(d)/Cargo.toml"}]
@@ -361,6 +387,7 @@ pipeline: components: {
 	"rust_lint_common": _rustLintDomain & {
 		name:         "rust_lint_common"
 		_domainTitle: "common/*"
+		_extraCaches: [{target: _rustClippyTargetSmoke}]
 		_domainDirs: [
 			"common/alloc", "common/assignment-coordination", "common/cache",
 			"common/cohort-team-access", "common/compression", "common/continuous_profiling",
