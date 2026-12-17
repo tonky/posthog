@@ -33,24 +33,7 @@ fi
 # shellcheck source=rust_ci_env.sh
 source showcase/scripts/rust_ci_env.sh
 
-# Domains 1-4: flags (6) + cohorts (5) + capture (5) + replay (6) = 22 crates.
-packages=(
-    # Domain 1: rust_lint_flags
-    feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
-    # Domain 2: rust_lint_cohorts
-    cohort-core cohort-event-shuffler cohort-seeder cohort-stream-processor hypercache-server
-    # Domain 3: rust_lint_capture
-    capture capture-apm-metrics capture-load-gen capture-logs prometheus-rw-proto
-    # Domain 4: rust_lint_replay
-    posthog-replay-anonymizer replay-anonymizer-node replay-core-v4 replay-core-v4-node
-    replay-parquet-sink-v4 replay-recorder-v4
-)
-
-pkg_args=()
-for pkg in "${packages[@]}"; do
-    pkg_args+=(-p "$pkg")
-done
-
+# All 8 domains (85/85 workspace crates): flags, cohorts, capture, replay, common, personhog, ingestion, misc.
 cd "$repo_root/rust"
 exec env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-    cargo clippy --all-targets --all-features "${pkg_args[@]}" -- -D warnings
+    cargo clippy --workspace --all-targets --all-features -- -D warnings
