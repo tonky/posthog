@@ -225,6 +225,12 @@ _rustPgRedisServices: [
 	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
 ]
 
+_rustPgRedisKafkaServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+]
+
 _rustTestServices: list.Concat([_ingestionServices, [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
 	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
@@ -793,8 +799,8 @@ pipeline: components: {
 		_domainDirs:       pipeline.components.rust_lint_capture._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_capture._domainPkgs
 		_domainTestTarget: _rustTestTargetCapture
-		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
-		_domainUses:    _rustPgRedisServices
+		_domainEnvFile: ".enact/env/rust-test/enve.cue"
+		_domainUses:    _rustPgRedisKafkaServices
 		depends_on:     ["test_env", "proto", "geoip"]
 		_domainNotRun: [
 			{

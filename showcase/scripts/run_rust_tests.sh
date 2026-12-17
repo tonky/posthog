@@ -262,6 +262,12 @@ run_ix=() run_targets=()
 if [ "$ignored" -eq 0 ] && [ "$#" -eq 0 ]; then
     for i in "${!files[@]}"; do
         skip=0
+        if [ -n "${ENACT_RUST_DOMAIN_PKGS:-}" ]; then
+            case ",${ENACT_RUST_DOMAIN_PKGS}," in
+                *",${packages[$i]},"*) ;;
+                *) skip=1 ;;
+            esac
+        fi
         for binary in "${not_run[@]}"; do [ "${binary_ids[$i]}" = "$binary" ] && skip=1; done
         [ "$skip" -eq 1 ] || { run_ix+=("$i") && run_targets+=("${files[$i]}"); }
     done
