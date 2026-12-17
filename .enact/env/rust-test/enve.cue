@@ -24,13 +24,13 @@ profiles: dev: schema.#Profile & {
 	tools: [
 		tools.Rust,
 		{pname: "cargo-nextest"},
-		pkgs.git,
+		// Core git only (drops perl/gettext/python3 extras pulled by full pkgs.git).
+		{pname: "git-minimal", attr: "gitMinimal"},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},
-		// Fast parallel ELF linker on Linux (`-fuse-ld=mold`) + compilation cache (`RUSTC_WRAPPER=sccache`).
+		// Fast parallel ELF linker on Linux (`-fuse-ld=mold`).
 		{pname: "mold", platforms: ["linux"]},
-		tools.Sccache,
 		{pname: "gnumake"},
 		{pname: "perl"},
 		{pname: "pkg-config"},

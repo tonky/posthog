@@ -168,6 +168,7 @@ _rustLintDomain: {
 _rustTestSharedWatchPaths: list.Concat([_rustWorkspaceEveryCrate, [
 	".enact/env/rust/**",
 	".enact/env/rust-test/**",
+	".enact/env/rust-test-pg-redis/**",
 	"showcase/scripts/build_rust_test_archives.sh",
 	"showcase/scripts/merge_rust_footprints.py",
 	"showcase/scripts/run_rust_tests.sh",
@@ -179,6 +180,11 @@ _rustTestSharedWatchPaths: list.Concat([_rustWorkspaceEveryCrate, [
 	"products/mcp_analytics/shared/ai_labs.json",
 	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 ]])
+
+_rustPgRedisServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+]
 
 _rustTestServices: list.Concat([_ingestionServices, [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
@@ -204,11 +210,14 @@ _rustTestDomain: {
 	_domainNotRun:   [...{tests: [...string], reason: string}] | *[]
 	_domainNeeds:    [...string] | *[]
 	_domainShards:   int | *1
-	title:           "PostHog Rust Tests (\(_domainTitle))"
-	kind:            "service"
-	domain:          "ingestion"
-	technology:      "rust"
-	root:            "."
+	_domainEnvFile:  string | *".enact/env/rust-test/enve.cue"
+	_domainUses:     [...] | *_rustTestServices
+	title:            "PostHog Rust Tests (\(_domainTitle))"
+	kind:             "service"
+	domain:           "ingestion"
+	technology:       "rust"
+	environment_file: _domainEnvFile
+	root:             "."
 	cargo: workspace: "rust"
 	workspace_scope: {include_dependencies: false, include: _rustTestScopeInclude}
 	watch_paths: list.Concat([
@@ -217,9 +226,9 @@ _rustTestDomain: {
 		[for d in _domainDepDirs {"rust/\(d)/**"}],
 		_extraWatchPaths,
 	])
-	uses: _rustTestServices
+	uses: _domainUses
 	jobs: test: {
-		environment_file:   ".enact/env/rust-test/enve.cue"
+		environment_file:   _domainEnvFile
 		technology:         "rust"
 		cargo_target_cache: false
 		caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
@@ -724,6 +733,8 @@ pipeline: components: {
 		_domainTitle:   "capture"
 		_domainDepDirs: ["common"]
 		_domainDirs:    pipeline.components.rust_lint_capture._domainDirs
+		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
+		_domainUses:    _rustPgRedisServices
 		depends_on:     ["test_env", "proto", "geoip"]
 		_domainNotRun: [
 			{
@@ -742,6 +753,8 @@ pipeline: components: {
 		_domainTitle:   "replay"
 		_domainDepDirs: ["common", "capture"]
 		_domainDirs:    pipeline.components.rust_lint_replay._domainDirs
+		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
+		_domainUses:    _rustPgRedisServices
 		depends_on:     ["test_env", "proto"]
 	}
 	"rust_test_cohorts": _rustTestDomain & {
@@ -788,6 +801,8 @@ pipeline: components: {
 		_domainTitle:   "flags & cymbal"
 		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
 		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
+		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
+		_domainUses:    _rustPgRedisServices
 		_extraWatchPaths: [
 			"posthog/api/feature_flag.py",
 			"posthog/models/feature_flag/flags_cache.py",
@@ -816,7 +831,7 @@ pipeline: components: {
 			},
 		]
 		jobs: test_ignored: {
-			environment_file:   ".enact/env/rust-test/enve.cue"
+			environment_file:   ".enact/env/rust-test-pg-redis/enve.cue"
 			cargo_target_cache: false
 			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
 			needs:              ["test_db:template"]

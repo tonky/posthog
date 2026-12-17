@@ -56,7 +56,16 @@ ignored_tests=(
     "rust/feature-flags/tests/stall_recovery.rs feature-flags::stall_recovery"
 )
 if [ "$ignored" -eq 1 ] && [ "$#" -eq 0 ]; then
-    for row in "${ignored_tests[@]}"; do set -- "$@" "${row%% *}"; done
+    for row in "${ignored_tests[@]}"; do
+        _t="${row%% *}"
+        case "${ENACT_COMPONENT:-}" in
+            rust_test_flags)     [[ "$_t" == rust/cymbal/* || "$_t" == rust/feature-flags/* ]] || continue ;;
+            rust_test_ingestion) [[ "$_t" == rust/usage-ingestion/* ]] || continue ;;
+            rust_test_cohorts)   [[ "$_t" == rust/cohort-stream-processor/* ]] || continue ;;
+        esac
+        set -- "$@" "$_t"
+    done
+    unset _t
 fi
 cd "$root"
 # Self-hosted rust_services:test_build compiles under /home/runner/_work/posthog/posthog,
@@ -132,21 +141,23 @@ endpoints=(
     DATABASE_URL="$pg_url/posthog"
     TEST_PERSONS_DATABASE_URL="$persons"
     TEST_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_REDIS_PORT:?redis is not running}/"
-    KAFKA_HOSTS="127.0.0.1:${ENVE_SERVICE_KAFKA_PORT:?kafka is not running}"
-    OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:?seaweedfs is not running}"
-    CHECKPOINT_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:?seaweedfs is not running}"
     CHECKPOINT_S3_REGION=us-east-1
     CHECKPOINT_S3_BUCKET=posthog
     CHECKPOINT_S3_ACCESS_KEY_ID=object_storage_root_user
     CHECKPOINT_S3_SECRET_ACCESS_KEY=object_storage_root_password
-    SEAWEEDFS_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:?seaweedfs-open is not running}"
-    ETCD_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_ETCD_PORT:?etcd is not running}"
     # No container runtime: the testcontainers tests (the k3s_integration binaries and
     # common-redis's) boot theirs in Docker, which the services here never run in. A host
     # with Docker (OrbStack's socket on the Mac) would otherwise start them. cymbal's read
     # TEST_REDIS_URL instead (patches/0003).
     DOCKER_HOST="unix:///nonexistent/docker.sock"
 )
+[ -n "${ENVE_SERVICE_KAFKA_PORT:-}" ] && endpoints+=(KAFKA_HOSTS="127.0.0.1:${ENVE_SERVICE_KAFKA_PORT:-}")
+[ -n "${ENVE_SERVICE_SEAWEEDFS_PORT:-}" ] && endpoints+=(
+    OBJECT_STORAGE_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:-}"
+    CHECKPOINT_S3_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT:-}"
+)
+[ -n "${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:-}" ] && endpoints+=(SEAWEEDFS_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_OPEN_PORT:-}")
+[ -n "${ENVE_SERVICE_ETCD_PORT:-}" ] && endpoints+=(ETCD_ENDPOINT="http://127.0.0.1:${ENVE_SERVICE_ETCD_PORT:-}")
 
 # The tests the job's target_scope.not_run leaves out (components.cue says why): the
 # k3s_integration binaries, each test booting Kubernetes in Docker. Left out by binary, as
@@ -347,8 +358,10 @@ nextest() {
         # run's ClickHouse (the seeder's CLICKHOUSE_URL; upstream's is its default
         # localhost:8123).
         0:cohort-seeder)
+            _ch_port="${ENVE_SERVICE_CLICKHOUSE_PORT:-}"
+            [ -n "$_ch_port" ] || { echo "clickhouse is not running" >&2; exit 1; }
             run+=(DATABASE_URL="$TEST_DATABASE_URL"
-                CLICKHOUSE_URL="http://127.0.0.1:${ENVE_SERVICE_CLICKHOUSE_PORT:?clickhouse is not running}")
+                CLICKHOUSE_URL="http://127.0.0.1:${_ch_port}")
             ;;
         # The rate limiter's tests each empty their Redis first (patches/0003): a database of
         # their own (enve.cue's redis).
@@ -356,12 +369,16 @@ nextest() {
         # The e2e, load and counters tests, on this job's database and topic, and the
         # cluster-enabled Valkey (the counters' default 127.0.0.1:6390, compose's).
         1:usage-ingestion)
+            _ch_port="${ENVE_SERVICE_CLICKHOUSE_PORT:-}"
+            _vk_port="${ENVE_SERVICE_VALKEY_CLUSTER_PORT:-}"
+            [ -n "$_ch_port" ] || { echo "clickhouse is not running" >&2; exit 1; }
+            [ -n "$_vk_port" ] || { echo "valkey-cluster is not running" >&2; exit 1; }
             run+=(USAGE_INGESTION_E2E_CLICKHOUSE_DATABASE="posthog_test_${worker}"
                 USAGE_INGESTION_E2E_TOPIC="clickhouse_billing_usage_records_test_${worker}"
                 USAGE_INGESTION_E2E_LOAD_REQUESTS=2000
-                USAGE_INGESTION_E2E_KAFKA_HOSTS="127.0.0.1:${ENVE_SERVICE_KAFKA_PORT}"
-                USAGE_INGESTION_E2E_CLICKHOUSE_URL="http://127.0.0.1:${ENVE_SERVICE_CLICKHOUSE_PORT:?clickhouse is not running}"
-                USAGE_INGESTION_REDIS_URL="redis://127.0.0.1:${ENVE_SERVICE_VALKEY_CLUSTER_PORT:?valkey-cluster is not running}")
+                USAGE_INGESTION_E2E_KAFKA_HOSTS="127.0.0.1:${ENVE_SERVICE_KAFKA_PORT:-}"
+                USAGE_INGESTION_E2E_CLICKHOUSE_URL="http://127.0.0.1:${_ch_port}"
+                USAGE_INGESTION_REDIS_URL="redis://127.0.0.1:${_vk_port}")
             ;;
     esac
     "$@" "${run[@]}" "${nextest[@]}" "${args[@]}"
