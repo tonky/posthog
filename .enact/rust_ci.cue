@@ -53,11 +53,13 @@ _rustClippyTarget: schema.#BuildCachePack & {
 	}
 }
 
-// Typed `#BuildCachePack` (`rust/target` test-build pack, mtime-preserved via
-// `save-rust-mtimes` / `restore-rust-mtimes`) — per-domain Option B canary (`flags` domain).
-_rustTestTarget: schema.#BuildCachePack & {
+// Per-domain `#BuildCachePack` template (`rust-test-target-<domain>`, mtime-preserved via
+// `save-rust-mtimes` / `restore-rust-mtimes`) — Option B: 1x dep compilation per domain on ax102.
+_rustTestTargetPack: schema.#BuildCachePack & {
+	_domain:          string
+	_pkgs:            [...string]
 	kind:             schema.#CacheKind.Build
-	id:               "rust-test-target-flags"
+	id:               "rust-test-target-\(_domain)"
 	driver:           schema.#CacheDriver.Pack
 	trust:            schema.#CacheTrust.Protected
 	arch_independent: false
@@ -75,8 +77,41 @@ _rustTestTarget: schema.#BuildCachePack & {
 		worker:           "ax102"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
+		command:          "env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-\(_domain) bash showcase/scripts/warm_rust_test_target.sh \(strings.Join(_pkgs, " "))"
 	}
+}
+
+_rustTestTargetFlags: _rustTestTargetPack & {
+	_domain: "flags"
+	_pkgs:   pipeline.components.rust_lint_flags._domainPkgs
+}
+_rustTestTargetCommon: _rustTestTargetPack & {
+	_domain: "common"
+	_pkgs:   pipeline.components.rust_lint_common._domainPkgs
+}
+_rustTestTargetPersonhog: _rustTestTargetPack & {
+	_domain: "personhog"
+	_pkgs: [for p in pipeline.components.rust_lint_personhog._domainPkgs if p != "personhog-router" && p != "personhog-common" {p}]
+}
+_rustTestTargetIngestion: _rustTestTargetPack & {
+	_domain: "ingestion"
+	_pkgs:   pipeline.components.rust_lint_ingestion._domainPkgs
+}
+_rustTestTargetCapture: _rustTestTargetPack & {
+	_domain: "capture"
+	_pkgs: [for p in pipeline.components.rust_lint_capture._domainPkgs if p != "capture" {p}]
+}
+_rustTestTargetReplay: _rustTestTargetPack & {
+	_domain: "replay"
+	_pkgs:   pipeline.components.rust_lint_replay._domainPkgs
+}
+_rustTestTargetCohorts: _rustTestTargetPack & {
+	_domain: "cohorts"
+	_pkgs: [for p in pipeline.components.rust_lint_cohorts._domainPkgs if p != "cohort-seeder" {p}]
+}
+_rustTestTargetMisc: _rustTestTargetPack & {
+	_domain: "misc"
+	_pkgs:   pipeline.components.rust_lint_misc._domainPkgs
 }
 
 _rustJobCaches: [
@@ -213,8 +248,9 @@ _rustTestDomain: {
 	_domainNotRun:   [...{tests: [...string], reason: string}] | *[]
 	_domainNeeds:    [...string] | *[]
 	_domainShards:   int | *1
-	_domainEnvFile:  string | *".enact/env/rust-test/enve.cue"
-	_domainUses:     [...] | *_rustTestServices
+	_domainEnvFile:    string | *".enact/env/rust-test/enve.cue"
+	_domainUses:       [...] | *_rustTestServices
+	_domainTestTarget: schema.#BuildCachePack
 	title:            "PostHog Rust Tests (\(_domainTitle))"
 	kind:             "service"
 	domain:           "ingestion"
@@ -234,7 +270,7 @@ _rustTestDomain: {
 		environment_file:   _domainEnvFile
 		technology:         "rust"
 		cargo_target_cache: false
-		caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+		caches:             list.Concat([_rustJobCaches, [{target: _domainTestTarget}]])
 		if len(_domainNeeds) > 0 {
 			needs: _domainNeeds
 		}
@@ -636,9 +672,11 @@ pipeline: components: {
 	// Per-domain Rust test suites (mirroring `rust_lint_*`), each consuming the shared
 	// full-workspace `rust-test-target` pack and only the services its tests need.
 	"rust_test_common": _rustTestDomain & {
-		name:         "rust_test_common"
-		_domainTitle: "common/*"
-		_domainDirs:  pipeline.components.rust_lint_common._domainDirs
+		name:              "rust_test_common"
+		_domainTitle:      "common/*"
+		_domainDirs:       pipeline.components.rust_lint_common._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_common._domainPkgs
+		_domainTestTarget: _rustTestTargetCommon
 		depends_on:   ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds: ["test_db:template"]
 		_domainNotRun: [
@@ -664,10 +702,12 @@ pipeline: components: {
 		]
 	}
 	"rust_test_personhog": _rustTestDomain & {
-		name:           "rust_test_personhog"
-		_domainTitle:   "personhog"
-		_domainDepDirs: ["common"]
-		_domainDirs:    pipeline.components.rust_lint_personhog._domainDirs
+		name:              "rust_test_personhog"
+		_domainTitle:      "personhog"
+		_domainDepDirs:    ["common"]
+		_domainDirs:       pipeline.components.rust_lint_personhog._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_personhog._domainPkgs
+		_domainTestTarget: _rustTestTargetPersonhog
 		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
@@ -693,10 +733,12 @@ pipeline: components: {
 		]
 	}
 	"rust_test_ingestion": _rustTestDomain & {
-		name:           "rust_test_ingestion"
-		_domainTitle:   "ingestion"
-		_domainDepDirs: ["common", "personhog-*"]
-		_domainDirs:    pipeline.components.rust_lint_ingestion._domainDirs
+		name:              "rust_test_ingestion"
+		_domainTitle:      "ingestion"
+		_domainDepDirs:    ["common", "personhog-*"]
+		_domainDirs:       pipeline.components.rust_lint_ingestion._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_ingestion._domainPkgs
+		_domainTestTarget: _rustTestTargetIngestion
 		depends_on:     ["test_env", "proto", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainExclude: ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
@@ -724,7 +766,7 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetIngestion}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "github"
@@ -742,10 +784,12 @@ pipeline: components: {
 		}
 	}
 	"rust_test_capture": _rustTestDomain & {
-		name:           "rust_test_capture"
-		_domainTitle:   "capture"
-		_domainDepDirs: ["common"]
-		_domainDirs:    pipeline.components.rust_lint_capture._domainDirs
+		name:              "rust_test_capture"
+		_domainTitle:      "capture"
+		_domainDepDirs:    ["common"]
+		_domainDirs:       pipeline.components.rust_lint_capture._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_capture._domainPkgs
+		_domainTestTarget: _rustTestTargetCapture
 		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
 		_domainUses:    _rustPgRedisServices
 		depends_on:     ["test_env", "proto", "geoip"]
@@ -762,19 +806,23 @@ pipeline: components: {
 		]
 	}
 	"rust_test_replay": _rustTestDomain & {
-		name:           "rust_test_replay"
-		_domainTitle:   "replay"
-		_domainDepDirs: ["common", "capture"]
-		_domainDirs:    pipeline.components.rust_lint_replay._domainDirs
+		name:              "rust_test_replay"
+		_domainTitle:      "replay"
+		_domainDepDirs:    ["common", "capture"]
+		_domainDirs:       pipeline.components.rust_lint_replay._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_replay._domainPkgs
+		_domainTestTarget: _rustTestTargetReplay
 		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
 		_domainUses:    _rustPgRedisServices
 		depends_on:     ["test_env", "proto"]
 	}
 	"rust_test_cohorts": _rustTestDomain & {
-		name:           "rust_test_cohorts"
-		_domainTitle:   "cohorts"
-		_domainDepDirs: ["common"]
-		_domainDirs:    pipeline.components.rust_lint_cohorts._domainDirs
+		name:              "rust_test_cohorts"
+		_domainTitle:      "cohorts"
+		_domainDepDirs:    ["common"]
+		_domainDirs:       pipeline.components.rust_lint_cohorts._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_cohorts._domainPkgs
+		_domainTestTarget: _rustTestTargetCohorts
 		depends_on:     ["test_env", "proto", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainExclude: ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
@@ -792,7 +840,7 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetCohorts}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "github"
@@ -810,11 +858,12 @@ pipeline: components: {
 		}
 	}
 	"rust_test_flags": _rustTestDomain & {
-		name:           "rust_test_flags"
-		_domainTitle:   "flags & cymbal"
-		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
-		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
-		_domainPkgs:    pipeline.components.rust_lint_flags._domainPkgs
+		name:              "rust_test_flags"
+		_domainTitle:      "flags & cymbal"
+		_domainDepDirs:    ["common", "personhog-*", "usage-ingestion-proto"]
+		_domainDirs:       pipeline.components.rust_lint_flags._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_flags._domainPkgs
+		_domainTestTarget: _rustTestTargetFlags
 		_extraWatchPaths: [
 			"posthog/api/feature_flag.py",
 			"posthog/models/feature_flag/flags_cache.py",
@@ -845,7 +894,7 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "ax102"
@@ -866,10 +915,12 @@ pipeline: components: {
 		}
 	}
 	"rust_test_misc": _rustTestDomain & {
-		name:           "rust_test_misc"
-		_domainTitle:   "misc"
-		_domainDepDirs: ["common"]
-		_domainDirs:    pipeline.components.rust_lint_misc._domainDirs
+		name:              "rust_test_misc"
+		_domainTitle:      "misc"
+		_domainDepDirs:    ["common"]
+		_domainDirs:       pipeline.components.rust_lint_misc._domainDirs
+		_domainPkgs:       pipeline.components.rust_lint_misc._domainPkgs
+		_domainTestTarget: _rustTestTargetMisc
 		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
