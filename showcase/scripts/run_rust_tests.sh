@@ -510,6 +510,12 @@ for package in "${members[@]}"; do
     # directly from the extracted archive under `enact trace run` (zero Cargo compilation).
     # Otherwise, build (and list) untraced via Cargo, then run each binary alone under the tracer.
     if [ "$use_archives" -eq 0 ]; then
+        # feature-flags/src/config.rs bakes env!("CARGO_MANIFEST_DIR") into get_maxmind_db_path()
+        # in libfeature_flags.rlib; when a warm pack was built in a different runner slot, force
+        # only this leaf lib to recompile (~3s, 0 3p rebuilds) so it resolves the current slot.
+        if [ "$package" = "feature-flags" ] && [ -f "$root/rust/target/.enact-source-mtimes.json" ]; then
+            touch "$root/rust/feature-flags/src/config.rs"
+        fi
         own_build "$package"
         prebuilt="$traces/build/$package.json"
         if ! env "${unset_args[@]}" "${endpoints[@]}" cargo nextest list "${own[@]}" --list-type binaries-only \
