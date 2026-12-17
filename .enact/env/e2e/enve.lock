@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "ecfd6cedd91f3f622a18fd8dc04bcacc0e501bd480411987f2a1655a2fe7b612",
-        "inventory_sha256": "01cab2d17209bcb055213d5133e6256a4d453d616b41df6db44ed4837056a4bc",
+        "environment_sha256": "4d3b75123b2ff9190f9c6511590695bef6beb0c405a7734f91604c58f95ba651",
+        "inventory_sha256": "574c3023fce27313614dd2c3830e74e6fcdba2decd4a311258ccd3369c0cddd3",
         "profile": null,
         "version": 2
       },
@@ -1947,7 +1947,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "66a9784c1bbbbad6f9a5e5708fd59488374b09d07db4e8007f4fb39ac8fd1261"
+        "projectSha256": "eb49580970dd0ea3e95a6d8696a6760416f6fa21fd4c9be05d20dc62e174f596"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
