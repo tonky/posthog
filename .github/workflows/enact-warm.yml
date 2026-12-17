@@ -4435,7 +4435,7 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
+        $RUN_PREFIX env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     - name: Save R2 Cache Pack [rust-test-target-flags]

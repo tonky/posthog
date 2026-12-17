@@ -73,7 +73,7 @@ _rustTestTarget: schema.#BuildCachePack & {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
+		command:          "env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash showcase/scripts/warm_rust_test_target.sh feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto"
 	}
 }
 
@@ -248,7 +248,7 @@ _rustTestDomain: {
 		tasks: [{
 			dir: "rust"
 			if len(_domainPkgs) > 0 {
-				command: "ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 			}
 			if len(_domainPkgs) == 0 {
 				command: "../showcase/scripts/run_rust_tests.sh {targets}"
@@ -853,7 +853,7 @@ pipeline: components: {
 			recorder:           "own_linux"
 			resources:          {cpus: 2, memory_mb: 3072}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "ENACT_RUST_DOMAIN_PKGS=\(strings.Join(pipeline.components.rust_lint_flags._domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(pipeline.components.rust_lint_flags._domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
