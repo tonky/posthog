@@ -11,3 +11,5 @@ pub mod person_processing_filter;
 pub mod source;
 pub mod staging;
 pub mod trial;
+
+// dev-mode sparse-coverage batch2 probe

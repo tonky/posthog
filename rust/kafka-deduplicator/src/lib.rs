@@ -32,3 +32,5 @@ pub mod utils;
 // Re-export commonly used types for convenience
 pub use config::PipelineType;
 pub use pipelines::{DeduplicationKeyExtractor, DeduplicationMetadata, EventParser};
+
+// dev-mode sparse-coverage batch2 probe

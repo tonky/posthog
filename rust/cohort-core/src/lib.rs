@@ -50,3 +50,5 @@ pub use hogvm::{
 pub use leaf_state::{EvictionWindow, LeafStateKey, StateVariant};
 pub use partitioner::{partition_for, COHORT_PARTITION_COUNT};
 pub use timestamp::clickhouse_timestamp_to_millis;
+
+// dev-mode sparse-coverage batch2 probe
