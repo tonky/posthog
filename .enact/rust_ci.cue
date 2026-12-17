@@ -146,8 +146,8 @@ _rustLintDomain: {
 		direct:             true
 		services:           false
 		pr_pass_reuse:      true
-		worker:             "github"
-		resources:          {cpus: 4.0, memory_mb: 8192}
+		worker:             "ax102"
+		resources:          {cpus: 8.0, memory_mb: 16384}
 		caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}], _extraCaches])
 		target_scope: {
 			select_in_job: true
@@ -237,13 +237,13 @@ _rustTestDomain: {
 			needs: _domainNeeds
 		}
 		pr_pass_reuse:    true
-		worker:           "github"
+		worker:           "ax102"
 		arch:             "x86_64"
-		arch_reason:      "Compiles & runs domain Rust tests in-place on GitHub-hosted ubuntu-26.04 using warm full-workspace rust-test-target pack"
+		arch_reason:      "Compiles & runs domain Rust tests in-place on ax102 X64 using warm rust-test-target pack"
 		shards:           _domainShards
 		max_shards:       _domainShards
 		recorder:         "own_linux"
-		resources:        {cpus: 4, memory_mb: 8192}
+		resources:        {cpus: 8, memory_mb: 16384}
 		record_resources: resources
 		tasks: [{
 			dir: "rust"
@@ -812,8 +812,6 @@ pipeline: components: {
 		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
 		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
 		_domainPkgs:    pipeline.components.rust_lint_flags._domainPkgs
-		_domainEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
-		_domainUses:    _rustPgRedisServices
 		_extraWatchPaths: [
 			"posthog/api/feature_flag.py",
 			"posthog/models/feature_flag/flags_cache.py",
@@ -842,16 +840,16 @@ pipeline: components: {
 			},
 		]
 		jobs: test_ignored: {
-			environment_file:   ".enact/env/rust-test-pg-redis/enve.cue"
+			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
 			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
-			worker:             "github"
+			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs feature-flags & cymbal ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
+			arch_reason:        "Runs feature-flags & cymbal ignored tests on ax102 X64 using warm rust-test-target pack"
 			recorder:           "own_linux"
-			resources:          {cpus: 2, memory_mb: 3072}
+			resources:          {cpus: 4, memory_mb: 8192}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(pipeline.components.rust_lint_flags._domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {

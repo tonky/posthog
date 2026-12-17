@@ -453,7 +453,7 @@ pipeline: schema.#Pipeline & {
 		dev_mode:            true
 		plan_artifact:       true
 		publish_environment: "enact-publisher"
-		detect:              {cpus: 6, memory_mb: 6144, prefer: "mac1"}
+		detect:              {cpus: 6, memory_mb: 6144, prefer: "ax102"}
 		soft_placement:   {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [
@@ -564,6 +564,28 @@ pipeline: schema.#Pipeline & {
 						runtime_reserve_mb: 1024
 						min: {cpus: 1, memory_mb: 2048}
 						max: {cpus: 8, memory_mb: 8192}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			ax102: {
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci", "ax102"]
+				host_id:         "ax102"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.008
+				throughput:      2.0
+				timeout_minutes: 120
+				pool: {
+					cpus:      24
+					memory_mb: 114688
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 16, memory_mb: 32768}
 						control: {cpus: 2, memory_mb: 6144}
 					}
 				}
