@@ -50,11 +50,11 @@ _rustClippyTargetSmoke: schema.#BuildCachePack & {
 		"clippy.toml",
 		".enact/env/rust/enve.lock",
 	]
-	symlinks: schema.#SymlinkPolicy.None
+	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
 	seed: {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
-		restore_caches:   ["rust-cargo-registry"]
+		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
 		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
 	}
 }
