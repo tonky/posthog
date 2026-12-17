@@ -953,7 +953,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs feature-flags ignored tests on ax102 X64 using warm rust-test-target-flags pack"
 			recorder:           "own_linux"
-			resources:          {cpus: 4, memory_mb: 8192}
+			resources:          {cpus: 10, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetFlags._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=feature-flags ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -1006,7 +1006,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs cymbal ignored tests on ax102 X64 using warm rust-test-target-flags pack"
 			recorder:           "own_linux"
-			resources:          {cpus: 4, memory_mb: 8192}
+			resources:          {cpus: 10, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetFlags._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=cymbal,cymbal-proto ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -1120,12 +1120,13 @@ _rustService: {
 				needs: _svcNeeds
 			}
 			pr_pass_reuse:    true
+			worker:           "ax102"
 			arch:             "x86_64"
 			arch_reason:      "Compiles & runs per-service Rust tests in-place on X64 using warm rust-test-target pack"
 			shards:           _svcShards
 			max_shards:       _svcShards
 			recorder:         "own_linux"
-			resources:        {cpus: 4, memory_mb: _svcTestMemMb}
+			resources:        {cpus: 10, memory_mb: _svcTestMemMb}
 			record_resources: resources
 			tasks: [{
 				dir:     "rust"

@@ -3312,7 +3312,7 @@ jobs:
       label: rust-clippy-target
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3356,7 +3356,7 @@ jobs:
       label: rust-test-target-capture
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3399,7 +3399,7 @@ jobs:
       label: rust-test-target-cohorts
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3447,7 +3447,7 @@ jobs:
       label: rust-test-target-common
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3490,7 +3490,7 @@ jobs:
       label: rust-test-target-flags
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3534,7 +3534,7 @@ jobs:
       label: rust-test-target-ingestion
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3577,7 +3577,7 @@ jobs:
       label: rust-test-target-misc
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3621,7 +3621,7 @@ jobs:
       label: rust-test-target-personhog
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true
@@ -3664,7 +3664,7 @@ jobs:
       label: rust-test-target-replay
       preserve_mtimes: true
       restore_caches_json: "[{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-registry\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/registry\",\"version\":\"2\"},{\"arch_independent\":true,\"key_patterns\":[\"rust/Cargo.lock\"],\"scope\":\"rust-workspace-cargo-git\",\"symlinks\":\"deny\",\"target\":\"~/.cargo/git\",\"version\":\"1\"}]"
-      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c8m17g\"]"
+      runs_on_json: "[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"ax102\",\"tonky-ci-c10m17g\"]"
       symlinks: relative-within-root
       target_path: rust/target
       use_host_mirror: true

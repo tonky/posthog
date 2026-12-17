@@ -141,7 +141,34 @@ source showcase/scripts/rust_ci_env.sh
 # what sqlx::test connects to, else rust/.env's. Object storage by address: an S3 client
 # addresses a bucket on a host name as `<bucket>.<host>` (common-s3's), which glibc doesn't
 # resolve for localhost; on an IP it uses the path.
+# Normalize PKG_CONFIG_PATH so rust-test / rust-test-pg-redis match rust/enve.cue byte-for-byte
+# (drop redis's jemalloc pkgconfig dir and keep python3 before linux-pam), preventing openssl-sys
+# and libz-sys build scripts from invalidating the warm rust-test-target-* pack.
+if [ -n "${PKG_CONFIG_PATH:-}" ]; then
+    _pkg_front=() _pkg_py=() _pkg_pam=() _pkg_rest=()
+    IFS=: read -ra _pkg_dirs <<< "$PKG_CONFIG_PATH"
+    for _d in "${_pkg_dirs[@]}"; do
+        case "$_d" in
+            ""|*jemalloc*) continue ;;
+            *openssl*|*libxcrypt*) _pkg_front+=("$_d") ;;
+            *python3*) _pkg_py+=("$_d") ;;
+            *linux-pam*) _pkg_pam+=("$_d") ;;
+            *) _pkg_rest+=("$_d") ;;
+        esac
+    done
+    _pkg_merged=(
+        ${_pkg_front[@]+"${_pkg_front[@]}"}
+        ${_pkg_py[@]+"${_pkg_py[@]}"}
+        ${_pkg_pam[@]+"${_pkg_pam[@]}"}
+        ${_pkg_rest[@]+"${_pkg_rest[@]}"}
+    )
+    PKG_CONFIG_PATH="$(IFS=:; echo "${_pkg_merged[*]}")"
+    export PKG_CONFIG_PATH
+    unset _pkg_front _pkg_py _pkg_pam _pkg_rest _pkg_dirs _pkg_merged _d
+fi
+
 endpoints=(
+    OPENSSL_NO_VENDOR=1
     CHECKPOINT_S3_REGION=us-east-1
     CHECKPOINT_S3_BUCKET=posthog
     CHECKPOINT_S3_ACCESS_KEY_ID=object_storage_root_user
@@ -560,7 +587,8 @@ fi
 if [ "$use_archives" -eq 0 ] || [ ! -f "$archive_dir/doctests-passed.txt" ]; then
     for i in ${run_ix[@]+"${run_ix[@]}"}; do
         if [ "$ignored" -eq 0 ] && [ "${doctests[$i]}" = doc ]; then
-            env "${unset_args[@]}" "${endpoints[@]}" cargo test --doc -p "${packages[$i]}" || status=1
+            own_build "${packages[$i]}"
+            env "${unset_args[@]}" "${endpoints[@]}" cargo test --doc "${own[@]}" || status=1
         fi
     done
 fi
