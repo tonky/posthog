@@ -42,8 +42,16 @@ if [ "$seed_only" -eq 1 ]; then
         --config.package-import-method=clone-or-copy
     pnpm --dir "$shim_dir" fetch --frozen-lockfile --store-dir "$store_dir"
     # Strip pnpm v11+ ephemeral external GC symlinks before R2 cache-pack snapshots the store.
+    # Do NOT run `pnpm store prune` here: `--config.package-import-method=clone-or-copy` leaves
+    # store files at nlink=1 and `v*/projects` is intentionally removed, so `store prune` would
+    # delete the entire freshly populated store.
     rm -rf "$store_dir"/v*/projects
-    pnpm store prune --store-dir "$store_dir"
+    store_files="$(find "$store_dir"/v* -type f 2>/dev/null | wc -l | tr -d ' ')"
+    if [ "${store_files:-0}" -lt 10000 ]; then
+        echo "::error::e2e-pnpm-store seed sanity check failed: expected >= 10000 files under $store_dir/v*, found ${store_files:-0}" >&2
+        exit 1
+    fi
+    echo "setup_e2e_runner.sh: seeded $store_files files in $store_dir" >&2
     exit 0
 fi
 
