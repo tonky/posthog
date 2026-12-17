@@ -2403,7 +2403,6 @@ jobs:
         ENACT_WARM_CUSTOM_PACK_VERSION: "1"
         ENACT_WARM_RULES: |-
           +^\.enact/env/nodejs/enve\.lock$
-          +^\.enact/env/rust/enve\.lock$
           +^rust/Cargo\.toml$
           +^\.cargo/config[^/]*$
           +^rust/\.cargo/config[^/]*$
@@ -2422,11 +2421,8 @@ jobs:
           +^rust/common/hogvm/node/package\.json$
           +^rust/common/hogvm/node/turbo\.json$
           +^turbo\.json$
-          +^showcase/scripts/run_nodejs_tests\.sh$
           +^showcase/scripts/build_hogvm\.sh$
-          +^showcase/scripts/rust_ci_env\.sh$
           +^\.enact/env/nodejs/enve\.lock$
-          +^\.enact/env/rust/enve\.lock$
           +^rust/Cargo\.toml$
           +^rust/Cargo\.lock$
           +^\.cargo/config[^/]*$
@@ -2441,11 +2437,7 @@ jobs:
           +^rust/replay-anonymizer-node/tsconfig\.json$
           +^rust/replay-anonymizer-node/turbo\.json$
           +^turbo\.json$
-          +^showcase/scripts/build_e2e\.sh$
-          +^showcase/scripts/run_nodejs_tests\.sh$
-          +^showcase/scripts/rust_ci_env\.sh$
           +^\.enact/env/nodejs/enve\.lock$
-          +^\.enact/env/rust/enve\.lock$
           +^rust/Cargo\.toml$
           +^rust/Cargo\.lock$
           +^\.cargo/config[^/]*$
@@ -2589,7 +2581,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/build_hogvm.sh', '.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', '.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/native-addons
@@ -2769,7 +2761,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/build_hogvm.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', 'showcase/scripts/build_e2e.sh', 'showcase/scripts/run_nodejs_tests.sh', 'showcase/scripts/rust_ci_env.sh', '.enact/env/nodejs/enve.lock', '.enact/env/rust/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', '.cargo/config*', 'rust/.cargo/config*', 'rust/common/.cargo/config*', 'rust/common/hogvm/.cargo/config*', 'rust/common/hogvm/node/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/common/hogvm/Cargo.toml', 'rust/common/hogvm/build.rs', 'rust/common/hogvm/src/**', 'rust/common/hogvm/node/Cargo.toml', 'rust/common/hogvm/node/Cargo.lock', 'rust/common/hogvm/node/build.rs', 'rust/common/hogvm/node/src/**', 'rust/common/hogvm/node/package.json', 'rust/common/hogvm/node/turbo.json', 'turbo.json', 'showcase/scripts/build_hogvm.sh', '.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/replay-anonymizer/Cargo.toml', 'rust/replay-anonymizer/src/**', 'rust/replay-anonymizer-node/Cargo.toml', 'rust/replay-anonymizer-node/src/**', 'rust/replay-anonymizer-node/package.json', 'rust/replay-anonymizer-node/tsconfig.json', 'rust/replay-anonymizer-node/turbo.json', 'turbo.json', '.enact/env/nodejs/enve.lock', 'rust/Cargo.toml', 'rust/Cargo.lock', '.cargo/config*', 'rust/.cargo/config*', 'rust-toolchain*', 'rust/rust-toolchain*', 'rust/ai-research/replay-core-v4/Cargo.toml', 'rust/ai-research/replay-core-v4/src/**', 'rust/ai-research/replay-core-v4-node/Cargo.toml', 'rust/ai-research/replay-core-v4-node/src/**', 'rust/ai-research/replay-core-v4-node/package.json', 'rust/ai-research/replay-core-v4-node/tsconfig.json', 'rust/ai-research/replay-core-v4-node/turbo.json', 'turbo.json', 'showcase/scripts/native_addon_cache.py') }}
         ENACT_CACHE_PACK_SCOPE: native-addon-outputs
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: .enact/state/native-addons

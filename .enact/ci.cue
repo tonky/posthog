@@ -82,25 +82,23 @@ _testStage: {
 }
 
 _hogvmNativeInputs: [
-	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
 	"rust/common/.cargo/config*", "rust/common/hogvm/.cargo/config*", "rust/common/hogvm/node/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/common/hogvm/Cargo.toml", "rust/common/hogvm/build.rs",
 	"rust/common/hogvm/src/**", "rust/common/hogvm/node/Cargo.toml", "rust/common/hogvm/node/Cargo.lock",
 	"rust/common/hogvm/node/build.rs", "rust/common/hogvm/node/src/**", "rust/common/hogvm/node/package.json",
-	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/run_nodejs_tests.sh",
-	"showcase/scripts/build_hogvm.sh", "showcase/scripts/rust_ci_env.sh",
+	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/build_hogvm.sh",
 ]
 _replayAnonymizerInputs: [
-	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/replay-anonymizer/Cargo.toml", "rust/replay-anonymizer/src/**",
 	"rust/replay-anonymizer-node/Cargo.toml", "rust/replay-anonymizer-node/src/**",
 	"rust/replay-anonymizer-node/package.json", "rust/replay-anonymizer-node/tsconfig.json",
-	"rust/replay-anonymizer-node/turbo.json", "turbo.json", "showcase/scripts/build_e2e.sh",
-	"showcase/scripts/run_nodejs_tests.sh", "showcase/scripts/rust_ci_env.sh",
+	"rust/replay-anonymizer-node/turbo.json", "turbo.json",
 ]
 
 _replayCoreV4Inputs: [
-	".enact/env/nodejs/enve.lock", ".enact/env/rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/ai-research/replay-core-v4/Cargo.toml", "rust/ai-research/replay-core-v4/src/**",
 	"rust/ai-research/replay-core-v4-node/Cargo.toml", "rust/ai-research/replay-core-v4-node/src/**",
 	"rust/ai-research/replay-core-v4-node/package.json", "rust/ai-research/replay-core-v4-node/tsconfig.json",
