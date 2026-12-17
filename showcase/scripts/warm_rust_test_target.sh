@@ -44,5 +44,32 @@ for pkg in "${packages[@]}"; do
 done
 
 cd "$repo_root/rust"
-exec env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
     cargo nextest run --no-run "${pkg_args[@]}"
+
+# Surgically prune ONLY linked test executables (keeping 100% of .rlib, .rmeta, .so
+# proc-macros, and build-script-build-* artifacts untouched so downstream `test_build`
+# only re-links the affected test binaries in seconds without recompiling deps).
+echo "warm_rust_test_target.sh: target size BEFORE pruning test binaries: $(du -sh target | awk '{print $1}')" >&2
+mapfile -t test_bins < <(
+    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+        cargo nextest list --message-format json "${pkg_args[@]}" \
+        | jq -r '.["rust-suites"] | to_entries[] | .value["binary-path"]' \
+        | sort -u
+)
+prune_bins=()
+for bin in "${test_bins[@]}"; do
+    [ -f "$bin" ] || continue
+    case "$bin" in
+        *.rlib|*.rmeta|*.so|*.a|*/build-script-*) continue ;;
+    esac
+    prune_bins+=("$bin")
+done
+if [ "${#prune_bins[@]}" -gt 0 ]; then
+    pruned_size="$(du -ch "${prune_bins[@]}" | tail -n 1 | awk '{print $1}')"
+    echo "warm_rust_test_target.sh: pruning ${#prune_bins[@]} linked test executable(s) ($pruned_size)" >&2
+    rm -f "${prune_bins[@]}"
+else
+    echo "warm_rust_test_target.sh: 0 linked test executables found to prune" >&2
+fi
+echo "warm_rust_test_target.sh: target size AFTER pruning test binaries: $(du -sh target | awk '{print $1}')" >&2
