@@ -30,7 +30,7 @@ _rustCaches: schema.#RustCaches & {
 		worker:           "github"
 		environment_file: ".enact/env/rust/enve.cue"
 		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git", "rust-clippy-target-smoke"]
-		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
+		command:          "bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap \"rust_sccache_stats\" EXIT && cd rust && env \"${unset_args[@]}\" OPENSSL_NO_VENDOR=1 CARGO_LOG=cargo::core::compiler::fingerprint=info cargo clippy -p common-types --all-targets --all-features -- -D warnings'"
 	}
 }
 
@@ -42,7 +42,7 @@ _rustClippyTargetSmoke: schema.#BuildCachePack & {
 	driver:           schema.#CacheDriver.Pack
 	trust:            schema.#CacheTrust.Protected
 	arch_independent: false
-	version:          "1"
+	version:          "2"
 	path:             "rust/target"
 	key: [
 		"rust/Cargo.lock",
