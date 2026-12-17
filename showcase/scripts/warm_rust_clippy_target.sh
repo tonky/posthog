@@ -6,7 +6,7 @@
 #    stay fresh across progressive domain expansions and lockfile-compatible pushes.
 # 2. Runs `cargo clippy --all-targets --all-features -- -D warnings` for the configured
 #    domain package set in the shared `rust/target` directory.
-# Canary probe: Stage 1 deterministic bucketed dir_pack save (--object-ttl-days 30) — Save 1.
+# Canary probe: Stage 1 deterministic bucketed dir_pack save (--object-ttl-days 30) — Save 2.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
