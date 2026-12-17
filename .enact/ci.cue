@@ -69,6 +69,9 @@ _testStage: {
 			{component: "rust_feature_flags", job: J.lint},
 			{component: "rust_cymbal", job: J.lint},
 			{component: "rust_replay_core_v4", job: J.lint},
+			{component: "rust_capture", job: J.lint},
+			{component: "rust_property_defs_rs", job: J.lint},
+			{component: "rust_cohort_stream_processor", job: J.lint},
 			{component: "cli", job: J.lint},
 			{component: "product_structure", job: J.lint},
 			J.audit, J.jscpd,
@@ -407,6 +410,9 @@ pipeline: schema.#Pipeline & {
 					"rust_feature_flags",
 					"rust_cymbal",
 					"rust_replay_core_v4",
+					"rust_capture",
+					"rust_property_defs_rs",
+					"rust_cohort_stream_processor",
 				]
 				jobs: [J.lint, J.build]
 			}

@@ -83,7 +83,7 @@ _rustTestTargetPack: schema.#BuildCachePack & {
 
 _rustTestTargetFlags: _rustTestTargetPack & {
 	_domain: "flags"
-	_pkgs:   list.Concat([pipeline.components.rust_lint_flags._domainPkgs, ["feature-flags", "cymbal", "cymbal-proto"]])
+	_pkgs:   list.Concat([pipeline.components.rust_lint_flags._domainPkgs, ["feature-flags", "cymbal", "cymbal-proto", "property-defs-rs"]])
 }
 _rustTestTargetCommon: _rustTestTargetPack & {
 	_domain: "common"
@@ -107,7 +107,7 @@ _rustTestTargetReplay: _rustTestTargetPack & {
 }
 _rustTestTargetCohorts: _rustTestTargetPack & {
 	_domain: "cohorts"
-	_pkgs: [for p in pipeline.components.rust_lint_cohorts._domainPkgs if p != "cohort-seeder" {p}]
+	_pkgs:   list.Concat([[for p in pipeline.components.rust_lint_cohorts._domainPkgs if p != "cohort-seeder" {p}], ["cohort-stream-processor"]])
 }
 _rustTestTargetMisc: _rustTestTargetPack & {
 	_domain: "misc"
@@ -219,6 +219,20 @@ _rustTestSharedWatchPaths: list.Concat([_rustWorkspaceEveryCrate, [
 	"products/mcp_analytics/shared/ai_labs.json",
 	"nodejs/src/ingestion/pipelines/sessionreplay/ai-research/v4-keys/encryption-vector-v4.json",
 ]])
+
+_rustPgOnlyServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+]
+
+_rustKafkaRedisServices: [
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+]
+
+_rustKafkaSeaweedServices: [
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+]
 
 _rustPgRedisServices: [
 	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
@@ -615,11 +629,11 @@ pipeline: components: {
 		_domainTitle:   "capture"
 		_domainDepDirs: ["common"]
 		_domainDirs: [
-			"capture", "capture-apm-metrics", "capture-load-gen", "capture-logs",
+			"capture-apm-metrics", "capture-load-gen", "capture-logs",
 			"prometheus-rw-proto",
 		]
 		_domainPkgs: [
-			"capture", "capture-apm-metrics", "capture-load-gen", "capture-logs",
+			"capture-apm-metrics", "capture-load-gen", "capture-logs",
 			"prometheus-rw-proto",
 		]
 	}
@@ -643,11 +657,11 @@ pipeline: components: {
 		_domainDepDirs: ["common"]
 		_domainDirs: [
 			"cohort-core", "cohort-event-shuffler", "cohort-seeder",
-			"cohort-stream-processor", "hypercache-server",
+			"hypercache-server",
 		]
 		_domainPkgs: [
 			"cohort-core", "cohort-event-shuffler", "cohort-seeder",
-			"cohort-stream-processor", "hypercache-server",
+			"hypercache-server",
 		]
 	}
 	"rust_lint_flags": _rustLintDomain & {
@@ -655,10 +669,10 @@ pipeline: components: {
 		_domainTitle:   "flags & property-defs"
 		_domainDepDirs: ["common", "personhog-*"]
 		_domainDirs: [
-			"flags-consumer", "property-defs-rs", "property-vals-rs",
+			"flags-consumer", "property-vals-rs",
 		]
 		_domainPkgs: [
-			"flags-consumer", "property-defs-rs", "property-vals-rs",
+			"flags-consumer", "property-vals-rs",
 		]
 	}
 	"rust_lint_misc": _rustLintDomain & {
@@ -804,7 +818,6 @@ pipeline: components: {
 				tests: [
 					"rust/capture-apm-metrics/src/main.rs",
 					"rust/capture-logs/src/main.rs",
-					"rust/capture/src/main.rs",
 					"rust/prometheus-rw-proto/src/lib.rs",
 				]
 				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
@@ -831,37 +844,16 @@ pipeline: components: {
 		_domainTestTarget: _rustTestTargetCohorts
 		depends_on:     ["test_env", "proto", "test_db"]
 		_domainNeeds:   ["test_db:template"]
-		_domainExclude: ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
 		_domainNotRun: [
 			{
 				tests: [
 					"rust/cohort-event-shuffler/src/main.rs",
 					"rust/cohort-seeder/src/main.rs",
-					"rust/cohort-stream-processor/src/main.rs",
 					"rust/hypercache-server/src/main.rs",
 				]
 				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
 			},
 		]
-		jobs: test_ignored: {
-			environment_file:   ".enact/env/rust-test/enve.cue"
-			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetCohorts}]])
-			needs:              ["test_db:template"]
-			pr_pass_reuse:      true
-			worker:             "github"
-			arch:               "x86_64"
-			arch_reason:        "Runs cohort-stream-processor ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
-			recorder:           "own_linux"
-			resources:          {cpus: 2, memory_mb: 3072}
-			record_resources:   resources
-			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
-			target_scope: {
-				fallback: "none"
-				rules:    _rustTestScopeRules
-				tests:    ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
-			}
-		}
 	}
 	"rust_test_flags": _rustTestDomain & {
 		name:              "rust_test_flags"
@@ -876,7 +868,6 @@ pipeline: components: {
 			{
 				tests: [
 					"rust/flags-consumer/src/main.rs",
-					"rust/property-defs-rs/src/main.rs",
 					"rust/property-vals-rs/src/main.rs",
 				]
 				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
@@ -1036,6 +1027,109 @@ pipeline: components: {
 		]
 		depends_on: ["root"]
 	}
+	// Phase B per-service Rust rollout: capture, property-defs-rs, cohort-stream-processor.
+	"rust_capture": _rustService & {
+		name:           "rust_capture"
+		_svcTitle:      "capture"
+		_svcDirs:       ["capture"]
+		_svcPkgs:       ["capture"]
+		_svcDepDirs: [
+			"common/alloc", "common/compression", "common/continuous_profiling", "common/health",
+			"common/ingestion_warnings", "common/kafka", "common/lifecycle", "common/limiters",
+			"common/liveness", "common/redis", "common/types",
+		]
+		_svcTestTarget:   _rustTestTargetCapture
+		_svcTestEnvFile:  ".enact/env/rust-test/enve.cue"
+		_svcUses:         _rustKafkaRedisServices
+		_svcTestExtraEnv: "ENACT_RUST_NO_POSTGRES=1 "
+		_svcScopeBase:    _rustBuildScopeInclude
+		_svcExtraScopeInclude: [
+			"products/ai_observability/shared/crosslang/ai_event_limits.json",
+		]
+		_svcExtraWatchPaths: [
+			".enact/env/rust-test/**",
+			"products/ai_observability/shared/crosslang/ai_event_limits.json",
+		]
+		depends_on: ["test_env", "proto"]
+		_svcNotRun: [
+			{
+				tests:  ["rust/capture/src/main.rs"]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+	}
+	"rust_property_defs_rs": _rustService & {
+		name:           "rust_property_defs_rs"
+		_svcTitle:      "property-defs-rs"
+		_svcDirs:       ["property-defs-rs"]
+		_svcPkgs:       ["property-defs-rs"]
+		_svcDepDirs: [
+			"common/alloc", "common/continuous_profiling", "common/database", "common/health",
+			"common/kafka", "common/lifecycle", "common/liveness", "common/metrics",
+			"personhog-proto",
+		]
+		_svcTestTarget:   _rustTestTargetFlags
+		_svcTestEnvFile:  ".enact/env/rust-test-pg-redis/enve.cue"
+		_svcUses:         _rustPgOnlyServices
+		_svcTestExtraEnv: "ENACT_RUST_NO_TEST_DB=1 "
+		_svcScopeBase:    _rustBuildScopeInclude
+		_svcExtraWatchPaths: [
+			".enact/env/rust-test-pg-redis/**",
+			"proto/**/*.proto",
+		]
+		depends_on: ["test_env", "proto"]
+		_svcNotRun: [
+			{
+				tests:  ["rust/property-defs-rs/src/main.rs"]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+	}
+	"rust_cohort_stream_processor": _rustService & {
+		name:           "rust_cohort_stream_processor"
+		_svcTitle:      "cohort-stream-processor"
+		_svcDirs:       ["cohort-stream-processor"]
+		_svcPkgs:       ["cohort-stream-processor"]
+		_svcDepDirs: [
+			"cohort-core", "common/alloc", "common/cohort-team-access", "common/database",
+			"common/health", "common/hogvm", "common/kafka", "common/lifecycle",
+			"common/liveness", "common/types",
+		]
+		_svcTestTarget:     _rustTestTargetCohorts
+		_svcTestEnvFile:    ".enact/env/rust/enve.cue"
+		_svcUses:           _rustKafkaSeaweedServices
+		_svcTestNoServices: true
+		_svcScopeBase:      _rustBuildScopeInclude
+		_svcExtraWatchPaths: [
+			".enact/env/rust-test/**",
+		]
+		depends_on:  ["test_env", "proto"]
+		_svcExclude: ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
+		_svcNotRun: [
+			{
+				tests:  ["rust/cohort-stream-processor/src/main.rs"]
+				reason: "compiles with 0 #[test] functions under cargo-nextest; excluded so receipt binding and pr_pass_reuse exact-cover succeed"
+			},
+		]
+		jobs: test_ignored: {
+			environment_file:   ".enact/env/rust-test/enve.cue"
+			cargo_target_cache: false
+			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetCohorts}]])
+			pr_pass_reuse:      true
+			worker:             "ax102"
+			arch:               "x86_64"
+			arch_reason:        "Runs cohort-stream-processor ignored tests on ax102 X64 using warm rust-test-target-cohorts pack"
+			recorder:           "own_linux"
+			resources:          {cpus: 10, memory_mb: 12288}
+			record_resources:   resources
+			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetCohorts._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=cohort-stream-processor ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			target_scope: {
+				fallback: "none"
+				rules:    _rustTestScopeRules
+				tests:    ["rust/cohort-stream-processor/tests/{cascade_consumer,events_consumer,merge_consumer,merge_durability,ownership_fence,seed_consumer}.rs"]
+			}
+		}
+	}
 }
 
 _rustService: {
@@ -1046,6 +1140,8 @@ _rustService: {
 	_svcTestTarget:        schema.#BuildCachePack
 	_svcTestEnvFile:       string | *".enact/env/rust/enve.cue"
 	_svcUses:              [...] | *[]
+	_svcTestNoServices:    bool | *false
+	_svcTestExtraEnv:      string | *""
 	_svcNeeds:             [...string] | *[]
 	_svcExclude:           [...string] | *[]
 	_svcNotRun:            [...{tests: [...string], reason: string}] | *[]
@@ -1112,7 +1208,7 @@ _rustService: {
 			environment_file:   _svcTestEnvFile
 			technology:         "rust"
 			cargo_target_cache: false
-			if len(_svcUses) == 0 {
+			if len(_svcUses) == 0 || _svcTestNoServices {
 				services: false
 			}
 			caches: list.Concat([_rustJobCaches, [{target: _svcTestTarget}]])
@@ -1130,7 +1226,7 @@ _rustService: {
 			record_resources: resources
 			tasks: [{
 				dir:     "rust"
-				command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_svcTestTarget._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_svcPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_svcTestExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_svcTestTarget._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_svcPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 				timeout: "60m"
 			}]
 			target_scope: {

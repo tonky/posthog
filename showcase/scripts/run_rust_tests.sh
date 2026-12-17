@@ -59,9 +59,11 @@ if [ "$ignored" -eq 1 ] && [ "$#" -eq 0 ]; then
     for row in "${ignored_tests[@]}"; do
         _t="${row%% *}"
         case "${ENACT_COMPONENT:-}" in
-            rust_test_flags)     [[ "$_t" == rust/cymbal/* || "$_t" == rust/feature-flags/* ]] || continue ;;
-            rust_test_ingestion) [[ "$_t" == rust/usage-ingestion/* ]] || continue ;;
-            rust_test_cohorts)   [[ "$_t" == rust/cohort-stream-processor/* ]] || continue ;;
+            rust_test_flags)              [[ "$_t" == rust/cymbal/* || "$_t" == rust/feature-flags/* ]] || continue ;;
+            rust_feature_flags)           [[ "$_t" == rust/feature-flags/* ]] || continue ;;
+            rust_cymbal)                  [[ "$_t" == rust/cymbal/* ]] || continue ;;
+            rust_test_ingestion)          [[ "$_t" == rust/usage-ingestion/* ]] || continue ;;
+            rust_test_cohorts|rust_cohort_stream_processor) [[ "$_t" == rust/cohort-stream-processor/* ]] || continue ;;
         esac
         set -- "$@" "$_t"
     done
@@ -101,10 +103,10 @@ fi
 
 pg_url=""
 persons=""
-if [ -n "${PGHOST:-}" ] && [ -n "${PGPORT:-}" ]; then
+if [ "${ENACT_RUST_NO_POSTGRES:-0}" != "1" ] && [ -n "${ENVE_SERVICE_POSTGRES_PORT:-}" ] && [ -n "${PGHOST:-}" ] && [ -n "${PGPORT:-}" ]; then
     pg_url="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}"
     persons="$pg_url/posthog_persons"
-    if [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; then
+    if [ "${ENACT_RUST_NO_TEST_DB:-0}" != "1" ] && { [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; }; then
     # ci-rust.yml's setup_test_environment migrates test_posthog, which feature-flags reads
     # (TEST_DATABASE_URL) and the behavioral cohorts migrate into. Here test_posthog is the
     # backend's template, so the tests get a clone of it.
@@ -324,7 +326,10 @@ done
 # (rustls with both crypto providers, serde_json's float_roundtrip, flate2's zlib-rs backend)
 # and fail tests upstream passes. cohort-seeder's tests need ci-rust.yml's features.
 own_build() {
-    local _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    local _warm_pkgs="${ENACT_RUST_DOMAIN_PKGS:-}"
+    if [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
+        _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    fi
     if [ -n "$_warm_pkgs" ] && [ "$1" != "cohort-seeder" ] && [ "$1" != "capture" ] && [ "$1" != "personhog-router" ] && [ "$1" != "personhog-common" ]; then
         own=()
         local _dp
@@ -376,7 +381,10 @@ nextest() {
     # When ENACT_RUST_WARM_PKGS (or ENACT_RUST_DOMAIN_PKGS) is set, own_build passes the pack's
     # exact warm `-p` set for non-isolated packages (0 third-party dep rebuilds in both plain and
     # recording modes), while we scope nextest execution to this package via `-E package(=$package)`.
-    local _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    local _warm_pkgs="${ENACT_RUST_DOMAIN_PKGS:-}"
+    if [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
+        _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    fi
     if [ -n "$_warm_pkgs" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
         if [ -n "$effective_filter" ]; then
             effective_filter="package(=$package) & ($effective_filter)"

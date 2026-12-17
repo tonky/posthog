@@ -3392,8 +3392,8 @@ jobs:
       cache_id: rust-test-target-cohorts
       command: >-
         env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-cohorts bash
-        showcase/scripts/warm_rust_test_target.sh cohort-core cohort-event-shuffler
-        cohort-stream-processor hypercache-server
+        showcase/scripts/warm_rust_test_target.sh cohort-core cohort-event-shuffler hypercache-server
+        cohort-stream-processor
       environment_file: .enact/env/rust/enve.cue
       key_patterns_json: "[\"rust/Cargo.lock\",\"rust/Cargo.toml\",\".enact/env/rust/enve.lock\",\"showcase/scripts/rust_ci_env.sh\",\"showcase/scripts/warm_rust_test_target.sh\"]"
       label: rust-test-target-cohorts
@@ -3483,8 +3483,8 @@ jobs:
       cache_id: rust-test-target-flags
       command: >-
         env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-flags bash
-        showcase/scripts/warm_rust_test_target.sh flags-consumer property-defs-rs property-vals-rs
-        feature-flags cymbal cymbal-proto
+        showcase/scripts/warm_rust_test_target.sh flags-consumer property-vals-rs feature-flags cymbal
+        cymbal-proto property-defs-rs
       environment_file: .enact/env/rust/enve.cue
       key_patterns_json: "[\"rust/Cargo.lock\",\"rust/Cargo.toml\",\".enact/env/rust/enve.lock\",\"showcase/scripts/rust_ci_env.sh\",\"showcase/scripts/warm_rust_test_target.sh\"]"
       label: rust-test-target-flags
