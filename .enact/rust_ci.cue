@@ -183,8 +183,9 @@ _rustLintDomain: {
 		direct:             true
 		services:           false
 		pr_pass_reuse:      true
-		worker:             "ax102"
-		resources:          {cpus: 8.0, memory_mb: 16384}
+		arch:               "x86_64"
+		arch_reason:        "Reuses warm linux-x86_64 rust-clippy-target cache pack"
+		resources:          {cpus: 4.0, memory_mb: 10240}
 		caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}], _extraCaches])
 		target_scope: {
 			select_in_job: true
@@ -275,13 +276,12 @@ _rustTestDomain: {
 			needs: _domainNeeds
 		}
 		pr_pass_reuse:    true
-		worker:           "ax102"
 		arch:             "x86_64"
-		arch_reason:      "Compiles & runs domain Rust tests in-place on ax102 X64 using warm rust-test-target pack"
+		arch_reason:      "Compiles & runs domain Rust tests in-place on X64 using warm rust-test-target pack"
 		shards:           _domainShards
 		max_shards:       _domainShards
 		recorder:         "own_linux"
-		resources:        {cpus: 8, memory_mb: 16384}
+		resources:        {cpus: 4, memory_mb: 12288}
 		record_resources: resources
 		tasks: [{
 			dir: "rust"
