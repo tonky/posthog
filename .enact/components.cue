@@ -2038,7 +2038,11 @@ pipeline: schema.#Pipeline & {
 			title:       "Playwright E2E runner"
 			technology:  ["python", "typescript"]
 			depends_on:  ["live_harness", "build_once"]
-			watch_paths: [".enact/env/e2e/**", "showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh", "showcase/playwright.enact.config.ts"]
+			watch_paths: [
+				".enact/env/e2e/**", ".enact/e2e-frontend-shims/**",
+				"showcase/scripts/run_e2e_tests.sh", "showcase/scripts/build_e2e.sh",
+				"showcase/scripts/setup_e2e_runner.sh", "showcase/playwright.enact.config.ts",
+			]
 		}
 		"e2e_build": {
 			name:             "e2e_build"
@@ -2104,13 +2108,16 @@ pipeline: schema.#Pipeline & {
 			title:            "PostHog Playwright End-to-End Suite"
 			kind:             "verification"
 			domain:           "verification"
-			technology:       ["typescript", "python"]
+			// Scoped E2E pnpm install (`e2e-pnpm-store` via `setup_e2e_runner.sh`) replaces the
+			// 3.14 GB full 137-workspace `node-cache/v4` pack and unfiltered `pnpm install`.
+			technology:       "python"
 			environment_file: ".enact/env/e2e/enve.cue"
 			root:             "."
 			depends_on:       ["base", "products", "frontend", "proto", "e2e_harness", "vitest_marker", "plugin_transpiler", "e2e_build", "test_db"]
 			workspace_scope: include: list.Concat([_djangoTree, [
 				"playwright", "frontend", "packages", "services/mcp/src/ui-apps", "tools/openapi-codegen",
 				"nodejs", "rust", "proto", "docker", "infra",
+				"package.json", "pnpm-workspace.yaml", "pnpm-lock.yaml", "patches",
 			]])
 			tags: ["e2e", "playwright"]
 			watch_paths: list.Concat([[
@@ -2137,6 +2144,7 @@ pipeline: schema.#Pipeline & {
 							command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; if [ -d .enact/state/frontend-dist-extras ]; then cp -af .enact/state/frontend-dist-extras/. frontend/dist/; fi; for out in frontend/dist frontend/dist/exporter.html frontend/dist/toolbar.js common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
 							timeout: "2m"
 						},
+						{name: "Setup E2E Node Dependencies", command: "showcase/scripts/setup_e2e_runner.sh", timeout: "10m"},
 						{name: "Run Tests", command: "showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
 					]
 					target_scope: {

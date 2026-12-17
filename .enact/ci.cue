@@ -199,6 +199,38 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.test, J.webkit]
 			}
 		}
+		"e2e-pnpm-store": {
+			name:                "E2E scoped pnpm store"
+			paths:               [".enact/state/e2e-pnpm-store"]
+			version:             "1"
+			scope:               "shared"
+			host:                true
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
+			key: [
+				".enact/env/e2e/enve.lock",
+				".enact/env/js/enve.lock",
+				"package.json",
+				"pnpm-workspace.yaml",
+				"pnpm-lock.yaml",
+				"nodejs/package.json",
+				"playwright/package.json",
+				".enact/e2e-frontend-shims/package.json",
+				".enact/e2e-frontend-shims/pnpm-workspace.yaml",
+				".enact/e2e-frontend-shims/pnpm-lock.yaml",
+				".enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch",
+				"showcase/scripts/setup_e2e_runner.sh",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/js/enve.cue"
+				command:          "bash showcase/scripts/setup_e2e_runner.sh --seed-store"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
 		"native-addon-outputs": {
 			name:       "ABI-keyed verified prebuilt Node.js native addons"
 			paths:      [".enact/state/native-addons"]

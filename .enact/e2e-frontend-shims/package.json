@@ -1,0 +1,11 @@
+{
+  "name": "posthog-e2e-frontend-shims",
+  "private": true,
+  "dependencies": {
+    "@posthog/icons": "^0.40.0",
+    "clsx": "^2.1.1",
+    "dayjs": "1.11.11",
+    "kea-router": "^3.4.2",
+    "react": "18.3.1"
+  }
+}
