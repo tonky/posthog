@@ -40,7 +40,19 @@ _linux_rpath=""
 if command -v mold >/dev/null 2>&1; then
     _linux_ld=mold
     if [ -n "${LD_RUN_PATH:-}" ]; then
-        _linux_rpath=" -C link-arg=-Wl,-rpath,${LD_RUN_PATH}"
+        # Filter LD_RUN_PATH to the shared compiler/OpenSSL runtime libs (identical across
+        # rust, rust-test, and rust-test-pg-redis envs) so extra service libs (postgres/redis)
+        # do not change RUSTFLAGS and invalidate 100% of Cargo's rust-test-target fingerprints.
+        _filtered_rpath="$(
+            printf '%s\n' "${LD_RUN_PATH//:/$'\n'}" \
+                | grep -E '(openssl|gcc-unwrapped)' \
+                | sort -u \
+                | paste -sd: -
+        )"
+        if [ -n "$_filtered_rpath" ]; then
+            _linux_rpath=" -C link-arg=-Wl,-rpath,${_filtered_rpath}"
+        fi
+        unset _filtered_rpath
     fi
 fi
 export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=gcc
