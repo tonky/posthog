@@ -453,7 +453,7 @@ pipeline: schema.#Pipeline & {
 		dev_mode:            true
 		plan_artifact:       true
 		publish_environment: "enact-publisher"
-		detect:              {cpus: 6, memory_mb: 6144, prefer: "mac1"}
+		detect:              {cpus: 6, memory_mb: 6144, prefer: "ax102"}
 		soft_placement:   {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		history:          {workflow: ".github/workflows/ci.yml"}
 		diagnostic_paths: [

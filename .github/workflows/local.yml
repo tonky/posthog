@@ -460,7 +460,7 @@ jobs:
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
     secrets: inherit
   detect:
-    name: Detect Affected Components [enact-prefer=mac1;wait=15]
+    name: Detect Affected Components
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
