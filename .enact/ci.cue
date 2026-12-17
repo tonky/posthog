@@ -407,14 +407,14 @@ pipeline: schema.#Pipeline & {
 		}
 		"geolite2-mmdb": {
 			name:             "GeoLite2 City MMDB database"
-			paths:            ["share"]
-			version:          "3"
+			paths:            ["share/GeoLite2-City.mmdb", "share/GeoLite2-City.json"]
+			version:          "2"
 			scope:            "shared"
-			cache_pack:       true
 			arch_independent: true
 			optional:         true
 			refresh:          "rolling"
 			key:              ["bin/download-mmdb"]
+			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded once on `enact`.
 			seed: {
 				worker:  "github"
 				command: "bash bin/download-mmdb"

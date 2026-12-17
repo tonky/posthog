@@ -102,10 +102,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d687f8fd59e0fe2f0e825ef1fcd1f1a2451f079a7d19c1e2a3edad487c54fd3a"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="ee63ea551a7ca27fa6bd3f783d802fb44167d55529a13b60377b28b572b1c8a9"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="38ef7d0873aabdf23458a8bcf34208ffdb627d063a4ca7aa2ddaee17384008d8"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
+          *) P=linux-x86_64; S_enact="c809970eabde34b57b8389bfd6800c84b8faab22a0258d7c7ce0fefa5ed2b60d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
         esac
-        tag="enact-bin-0bd8645b5f2c61da-cb-e21ae1a1dc65"
+        tag="enact-bin-1d0f191c4714f35e-cb-e21ae1a1dc65"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -832,24 +832,19 @@ jobs:
           ENACT_CACHE_PACK_SYMLINKS: deny
           ENACT_CACHE_PACK_TARGET: .enact/state/tsgo
           ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-      - name: Restore R2 Cache Pack [GeoLite2 City MMDB database]
+      - name: Restore Cache [GeoLite2 City MMDB database]
         id: cache_geolite2_mmdb
         if: contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')
         continue-on-error: true
-        run: |
-          set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
-        env:
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "true"
-          ENACT_CACHE_PACK_SCOPE: geolite2-mmdb
-          ENACT_CACHE_PACK_SYMLINKS: deny
-          ENACT_CACHE_PACK_TARGET: share
-          ENACT_CACHE_PACK_VERSION: "3"
-          ENACT_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        uses: actions/cache/restore@v6
+        with:
+          key: geolite2-mmdb-2-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-${{ github.sha }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
+          restore-keys: |-
+            geolite2-mmdb-2-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-
+            geolite2-mmdb-2-${{ runner.os }}-
       - name: Restore R2 Cache Pack [Live ClickHouse migration snapshots]
         id: cache_live_ch_migrations
         if: contains(format(',{0},', steps.plan.outputs.caches), ',live-ch-migrations,')
@@ -2404,6 +2399,15 @@ jobs:
           ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
           ENACT_RUST_TARGET: rust/target
+      - name: Save Cache [GeoLite2 City MMDB database]
+        if: (env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_geolite2_mmdb.outputs.cache-matched-key, format('geolite2-mmdb-2-{0}-{1}-', runner.os, hashFiles('bin/download-mmdb'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'enact' || github.ref_name == 'opt/components')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.cache_geolite2_mmdb.outputs.cache-primary-key }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
     - name: Record Advisory Optional-Step Outcomes
       if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
       continue-on-error: true
