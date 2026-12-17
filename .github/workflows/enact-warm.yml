@@ -5388,7 +5388,7 @@ jobs:
         SCCACHE_S3_USE_SSL: "true"
     - name: Warm CAS Cache [sccache]
       if: steps.start_sccache_sccache.outputs.ready == 'true'
-      run: enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap "rust_sccache_stats" EXIT && cd rust && env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo clippy --workspace --all-targets --all-features -- -D warnings'
+      run: enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && trap "rust_sccache_stats" EXIT && cd rust && env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo clippy -p common-types --all-targets --all-features -- -D warnings'
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
         RUSTC_WRAPPER: sccache
