@@ -340,7 +340,8 @@ pipeline: components: {
 			environment_file: ".enact/env/rust/enve.cue"
 			services:         false
 			builds:           true
-			resources:        {cpus: 4, memory_mb: 4096}
+			worker:           "ax102"
+			resources:        {cpus: 8, memory_mb: 16384}
 			caches:           _rustJobCaches
 			outputs: {
 				paths: [".enact/state/live-bin/live_flags_rust"]

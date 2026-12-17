@@ -513,6 +513,7 @@ pipeline: schema.#Pipeline & {
 			jobs: template: {
 				name:      "Template"
 				builds:    true
+				worker:    "ax102"
 				resources: {cpus: 2.0, memory_mb: 4096}
 				outputs: {
 					arch_independent: true
@@ -553,6 +554,7 @@ pipeline: schema.#Pipeline & {
 			jobs: build: {
 				services: false
 				builds:   true
+				worker:   "ax102"
 				outputs: {
 					arch_independent: true
 					paths: [
@@ -1392,6 +1394,7 @@ pipeline: schema.#Pipeline & {
 			jobs: build: {
 				services:  false
 				builds:    true
+				worker:    "ax102"
 				// Measured 3,571 MiB / 1.9c peak in 574-sol (vs 1,024 MiB / 1.0c default).
 				resources: {cpus: 2.0, memory_mb: 4096}
 				outputs: {
@@ -1833,9 +1836,9 @@ pipeline: schema.#Pipeline & {
 			jobs: build: {
 				services:   false
 				builds:     true
+				worker:     "ax102"
 				technology: ["typescript", "rust"]
-				// Measured memory.events.max=28,721 on l7-c4m5g (PR #170); 5120 + 1024 reserve -> c4m6g.
-				resources:  {cpus: 4, memory_mb: 5120}
+				resources:  {cpus: 8, memory_mb: 8192}
 				caches:     _rustPackOnlyCaches
 				needs:      ["plugin_transpiler:build"]
 				outputs: {
