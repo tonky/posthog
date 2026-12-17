@@ -615,8 +615,14 @@ jobs:
       if: >-
         ${{ (inputs.warm_rules == '' || steps.warm_select.outputs.needed == 'true') &&
         steps.cache_pack_probe.outputs.cache-hit != 'true' }}
-      run: bash -euo pipefail -c "$ENACT_WARM_SEED_COMMAND"
+      run: |
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+          enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- bash -euo pipefail -c "$ENACT_WARM_SEED_COMMAND"
+        else
+          bash -euo pipefail -c "$ENACT_WARM_SEED_COMMAND"
+        fi
       env:
+        ENACT_ENVIRONMENT_FILE: ${{ inputs.environment_file }}
         ENACT_WARM_SEED_COMMAND: ${{ inputs.command }}
     - name: Save R2 Cache Pack [${{ inputs.label }}]
       if: >-
