@@ -297,8 +297,20 @@ done
 # (rustls with both crypto providers, serde_json's float_roundtrip, flate2's zlib-rs backend)
 # and fail tests upstream passes. cohort-seeder's tests need ci-rust.yml's features.
 own_build() {
-    own=(-p "$1")
-    if [ "$1" = cohort-seeder ]; then own+=(--features "pg-test-support,ch-test-support"); fi
+    local _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    if [ -n "$_warm_pkgs" ] && [ "$1" != "cohort-seeder" ] && [ "$1" != "capture" ] && [ "$1" != "personhog-router" ] && [ "$1" != "personhog-common" ]; then
+        own=()
+        local _dp
+        for _dp in ${_warm_pkgs//,/ }; do
+            case "$_dp" in
+                cohort-seeder|capture|personhog-router|personhog-common) continue ;;
+            esac
+            own+=(-p "$_dp")
+        done
+    else
+        own=(-p "$1")
+        if [ "$1" = cohort-seeder ]; then own+=(--features "pg-test-support,ch-test-support"); fi
+    fi
 }
 
 # Recording target list: those $ENACT_FOOTPRINT_TARGETS names, else every one that runs.
@@ -334,20 +346,11 @@ nextest() {
     local own
     own_build "$package"
     local effective_filter="$filter"
-    # When ENACT_RUST_WARM_PKGS (or ENACT_RUST_DOMAIN_PKGS) is set, pass the pack's exact
-    # warm `-p` set for non-isolated packages so Cargo computes the same feature unification
-    # hash as warm_rust_test_target.sh (0 third-party dep rebuilds), while scoping nextest
-    # execution to this package via `-E package(=$package)`.
+    # When ENACT_RUST_WARM_PKGS (or ENACT_RUST_DOMAIN_PKGS) is set, own_build passes the pack's
+    # exact warm `-p` set for non-isolated packages (0 third-party dep rebuilds in both plain and
+    # recording modes), while we scope nextest execution to this package via `-E package(=$package)`.
     local _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
     if [ -n "$_warm_pkgs" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
-        own=()
-        local _dp
-        for _dp in ${_warm_pkgs//,/ }; do
-            case "$_dp" in
-                cohort-seeder|capture|personhog-router|personhog-common) continue ;;
-            esac
-            own+=(-p "$_dp")
-        done
         if [ -n "$effective_filter" ]; then
             effective_filter="package(=$package) & ($effective_filter)"
         else
