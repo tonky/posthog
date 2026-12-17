@@ -24,3 +24,5 @@ pub mod tokio_monitor;
 // and then use this feature only in tests.
 // For now, ok to just include in binary
 pub mod utils;
+
+// pilot: ax102 X64 self-hosted Rust lint+test validation

@@ -124,6 +124,7 @@ _rustLintDomain: {
 	_domainDepDirs: [...string] | *[]
 	_domainPkgs: [...string]
 	_extraCaches: [...schema.#CacheRef] | *[]
+	_domainWorker: string | *"github"
 	title:            "PostHog Rust Lint (\(_domainTitle))"
 	kind:             "library"
 	domain:           "ingestion"
@@ -146,7 +147,7 @@ _rustLintDomain: {
 		direct:             true
 		services:           false
 		pr_pass_reuse:      true
-		worker:             "github"
+		worker:             _domainWorker
 		resources:          {cpus: 4.0, memory_mb: 8192}
 		caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}], _extraCaches])
 		target_scope: {
@@ -213,6 +214,7 @@ _rustTestDomain: {
 	_domainShards:   int | *1
 	_domainEnvFile:  string | *".enact/env/rust-test/enve.cue"
 	_domainUses:     [...] | *_rustTestServices
+	_domainWorker:   string | *"github"
 	title:            "PostHog Rust Tests (\(_domainTitle))"
 	kind:             "service"
 	domain:           "ingestion"
@@ -237,7 +239,7 @@ _rustTestDomain: {
 			needs: _domainNeeds
 		}
 		pr_pass_reuse:    true
-		worker:           "github"
+		worker:           _domainWorker
 		arch:             "x86_64"
 		arch_reason:      "Compiles & runs domain Rust tests in-place on GitHub-hosted ubuntu-26.04 using warm full-workspace rust-test-target pack"
 		shards:           _domainShards
@@ -606,6 +608,7 @@ pipeline: components: {
 	"rust_lint_flags": _rustLintDomain & {
 		name:           "rust_lint_flags"
 		_domainTitle:   "flags & cymbal"
+		_domainWorker:  "ax102"
 		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
 		_domainDirs: [
 			"feature-flags", "flags-consumer", "property-defs-rs", "property-vals-rs",
@@ -809,6 +812,7 @@ pipeline: components: {
 	"rust_test_flags": _rustTestDomain & {
 		name:           "rust_test_flags"
 		_domainTitle:   "flags & cymbal"
+		_domainWorker:  "ax102"
 		_domainDepDirs: ["common", "personhog-*", "usage-ingestion-proto"]
 		_domainDirs:    pipeline.components.rust_lint_flags._domainDirs
 		_domainPkgs:    pipeline.components.rust_lint_flags._domainPkgs
@@ -847,7 +851,7 @@ pipeline: components: {
 			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTarget}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
-			worker:             "github"
+			worker:             "ax102"
 			arch:               "x86_64"
 			arch_reason:        "Runs feature-flags & cymbal ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
 			recorder:           "own_linux"
