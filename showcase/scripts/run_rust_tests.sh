@@ -334,14 +334,15 @@ nextest() {
     local own
     own_build "$package"
     local effective_filter="$filter"
-    # When ENACT_RUST_DOMAIN_PKGS is set (by per-domain rust_test_* jobs), pass the domain's
-    # exact `-p` set for non-isolated packages so Cargo computes the same feature unification
+    # When ENACT_RUST_WARM_PKGS (or ENACT_RUST_DOMAIN_PKGS) is set, pass the pack's exact
+    # warm `-p` set for non-isolated packages so Cargo computes the same feature unification
     # hash as warm_rust_test_target.sh (0 third-party dep rebuilds), while scoping nextest
     # execution to this package via `-E package(=$package)`.
-    if [ -n "${ENACT_RUST_DOMAIN_PKGS:-}" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
+    local _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    if [ -n "$_warm_pkgs" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
         own=()
         local _dp
-        for _dp in ${ENACT_RUST_DOMAIN_PKGS//,/ }; do
+        for _dp in ${_warm_pkgs//,/ }; do
             case "$_dp" in
                 cohort-seeder|capture|personhog-router|personhog-common) continue ;;
             esac
