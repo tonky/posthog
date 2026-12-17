@@ -6,6 +6,7 @@
 #    binaries & deps stay fresh across progressive domain expansions.
 # 2. Runs `cargo nextest run --no-run` (matching `build_rust_test_archives.sh`'s exact
 #    `rust_ci_env.sh` profile & flags) for the configured package set in `rust/target`.
+# Seed all 8 per-domain rust-test-target-* packs on ax102 (enact-bin-dc95eb39374a4231).
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
