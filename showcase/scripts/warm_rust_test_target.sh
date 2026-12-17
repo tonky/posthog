@@ -34,6 +34,7 @@ fi
 source showcase/scripts/rust_ci_env.sh
 
 # Wave 1: Domain 1 (flags — 6 crates).
+# Leg A A/B probe: measure restore + compile against pruned 1.04 GiB (25-pack) prior pack.
 packages=(
     feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
 )
