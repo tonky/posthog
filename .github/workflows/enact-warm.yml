@@ -4067,7 +4067,6 @@ jobs:
         if [ "${ENACT_CACHE_PACK_PRESERVE_MTIMES:-false}" = "true" ]; then
           set -- "$@" --mtime preserve
         fi
-        set -- "$@" --object-ttl-days 30
         enact "$@"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}

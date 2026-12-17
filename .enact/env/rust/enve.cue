@@ -2,7 +2,6 @@ package enve
 
 import (
 	"github.com/tonky/enve/schema/v1:schema"
-	"github.com/tonky/enve/pkgs:pkgs"
 	"posthog.com/enve/tools"
 )
 
@@ -16,7 +15,8 @@ profiles: dev: schema.#Profile & {
 		tools.Rust,
 		{pname: "cargo-nextest"},
 		tools.CargoShear,
-		pkgs.git,
+		// Core git only (drops perl/gettext/python3 extras pulled by full pkgs.git).
+		{pname: "git-minimal", attr: "gitMinimal"},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},
@@ -33,7 +33,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "lld", attr: "llvmPackages_23.lld", version: "23.1.3", platforms: ["aarch64-darwin"]},
 		// tonic/prost build scripts in rust/ invoke protoc.
 		{pname: "protobuf"},
-		// Stdlib python3 for rust_footprint.py + uv identity for RoleLockValidator on rust_services.
+		// Stdlib python3 for rust_footprint.py; uv is used by deltalite:build (maturin venv).
 		tools.Python,
 		tools.Uv,
 		{pname: "jq"},
