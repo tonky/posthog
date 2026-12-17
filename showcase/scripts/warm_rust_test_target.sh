@@ -33,29 +33,25 @@ fi
 # shellcheck source=rust_ci_env.sh
 source showcase/scripts/rust_ci_env.sh
 
-# Wave 1: Domain 1 (flags — 6 crates).
-# Leg A A/B probe: measure restore + compile against pruned 1.04 GiB (25-pack) prior pack.
-packages=(
-    feature-flags flags-consumer property-defs-rs property-vals-rs cymbal cymbal-proto
-)
-
-pkg_args=()
-for pkg in "${packages[@]}"; do
-    pkg_args+=(-p "$pkg")
-done
-
+# Full workspace warm: build all tested workspace crates into `rust/target`,
+# then surgically prune linked test executables so deps (.rlib/.rmeta/.so/build-script-*)
+# stay warm without bloating the pack with large linked test binaries.
 cd "$repo_root/rust"
 env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-    cargo nextest run --no-run "${pkg_args[@]}"
+    cargo nextest run --no-run --workspace
 
 # Surgically prune ONLY linked test executables (keeping 100% of .rlib, .rmeta, .so
 # proc-macros, and build-script-build-* artifacts untouched so downstream `test_build`
 # only re-links the affected test binaries in seconds without recompiling deps).
 echo "warm_rust_test_target.sh: target size BEFORE pruning test binaries: $(du -sh target | awk '{print $1}')" >&2
 mapfile -t test_bins < <(
-    env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
-        cargo nextest list --message-format json "${pkg_args[@]}" \
-        | jq -r '.["rust-suites"] | to_entries[] | .value["binary-path"]' \
+    (
+        env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+            cargo nextest list --list-type binaries-only --message-format json --workspace \
+        || env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 \
+            cargo nextest list --message-format json --workspace
+    ) \
+        | jq -r '(.["rust-binaries"] // .["rust-suites"] // {}) | to_entries[] | .value["binary-path"]' \
         | sort -u
 )
 prune_bins=()
