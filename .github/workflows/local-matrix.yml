@@ -988,7 +988,7 @@ jobs:
             echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
           fi
         env:
-          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_clippy_target.sh') }}
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_clippy_target.sh') }}
           ENACT_CACHE_PACK_SCOPE: rust-clippy-target
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
           ENACT_CACHE_PACK_TARGET: rust/target
@@ -1025,7 +1025,7 @@ jobs:
             echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
           fi
         env:
-          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
+          ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_test_target.sh') }}
           ENACT_CACHE_PACK_SCOPE: rust-test-target-flags
           ENACT_CACHE_PACK_SYMLINKS: relative-within-root
           ENACT_CACHE_PACK_TARGET: rust/target

@@ -3744,6 +3744,7 @@ jobs:
           +^rust/Cargo\.toml$
           +^clippy\.toml$
           +^\.enact/env/rust/enve\.lock$
+          +^showcase/scripts/rust_ci_env\.sh$
           +^showcase/scripts/warm_rust_clippy_target\.sh$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
@@ -3873,7 +3874,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_clippy_target.sh') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_clippy_target.sh') }}
         ENACT_CACHE_PACK_SCOPE: rust-clippy-target
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: rust/target
@@ -4074,7 +4075,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_clippy_target.sh') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_clippy_target.sh') }}
         ENACT_CACHE_PACK_PRESERVE_MTIMES: "true"
         ENACT_CACHE_PACK_RUST_MTIMES: "true"
         ENACT_CACHE_PACK_SCOPE: rust-clippy-target
@@ -4204,6 +4205,7 @@ jobs:
           +^rust/Cargo\.lock$
           +^rust/Cargo\.toml$
           +^\.enact/env/rust/enve\.lock$
+          +^showcase/scripts/rust_ci_env\.sh$
           +^showcase/scripts/warm_rust_test_target\.sh$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
@@ -4333,7 +4335,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_test_target.sh') }}
         ENACT_CACHE_PACK_SCOPE: rust-test-target-flags
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: rust/target
@@ -4534,7 +4536,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_test_target.sh') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/rust_ci_env.sh', 'showcase/scripts/warm_rust_test_target.sh') }}
         ENACT_CACHE_PACK_PRESERVE_MTIMES: "true"
         ENACT_CACHE_PACK_RUST_MTIMES: "true"
         ENACT_CACHE_PACK_SCOPE: rust-test-target-flags

@@ -41,6 +41,7 @@ _rustClippyTarget: schema.#BuildCachePack & {
 		"rust/Cargo.toml",
 		"clippy.toml",
 		".enact/env/rust/enve.lock",
+		"showcase/scripts/rust_ci_env.sh",
 		"showcase/scripts/warm_rust_clippy_target.sh",
 	]
 	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
@@ -66,6 +67,7 @@ _rustTestTarget: schema.#BuildCachePack & {
 		"rust/Cargo.lock",
 		"rust/Cargo.toml",
 		".enact/env/rust/enve.lock",
+		"showcase/scripts/rust_ci_env.sh",
 		"showcase/scripts/warm_rust_test_target.sh",
 	]
 	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
