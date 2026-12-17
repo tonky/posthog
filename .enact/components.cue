@@ -390,6 +390,7 @@ pipeline: schema.#Pipeline & {
 				".github/workflows/enact-warm.yml",
 				".github/workflows/enact-promote.yml",
 				".github/workflows/enact-pr-cleanup.yml",
+				"showcase/scripts/warm_rust_clippy_target.sh",
 			]
 		}
 		"build_once": _harness & {

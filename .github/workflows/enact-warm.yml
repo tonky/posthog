@@ -4154,6 +4154,7 @@ jobs:
           +^rust/Cargo\.toml$
           +^clippy\.toml$
           +^\.enact/env/rust/enve\.lock$
+          +^showcase/scripts/warm_rust_clippy_target\.sh$
         ENACT_WARM_WORKFLOW: posthog-platform - Warm Hosted Caches
         GH_TOKEN: ${{ github.token }}
     - name: Probe Runner Caches
@@ -4282,7 +4283,7 @@ jobs:
           echo "fresh=false" >> "$GITHUB_OUTPUT"
         fi
       env:
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_clippy_target.sh') }}
         ENACT_CACHE_PACK_SCOPE: rust-clippy-target
         ENACT_CACHE_PACK_SYMLINKS: relative-within-root
         ENACT_CACHE_PACK_TARGET: rust/target
@@ -4384,7 +4385,7 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX bash -euo pipefail -c 'source showcase/scripts/rust_ci_env.sh && cd rust && env "${unset_args[@]}" OPENSSL_NO_VENDOR=1 cargo clippy -p feature-flags -p flags-consumer -p property-defs-rs -p property-vals-rs -p cymbal -p cymbal-proto --all-targets --all-features -- -D warnings'
+        $RUN_PREFIX bash showcase/scripts/warm_rust_clippy_target.sh
       env:
         ENACT_ENVIRONMENT_FILE: .enact/env/rust/enve.cue
     - name: Save R2 Cache Pack [rust-clippy-target]
@@ -4483,7 +4484,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
         ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock') }}
+        ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml', 'clippy.toml', '.enact/env/rust/enve.lock', 'showcase/scripts/warm_rust_clippy_target.sh') }}
         ENACT_CACHE_PACK_PRESERVE_MTIMES: "true"
         ENACT_CACHE_PACK_RUST_MTIMES: "true"
         ENACT_CACHE_PACK_SCOPE: rust-clippy-target
