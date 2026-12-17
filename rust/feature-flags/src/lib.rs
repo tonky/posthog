@@ -24,3 +24,5 @@ pub mod tokio_monitor;
 // and then use this feature only in tests.
 // For now, ok to just include in binary
 pub mod utils;
+
+// probe: Option B rust-test-target-flags zero-dep-rebuild validation
