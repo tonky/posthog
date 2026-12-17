@@ -24,3 +24,5 @@ pub mod tokio_monitor;
 // and then use this feature only in tests.
 // For now, ok to just include in binary
 pub mod utils;
+
+// validate: ax102 8c/16G rust_lint_flags + rust_test_flags zero-dep-rebuild
