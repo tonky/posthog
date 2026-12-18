@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "0a616eb715f12d889dec9f22e17812043ddc33be0b0585ed1e84690bc506b2b1",
-        "inventory_sha256": "ed1cfc7fa3c829944366d954c634bcfd29ad4ea7dcd1a4e7929b536f3e40ef97",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "d47ffa8a0fd6000d258378d2f12f37d08546b79845d673b8df7af9a3e0901704",
         "profile": null,
         "version": 2
       },
@@ -432,9 +432,6 @@
             "8blr250w6kfd48j312d9dmqfcxk8vc73-perl5.42.3-Net-SMTP-SSL-1.04",
             "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083"
           ]
-        },
-        {
-          "hash_name": "8ghvzgvls30vfjkwq5m7nnw0xxd8q8j0-python3-3.14.10"
         },
         {
           "hash_name": "8hkmzp44hd4zgdza7zv700ify7hp4k6d-gmp-with-cxx-6.3.0",
@@ -1639,6 +1636,9 @@
           ]
         },
         {
+          "hash_name": "xqps58gykwh7y9vyxdlp6frzs5460abj-python3-3.14.7"
+        },
+        {
           "hash_name": "xr5dvsavhkvb7bn1ga0mal6dgd7lb6rf-mpdecimal-4.0.1",
           "nar_hash": "sha256:0qjnpwk6ij3xfzxcmxch6495lmck7dyx9jvzd44z7zbc5pdx92mn",
           "nar_size": 223736,
@@ -2363,7 +2363,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "5b49a9cb6514969ce1fb6b0d8a77dcfb3032ecbe5bbb27b81cb8eedd1cda81d0"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -2701,8 +2701,8 @@
             "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
             "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
           ],
-          "closure": "8ghvzgvls30vfjkwq5m7nnw0xxd8q8j0-python3-3.14.10",
-          "version": "3.14.10"
+          "closure": "xqps58gykwh7y9vyxdlp6frzs5460abj-python3-3.14.7",
+          "version": "3.14.7"
         },
         "ripgrep": {
           "closure": "lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0",
@@ -2767,8 +2767,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "0a616eb715f12d889dec9f22e17812043ddc33be0b0585ed1e84690bc506b2b1",
-        "inventory_sha256": "0f26ce04c5e88e119eb6e026b6f97315b076f13e4063cac7172713c0e216799b",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "c524f04797a7565bd355c50e20e9012bbb07ac41e9ed88e09d3071153e4c43f6",
         "profile": null,
         "version": 2
       },
@@ -3214,9 +3214,6 @@
             "3xiaf7ws8z3vmz54v7cq0pbsqg8h2bdq-merve-1.2.2",
             "7hia40x8vvngw70pj9swzcgjsyarzn6g-merve-1.2.2-dev"
           ]
-        },
-        {
-          "hash_name": "7i9p9l44dwi72wclfcqrn26vijw994yi-python3-3.14.10"
         },
         {
           "hash_name": "7ldqhkl7a2496pkwfhfy9n8z5akrw695-temporal_capi-0.2.6",
@@ -4353,6 +4350,9 @@
           ]
         },
         {
+          "hash_name": "sm5q5cmv58frx1mcjn9p91hsd4ppy2d2-python3-3.14.7"
+        },
+        {
           "hash_name": "srkry93vij3paj6ngywynwndvpdfr000-perl5.42.3-Net-SMTP-SSL-1.04",
           "nar_hash": "sha256:0z4g5d5nzvw7yjd93w8gpgm6k0han20dq4hfwcgzyvjgbq5m4cl1",
           "nar_size": 5544,
@@ -5196,7 +5196,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "5b49a9cb6514969ce1fb6b0d8a77dcfb3032ecbe5bbb27b81cb8eedd1cda81d0"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -5565,8 +5565,8 @@
             "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
             "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
           ],
-          "closure": "7i9p9l44dwi72wclfcqrn26vijw994yi-python3-3.14.10",
-          "version": "3.14.10"
+          "closure": "sm5q5cmv58frx1mcjn9p91hsd4ppy2d2-python3-3.14.7",
+          "version": "3.14.7"
         },
         "ripgrep": {
           "closure": "knhpzwcavw3d68lcq14f71d4ag8ykgz1-ripgrep-15.2.0",
@@ -5631,8 +5631,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "0a616eb715f12d889dec9f22e17812043ddc33be0b0585ed1e84690bc506b2b1",
-        "inventory_sha256": "a1cabc6437bc0249fb415e81d8b42db9284173a877df4a64ba1cc64bd5e5c1a5",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "2d3d7b3cda784770473b529505cc8a92cd7362712142d00799d796756b99f032",
         "profile": null,
         "version": 2
       },
@@ -5919,6 +5919,9 @@
             "51aa02zh6by4x3h5l8lzwfci2029fbxd-oniguruma-6.9.10-lib",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
+        },
+        {
+          "hash_name": "53gql97j755v71rakb45xcrxcc0wg9mj-python3-3.14.7"
         },
         {
           "hash_name": "59dasp46j7d5k7yq8iz7dp3g166yywip-perl5.42.3-HTML-Tagset-3.20",
@@ -6407,9 +6410,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8"
           ]
-        },
-        {
-          "hash_name": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10"
         },
         {
           "hash_name": "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46",
@@ -8060,7 +8060,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "5b49a9cb6514969ce1fb6b0d8a77dcfb3032ecbe5bbb27b81cb8eedd1cda81d0"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -8429,8 +8429,8 @@
             "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
             "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev"
           ],
-          "closure": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10",
-          "version": "3.14.10"
+          "closure": "53gql97j755v71rakb45xcrxcc0wg9mj-python3-3.14.7",
+          "version": "3.14.7"
         },
         "ripgrep": {
           "closure": "vli6118fdbngwy46j1w741ansmrzfszr-ripgrep-15.2.0",
