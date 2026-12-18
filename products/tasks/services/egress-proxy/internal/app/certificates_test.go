@@ -81,3 +81,4 @@ func TestCertificateMetricsFollowAcceptedReloads(t *testing.T) {
 	}
 	assertExpiry(scrape(), "client_ca", earlier.certificate.NotAfter)
 }
+// tia-3way-parity
