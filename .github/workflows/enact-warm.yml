@@ -2595,6 +2595,7 @@ jobs:
           cue.mod
           .github
           bin
+          services/stripe-mock
     - name: Probe Python build & venv cache
       id: python_l1_cache_lookup
       if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.python == 'true' }}
