@@ -81,7 +81,7 @@ pipeline: {
 			target_scope: tests: ["services/oauth-proxy/tests/**/*.test.ts"]
 			resources: {cpus: 2, memory_mb: 2048}
 			typecheck: "pnpm --filter=@posthog/auth-proxy typecheck"
-			test:      "pnpm --filter=@posthog/auth-proxy exec vitest run {targets}"
+			test:      "./services/oauth-proxy/node_modules/.bin/vitest run --config services/oauth-proxy/vitest.config.mts {targets}"
 		}
 	}
 }
