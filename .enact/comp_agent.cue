@@ -7,8 +7,17 @@ pipeline: components: agent: {
 	depends_on:  ["js-root"]
 	technology:  "typescript"
 	watch_paths: ["packages/agent/**", ".enact/comp_agent.cue"]
-	workspace_scope: include: ["packages/agent", "patches", "bin"]
+	workspace_scope: include: ["packages/agent", "showcase/scripts", "patches", "bin"]
+	recorder:    "own_linux"
+	recorded_by: ["enact-node"]
+	target_scope: tests: [
+		"packages/agent/packages/*/src/**/*.test.ts",
+		"packages/agent/packages/*/src/**/*.test.tsx",
+		"packages/agent/apps/*/src/**/*.test.ts",
+		"packages/agent/apps/*/src/**/*.test.tsx",
+	]
 	shards: 1
-	resources: {cpus: 4, memory_mb: 6144}
-	test: "bash -c 'unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && pnpm test'"
+	record_resources: resources
+	resources: {cpus: 3, memory_mb: 2560}
+	test: "bash -c 'unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && exec ../../showcase/scripts/agent_vitest.sh {relative_targets}'"
 }

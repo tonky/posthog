@@ -1603,6 +1603,7 @@ jobs:
           .github
           bin
           packages/agent
+          showcase/scripts
           patches
           services/agent-proxy
           ee/hogai/sandbox
@@ -1617,7 +1618,6 @@ jobs:
           posthog/hogql_queries/utils/breakdowns.py
           .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           playwright/playwright.quarantine.ts
-          showcase/scripts
           common/hogvm/typescript
           common/hogvm
           services/mcp
@@ -1625,7 +1625,6 @@ jobs:
           packages/llm-normalizer
           services/oauth-proxy
           tools/openapi-codegen
-          frontend/public/geo
           common/replay-shared
           .github/scripts
     - name: Fetch enact & enve
