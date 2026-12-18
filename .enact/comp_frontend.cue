@@ -36,6 +36,7 @@ pipeline: components: frontend: {
 		"patches",
 		"bin",
 	]
+	recorder: "trace"
 	target_scope: tests: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	shards: 8
 	resources: {cpus: 4, memory_mb: 6144}
