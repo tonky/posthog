@@ -52,7 +52,7 @@ live_stage_rust() { # <stage_dir> <package...>
         build=(env -u REDIS_URL cargo build "${args[@]}" --config "$profile")
         live_in_rust "${build[@]}"
 
-        src_bin="$(cd rust && cargo metadata --no-deps --format-version 1 | jq -r .target_directory)/debug"
+        src_bin="$(live_in_rust cargo metadata --no-deps --format-version 1 | jq -r .target_directory)/debug"
         [ -n "$src_bin" ] && [ "$src_bin" != "null/debug" ] || {
             echo "live_stage_rust: failed to resolve cargo target_directory" >&2
             exit 1
