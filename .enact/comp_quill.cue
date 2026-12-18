@@ -10,7 +10,10 @@ pipeline: components: quill: {
 	workspace_scope: include: ["packages/quill", "frontend", "products", ".github/scripts/jest-retries.cjs", "showcase/scripts", "patches", "bin"]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
-	target_scope: tests: ["packages/quill/packages/*/src/**/*.test.ts", "packages/quill/packages/*/src/**/*.test.tsx"]
+	target_scope: {
+		tests:            ["packages/quill/packages/*/src/**/*.test.ts", "packages/quill/packages/*/src/**/*.test.tsx"]
+		incidental_reads: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
+	}
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2560}
 	build: "pnpm --filter @posthog/quill-workspace build"

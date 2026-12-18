@@ -248,7 +248,7 @@ EOF
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
                 "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
-                --workerIdleMemoryLimit=768MB --forceExit \
+                --workerIdleMemoryLimit=1536MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
                 "${base_reporters[@]}" "--reporters=$reporter" \
