@@ -186,7 +186,6 @@ pipeline: {
 		"tools/hoglint/**",
 		"tools/hogvm_compile.py",
 		"tools/infra-scripts/**",
-		"tools/openapi-codegen/**",
 		"tools/playwright_area_map.json",
 		"tools/playwright_spec_selection.py",
 		"tools/query-performance-ai/**",

@@ -1,0 +1,14 @@
+package replay
+
+pipeline: components: openapi_codegen: {
+	name:        "openapi_codegen"
+	kind:        "library"
+	root:        "tools/openapi-codegen"
+	depends_on:  ["js-root"]
+	technology:  "typescript"
+	watch_paths: ["tools/openapi-codegen/**", ".enact/comp_openapi_codegen.cue"]
+	workspace_scope: include: ["tools/openapi-codegen", "patches", "bin"]
+	target_scope: tests: ["tools/openapi-codegen/tests/**/*.test.mjs"]
+	resources: {cpus: 2, memory_mb: 2048}
+	test: #"bash -c 'exec pnpm exec vitest run "${@#tools/openapi-codegen/}"' _ {targets}"#
+}
