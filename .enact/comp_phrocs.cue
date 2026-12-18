@@ -12,5 +12,8 @@ pipeline: components: phrocs: {
 	target_scope: tests: ["tools/phrocs/**/*_test.go"]
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
-	test: "../../showcase/scripts/run_go_tests.sh {targets}"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "../../showcase/scripts/run_go_tests.sh {targets}"}]
+	}
 }

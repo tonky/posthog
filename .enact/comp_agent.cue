@@ -19,5 +19,8 @@ pipeline: components: agent: {
 	shards: 1
 	record_resources: resources
 	resources: {cpus: 3, memory_mb: 2560}
-	test: "bash -c 'unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && pnpm build && exec ../../showcase/scripts/agent_vitest.sh {relative_targets}'"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "bash -c 'unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0; pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && pnpm build && exec ../../showcase/scripts/agent_vitest.sh {relative_targets}'"}]
+	}
 }

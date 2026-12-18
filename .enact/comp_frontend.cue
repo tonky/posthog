@@ -43,5 +43,8 @@ pipeline: components: frontend: {
 	shards: 8
 	record_resources: resources
 	resources: {cpus: 3, memory_mb: 4608}
-	test: "bash -c 'pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "bash -c 'pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
+	}
 }

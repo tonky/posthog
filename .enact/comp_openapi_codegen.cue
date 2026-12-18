@@ -12,5 +12,8 @@ pipeline: components: openapi_codegen: {
 	target_scope: tests: ["tools/openapi-codegen/tests/**/*.test.mjs"]
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
-	test: #"bash -c 'exec pnpm exec vitest run "${@#tools/openapi-codegen/}"' _ {targets}"#
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: #"bash -c 'exec pnpm exec vitest run "${@#tools/openapi-codegen/}"' _ {targets}"#}]
+	}
 }

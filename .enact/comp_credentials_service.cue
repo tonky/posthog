@@ -15,5 +15,8 @@ pipeline: components: credentials_service: {
 	lint:      "pnpm --filter=@posthog/credentials-service lint"
 	typecheck: "pnpm --filter=@posthog/credentials-service typecheck"
 	build:     "pnpm --filter=@posthog/credentials-service build"
-	test:      #"bash -c 'args=(); for t in "$@"; do args+=("${t#services/credentials-service/}"); done; [ ${#args[@]} -eq 0 ] && args=(tests/unit); exec pnpm exec vitest run "${args[@]}"' _ {targets}"#
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: #"bash -c 'args=(); for t in "$@"; do args+=("${t#services/credentials-service/}"); done; [ ${#args[@]} -eq 0 ] && args=(tests/unit); exec pnpm exec vitest run "${args[@]}"' _ {targets}"#}]
+	}
 }
