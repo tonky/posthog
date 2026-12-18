@@ -103,7 +103,6 @@ pipeline: components: {
 			"common/plugin_transpiler/**",
 			"common/replay-headless/**",
 			"proto/**",
-			".flox/env/on-activate.sh",
 			".enact/comp_nodejs_base.cue",
 			".enact/env/nodejs/**",
 		]
@@ -113,7 +112,7 @@ pipeline: components: {
 			"tools/hogli-commands", "tools/hogli",
 			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
-			".github/scripts/jest-retries.cjs", ".flox/env/on-activate.sh",
+			".github/scripts/jest-retries.cjs",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
 			".enact/env/nodejs",
 		]
