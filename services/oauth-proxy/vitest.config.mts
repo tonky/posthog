@@ -39,3 +39,4 @@ export default defineConfig({
         environment: 'node',
     },
 })
+// c3 canary full-suite probe
