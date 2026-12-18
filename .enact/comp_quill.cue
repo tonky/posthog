@@ -10,4 +10,5 @@ pipeline: components: quill: {
 	workspace_scope: include: ["packages/quill", "frontend/public/geo", "patches", "bin"]
 	resources: {cpus: 2, memory_mb: 4096}
 	build: "pnpm --filter @posthog/quill-workspace build"
+	test:  "pnpm --filter @posthog/quill-workspace build"
 }
