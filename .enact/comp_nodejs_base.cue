@@ -52,10 +52,9 @@ pipeline: components: {
 		watch_paths:      _testDbKey
 		depends_on:       ["py-root"]
 		workspace_scope: {
-			include_dependencies: false
 			include: [
 				"posthog", "ee", "products", "rust/persons_migrations",
-				"packages/owners-yaml", "tools/hogli-commands", "tools/hogli",
+				"packages/owners-yaml", "packages/personhog-proto", "tools/hogli-commands", "tools/hogli",
 				"showcase/scripts", "infra", "docker", "bin",
 				"manage.py", "conftest.py", "pyproject.toml", "uv.lock",
 				".enact/env/py",
