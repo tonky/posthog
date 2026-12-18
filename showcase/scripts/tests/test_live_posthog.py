@@ -93,6 +93,7 @@ class E2EWorkerCapTest(unittest.TestCase):
             self.assertEqual(lp.detect_live_cpus(cg, cpu_count_fn=lambda: 4), 4)
 
     def test_cli_e2e_workers_shell_and_log_line(self) -> None:
+        expected = lp.compute_e2e_workers(reserved_cpus="4")
         res = subprocess.run(
             [sys.executable, str(SCRIPTS / "live_posthog.py"), "e2e-workers", "--shell"],
             env={**os.environ, "ENACT_WORKER_CPUS": "4", "PLAYWRIGHT_WORKERS": "", "GRANIAN_WORKERS": ""},
@@ -100,12 +101,12 @@ class E2EWorkerCapTest(unittest.TestCase):
             text=True,
             check=True,
         )
-        self.assertIn("PW_WORKERS=2", res.stdout)
-        self.assertIn("PLAYWRIGHT_WORKERS=2", res.stdout)
+        self.assertIn(f"PW_WORKERS={expected.pw_workers}", res.stdout)
+        self.assertIn(f"PLAYWRIGHT_WORKERS={expected.pw_workers}", res.stdout)
         self.assertIn("reserved_cpus=4", res.stderr)
-        self.assertIn("live_cpus=", res.stderr)
-        self.assertIn("effective_cpus=", res.stderr)
-        self.assertIn("PW_WORKERS=2", res.stderr)
+        self.assertIn(f"live_cpus={expected.live_cpus}", res.stderr)
+        self.assertIn(f"effective_cpus={expected.effective_cpus}", res.stderr)
+        self.assertIn(f"PW_WORKERS={expected.pw_workers}", res.stderr)
 
     def test_e2e_runner_wiring_and_github_worker_pin(self) -> None:
         run_e2e = (SCRIPTS / "run_e2e_tests.sh").read_text(encoding="utf-8")

@@ -216,7 +216,7 @@ _rustTestDomain: {
 		shards:           _domainShards
 		max_shards:       _domainShards
 		recorder:         "own_linux"
-		resources:        {cpus: 8, memory_mb: 12288}
+		resources:        {cpus: 6, memory_mb: 12288}
 		record_resources: resources
 		tasks: [{
 			dir: "rust"
@@ -704,7 +704,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs usage-ingestion ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
-			resources:          {cpus: 8, memory_mb: 12288}
+			resources:          {cpus: 6, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=usage-ingestion ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -851,7 +851,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs feature-flags ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
-			resources:          {cpus: 10, memory_mb: 12288}
+			resources:          {cpus: 6, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=feature-flags ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -903,7 +903,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs cymbal ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
-			resources:          {cpus: 10, memory_mb: 12288}
+			resources:          {cpus: 6, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=cymbal,cymbal-proto ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -1022,7 +1022,7 @@ pipeline: components: {
 			arch:               "x86_64"
 			arch_reason:        "Runs cohort-stream-processor ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
-			resources:          {cpus: 10, memory_mb: 12288}
+			resources:          {cpus: 6, memory_mb: 12288}
 			record_resources:   resources
 			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=cohort-stream-processor ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
@@ -1124,7 +1124,7 @@ _rustService: {
 			shards:           _svcShards
 			max_shards:       _svcShards
 			recorder:         "own_linux"
-			resources:        {cpus: 10, memory_mb: _svcTestMemMb}
+			resources:        {cpus: 6, memory_mb: _svcTestMemMb}
 			record_resources: resources
 			tasks: [{
 				dir:     "rust"
