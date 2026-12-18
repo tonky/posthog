@@ -28,7 +28,7 @@ pipeline: components: {
 		kind:        "toolchain"
 		root:        "."
 		depends_on:  ["root"]
-		watch_paths: ["pyproject.toml", "uv.lock"]
+		watch_paths: ["pyproject.toml", "uv.lock", "tools/hogli/**", "tools/hogli-commands/**", "packages/owners-yaml/**", "packages/personhog-proto/**"]
 		workspace_scope: include: ["bin", "showcase/scripts", "tools/hogli", "tools/hogli-commands", "packages/owners-yaml", "packages/personhog-proto"]
 	}
 }

@@ -1,6 +1,7 @@
 package replay
 
 import (
+	"list"
 	"enact.dev/schema"
 )
 
@@ -49,7 +50,7 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "."
-		watch_paths:      _testDbKey
+		watch_paths:      list.Concat([_testDbKey, ["manage.py", "conftest.py", "docker/**"]])
 		depends_on:       ["py-root"]
 		workspace_scope: {
 			include: [
@@ -99,6 +100,10 @@ pipeline: components: {
 			"showcase/scripts/exclusive.sh",
 			"showcase/scripts/native_addon_cache.py",
 			"showcase/scripts/rust_ci_env.sh",
+			"common/plugin_transpiler/**",
+			"common/replay-headless/**",
+			"proto/**",
+			".flox/env/on-activate.sh",
 			".enact/comp_nodejs_base.cue",
 			".enact/env/nodejs/**",
 		]
