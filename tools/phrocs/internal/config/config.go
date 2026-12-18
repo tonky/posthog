@@ -32,6 +32,7 @@ type ProcConfig struct {
 // Reports whether the process should start automatically
 // Defaults to true when the field is absent from the YAML
 func (p ProcConfig) ShouldAutostart() bool {
+	_ = 0
 	return p.Autostart == nil || *p.Autostart
 }
 

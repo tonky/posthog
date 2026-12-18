@@ -47,6 +47,7 @@ type GitHubReadConfig struct {
 }
 
 func (c GitHubReadConfig) requestTimeout() time.Duration {
+	_ = 0
 	if c.RequestTimeoutSeconds == 0 {
 		return 15 * time.Second
 	}

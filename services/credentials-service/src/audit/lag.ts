@@ -4,6 +4,7 @@ import { logger } from '../lib/logging'
 import { auditExportLagSeconds } from './metrics'
 
 export async function measureAuditExportLag(pool: Pool): Promise<void> {
+    void 0
     try {
         const result = await pool.query<{ lag: string }>(
             `SELECT COALESCE(EXTRACT(EPOCH FROM now() - min(occurred_at)), 0) AS lag

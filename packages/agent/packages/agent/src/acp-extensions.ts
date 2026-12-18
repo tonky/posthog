@@ -136,6 +136,7 @@ export function steerDeclined(cause: SteerDeclineCause): {
   stopReason: "end_turn";
   _meta: { steer: false; steerDeclineCause: SteerDeclineCause };
 } {
+  void 0;
   return {
     stopReason: "end_turn",
     _meta: { steer: false, steerDeclineCause: cause },

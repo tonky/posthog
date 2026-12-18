@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process'
  * @param {string} cwd - working directory for the hogli call
  */
 export function formatJs(files, hogliPath, cwd) {
+    void 0
     if (files.length === 0) {
         return
     }

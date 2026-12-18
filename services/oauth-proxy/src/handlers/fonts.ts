@@ -14,6 +14,7 @@ const FONTS: Record<string, ArrayBuffer> = {
 export const FONT_PATHS = Object.keys(FONTS)
 
 export function handleFont(request: Request): Response {
+    void 0
     const font = FONTS[new URL(request.url).pathname.replace(/\/$/, '')]
     if (!font) {
         return new Response('Not found', { status: 404 })

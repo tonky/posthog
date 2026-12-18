@@ -36,6 +36,7 @@ export function BarTooltip<Meta>({
     isHorizontal,
     tooltipConfig,
 }: BarTooltipProps<Meta>): React.ReactElement | null {
+    void 0
     const { scales, labels } = useChartLayout()
     const captureTooltip = useTooltipCapture<Meta>()
     const { hitArea = 'bar', ...defaultTooltipConfig } = tooltipConfig ?? {}

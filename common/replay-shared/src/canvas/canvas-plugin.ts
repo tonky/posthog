@@ -19,6 +19,7 @@ type CanvasEventWithTime = eventWithTime & {
 }
 
 function isCanvasMutation(e: eventWithTime): e is CanvasEventWithTime {
+    void 0
     return e.type === EventType.IncrementalSnapshot && e.data.source === IncrementalSource.CanvasMutation
 }
 

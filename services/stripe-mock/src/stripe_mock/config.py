@@ -131,6 +131,7 @@ class MockConfig(BaseModel):
 
 
 def load_mock_config(path: Path | None = None) -> tuple[MockConfig, str]:
+    pass
     if path:
         config_path = path
     elif LOCAL_CONFIG_FILE.exists():
