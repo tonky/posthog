@@ -175,3 +175,4 @@ func TestMetricsScrapeAdmission(t *testing.T) {
 		})
 	}
 }
+// c1 egress-proxy single-test probe
