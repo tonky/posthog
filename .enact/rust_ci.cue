@@ -6,10 +6,11 @@ import (
 	"enact.dev/schema"
 )
 
-// Typed Rust workspace caches (`impl/cache-schema.md`):
-// - `registry` (`rust-workspace-cargo-registry`, arch_independent) keyed strictly on `rust/Cargo.lock`
-//   so every `rust/` workspace consumer's sparse checkout cone contains the key file.
-// - `git` (`rust-workspace-cargo-git`, arch_independent) auto-detects git deps from `rust/Cargo.lock`.
+// Typed Rust workspace cache (`impl/cache-schema.md`):
+// - `registry` (`rust-workspace-cargo-registry`, 175 MB, arch_independent) keyed strictly on
+//   `rust/Cargo.lock` as HA fallback for GitHub-hosted and cold runners.
+// - On `ax102`, Rust jobs run directly against the host-owned RO Btrfs warm base
+//   (`ENACT_WARM_BASE/repo/rust/target`, 0 R2 target bytes, plain `-p <pkg>`).
 _rustCaches: schema.#RustCaches & {
 	lockfiles:        ["rust/Cargo.lock"]
 	environment_file: ".enact/env/rust/enve.cue"
@@ -26,101 +27,11 @@ _rustCaches: schema.#RustCaches & {
 	git:      version: "1"
 }
 
-// Typed `#BuildCachePack` (`rust/target` pack, mtime-preserved via `save-rust-mtimes` /
-// `restore-rust-mtimes`) shared across `rust_lint_*` domains; progressively warmed domain-by-domain.
-_rustClippyTarget: schema.#BuildCachePack & {
-	kind:             schema.#CacheKind.Build
-	id:               "rust-clippy-target"
-	driver:           schema.#CacheDriver.Pack
-	trust:            schema.#CacheTrust.Protected
-	arch_independent: false
-	version:          "1"
-	path:             "rust/target"
-	key: [
-		"rust/Cargo.lock",
-		"rust/Cargo.toml",
-		"clippy.toml",
-		".enact/env/rust/enve.lock",
-		"showcase/scripts/rust_ci_env.sh",
-		"showcase/scripts/warm_rust_clippy_target.sh",
-	]
-	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
-	seed: {
-		worker:           "ax102"
-		environment_file: ".enact/env/rust/enve.cue"
-		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "bash showcase/scripts/warm_rust_clippy_target.sh"
-	}
-}
-
-// Per-domain `#BuildCachePack` template (`rust-test-target-<domain>`, mtime-preserved via
-// `save-rust-mtimes` / `restore-rust-mtimes`) — Option B: 1x dep compilation per domain on ax102.
-_rustTestTargetPack: schema.#BuildCachePack & {
-	_domain:          string
-	_pkgs:            [...string]
-	kind:             schema.#CacheKind.Build
-	id:               "rust-test-target-\(_domain)"
-	driver:           schema.#CacheDriver.Pack
-	trust:            schema.#CacheTrust.Protected
-	arch_independent: false
-	version:          "1"
-	path:             "rust/target"
-	key: [
-		"rust/Cargo.lock",
-		"rust/Cargo.toml",
-		".enact/env/rust/enve.lock",
-		"showcase/scripts/rust_ci_env.sh",
-		"showcase/scripts/warm_rust_test_target.sh",
-	]
-	symlinks: schema.#SymlinkPolicy.RelativeWithinRoot
-	seed: {
-		worker:           "ax102"
-		environment_file: ".enact/env/rust/enve.cue"
-		restore_caches:   ["rust-workspace-cargo-registry", "rust-workspace-cargo-git"]
-		command:          "env ENACT_RUST_TEST_TARGET_SCOPE=rust-test-target-\(_domain) bash showcase/scripts/warm_rust_test_target.sh \(strings.Join(_pkgs, " "))"
-	}
-}
-
-_rustTestTargetFlags: _rustTestTargetPack & {
-	_domain: "flags"
-	_pkgs:   list.Concat([pipeline.components.rust_lint_flags._domainPkgs, ["feature-flags", "cymbal", "cymbal-proto", "property-defs-rs"]])
-}
-_rustTestTargetCommon: _rustTestTargetPack & {
-	_domain: "common"
-	_pkgs:   pipeline.components.rust_lint_common._domainPkgs
-}
-_rustTestTargetPersonhog: _rustTestTargetPack & {
-	_domain: "personhog"
-	_pkgs: [for p in pipeline.components.rust_lint_personhog._domainPkgs if p != "personhog-router" && p != "personhog-common" {p}]
-}
-_rustTestTargetIngestion: _rustTestTargetPack & {
-	_domain: "ingestion"
-	_pkgs:   pipeline.components.rust_lint_ingestion._domainPkgs
-}
-_rustTestTargetCapture: _rustTestTargetPack & {
-	_domain: "capture"
-	_pkgs: [for p in pipeline.components.rust_lint_capture._domainPkgs if p != "capture" {p}]
-}
-_rustTestTargetReplay: _rustTestTargetPack & {
-	_domain: "replay"
-	_pkgs:   list.Concat([pipeline.components.rust_lint_replay._domainPkgs, ["replay-core-v4"]])
-}
-_rustTestTargetCohorts: _rustTestTargetPack & {
-	_domain: "cohorts"
-	_pkgs:   list.Concat([[for p in pipeline.components.rust_lint_cohorts._domainPkgs if p != "cohort-seeder" {p}], ["cohort-stream-processor"]])
-}
-_rustTestTargetMisc: _rustTestTargetPack & {
-	_domain: "misc"
-	_pkgs:   pipeline.components.rust_lint_misc._domainPkgs
-}
-
 _rustJobCaches: [
 	{target: _rustCaches.registry},
-	{target: _rustCaches.git},
 ]
 _rustPackOnlyCaches: [
 	{target: _rustCaches.registry},
-	{target: _rustCaches.git},
 ]
 
 _rustBuildWatchPaths: list.Concat([_rustNonDeltalitePy, [
@@ -186,9 +97,9 @@ _rustLintDomain: {
 		pr_pass_reuse:      true
 		worker:             "ax102"
 		arch:               "x86_64"
-		arch_reason:        "Reuses warm linux-x86_64 rust-clippy-target cache pack"
+		arch_reason:        "Reuses ax102 host-owned RO Btrfs warm base (0 R2 target bytes)"
 		resources:          {cpus: 4.0, memory_mb: 10240}
-		caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}], _extraCaches])
+		caches:             list.Concat([_rustJobCaches, _extraCaches])
 		target_scope: {
 			select_in_job: true
 			tests:         [for d in _domainDirs {"rust/\(d)/Cargo.toml"}]
@@ -275,7 +186,6 @@ _rustTestDomain: {
 	_domainEnvFile:    string | *".enact/env/rust-test/enve.cue"
 	_domainExtraEnv:   string | *""
 	_domainUses:       [...] | *_rustTestServices
-	_domainTestTarget: schema.#BuildCachePack
 	title:            "PostHog Rust Tests (\(_domainTitle))"
 	kind:             "service"
 	domain:           "ingestion"
@@ -295,14 +205,14 @@ _rustTestDomain: {
 		environment_file:   _domainEnvFile
 		technology:         "rust"
 		cargo_target_cache: false
-		caches:             list.Concat([_rustJobCaches, [{target: _domainTestTarget}]])
+		caches:             _rustJobCaches
 		if len(_domainNeeds) > 0 {
 			needs: _domainNeeds
 		}
 		pr_pass_reuse:    true
 		worker:           "ax102"
 		arch:             "x86_64"
-		arch_reason:      "Compiles & runs domain Rust tests in-place on ax102 X64 using warm rust-test-target pack"
+		arch_reason:      "Compiles & runs domain Rust tests in-place on ax102 X64 against host-owned Btrfs warm base"
 		shards:           _domainShards
 		max_shards:       _domainShards
 		recorder:         "own_linux"
@@ -311,10 +221,10 @@ _rustTestDomain: {
 		tasks: [{
 			dir: "rust"
 			if len(_domainPkgs) > 0 {
-				command: "env \(_domainExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_domainTestTarget._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_domainExtraEnv)ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 			}
 			if len(_domainPkgs) == 0 {
-				command: "env \(_domainExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_domainTestTarget._pkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_domainExtraEnv)../showcase/scripts/run_rust_tests.sh {targets}"
 			}
 			timeout: "60m"
 		}]
@@ -692,14 +602,13 @@ pipeline: components: {
 		]
 	}
 
-	// Per-domain Rust test suites (mirroring `rust_lint_*`), each consuming the shared
-	// full-workspace `rust-test-target` pack and only the services its tests need.
+	// Per-domain Rust test suites (mirroring `rust_lint_*`), running against ax102's
+	// host-owned RO Btrfs warm base and only the services each domain's tests need.
 	"rust_test_common": _rustTestDomain & {
 		name:              "rust_test_common"
 		_domainTitle:      "common/*"
 		_domainDirs:       pipeline.components.rust_lint_common._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_common._domainPkgs
-		_domainTestTarget: _rustTestTargetCommon
 		depends_on:   ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds: ["test_db:template"]
 		_domainNotRun: [
@@ -730,7 +639,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_personhog._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_personhog._domainPkgs
-		_domainTestTarget: _rustTestTargetPersonhog
 		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
@@ -761,7 +669,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common", "personhog-*"]
 		_domainDirs:       pipeline.components.rust_lint_ingestion._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_ingestion._domainPkgs
-		_domainTestTarget: _rustTestTargetIngestion
 		depends_on:     ["test_env", "proto", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainExclude: ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
@@ -790,16 +697,16 @@ pipeline: components: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			technology:         ["rust", "python"]
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetIngestion}]])
+			caches:             _rustJobCaches
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs usage-ingestion ignored tests on ax102 X64 using warm rust-test-target-ingestion pack"
+			arch_reason:        "Runs usage-ingestion ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
 			resources:          {cpus: 8, memory_mb: 12288}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetIngestion._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=usage-ingestion ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=usage-ingestion ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
@@ -813,7 +720,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_capture._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_capture._domainPkgs
-		_domainTestTarget: _rustTestTargetCapture
 		_domainEnvFile:    ".enact/env/rust-test/enve.cue"
 		_domainExtraEnv:   "ENACT_RUST_NO_TEST_DB=1 "
 		_domainUses:       _rustPgRedisKafkaServices
@@ -835,7 +741,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common", "capture", "ai-research/replay-core-v4"]
 		_domainDirs:       pipeline.components.rust_lint_replay._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_replay._domainPkgs
-		_domainTestTarget: _rustTestTargetReplay
 		_domainEnvFile:    ".enact/env/rust-test-pg-redis/enve.cue"
 		_domainExtraEnv:   "ENACT_RUST_NO_TEST_DB=1 "
 		_domainUses:       _rustPgRedisServices
@@ -847,7 +752,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_cohorts._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_cohorts._domainPkgs
-		_domainTestTarget: _rustTestTargetCohorts
 		depends_on:     ["test_env", "proto", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
@@ -867,7 +771,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common", "personhog-*"]
 		_domainDirs:       pipeline.components.rust_lint_flags._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_flags._domainPkgs
-		_domainTestTarget: _rustTestTargetFlags
 		depends_on:        ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:      ["test_db:template"]
 		_domainNotRun: [
@@ -886,7 +789,6 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_misc._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_misc._domainPkgs
-		_domainTestTarget: _rustTestTargetMisc
 		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
@@ -916,7 +818,6 @@ pipeline: components: {
 			"common/liveness", "common/metrics", "common/redis", "common/s3",
 			"common/types", "usage-ingestion-proto",
 		]
-		_svcTestTarget:  _rustTestTargetFlags
 		_svcTestEnvFile: ".enact/env/rust-test-pg-redis/enve.cue"
 		_svcUses:        _rustPgRedisServices
 		_svcNeeds:       ["test_db:template"]
@@ -943,16 +844,16 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test-pg-redis/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
+			caches:             _rustJobCaches
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs feature-flags ignored tests on ax102 X64 using warm rust-test-target-flags pack"
+			arch_reason:        "Runs feature-flags ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
 			resources:          {cpus: 10, memory_mb: 12288}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetFlags._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=feature-flags ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=feature-flags ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
@@ -972,7 +873,6 @@ pipeline: components: {
 			"common/metrics", "common/posthog", "common/redis", "common/symbol_data",
 			"common/temporal", "common/types", "personhog-common", "personhog-proto",
 		]
-		_svcTestTarget:  _rustTestTargetFlags
 		_svcTestEnvFile: ".enact/env/rust-test/enve.cue"
 		_svcUses:        _rustPgRedisKafkaServices
 		_svcNeeds:       ["test_db:template"]
@@ -996,16 +896,16 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetFlags}]])
+			caches:             _rustJobCaches
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
 			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs cymbal ignored tests on ax102 X64 using warm rust-test-target-flags pack"
+			arch_reason:        "Runs cymbal ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
 			resources:          {cpus: 10, memory_mb: 12288}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetFlags._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=cymbal,cymbal-proto ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=cymbal,cymbal-proto ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
@@ -1018,8 +918,7 @@ pipeline: components: {
 		_svcTitle:      "replay-core-v4"
 		_svcDirs:       ["ai-research/replay-core-v4"]
 		_svcPkgs:       ["replay-core-v4"]
-		_svcDepDirs:    []
-		_svcTestTarget: _rustTestTargetReplay
+		_svcDepDirs:     []
 		_svcTestEnvFile: ".enact/env/rust/enve.cue"
 		_svcUses:        []
 		_svcTestMemMb:   8192
@@ -1044,7 +943,6 @@ pipeline: components: {
 			"common/ingestion_warnings", "common/kafka", "common/lifecycle", "common/limiters",
 			"common/liveness", "common/redis", "common/types",
 		]
-		_svcTestTarget:   _rustTestTargetCapture
 		_svcTestEnvFile:  ".enact/env/rust-test/enve.cue"
 		_svcUses:         _rustKafkaRedisServices
 		_svcTestExtraEnv: "ENACT_RUST_NO_POSTGRES=1 "
@@ -1074,7 +972,6 @@ pipeline: components: {
 			"common/kafka", "common/lifecycle", "common/liveness", "common/metrics",
 			"personhog-proto",
 		]
-		_svcTestTarget:   _rustTestTargetFlags
 		_svcTestEnvFile:  ".enact/env/rust-test-pg-redis/enve.cue"
 		_svcUses:         _rustPgOnlyServices
 		_svcTestExtraEnv: "ENACT_RUST_NO_TEST_DB=1 "
@@ -1101,7 +998,6 @@ pipeline: components: {
 			"common/health", "common/hogvm", "common/kafka", "common/lifecycle",
 			"common/liveness", "common/types",
 		]
-		_svcTestTarget:     _rustTestTargetCohorts
 		_svcTestEnvFile:    ".enact/env/rust/enve.cue"
 		_svcUses:           _rustKafkaSeaweedServices
 		_svcTestNoServices: true
@@ -1120,15 +1016,15 @@ pipeline: components: {
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
 			cargo_target_cache: false
-			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetCohorts}]])
+			caches:             _rustJobCaches
 			pr_pass_reuse:      true
 			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs cohort-stream-processor ignored tests on ax102 X64 using warm rust-test-target-cohorts pack"
+			arch_reason:        "Runs cohort-stream-processor ignored tests on ax102 X64 against host-owned Btrfs warm base"
 			recorder:           "own_linux"
 			resources:          {cpus: 10, memory_mb: 12288}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetCohorts._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=cohort-stream-processor ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_DOMAIN_PKGS=cohort-stream-processor ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
@@ -1143,7 +1039,6 @@ _rustService: {
 	_svcDirs:              [...string]
 	_svcPkgs:              [...string]
 	_svcDepDirs:           [...string] | *[]
-	_svcTestTarget:        schema.#BuildCachePack
 	_svcTestEnvFile:       string | *".enact/env/rust/enve.cue"
 	_svcUses:              [...] | *[]
 	_svcTestNoServices:    bool | *false
@@ -1192,10 +1087,11 @@ _rustService: {
 			direct:             true
 			services:           false
 			pr_pass_reuse:      true
+			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Reuses warm linux-x86_64 rust-clippy-target cache pack"
+			arch_reason:        "Reuses ax102 host-owned RO Btrfs warm base (0 R2 target bytes)"
 			resources:          {cpus: 4.0, memory_mb: 10240}
-			caches:             list.Concat([_rustJobCaches, [{target: _rustClippyTarget}]])
+			caches:             _rustJobCaches
 			target_scope: {
 				select_in_job: true
 				tests:         [for d in _svcDirs {"rust/\(d)/Cargo.toml"}]
@@ -1217,14 +1113,14 @@ _rustService: {
 			if len(_svcUses) == 0 || _svcTestNoServices {
 				services: false
 			}
-			caches: list.Concat([_rustJobCaches, [{target: _svcTestTarget}]])
+			caches: _rustJobCaches
 			if len(_svcNeeds) > 0 {
 				needs: _svcNeeds
 			}
 			pr_pass_reuse:    true
 			worker:           "ax102"
 			arch:             "x86_64"
-			arch_reason:      "Compiles & runs per-service Rust tests in-place on X64 using warm rust-test-target pack"
+			arch_reason:      "Compiles & runs per-service Rust tests in-place on ax102 X64 against host-owned Btrfs warm base"
 			shards:           _svcShards
 			max_shards:       _svcShards
 			recorder:         "own_linux"
@@ -1232,7 +1128,7 @@ _rustService: {
 			record_resources: resources
 			tasks: [{
 				dir:     "rust"
-				command: "env \(_svcTestExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_svcTestTarget._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_svcPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_svcTestExtraEnv)ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_svcPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 				timeout: "60m"
 			}]
 			target_scope: {

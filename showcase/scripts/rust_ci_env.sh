@@ -62,8 +62,16 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable -C link-arg=-fuse-ld=lld"
 unset _linux_ld _linux_rpath
 
-# Rust compilation caching is handled via typed `#PackageCache` + `#BuildCachePack`
-# (`rust/target` R2 directory packs with preserved mtimes); sccache is retired.
+# On ax102 Btrfs CoW warm-base runners, gha-dispatch mounts a per-job writable CoW snapshot
+# of the host-owned RO warm base at $ENACT_WARM_BASE (/cache/warm-base). Point Cargo at its
+# pre-warmed target dir when present (0 R2 target pack bytes, 0 3p compiles).
+if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/repo/rust/target" ] && [ -z "${CARGO_TARGET_DIR:-}" ]; then
+    export CARGO_TARGET_DIR="$ENACT_WARM_BASE/repo/rust/target"
+    echo "rust_ci_env.sh: using Btrfs warm-base CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >&2
+fi
+
+# Rust compilation caching uses ax102's host-owned RO Btrfs warm base (with
+# `rust-workspace-cargo-registry` as HA fallback); sccache is retired.
 unset RUSTC_WRAPPER SCCACHE_SERVER_UDS SCCACHE_BUCKET SCCACHE_ENDPOINT SCCACHE_S3_RW_MODE SCCACHE_DIR
 
 # Diagnostic logging for Cargo registry/git layout on GitHub-hosted runners.

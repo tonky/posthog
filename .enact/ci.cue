@@ -403,44 +403,6 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.template, J.test]
 			}
 		}
-		"rust-affected-services": {
-			name:       "Compiled Rust affected-services selector"
-			paths:      [".enact/state/affected-services"]
-			version:    "1"
-			scope:      "shared"
-			cache_pack: true
-			optional:   true
-			key: [
-				"rust/affected-services/**",
-				"rust/Cargo.lock",
-				".enact/env/rust/enve.lock",
-			]
-			seed: {
-				worker:           "github"
-				environment_file: ".enact/env/rust/enve.cue"
-				command:          "bash showcase/scripts/rust_affected_crates.sh --build-only"
-			}
-			used_by: {
-				components: [
-					"rust_build",
-					"rust_lint_common",
-					"rust_lint_personhog",
-					"rust_lint_ingestion",
-					"rust_lint_capture",
-					"rust_lint_replay",
-					"rust_lint_cohorts",
-					"rust_lint_flags",
-					"rust_lint_misc",
-					"rust_feature_flags",
-					"rust_cymbal",
-					"rust_replay_core_v4",
-					"rust_capture",
-					"rust_property_defs_rs",
-					"rust_cohort_stream_processor",
-				]
-				jobs: [J.lint, J.build]
-			}
-		}
 		"geolite2-mmdb": {
 			name:             "GeoLite2 City MMDB database"
 			paths:            ["share/GeoLite2-City.mmdb", "share/GeoLite2-City.json"]
