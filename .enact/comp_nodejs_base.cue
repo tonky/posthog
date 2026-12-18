@@ -55,6 +55,7 @@ pipeline: components: {
 		workspace_scope: {
 			include: [
 				"posthog", "ee", "products", "common", "rust/persons_migrations",
+				"frontend/src/products.json",
 				"packages/owners-yaml", "packages/personhog-proto", "tools/hogli-commands", "tools/hogli",
 				"showcase/scripts", "infra", "docker", "bin",
 				"manage.py", "conftest.py", "pyproject.toml", "uv.lock",
