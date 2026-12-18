@@ -184,6 +184,7 @@ _rustLintDomain: {
 		direct:             true
 		services:           false
 		pr_pass_reuse:      true
+		worker:             "ax102"
 		arch:               "x86_64"
 		arch_reason:        "Reuses warm linux-x86_64 rust-clippy-target cache pack"
 		resources:          {cpus: 4.0, memory_mb: 10240}
@@ -272,6 +273,7 @@ _rustTestDomain: {
 	_domainNeeds:    [...string] | *[]
 	_domainShards:   int | *1
 	_domainEnvFile:    string | *".enact/env/rust-test/enve.cue"
+	_domainExtraEnv:   string | *""
 	_domainUses:       [...] | *_rustTestServices
 	_domainTestTarget: schema.#BuildCachePack
 	title:            "PostHog Rust Tests (\(_domainTitle))"
@@ -298,20 +300,21 @@ _rustTestDomain: {
 			needs: _domainNeeds
 		}
 		pr_pass_reuse:    true
+		worker:           "ax102"
 		arch:             "x86_64"
-		arch_reason:      "Compiles & runs domain Rust tests in-place on X64 using warm rust-test-target pack"
+		arch_reason:      "Compiles & runs domain Rust tests in-place on ax102 X64 using warm rust-test-target pack"
 		shards:           _domainShards
 		max_shards:       _domainShards
 		recorder:         "own_linux"
-		resources:        {cpus: 4, memory_mb: 12288}
+		resources:        {cpus: 8, memory_mb: 12288}
 		record_resources: resources
 		tasks: [{
 			dir: "rust"
 			if len(_domainPkgs) > 0 {
-				command: "env ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_domainExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_domainTestTarget._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=\(strings.Join(_domainPkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 			}
 			if len(_domainPkgs) == 0 {
-				command: "../showcase/scripts/run_rust_tests.sh {targets}"
+				command: "env \(_domainExtraEnv)ENACT_RUST_WARM_PKGS=\(strings.Join(_domainTestTarget._pkgs, ",")) ../showcase/scripts/run_rust_tests.sh {targets}"
 			}
 			timeout: "60m"
 		}]
@@ -785,17 +788,18 @@ pipeline: components: {
 		]
 		jobs: test_ignored: {
 			environment_file:   ".enact/env/rust-test/enve.cue"
+			technology:         ["rust", "python"]
 			cargo_target_cache: false
 			caches:             list.Concat([_rustJobCaches, [{target: _rustTestTargetIngestion}]])
 			needs:              ["test_db:template"]
 			pr_pass_reuse:      true
-			worker:             "github"
+			worker:             "ax102"
 			arch:               "x86_64"
-			arch_reason:        "Runs usage-ingestion ignored tests on GitHub-hosted ubuntu-26.04 using warm rust-test-target pack"
+			arch_reason:        "Runs usage-ingestion ignored tests on ax102 X64 using warm rust-test-target-ingestion pack"
 			recorder:           "own_linux"
-			resources:          {cpus: 2, memory_mb: 3072}
+			resources:          {cpus: 8, memory_mb: 12288}
 			record_resources:   resources
-			tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
+			tasks: [{dir: "rust", command: "env ENACT_RUST_WARM_PKGS=\(strings.Join(_rustTestTargetIngestion._pkgs, ",")) ENACT_RUST_DOMAIN_PKGS=usage-ingestion ../showcase/scripts/run_rust_tests.sh --ignored {targets}", timeout: "75m"}]
 			target_scope: {
 				fallback: "none"
 				rules:    _rustTestScopeRules
@@ -810,8 +814,9 @@ pipeline: components: {
 		_domainDirs:       pipeline.components.rust_lint_capture._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_capture._domainPkgs
 		_domainTestTarget: _rustTestTargetCapture
-		_domainEnvFile: ".enact/env/rust-test/enve.cue"
-		_domainUses:    _rustPgRedisKafkaServices
+		_domainEnvFile:    ".enact/env/rust-test/enve.cue"
+		_domainExtraEnv:   "ENACT_RUST_NO_TEST_DB=1 "
+		_domainUses:       _rustPgRedisKafkaServices
 		depends_on:     ["test_env", "proto", "geoip"]
 		_domainNotRun: [
 			{
@@ -832,6 +837,7 @@ pipeline: components: {
 		_domainPkgs:       pipeline.components.rust_lint_replay._domainPkgs
 		_domainTestTarget: _rustTestTargetReplay
 		_domainEnvFile:    ".enact/env/rust-test-pg-redis/enve.cue"
+		_domainExtraEnv:   "ENACT_RUST_NO_TEST_DB=1 "
 		_domainUses:       _rustPgRedisServices
 		depends_on:        ["test_env", "proto"]
 	}
