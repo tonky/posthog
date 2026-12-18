@@ -66,10 +66,12 @@ env:
   ENACT_CONE_0: |-
     .enact
     .enact/comp_egress_proxy.cue
+    .enact/comp_livestream.cue
     .enact/comp_phrocs.cue
     .github
     bin
     cue.mod
+    livestream
     products/tasks/services/egress-proxy
     tools/phrocs
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -197,7 +199,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"livestream\",\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[]"
@@ -792,7 +794,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"livestream\",\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[]"
@@ -1381,8 +1383,10 @@ jobs:
           .github
           bin
           products/tasks/services/egress-proxy
+          livestream
           tools/phrocs
           .enact/comp_egress_proxy.cue
+          .enact/comp_livestream.cue
           .enact/comp_phrocs.cue
     - name: Checkout Repository (sparse)
       id: sparse_checkout
@@ -1541,8 +1545,10 @@ jobs:
           .github
           bin
           products/tasks/services/egress-proxy
+          livestream
           tools/phrocs
           .enact/comp_egress_proxy.cue
+          .enact/comp_livestream.cue
           .enact/comp_phrocs.cue
     - name: Fetch enact & enve
       if: ${{ steps.go_mod_pack_select.outputs.skip != 'true' }}
@@ -1613,7 +1619,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"livestream\",\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[]"
@@ -2078,7 +2084,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"livestream\",\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[]"

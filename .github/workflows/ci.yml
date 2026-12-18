@@ -1239,7 +1239,7 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy\",\"credentials_service\",\"egress_proxy\",\"hogvm\",\"oauth_proxy\",\"phrocs\",\"replay_shared\",\"stripe_mock\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy\",\"credentials_service\",\"egress_proxy\",\"hogvm\",\"livestream\",\"oauth_proxy\",\"phrocs\",\"replay_shared\",\"stripe_mock\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'true' || 'false' }}
@@ -2823,7 +2823,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy credentials_service egress_proxy hogvm oauth_proxy phrocs replay_shared stripe_mock
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy credentials_service egress_proxy hogvm livestream oauth_proxy phrocs replay_shared stripe_mock
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}
@@ -3020,6 +3020,7 @@ jobs:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
         .enact/comp_egress_proxy.cue
+        .enact/comp_livestream.cue
         .enact/comp_phrocs.cue
         .github
         .github/scripts
@@ -3027,6 +3028,7 @@ jobs:
         common/replay-shared
         cue.mod
         frontend
+        livestream
         products/tasks/services/egress-proxy
         tools/phrocs
     permissions:
