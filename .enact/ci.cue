@@ -58,6 +58,7 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/posthog"
 			branch:     "onboard"
+			go_mod_pack: true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
