@@ -12,3 +12,4 @@ pipeline: components: quill: {
 	build: "pnpm --filter @posthog/quill-workspace build"
 	test:  "pnpm --filter @posthog/quill-workspace build"
 }
+// gh-hosted verification

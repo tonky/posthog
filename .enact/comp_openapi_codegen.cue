@@ -12,3 +12,4 @@ pipeline: components: openapi_codegen: {
 	resources: {cpus: 2, memory_mb: 2048}
 	test: #"bash -c 'exec pnpm exec vitest run "${@#tools/openapi-codegen/}"' _ {targets}"#
 }
+// gh-hosted verification

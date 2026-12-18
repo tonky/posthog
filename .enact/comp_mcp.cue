@@ -12,5 +12,5 @@ pipeline: components: mcp: {
 	shards: 4
 	resources: {cpus: 4, memory_mb: 4096}
 	lint: "pnpm --filter=@posthog/mcp lint"
-	test: #"bash -c '[ -d ../../packages/quill/packages/charts/dist ] || pnpm --filter @posthog/quill-charts build; args=(); for t in "$@"; do args+=("${t#services/mcp/}"); done; exec pnpm exec vitest run "${args[@]}"' _ {targets}"#
+	test: #"bash -c 'pnpm --filter @posthog/quill-charts build && args=(); for t in "$@"; do args+=("${t#services/mcp/}"); done; exec pnpm exec vitest run "${args[@]}"' _ {targets}"#
 }
