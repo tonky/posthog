@@ -15,5 +15,8 @@ pipeline: components: agent_proxy: {
 	lint:      "pnpm --filter=@posthog/agent-proxy lint"
 	typecheck: "pnpm --filter=@posthog/agent-proxy typecheck"
 	build:     "pnpm --filter=@posthog/agent-proxy build"
-	test:      #"bash -c 'exec pnpm exec vitest run "${@#services/agent-proxy/}"' _ {targets}"#
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: #"bash -c 'exec pnpm exec vitest run "${@#services/agent-proxy/}"' _ {targets}"#}]
+	}
 }

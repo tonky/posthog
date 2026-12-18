@@ -42,6 +42,9 @@ pipeline: components: frontend: {
 	target_scope: tests: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	shards: 8
 	record_resources: resources
-	resources: {cpus: 4, memory_mb: 6144}
-	test: "bash -c 'pnpm build:products && exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"
+	resources: {cpus: 3, memory_mb: 4608}
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "bash -c 'pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
+	}
 }

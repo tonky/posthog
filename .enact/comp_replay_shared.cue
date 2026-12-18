@@ -12,5 +12,8 @@ pipeline: components: replay_shared: {
 	target_scope: tests: ["common/replay-shared/src/**/*.test.ts"]
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
-	test: #"bash -c 'exec pnpm exec jest "${@#common/replay-shared/}"' _ {targets}"#
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: #"bash -c 'exec pnpm exec jest "${@#common/replay-shared/}"' _ {targets}"#}]
+	}
 }

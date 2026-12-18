@@ -102,6 +102,7 @@ env:
     services/agent-proxy
     services/credentials-service
     services/oauth-proxy
+  ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -518,7 +519,7 @@ jobs:
           ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_SAME_REPO_PR: "true"
-          ENACT_SCOPE_RECORDERS_JSON: "{\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
+          ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
           ENACT_WORKFLOW_ID: .github/workflows/local.yml
           GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
@@ -1239,11 +1240,11 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent\",\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"hogvm-build\",\"hogvm-typecheck\",\"mcp-lint\",\"oauth_proxy-typecheck\",\"quill\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"hogvm-build\",\"hogvm-typecheck\",\"livestream\",\"mcp-lint\",\"oauth_proxy-typecheck\",\"quill-build\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"livestream\":[\"enact-trace\"],\"livestream-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
         ENACT_GATE_STAGE_WORK: ${{ needs.detect.outputs.stage_work }}
@@ -2823,7 +2824,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck mcp-lint oauth_proxy-typecheck quill
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint oauth_proxy-typecheck quill-build
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}
@@ -3032,7 +3033,6 @@ jobs:
         cue.mod
         docs/onboarding
         frontend
-        frontend/public/geo
         livestream
         packages
         packages/agent

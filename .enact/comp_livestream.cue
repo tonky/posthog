@@ -10,5 +10,8 @@ pipeline: components: livestream: {
 	workspace_scope: include: ["livestream", "showcase/scripts", "bin"]
 	target_scope: tests: ["livestream/**/*_test.go"]
 	resources: {cpus: 4, memory_mb: 2048}
-	test: "GOFLAGS=-p=2 ../showcase/scripts/run_go_tests.sh {targets}"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "GOFLAGS=-p=2 ../showcase/scripts/run_go_tests.sh {targets}"}]
+	}
 }

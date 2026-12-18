@@ -12,5 +12,8 @@ pipeline: components: egress_proxy: {
 	target_scope: tests: ["products/tasks/services/egress-proxy/**/*_test.go"]
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
-	test: "../../../../showcase/scripts/run_go_tests.sh {targets}"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "../../../../showcase/scripts/run_go_tests.sh {targets}"}]
+	}
 }

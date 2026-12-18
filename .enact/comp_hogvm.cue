@@ -14,5 +14,8 @@ pipeline: components: hogvm: {
 	resources: {cpus: 2, memory_mb: 2048}
 	typecheck: "pnpm --filter=@posthog/hogvm typecheck"
 	build:     "pnpm --filter=@posthog/hogvm build"
-	test:      #"bash -c 'args=(); for t in "$@"; do args+=("${t#common/hogvm/typescript/}"); done; exec pnpm exec jest --runInBand --forceExit "${args[@]}"' _ {targets}"#
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: #"bash -c 'args=(); for t in "$@"; do args+=("${t#common/hogvm/typescript/}"); done; exec pnpm exec jest --runInBand --forceExit "${args[@]}"' _ {targets}"#}]
+	}
 }

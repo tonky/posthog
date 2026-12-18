@@ -15,5 +15,8 @@ pipeline: components: mcp: {
 	record_resources: resources
 	resources: {cpus: 4, memory_mb: 6144}
 	lint: "pnpm --filter=@posthog/mcp lint"
-	test: "bash -c 'pnpm --filter @posthog/quill-charts build && exec ../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}'"
+	jobs: test: {
+		pr_pass_reuse: true
+		tasks: [{command: "bash -c 'pnpm --filter @posthog/quill-charts build && exec ../../.enact/vitest/vitest.sh run --testTimeout=30000 {relative_targets}'"}]
+	}
 }

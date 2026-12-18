@@ -28,6 +28,8 @@ pipeline: schema.#Pipeline & {
 		record: "auto"
 	}
 
+	env: ENACT_PR_PASS_REUSE: "on"
+
 	toolchain: {
 		node: {
 			package_manager: "pnpm"
