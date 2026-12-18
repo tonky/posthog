@@ -269,3 +269,5 @@ describe('handleAuthorize', () => {
         )
     })
 })
+
+// c1: single-test edit for onboard canary verification
