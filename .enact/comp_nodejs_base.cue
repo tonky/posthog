@@ -50,11 +50,11 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "."
-		watch_paths:      list.Concat([_testDbKey, ["manage.py", "conftest.py", "docker/**"]])
+		watch_paths:      list.Concat([_testDbKey, ["manage.py", "conftest.py", "docker/**", "common/__init__.py", "common/log-scrubbing/**", "common/migration_utils/**"]])
 		depends_on:       ["py-root"]
 		workspace_scope: {
 			include: [
-				"posthog", "ee", "products", "rust/persons_migrations",
+				"posthog", "ee", "products", "common", "rust/persons_migrations",
 				"packages/owners-yaml", "packages/personhog-proto", "tools/hogli-commands", "tools/hogli",
 				"showcase/scripts", "infra", "docker", "bin",
 				"manage.py", "conftest.py", "pyproject.toml", "uv.lock",
