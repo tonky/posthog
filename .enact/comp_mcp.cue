@@ -12,7 +12,7 @@ pipeline: components: mcp: {
 	recorded_by: ["enact-node"]
 	target_scope: tests: ["services/mcp/tests/unit/**/*.test.ts"]
 	shards: 4
-	record_resources: resources
+	record_resources: {cpus: 4, memory_mb: 8192}
 	resources: {cpus: 4, memory_mb: 6144}
 	lint: "pnpm --filter=@posthog/mcp lint"
 	jobs: test: {
