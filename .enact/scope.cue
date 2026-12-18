@@ -208,4 +208,23 @@ pipeline: {
 		"tsconfig.dev.json", "tsconfig.kea-typegen.json", "uv.lock",
 		]
 	}
+
+	// Non-directive comment and blank-line edits keep test footprints fresh and select 0 tests.
+	analysis: {
+		code_form: [
+			"agent:test",
+			"agent_proxy:test",
+			"credentials_service:test",
+			"egress_proxy:test",
+			"frontend:test",
+			"hogvm:test",
+			"mcp:test",
+			"oauth_proxy:test",
+			"openapi_codegen:test",
+			"phrocs:test",
+			"quill:test",
+			"replay_shared:test",
+			"stripe_mock:test",
+		]
+	}
 }

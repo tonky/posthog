@@ -205,9 +205,9 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname
         batched=()
         rest=()
         for target in "$@"; do
-            test=$(realpath -ms --relative-to="$repo" "$target")
+            test=$(realpath -ms --relative-to="$repo" "$(resolve_from_orig "$target")")
             if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
-                rest+=("$target")
+                rest+=("$repo/$test")
                 continue
             fi
             batched+=("$repo/$test")
@@ -247,7 +247,7 @@ EOF
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
-                "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
+                "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers="${ENACT_JEST_RECORD_MAX_WORKERS:-2}" \
                 --workerIdleMemoryLimit=1536MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
@@ -269,9 +269,9 @@ EOF
         trace_targets=()
         trace_rels=()
         for target in "$@"; do
-            test=$(realpath -ms --relative-to="$repo" "$target")
+            test=$(realpath -ms --relative-to="$repo" "$(resolve_from_orig "$target")")
             if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
-                rest+=("$target")
+                rest+=("$repo/$test")
                 continue
             fi
             trace_targets+=("$target")
