@@ -120,6 +120,9 @@ class TemplateRehydrationAndTouchTest(unittest.TestCase):
         log = self.base / "run.log"
         log.unlink(missing_ok=True)
         env = {
+            "PGHOST": "127.0.0.1",
+            "PGPORT": "5432",
+            "PGUSER": "posthog",
             **os.environ,
             "HOME": str(self.base / "home"),
             "TEST_DATABASES_SH": str(TEST_DATABASES_SH),

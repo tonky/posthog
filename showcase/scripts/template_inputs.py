@@ -18,6 +18,8 @@ SCHEMA_ARGS = [
     "showcase/scripts/template_inputs.py",
     "--migrations-prefix",
     "rust/persons_migrations/",
+    "--migrations-prefix",
+    "rust/behavioral_cohorts_migrations/",
 ]
 
 

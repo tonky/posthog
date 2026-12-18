@@ -131,6 +131,7 @@ _python_monolith_include: list.Concat([_djangoTree, [
 	"rust/common/ingestion_warnings/warning_types.generated.json",
 	"rust/feature-flags/src/properties", "rust/feature-flags/tests/fixtures",
 	"rust/persons_migrations",
+	"rust/behavioral_cohorts_migrations",
 	"services/mcp/schema", "services/mcp/scripts/build-cli-agent-scopes.ts",
 	"services/mcp/scripts/generate-ui-apps.ts",
 	"services/mcp/src/lib/oauth-scopes.generated.ts",
@@ -473,7 +474,7 @@ pipeline: schema.#Pipeline & {
 			watch_paths: [
 				"infra/clickhouse/config.xml", "infra/clickhouse/start.sh",
 				"infra/clickhouse/users.d/**", "infra/clickhouse/build_host_udfs.sh",
-				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "showcase/scripts/build_test_db_template.sh", "rust/persons_migrations/**",
+				"docker/**", "showcase/scripts/snapshot_root.sh", "showcase/scripts/test_databases.sh", "showcase/scripts/template_lock.sh", "showcase/scripts/build_test_db_template.sh", "rust/persons_migrations/**", "rust/behavioral_cohorts_migrations/**",
 				"showcase/scripts/template_inputs.py", "showcase/scripts/template_publications.py",
 				"showcase/scripts/create_test_kafka_topics.py", "showcase/scripts/seaweedfs_setup.sh", "showcase/.gitignore",
 			]
@@ -494,6 +495,7 @@ pipeline: schema.#Pipeline & {
 				"showcase/scripts/template_lock.sh",
 				"showcase/scripts/build_test_db_template.sh",
 				"rust/persons_migrations/**",
+				"rust/behavioral_cohorts_migrations/**",
 				"posthog/**/migrations/**",
 				"ee/**/migrations/**",
 				"products/**/migrations/**",
@@ -524,6 +526,7 @@ pipeline: schema.#Pipeline & {
 			}
 			uses: [
 				{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
+				{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse, title: "Pytest bootstrap test touches ClickHouse"},
 				{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
 			]
 		}
@@ -580,8 +583,8 @@ pipeline: schema.#Pipeline & {
 			title:            "Overlay helpers' tests"
 			description:      "The unittest suite of the overlay's scripts: shard provisioning, runners, templates"
 			technology:       "python"
-			// Deliberate root: contract tests exercise the full runner toolset.
-			environment_file: "enve.cue"
+			// Slim Python env (avoids pulling 502-NAR root enve.cue on helper contract tests).
+			environment_file: ".enact/env/py-lite/enve.cue"
 			root:             "."
 			depends_on:      ["test_env", "py-root", "pytest_plugins", "pytest_runner", "build_once", "plugin_transpiler", "frontend_harness", "nodejs_harness", "live_harness", "e2e_harness", "github_scripts_harness"]
 			workspace_scope: include: [".github/workflows/ci.yml"]

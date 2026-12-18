@@ -16,6 +16,7 @@ let J = pipeline.#jobs
 // written during `Seed Cache` never mutates `hashFiles(...)` between Probe and Save.
 _pgMigrationKeyGlobs: [
 	"rust/persons_migrations/**",
+	"rust/behavioral_cohorts_migrations/**",
 	"posthog/**/migrations/*.py",
 	"!posthog/clickhouse/migrations/**",
 	"!posthog/async_migrations/migrations/**",
@@ -396,11 +397,10 @@ pipeline: schema.#Pipeline & {
 				command:          "bash showcase/scripts/build_test_db_template.sh"
 			}
 			used_by: {
-				// All other backend/nodejs/rust/e2e suites consume the template via `needs: ["test_db:template"]`
-				// job outputs; keep `backend-templates` only on `test_db:template` (producer) and `mcp_integration:test`
-				// (which does not depend on `test_db:template`).
-				components: ["test_db", "mcp_integration"]
-				jobs:       [J.template, J.test]
+				// All backend/nodejs/rust/e2e/mcp_integration suites consume the template via
+				// `needs: ["test_db:template"]` job outputs; keep `backend-templates` only on `test_db:template`.
+				components: ["test_db"]
+				jobs:       [J.template]
 			}
 		}
 		"geolite2-mmdb": {
@@ -418,7 +418,7 @@ pipeline: schema.#Pipeline & {
 				command: "bash bin/download-mmdb"
 			}
 			used_by: {
-				components: ["rust_test_common", "rust_test_personhog", "rust_test_capture", "rust_test_flags", "rust_test_misc", "rust_feature_flags", "rust_cymbal", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
+				components: ["rust_test_common", "rust_test_personhog", "rust_test_capture", "rust_test_cohorts", "rust_test_flags", "rust_test_ingestion", "rust_test_misc", "rust_feature_flags", "rust_cymbal", "flags_integration", "e2e", "mcp_integration", "base", "products", "dagster", "warehouse_sources"]
 				jobs:       [J.test, J.test_ignored]
 			}
 		}

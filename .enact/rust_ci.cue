@@ -355,8 +355,9 @@ pipeline: components: {
 			"showcase/scripts/run_personhog_gate.sh",
 			"showcase/scripts/free_ports.sh",
 		], _rustEveryCrate])
-		// Measured 2.78c avg and 1.30 GiB task + 1.17 GiB svc peak on PR #235; 4c / 4096M unlocks l7.
-		resources: {cpus: 4, memory_mb: 4096}
+		// Pin to ax102 (warm-base Rust build + local Btrfs CoW, 6c fits 5x6c budget).
+		worker:    "ax102"
+		resources: {cpus: 6, memory_mb: 6144}
 		jobs: test: {
 			pr_pass_reuse: true
 			caches:        _rustPackOnlyCaches
@@ -449,8 +450,8 @@ pipeline: components: {
 				direct:             true
 				services:           false
 				pr_pass_reuse:      true
-				worker:             "github"
-				resources:          {cpus: 2.0, memory_mb: 2048}
+				worker:             "ax102"
+				resources:          {cpus: 4.0, memory_mb: 4096}
 				caches:             _rustPackOnlyCaches
 				tasks: [{
 					dir:     "rust"
@@ -463,12 +464,10 @@ pipeline: components: {
 				technology:         "rust"
 				cargo_target_cache: false
 				pr_pass_reuse:      true
-				worker:             "github"
-				arch:               "x86_64"
-				arch_reason:        "Compiles Rust release binaries on GitHub-hosted ubuntu-26.04 with R2 sccache (avoids self-hosted 40 Mbit/s uplink and ibp8 contention)"
+				worker:             "ax102"
 				shards:             1
 				services:           false
-				resources:          {cpus: 4, memory_mb: 8192}
+				resources:          {cpus: 6, memory_mb: 14336}
 				caches:             _rustJobCaches
 				tasks: [{dir: "rust", command: "../showcase/scripts/run_rust_release_build.sh {targets}", timeout: "110m"}]
 				target_scope: {
@@ -669,7 +668,7 @@ pipeline: components: {
 		_domainDepDirs:    ["common", "personhog-*"]
 		_domainDirs:       pipeline.components.rust_lint_ingestion._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_ingestion._domainPkgs
-		depends_on:     ["test_env", "proto", "test_db"]
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainExclude: ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
 		_domainNotRun: [
@@ -752,7 +751,7 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_cohorts._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_cohorts._domainPkgs
-		depends_on:     ["test_env", "proto", "test_db"]
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
 			{
