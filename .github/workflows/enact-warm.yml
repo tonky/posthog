@@ -590,7 +590,7 @@ jobs:
         enact_bin="$(command -v enact)"
         set -- ci cache-pack fresh \
           --scope "$GO_MOD_PACK_SCOPE" \
-          --pointer protected \
+          --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
           --go-mod-root . \
           --go-mod-mode "$GO_MOD_PACK_MODE" \
           --expected-git-ref "$GO_MOD_PACK_REF" \
@@ -602,6 +602,7 @@ jobs:
           "$enact_bin" "$@"
         fi
       env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         GO_MOD_PACK_FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         GO_MOD_PACK_MODE: download
@@ -618,13 +619,14 @@ jobs:
         enact_bin="$(command -v enact)"
         "$enact_bin" ci cache-pack restore \
           --scope "$GO_MOD_PACK_SCOPE" \
-          --pointer protected \
+          --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
           --require-inheritance-eligible \
           --expected-git-ref "$GO_MOD_PACK_REF" \
           --expected-workflow "$GO_MOD_PACK_WORKFLOW" \
           --gen-root "$RUNNER_TEMP/enact-go-mod-prior" \
           || echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"
       env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         GO_MOD_PACK_REF: refs/heads/onboard
         GO_MOD_PACK_SCOPE: go-mod-download
@@ -756,7 +758,7 @@ jobs:
         set -- ci cache-pack save \
           --source "$GO_MOD_PACK_SRC" \
           --scope "$GO_MOD_PACK_SCOPE" \
-          --pointer protected \
+          --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
           --mtime ignore \
           --inheritance-eligible \
           --expected-protected-ref "$GO_MOD_PACK_REF"
@@ -766,6 +768,7 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_PACK_POINTER: protected-onboard
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         GO_MOD_PACK_DIGEST: ${{ steps.go_mod_pack_fresh.outputs.inputs_digest }}

@@ -245,7 +245,7 @@ jobs:
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
-        ENACT_FETCH_DEPTH: "1"
+        ENACT_FETCH_DEPTH: "64"
         ENACT_GIT_TOKEN: ${{ github.token }}
         ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     - name: Ensure enve & enact CLI on PATH
@@ -2456,6 +2456,7 @@ jobs:
         kill -TERM "$bg_pid" 2>/dev/null || true
         printf 'proxy=fallback\n' >> "$GITHUB_OUTPUT"
       env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
         GO_MOD_PACK_REF: refs/heads/onboard
@@ -2478,10 +2479,11 @@ jobs:
           --gen-root "$gen_root" \
           --gen-prefix "$GO_MOD_PACK_SCOPE" \
           --scope "$GO_MOD_PACK_SCOPE" \
-          --pointer protected \
+          --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
           --expected-git-ref "$GO_MOD_PACK_REF" \
           --expected-workflow "$GO_MOD_PACK_WORKFLOW"
       env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
         ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
         GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
         GO_MOD_PACK_REF: refs/heads/onboard
