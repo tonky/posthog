@@ -19,6 +19,17 @@ resolve_from_orig() {
     fi
 }
 
+resolve_target_rel() {
+    local t="$1"
+    if [[ "$t" == /* ]]; then
+        realpath -ms --relative-to="$repo" "$t"
+    elif [ -e "$repo/$t" ]; then
+        realpath -ms --relative-to="$repo" "$repo/$t"
+    else
+        realpath -ms --relative-to="$repo" "$orig_cwd/$t"
+    fi
+}
+
 [ -z "${ENACT_FOOTPRINT_DIR:-}" ] || ENACT_FOOTPRINT_DIR="$(resolve_from_orig "$ENACT_FOOTPRINT_DIR")"
 [ -z "${ENACT_RECORDERS_DIR:-}" ] || ENACT_RECORDERS_DIR="$(resolve_from_orig "$ENACT_RECORDERS_DIR")"
 [ -z "${ENACT_FOOTPRINT_TARGETS:-}" ] || ENACT_FOOTPRINT_TARGETS="$(resolve_from_orig "$ENACT_FOOTPRINT_TARGETS")"
@@ -205,9 +216,9 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname
         batched=()
         rest=()
         for target in "$@"; do
-            test=$(realpath -ms --relative-to="$repo" "$target")
+            test=$(resolve_target_rel "$target")
             if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
-                rest+=("$target")
+                rest+=("$repo/$test")
                 continue
             fi
             batched+=("$repo/$test")
@@ -247,7 +258,7 @@ EOF
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --attribution "$attr_file" \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-batched.json" -- \
-                "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers=3 \
+                "${jest_cmd[@]}" "${jest_ignore[@]}" --no-cache --maxWorkers="${ENACT_JEST_RECORD_MAX_WORKERS:-2}" \
                 --workerIdleMemoryLimit=1536MB --forceExit \
                 "--config=$wrapper_cfg" \
                 "--filter=$jest_filter_js" \
@@ -269,9 +280,9 @@ EOF
         trace_targets=()
         trace_rels=()
         for target in "$@"; do
-            test=$(realpath -ms --relative-to="$repo" "$target")
+            test=$(resolve_target_rel "$target")
             if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
-                rest+=("$target")
+                rest+=("$repo/$test")
                 continue
             fi
             trace_targets+=("$target")
