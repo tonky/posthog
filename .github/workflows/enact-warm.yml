@@ -1616,9 +1616,11 @@ jobs:
           playwright/playwright.quarantine.ts
           common/hogvm/typescript
           common/hogvm
+          services/mcp
+          packages/quill
+          packages/llm-normalizer
           services/oauth-proxy
           tools/openapi-codegen
-          packages/quill
           frontend/public/geo
           common/replay-shared
           .github/scripts
@@ -1743,7 +1745,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"

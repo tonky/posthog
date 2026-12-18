@@ -173,7 +173,7 @@ pipeline: {
 		"pyproject.toml", "pytest.ini", "pytest_boot_gc.py", "rust/**",
 		"services/README.md",
 		"services/hogql-language-service/**", "services/integration-service/**",
-		"services/llm-gateway/**", "services/mcp/**",
+		"services/llm-gateway/**",
 		"services/stripe-app/**",
 		"share/**", "t3.json", "terraform/**", "tools/change-prover/**",
 		"tools/dagster_test_selection.py",
