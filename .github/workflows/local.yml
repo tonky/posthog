@@ -127,7 +127,7 @@ jobs:
       contents: read
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null
     runs-on:
-    - self-hosted
+    - ubuntu-26.04
     - Linux
     - tonky-ci
     - tonky-ci-c4m7g
@@ -791,7 +791,7 @@ jobs:
     name: Dev Scope Guard
     if: github.event_name == 'pull_request' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
     runs-on:
-    - self-hosted
+    - ubuntu-26.04
     - Linux
     - tonky-ci
     - tonky-ci-c2m6g
@@ -1278,7 +1278,7 @@ jobs:
     needs:
     - detect
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
-    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m3g"]') }}
+    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["ubuntu-26.04","Linux","tonky-ci","tonky-ci-c6m3g"]') }}
     timeout-minutes: 60
     steps:
     - name: Probe Runner Caches
@@ -1923,7 +1923,7 @@ jobs:
     - test
     if: "!cancelled()"
     runs-on:
-    - self-hosted
+    - ubuntu-26.04
     - Linux
     - tonky-ci
     - tonky-ci-c2m6g

@@ -82,7 +82,7 @@ pipeline: schema.#Pipeline & {
 				timeout_minutes:    60
 			}
 			mac1: {
-				labels:          ["self-hosted", "Linux", "ARM64", "tonky-ci"]
+				labels:          ["ubuntu-26.04", "Linux", "ARM64", "tonky-ci"]
 				host_id:         "mac1"
 				tier:            "dedicated"
 				available:       1
@@ -104,7 +104,7 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			standard: {
-				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
+				labels:          ["ubuntu-26.04", "Linux", "X64", "tonky-ci"]
 				host_id:         "ibp8"
 				tier:            "dedicated"
 				available:       1
@@ -125,7 +125,7 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			l7: {
-				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
+				labels:          ["ubuntu-26.04", "Linux", "X64", "tonky-ci"]
 				host_id:         "l7"
 				tier:            "dedicated"
 				available:       1
@@ -147,7 +147,7 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			ax102: {
-				labels:          ["self-hosted", "Linux", "X64", "tonky-ci", "ax102"]
+				labels:          ["ubuntu-26.04", "Linux", "X64", "tonky-ci", "ax102"]
 				host_id:         "ax102"
 				tier:            "dedicated"
 				available:       1
