@@ -37,16 +37,6 @@ env:
 jobs:
   pack-go-mod:
     name: Write the R2 Go Module Pack (X64)
-    env:
-      ENACT_JOB_SPARSE_CONE: |-
-        .enact
-        .enact/comp_egress_proxy.cue
-        .enact/comp_phrocs.cue
-        .github
-        bin
-        cue.mod
-        products/tasks/services/egress-proxy
-        tools/phrocs
     permissions:
       contents: read
     if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/onboard' && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_GO_MOD_PACK_WRITER_DISABLE != 'true')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',pack-go-mod,')) }}
@@ -57,8 +47,92 @@ jobs:
       group: pack-go-mod-linux-x64-download
       cancel-in-progress: false
     steps:
+    - name: Check Go Module Inputs Changed (Fast Skip)
+      id: go_mod_pack_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        probe_r2_pointer() {
+          _sc="$1"; _v="$2"; _m="${3:-node}"
+          [ "$_m" = true ] && _m=arch-independent; [ "$_m" = false ] && _m=node
+          _ptr="${ENACT_CACHE_PACK_POINTER:-protected}"
+          if command -v enact >/dev/null 2>&1; then
+            set -- --scope "$_sc" --arch-mode "$_m" --pointer "$_ptr"
+            [ -n "$_v" ] && set -- "$@" --version "$_v"
+            [ -n "${ENACT_WARM_WORKFLOW:-}" ] && set -- "$@" --workflow "$ENACT_WARM_WORKFLOW"
+            enact ci cache-pack probe "$@"; return $?
+          fi
+          [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ] && [ -n "${GITHUB_REPOSITORY:-}" ] || { echo "R2 pointer probe: transient_error (missing_config) for $_sc"; return 1; }
+          _os=$(uname -s | tr '[:upper:]' '[:lower:]'); _a=$(uname -m)
+          case "$_m:$_a" in arch-independent:*) _oa="$_os";; rust:x86_64|rust:amd64) _oa="$_os-x86_64";; rust:aarch64|rust:arm64) _oa="$_os-aarch64";; *:x86_64|*:amd64) _oa="$_os-x64";; *:aarch64|*:arm64) _oa="$_os-arm64";; *) _oa="$_os-$_a";; esac
+          _u="${ENACT_CACHE_PUBLIC_URL%/}/cache-pack/v1/${GITHUB_REPOSITORY}/${_sc}/${_oa}${_v:+/$_v}/pointers/${_ptr}.json"
+          _t=$(mktemp); _c=$(curl -sS -o "$_t" -w '%{http_code}' --max-time 10 "$_u" 2>/dev/null || echo 000)
+          if [ "$_c" = 200 ]; then
+            _wf=$(jq -r '.provenance.workflow // empty' "$_t" 2>/dev/null || true); rm -f "$_t"
+            [ -z "${ENACT_WARM_WORKFLOW:-}" ] || [ "$_wf" = "$ENACT_WARM_WORKFLOW" ] && { echo "R2 pointer probe: fresh ($_sc)"; return 0; }
+            echo "R2 pointer probe: present_refused (provenance_mismatch) for $_sc"; return 1
+          fi
+          rm -f "$_t"; [ "$_c" = 404 ] && echo "R2 pointer probe: missing ($_sc)" || echo "R2 pointer probe: transient_error (http=$_c) for $_sc"; return 1
+        }
+        changed=0
+        if [ "$full_warm" = "1" ]; then
+          changed=1
+        else
+          while IFS= read -r f || [ -n "$f" ]; do
+            case "$f" in
+              go.mod|*/go.mod|go.sum|*/go.sum|go.work|go.work.sum|enve.lock|*/enve.lock|enve.cue|*/enve.cue)
+                changed=1
+                break
+                ;;
+            esac
+          done < "$files_tmp"
+        fi
+        skip=false
+        if [ "$changed" = "0" ]; then
+          if probe_r2_pointer "$GO_MOD_PACK_SCOPE" "" rust; then
+            skip=true
+          fi
+        fi
+        echo "skip=$skip" >> "$GITHUB_OUTPUT"
+        echo "Go module pack fast-skip (event=${ENACT_EVENT_NAME:-}, full=$full_warm, changed=$changed): skip=$skip"
+      env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
+        GH_TOKEN: ${{ github.token }}
+        GO_MOD_PACK_SCOPE: go-mod-download
     - name: Probe Runner Caches
       id: runner_caches
+      if: ${{ steps.go_mod_pack_select.outputs.skip != 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -74,7 +148,359 @@ jobs:
         echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
         printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout Repository (sparse) from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.go_mod_pack_select.outputs.skip != 'true' }}
+      continue-on-error: true
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        mirror="$ENACT_GIT_MIRROR"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+        scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        if [ "$scored_control" -ne 1 ]; then
+        echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+        exit 1
+        fi
+        case "$ENACT_CONTROL_CHECKOUT_SHA" in
+        *[!0-9a-fA-F]*)
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        ;;
+        esac
+        if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        fi
+        target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+        echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+        exit 1
+        fi
+        export GIT_CONFIG_COUNT=2
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        export GIT_CONFIG_KEY_1=safe.directory
+        export GIT_CONFIG_VALUE_1="$mirror"
+        is_sha1_hex() {
+        [ "${#1}" -eq 40 ] || return 1
+        case "$1" in
+        *[!0-9a-fA-F]*) return 1 ;;
+        esac
+        }
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+        pr_base_sha="$base_ref"
+        fi
+        depth="${ENACT_HOST_FETCH_DEPTH:-50}"
+        fetch_args=(--no-tags)
+        if [ "$depth" != "0" ]; then
+        fetch_args+=("--depth=$depth")
+        fi
+        refs=()
+        case "${GITHUB_REF:-}" in
+        refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
+        esac
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
+        fi
+        (
+        flock 9
+        if [ ! -f "$mirror/HEAD" ]; then
+        git init -q --bare "$mirror"
+        git -C "$mirror" config uploadpack.allowAnySHA1InWant true
+        git -C "$mirror" config gc.auto 0
+        fi
+        ref_current=""
+        case "${GITHUB_REF:-}" in
+        refs/heads/*|refs/pull/*|refs/tags/*) ref_current=$(git -C "$mirror" rev-parse --verify -q "$GITHUB_REF^{commit}" 2>/dev/null || true) ;;
+        *) ref_current="$target_sha" ;;
+        esac
+        base_missing=0
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
+        base_missing=1
+        fi
+        if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+        if [ "${#refs[@]}" -gt 0 ]; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "${refs[@]}" \
+        || git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        else
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        fi
+        if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        fi
+        fi
+        if is_sha1_hex "$pr_base_sha" && ! git -C "$mirror" cat-file -e "$pr_base_sha^{commit}" 2>/dev/null; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q --no-tags --depth=1 "$url" "$pr_base_sha" 2>/dev/null || true
+        fi
+        touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
+        ) 9>"$mirror.lock"
+        cd "$GITHUB_WORKSPACE"
+        trap 'rm -rf "$GITHUB_WORKSPACE/.git"' ERR
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        echo "$mirror/objects" > .git/objects/info/alternates
+        [ ! -f "$mirror/shallow" ] || cp "$mirror/shallow" .git/shallow
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local gc.auto 0
+        mirror_branches=()
+        case "${GITHUB_REF:-}" in
+        refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
+        esac
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        mirror_branches+=("$base_ref")
+        fi
+        if [ "${#mirror_branches[@]}" -gt 0 ]; then
+        for ref_branch in "${mirror_branches[@]}"; do
+        ref_sha=$(git -C "$mirror" rev-parse --verify -q "refs/heads/$ref_branch^{commit}" 2>/dev/null || true)
+        if [ -n "$ref_sha" ]; then
+        git update-ref "refs/remotes/origin/$ref_branch" "$ref_sha"
+        fi
+        done
+        fi
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+        raw_cone=()
+        for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+        [ -n "$_cone_src" ] || continue
+        while IFS= read -r entry; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        [ -n "$entry" ] && raw_cone+=("$entry")
+        done <<<"$_cone_src"
+        done
+        cone=()
+        to_check=()
+        if [ "${#raw_cone[@]}" -gt 0 ]; then
+        for entry in "${raw_cone[@]}"; do
+        case "$entry" in
+        */.enact-direct-files)
+        cone+=("$entry")
+        ;;
+        *)
+        to_check+=("$entry")
+        ;;
+        esac
+        done
+        fi
+        if [ "${#to_check[@]}" -gt 0 ]; then
+        idx=0
+        while IFS= read -r kind; do
+        entry="${to_check[$idx]}"
+        idx=$((idx + 1))
+        if [ "$kind" = "blob" ]; then
+        case "$entry" in
+        */*) cone+=("${entry%/*}/.enact-direct-files") ;;
+        esac
+        else
+        cone+=("$entry")
+        fi
+        done < <(
+        for entry in "${to_check[@]}"; do
+        printf '%s:%s\n' "${target_sha:-$GITHUB_SHA}" "$entry"
+        done | git cat-file --batch-check='%(objecttype)'
+        )
+        fi
+        if [ "${#cone[@]}" -gt 0 ]; then
+        git sparse-checkout set --cone "${cone[@]}"
+        fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git checkout -q --force --detach "$target_sha"
+        else
+        case "${GITHUB_REF:-}" in
+        refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+        *) git checkout -q --force --detach "$target_sha" ;;
+        esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+        echo "::error::host checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+        exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
+      env:
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_SPARSE_CONE: |-
+          .enact
+          cue.mod
+          .github
+          bin
+          products/tasks/services/egress-proxy
+          tools/phrocs
+          .enact/comp_egress_proxy.cue
+          .enact/comp_phrocs.cue
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.go_mod_pack_select.outputs.skip != 'true' }}
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+        scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        if [ "$scored_control" -ne 1 ]; then
+        echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+        exit 1
+        fi
+        case "$ENACT_CONTROL_CHECKOUT_SHA" in
+        *[!0-9a-fA-F]*)
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        ;;
+        esac
+        if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        fi
+        target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+        echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+        exit 1
+        fi
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        is_sha1_hex() {
+        [ "${#1}" -eq 40 ] || return 1
+        case "$1" in
+        *[!0-9a-fA-F]*) return 1 ;;
+        esac
+        }
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+        pr_base_sha="$base_ref"
+        fi
+        cd "$GITHUB_WORKSPACE"
+        # shellcheck disable=SC2015
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local protocol.version 2
+        git config --local fetch.parallel 0
+        git config --local checkout.workers 0
+        git config --local index.threads 0
+        git config --local advice.detachedHead false
+        git config --local gc.auto 0
+        cone=()
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+        for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+        [ -n "$_cone_src" ] || continue
+        while IFS= read -r entry; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        [ -n "$entry" ] && cone+=("$entry")
+        done <<<"$_cone_src"
+        done
+        fi
+        depth="${ENACT_FETCH_DEPTH:-1}"
+        fetch_args=(--no-tags --no-recurse-submodules)
+        if [ "$depth" != "0" ]; then
+        fetch_args+=("--depth=$depth")
+        fi
+        narrow_cone=0
+        if [ "${#cone[@]}" -gt 0 ] && [ "${#cone[@]}" -le 8 ]; then
+        narrow_cone=1
+        for entry in "${cone[@]}"; do
+        case "$entry" in
+        . | ./ | .. | ../*)
+        narrow_cone=0
+        break
+        ;;
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
+        ;;
+        *)
+        narrow_cone=0
+        break
+        ;;
+        esac
+        done
+        fi
+        if [ "$narrow_cone" = 1 ]; then
+        fetch_args+=(--filter=blob:none)
+        fi
+        fetched=0
+        if is_sha1_hex "$pr_base_sha" && [ "$pr_base_sha" != "$target_sha" ]; then
+        if git fetch -q "${fetch_args[@]}" origin "$target_sha" "$pr_base_sha" 2>/dev/null; then
+        fetched=1
+        fi
+        fi
+        if [ "$fetched" -ne 1 ]; then
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git fetch -q "${fetch_args[@]}" origin "$target_sha"
+        else
+        git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
+        || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+        fi
+        fi
+        if [ "${#cone[@]}" -gt 0 ]; then
+        normalized=()
+        for entry in "${cone[@]}"; do
+        case "$entry" in
+        */.enact-direct-files)
+        normalized+=("$entry")
+        ;;
+        *)
+        kind=$(git cat-file -t "$target_sha:$entry" 2>/dev/null || true)
+        if [ "$kind" = "blob" ]; then
+        case "$entry" in
+        */*) normalized+=("${entry%/*}/.enact-direct-files") ;;
+        esac
+        else
+        normalized+=("$entry")
+        fi
+        ;;
+        esac
+        done
+        if [ "${#normalized[@]}" -gt 0 ]; then
+        git sparse-checkout set --cone "${normalized[@]}"
+        fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git checkout -q --force --detach "$target_sha"
+        else
+        case "$GITHUB_REF" in
+        refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+        *) git checkout -q --force --detach "$target_sha" ;;
+        esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+        echo "::error::shallow sparse checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+        exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) (shallow sparse)"
+      env:
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_SPARSE_CONE: |-
+          .enact
+          cue.mod
+          .github
+          bin
+          products/tasks/services/egress-proxy
+          tools/phrocs
+          .enact/comp_egress_proxy.cue
+          .enact/comp_phrocs.cue
     - name: Fetch enact & enve
+      if: ${{ steps.go_mod_pack_select.outputs.skip != 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
@@ -110,6 +536,7 @@ jobs:
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
+      if: ${{ steps.go_mod_pack_select.outputs.skip != 'true' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -129,84 +556,6 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse) from the Host Mirror
-      id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
-      continue-on-error: true
-      run: |
-        enact ci checkout --mode host --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-    - name: Checkout Repository (sparse)
-      id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
-      run: |
-        enact ci checkout --mode cold --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_FETCH_DEPTH: "1"
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-    - name: Check Go Module Inputs Changed (Fast Skip)
-      id: go_mod_pack_select
-      run: |-
-        set -eu
-        zero_sha="0000000000000000000000000000000000000000"
-        full_warm=0
-        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
-          full_warm=1
-        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
-          full_warm=1
-        fi
-        files_tmp=$(mktemp)
-        trap 'rm -f "$files_tmp"' EXIT
-        if [ "$full_warm" = "0" ]; then
-          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
-            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
-          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
-            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
-              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
-              if [ "${count:-300}" -ge 300 ]; then
-                full_warm=1
-              else
-                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
-              fi
-            else
-              full_warm=1
-            fi
-          else
-            full_warm=1
-          fi
-        fi
-        changed=0
-        if [ "$full_warm" = "1" ]; then
-          changed=1
-        else
-          while IFS= read -r f || [ -n "$f" ]; do
-            case "$f" in
-              go.mod|*/go.mod|go.sum|*/go.sum|go.work|go.work.sum|enve.lock|*/enve.lock|enve.cue|*/enve.cue)
-                changed=1
-                break
-                ;;
-            esac
-          done < "$files_tmp"
-        fi
-        skip=false
-        if [ "$changed" = "0" ]; then
-          if enact ci cache-pack probe --scope "$GO_MOD_PACK_SCOPE" --arch-mode rust --workflow "$ENACT_WARM_WORKFLOW"; then
-            skip=true
-          fi
-        fi
-        echo "skip=$skip" >> "$GITHUB_OUTPUT"
-        echo "Go module pack fast-skip (event=${ENACT_EVENT_NAME:-}, full=$full_warm, changed=$changed): skip=$skip"
-      env:
-        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
-        ENACT_EVENT_NAME: ${{ github.event_name }}
-        ENACT_PUSH_BEFORE: ${{ github.event.before }}
-        ENACT_PUSH_SHA: ${{ github.sha }}
-        ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
-        GH_TOKEN: ${{ github.token }}
-        GO_MOD_PACK_SCOPE: go-mod-download
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: ${{ steps.go_mod_pack_select.outputs.skip != 'true' }}
@@ -629,7 +978,7 @@ jobs:
         narrow_cone=0
         break
         ;;
-        .* | cue.mod | cue.mod/* | bin | bin/* | */*)
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
         ;;
         *)
         narrow_cone=0
@@ -1334,7 +1683,7 @@ jobs:
         narrow_cone=0
         break
         ;;
-        .* | cue.mod | cue.mod/* | bin | bin/* | */*)
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
         ;;
         *)
         narrow_cone=0
@@ -1925,7 +2274,7 @@ jobs:
         narrow_cone=0
         break
         ;;
-        .* | cue.mod | cue.mod/* | bin | bin/* | */*)
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
         ;;
         *)
         narrow_cone=0
@@ -2004,7 +2353,7 @@ jobs:
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
         lookup-only: "true"
         path: |-
           /tmp/.cache/uv
@@ -2096,11 +2445,11 @@ jobs:
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
     - name: Record Restored Package Caches
       if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.warm_select.outputs.python == 'true' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.warm_select.outputs.any == 'true' }}
       continue-on-error: true
@@ -2156,8 +2505,77 @@ jobs:
       group: warm-r2-nix-store-${{ github.sha }}
       cancel-in-progress: false
     steps:
+    - name: Check enve.lock Changes
+      id: nix_store_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        selected=""
+        add_lock() {
+          _l="$1"
+          case " $selected " in
+            *" $_l "*) ;;
+            *) selected="${selected:+$selected }$_l" ;;
+          esac
+        }
+        if [ "$full_warm" = "1" ]; then
+          while IFS= read -r l || [ -n "$l" ]; do
+            [ -n "$l" ] || continue
+            add_lock "$l"
+          done <<EOF
+        ${NIX_STORE_PIPELINE_LOCKS:-}
+        EOF
+        else
+          while IFS= read -r f || [ -n "$f" ]; do
+            case "$f" in
+              enve.lock|*/enve.lock) add_lock "$f" ;;
+            esac
+          done < "$files_tmp"
+        fi
+        needed=false
+        if [ -n "$selected" ]; then
+          needed=true
+        fi
+        {
+          echo "needed=$needed"
+          echo "locks=$selected"
+        } >> "$GITHUB_OUTPUT"
+        echo "Nix store warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed locks=${selected:-<none>}"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        GH_TOKEN: ${{ github.token }}
+        NIX_STORE_PIPELINE_LOCKS: enve.lock
     - name: Probe Runner Caches
       id: runner_caches
+      if: ${{ steps.nix_store_select.outputs.needed == 'true' }}
       run: |
         set -euo pipefail
         host="${ENACT_HOST_CACHE:-}"
@@ -2175,7 +2593,7 @@ jobs:
         printf 'Host cache: %s\n' "${host:-none}"
     - name: Checkout enve Lockfiles from the Host Mirror
       id: host_checkout
-      if: ${{ steps.runner_caches.outputs.host != '' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.nix_store_select.outputs.needed == 'true' }}
       continue-on-error: true
       run: |
         set -euo pipefail
@@ -2361,7 +2779,7 @@ jobs:
           enve.lock
     - name: Checkout enve Lockfiles
       id: sparse_checkout
-      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      if: ${{ (steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure') && steps.nix_store_select.outputs.needed == 'true' }}
       run: |
         set -euo pipefail
         url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
@@ -2442,7 +2860,7 @@ jobs:
         narrow_cone=0
         break
         ;;
-        .* | cue.mod | cue.mod/* | bin | bin/* | */*)
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
         ;;
         *)
         narrow_cone=0
@@ -2514,75 +2932,6 @@ jobs:
           .enact
           enve.cue
           enve.lock
-    - name: Check enve.lock Changes
-      id: nix_store_select
-      run: |-
-        set -eu
-        zero_sha="0000000000000000000000000000000000000000"
-        full_warm=0
-        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
-          full_warm=1
-        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
-          full_warm=1
-        fi
-        files_tmp=$(mktemp)
-        trap 'rm -f "$files_tmp"' EXIT
-        if [ "$full_warm" = "0" ]; then
-          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
-            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
-          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
-            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
-              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
-              if [ "${count:-300}" -ge 300 ]; then
-                full_warm=1
-              else
-                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
-              fi
-            else
-              full_warm=1
-            fi
-          else
-            full_warm=1
-          fi
-        fi
-        selected=""
-        add_lock() {
-          _l="$1"
-          [ -f "$_l" ] || return 0
-          case " $selected " in
-            *" $_l "*) ;;
-            *) selected="${selected:+$selected }$_l" ;;
-          esac
-        }
-        if [ "$full_warm" = "1" ]; then
-          while IFS= read -r l || [ -n "$l" ]; do
-            [ -n "$l" ] || continue
-            add_lock "$l"
-          done <<EOF
-        ${NIX_STORE_PIPELINE_LOCKS:-}
-        EOF
-        else
-          while IFS= read -r f || [ -n "$f" ]; do
-            case "$f" in
-              enve.lock|*/enve.lock) add_lock "$f" ;;
-            esac
-          done < "$files_tmp"
-        fi
-        needed=false
-        if [ -n "$selected" ]; then
-          needed=true
-        fi
-        {
-          echo "needed=$needed"
-          echo "locks=$selected"
-        } >> "$GITHUB_OUTPUT"
-        echo "Nix store warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed locks=${selected:-<none>}"
-      env:
-        ENACT_EVENT_NAME: ${{ github.event_name }}
-        ENACT_PUSH_BEFORE: ${{ github.event.before }}
-        ENACT_PUSH_SHA: ${{ github.sha }}
-        GH_TOKEN: ${{ github.token }}
-        NIX_STORE_PIPELINE_LOCKS: enve.lock
     - name: Fetch enact & enve
       if: ${{ steps.nix_store_select.outputs.needed == 'true' }}
       timeout-minutes: 5
@@ -2654,7 +3003,11 @@ jobs:
           exit 1
         fi
         set -f
-        set -- ${NIX_STORE_TARGET_LOCKS:-}
+        existing=""
+        for _l in ${NIX_STORE_TARGET_LOCKS:-}; do
+          [ -f "$_l" ] && existing="${existing:+$existing }$_l"
+        done
+        set -- $existing
         set +f
         if [ "$#" -eq 0 ]; then
           echo "No target enve.lock files to mirror."
