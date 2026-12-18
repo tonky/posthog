@@ -10,6 +10,7 @@ pipeline: components: oauth_proxy: {
 	workspace_scope: include: ["services/oauth-proxy", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["services/oauth-proxy/tests/**/*.test.ts"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	typecheck: "pnpm --filter=@posthog/auth-proxy typecheck"
 	test:      #"bash -c 'exec pnpm exec vitest run "${@#services/oauth-proxy/}"' _ {targets}"#

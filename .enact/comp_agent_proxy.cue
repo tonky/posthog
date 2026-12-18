@@ -10,6 +10,7 @@ pipeline: components: agent_proxy: {
 	workspace_scope: include: ["services/agent-proxy", "ee/hogai/sandbox", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["services/agent-proxy/tests/**/*.test.ts"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	lint:      "pnpm --filter=@posthog/agent-proxy lint"
 	typecheck: "pnpm --filter=@posthog/agent-proxy typecheck"

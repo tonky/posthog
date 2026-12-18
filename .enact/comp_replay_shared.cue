@@ -10,6 +10,7 @@ pipeline: components: replay_shared: {
 	workspace_scope: include: ["common/replay-shared", "frontend", ".github/scripts", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["common/replay-shared/src/**/*.test.ts"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	test: #"bash -c 'exec pnpm exec jest "${@#common/replay-shared/}"' _ {targets}"#
 }

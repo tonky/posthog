@@ -10,6 +10,7 @@ pipeline: components: openapi_codegen: {
 	workspace_scope: include: ["tools/openapi-codegen", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["tools/openapi-codegen/tests/**/*.test.mjs"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	test: #"bash -c 'exec pnpm exec vitest run "${@#tools/openapi-codegen/}"' _ {targets}"#
 }

@@ -10,6 +10,7 @@ pipeline: components: credentials_service: {
 	workspace_scope: include: ["services/credentials-service", "posthog/integrations", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["services/credentials-service/tests/unit/**/*.test.ts"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	lint:      "pnpm --filter=@posthog/credentials-service lint"
 	typecheck: "pnpm --filter=@posthog/credentials-service typecheck"
