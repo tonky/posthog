@@ -326,9 +326,9 @@ done
 # (rustls with both crypto providers, serde_json's float_roundtrip, flate2's zlib-rs backend)
 # and fail tests upstream passes. cohort-seeder's tests need ci-rust.yml's features.
 own_build() {
-    local _warm_pkgs="${ENACT_RUST_DOMAIN_PKGS:-}"
-    if [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
-        _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    local _warm_pkgs=""
+    if [ -n "${ENACT_RUST_WARM_PKGS:-}" ] && [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
+        _warm_pkgs="${ENACT_RUST_WARM_PKGS}"
     fi
     if [ -n "$_warm_pkgs" ] && [ "$1" != "cohort-seeder" ] && [ "$1" != "capture" ] && [ "$1" != "personhog-router" ] && [ "$1" != "personhog-common" ]; then
         own=()
@@ -378,12 +378,12 @@ nextest() {
     local own
     own_build "$package"
     local effective_filter="$filter"
-    # When ENACT_RUST_WARM_PKGS (or ENACT_RUST_DOMAIN_PKGS) is set, own_build passes the pack's
-    # exact warm `-p` set for non-isolated packages (0 third-party dep rebuilds in both plain and
-    # recording modes), while we scope nextest execution to this package via `-E package(=$package)`.
-    local _warm_pkgs="${ENACT_RUST_DOMAIN_PKGS:-}"
-    if [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
-        _warm_pkgs="${ENACT_RUST_WARM_PKGS:-${ENACT_RUST_DOMAIN_PKGS:-}}"
+    # When ENACT_RUST_WARM_PKGS is set with a warm mtimes pack, own_build passes the pack's
+    # exact warm `-p` set for non-isolated packages, while we scope nextest execution to this
+    # package via `-E package(=$package)`. Otherwise own_build uses plain `-p <pkg>`.
+    local _warm_pkgs=""
+    if [ -n "${ENACT_RUST_WARM_PKGS:-}" ] && [ -f "${CARGO_TARGET_DIR:-$root/rust/target}/.enact-source-mtimes.json" ]; then
+        _warm_pkgs="${ENACT_RUST_WARM_PKGS}"
     fi
     if [ -n "$_warm_pkgs" ] && [ "$package" != "cohort-seeder" ] && [ "$package" != "capture" ] && [ "$package" != "personhog-router" ] && [ "$package" != "personhog-common" ]; then
         if [ -n "$effective_filter" ]; then

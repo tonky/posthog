@@ -155,6 +155,37 @@ class RustCiEnvNoSccacheTest(unittest.TestCase):
         self.assertEqual(proc.stdout.strip(), "__UNSET__|__UNSET__|__UNSET__")
         self.assertFalse(log.exists(), "rust_ci_env.sh must not invoke sccache")
 
+    def test_warm_base_sets_cargo_target_dir_when_present(self) -> None:
+        warm_target = self.tmp / "warm-base" / "repo" / "rust" / "target"
+        warm_target.mkdir(parents=True)
+        env = {
+            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
+            "HOME": str(self.tmp),
+            "ENACT_WARM_BASE": str(self.tmp / "warm-base"),
+        }
+        cmd = f'source "{RUST_CI_ENV}"\nprintf "%s\\n" "${{CARGO_TARGET_DIR-__UNSET__}}"\n'
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), str(warm_target))
+
+        # Without ENACT_WARM_BASE, CARGO_TARGET_DIR remains unset.
+        env.pop("ENACT_WARM_BASE")
+        proc2 = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc2.stdout.strip(), "__UNSET__")
+
 
 class RustLintDomainPartitionTest(unittest.TestCase):
     def test_all_rust_workspace_members_covered_by_lint_domains(self) -> None:
