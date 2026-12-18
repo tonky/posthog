@@ -1,6 +1,6 @@
 package replay
 
-// Re-recorded on ax102 512 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
+// Complete remaining 510 partial + agent in single-attempt 512 MiB pass (77c6e55662).
 
 pipeline: components: frontend: {
 	name:        "frontend"
