@@ -177,3 +177,4 @@ class TestErrorInjection:
             for _ in range(10):
                 resp = client.get("/v1/charges?limit=1")
                 assert resp.status_code == 200
+# tia-1line-check

@@ -234,3 +234,4 @@ func TestCheckAccessAuthenticatesPolicyAccess(t *testing.T) {
 	_, err = CheckAccess(context.Background(), request)
 	require.NoError(t, err)
 }
+// tia-1line-check

@@ -414,3 +414,4 @@ func TestResolveConfigPath(t *testing.T) {
 		}
 	})
 }
+// tia-1line-check

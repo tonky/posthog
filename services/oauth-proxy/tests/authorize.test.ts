@@ -269,3 +269,4 @@ describe('handleAuthorize', () => {
         )
     })
 })
+// tia-1line-check

@@ -104,3 +104,4 @@ describe('RootErrorBoundary', () => {
         expect(sendBeacon).not.toHaveBeenCalled()
     })
 })
+// tia-1line-check

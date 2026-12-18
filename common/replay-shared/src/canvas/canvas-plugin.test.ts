@@ -614,3 +614,4 @@ describe('CanvasReplayerPlugin', () => {
         })
     })
 })
+// tia-1line-check
