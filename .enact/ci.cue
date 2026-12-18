@@ -33,6 +33,9 @@ pipeline: schema.#Pipeline & {
 			package_manager: "pnpm"
 			cache_pack:      true
 		}
+		python: {
+			package_manager: "uv"
+		}
 	}
 
 	ci: {
