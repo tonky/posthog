@@ -1,6 +1,6 @@
 package replay
 
-// Complete last 129 frontend targets (fe-4 99 + fe-5 30) on ax102 512 MiB (77c6e55662).
+// Complete final 119 frontend targets (fe-4 solo on ax102 512 MiB, 77c6e55662).
 
 pipeline: components: frontend: {
 	name:        "frontend"
