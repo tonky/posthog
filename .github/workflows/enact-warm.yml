@@ -331,8 +331,10 @@ jobs:
           cue.mod
           .github
           bin
-          services/oauth-proxy
+          services/agent-proxy
+          ee/hogai/sandbox
           patches
+          services/oauth-proxy
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5
@@ -454,7 +456,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"services/oauth-proxy\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"services/agent-proxy\",\"services/oauth-proxy\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
