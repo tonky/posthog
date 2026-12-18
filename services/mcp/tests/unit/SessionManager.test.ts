@@ -53,6 +53,7 @@ describe('SessionManager', () => {
 
     describe('getSessionUuid', () => {
         it('should return existing session uuid if it exists', async () => {
+        const _tiaCheck = 1
             const sessionId = 'test-session-123'
             const existingUuid = 'existing-uuid-456'
 
