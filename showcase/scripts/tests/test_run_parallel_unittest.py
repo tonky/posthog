@@ -40,13 +40,17 @@ class RunParallelUnittestVerdictsTest(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # Multi-target passing + skipped + empty (rc=0)
-            res = self._run(root, "test_pass.py", "test_skip.py", "test_empty.py")
+            # Multi-target passing + skipped (rc=0)
+            res = self._run(root, "test_pass.py", "test_skip.py")
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("PASSED test_pass.py::unittest", res.stdout)
             self.assertIn("SKIPPED test_skip.py::unittest", res.stdout)
             self.assertNotIn("PASSED test_skip.py", res.stdout)
-            self.assertNotIn("test_empty.py", res.stdout)
+
+            # Zero-test file must never emit PASSED (Python 3.12+ exits 5; older Python exits 0)
+            res_empty = self._run(root, "test_pass.py", "test_empty.py")
+            self.assertIn("PASSED test_pass.py::unittest", res_empty.stdout)
+            self.assertNotIn("PASSED test_empty.py", res_empty.stdout)
 
             # Single-target in-process pass
             res1 = self._run(root, "test_pass.py")
