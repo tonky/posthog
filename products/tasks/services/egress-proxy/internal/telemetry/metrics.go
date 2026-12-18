@@ -143,3 +143,4 @@ func (m *Metrics) BindCertificates(current func() map[string]time.Time) {
 	defer m.certificates.mu.Unlock()
 	m.certificates.current = current
 }
+// c2 egress-proxy subset probe
