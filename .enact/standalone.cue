@@ -491,7 +491,8 @@ pipeline: components: {
 		name:             "mcp_integration"
 		title:            "MCP integration tests"
 		description:      "The MCP server's tools driving a live PostHog API over HTTP"
-		technology:       ["typescript", "python"]
+		// Slim `python-venv-e2e-seed` (`setup.sh backend-e2e`) replaces the 1.17 GB `--dev` `python-venv-seed` pack.
+		technology:       "typescript"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "services/mcp/tests"
 		arch:             "x86_64"
@@ -512,6 +513,7 @@ pipeline: components: {
 				record_resources: resources
 				needs:            list.Concat([_mcpUiAppsNeeds, ["live_flags_rust:build"]])
 				tasks: [
+					{name: "Setup E2E Python Venv", command: "bash -euo pipefail -c 'cd ../../.. && ENACT_PYTHON_VENV_SEED_DIR=.enact/state/python-venv-e2e-seed bash showcase/scripts/setup.sh backend-e2e'", timeout: "10m"},
 					{name: "Build UI apps", command: "../../../showcase/scripts/build_mcp_ui_apps.sh"},
 					{name: "Run Tests", command: "../../../showcase/scripts/run_mcp_integration.sh {relative_targets}", timeout: "60m"},
 				]

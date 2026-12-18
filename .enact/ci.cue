@@ -88,23 +88,23 @@ _testStage: {
 }
 
 _hogvmNativeInputs: [
-	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs-rust/enve.lock", "rust/Cargo.toml", ".cargo/config*", "rust/.cargo/config*",
 	"rust/common/.cargo/config*", "rust/common/hogvm/.cargo/config*", "rust/common/hogvm/node/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/common/hogvm/Cargo.toml", "rust/common/hogvm/build.rs",
 	"rust/common/hogvm/src/**", "rust/common/hogvm/node/Cargo.toml", "rust/common/hogvm/node/Cargo.lock",
 	"rust/common/hogvm/node/build.rs", "rust/common/hogvm/node/src/**", "rust/common/hogvm/node/package.json",
-	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/build_hogvm.sh",
+	"rust/common/hogvm/node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
 ]
 _replayAnonymizerInputs: [
-	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs-rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/replay-anonymizer/Cargo.toml", "rust/replay-anonymizer/src/**",
 	"rust/replay-anonymizer-node/Cargo.toml", "rust/replay-anonymizer-node/src/**",
 	"rust/replay-anonymizer-node/package.json", "rust/replay-anonymizer-node/tsconfig.json",
-	"rust/replay-anonymizer-node/turbo.json", "turbo.json",
+	"rust/replay-anonymizer-node/turbo.json", "turbo.json", "showcase/scripts/native_addon_cache.py",
 ]
 
 _replayCoreV4Inputs: [
-	".enact/env/nodejs/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
+	".enact/env/nodejs-rust/enve.lock", "rust/Cargo.toml", "rust/Cargo.lock", ".cargo/config*", "rust/.cargo/config*",
 	"rust-toolchain*", "rust/rust-toolchain*", "rust/ai-research/replay-core-v4/Cargo.toml", "rust/ai-research/replay-core-v4/src/**",
 	"rust/ai-research/replay-core-v4-node/Cargo.toml", "rust/ai-research/replay-core-v4-node/src/**",
 	"rust/ai-research/replay-core-v4-node/package.json", "rust/ai-research/replay-core-v4-node/tsconfig.json",
@@ -244,6 +244,31 @@ pipeline: schema.#Pipeline & {
 				jobs:       [J.test]
 			}
 		}
+		"python-venv-e2e-seed": {
+			name:                "E2E slim Python venv seed"
+			paths:               [".enact/state/python-venv-e2e-seed"]
+			version:             "1"
+			scope:               "shared"
+			host:                false
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
+			key: [
+				".enact/env/py-lite/enve.lock",
+				"pyproject.toml",
+				"uv.lock",
+				"showcase/scripts/setup.sh",
+				"showcase/scripts/backend_runtime.py",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/py-lite/enve.cue"
+				command:          "ENACT_PYTHON_VENV_SEED_EXPORT=.enact/state/python-venv-e2e-seed bash showcase/scripts/setup.sh backend-e2e"
+			}
+			used_by: {
+				components: ["e2e", "mcp_integration"]
+				jobs:       [J.test]
+			}
+		}
 		"native-addon-outputs": {
 			name:       "ABI-keyed verified prebuilt Node.js native addons"
 			paths:      [".enact/state/native-addons"]
@@ -253,9 +278,8 @@ pipeline: schema.#Pipeline & {
 			key:        _nativeAddonOutputsInputs
 			seed: {
 				worker:           "github"
-				environment_file: ".enact/env/nodejs/enve.cue"
-				install:          ["node"]
-				command:          "bash -ec 'python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
+				environment_file: ".enact/env/nodejs-rust/enve.cue"
+				command:          "bash -ec 'pnpm --filter=@posthog/replay-anonymizer --filter=@posthog/ai-research-v4-native install --frozen-lockfile --ignore-scripts && python3 showcase/scripts/native_addon_cache.py ensure && python3 showcase/scripts/native_addon_cache.py verify'"
 			}
 			used_by: {
 				components: ["nodejs", "nodejs_cdp", "nodejs_replay", "nodejs_servers", "e2e_build"]

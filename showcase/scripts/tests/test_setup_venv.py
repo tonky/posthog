@@ -66,7 +66,12 @@ sys.exit(0)
         return marker
 
     def _run_setup_backend(
-        self, repo: Path, uv_cache: Path, bin_dir: Path, extra_env: dict[str, str] | None = None
+        self,
+        repo: Path,
+        uv_cache: Path,
+        bin_dir: Path,
+        extra_env: dict[str, str] | None = None,
+        mode: str = "backend",
     ) -> subprocess.CompletedProcess[str]:
         env = os.environ.copy()
         env.update(
@@ -81,7 +86,7 @@ sys.exit(0)
         if extra_env:
             env.update(extra_env)
         return subprocess.run(
-            ["bash", str(repo / "showcase/scripts/setup.sh"), "backend"],
+            ["bash", str(repo / "showcase/scripts/setup.sh"), mode],
             cwd=repo,
             env=env,
             text=True,
@@ -604,6 +609,100 @@ sys.exit(0)
             self.assertIn("skipped uv sync + bytecode compile", res_exdev.stderr)
             exdev_calls = marker_exdev.read_text().splitlines() if marker_exdev.exists() else []
             self.assertFalse(any(c.startswith("sync ") for c in exdev_calls), exdev_calls)
+
+    def test_backend_e2e_seed_flags_mv_hydration_and_cross_mode_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            uv_cache = root / "uv-cache"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            marker = self._make_fake_uv(bin_dir)
+            uv_bin = bin_dir / "uv"
+            uv_bin.write_text(
+                uv_bin.read_text().replace(
+                    'if args and args[0] == "sync":\n',
+                    'if args and args[0] == "sync":\n'
+                    "    venv = Path.cwd() / '.venv'\n"
+                    "    if not venv.exists():\n"
+                    "        py = args[args.index('--python') + 1]\n"
+                    "        (venv / 'bin').mkdir(parents=True, exist_ok=True)\n"
+                    "        os.symlink(py, venv / 'bin' / 'python')\n"
+                    "        os.symlink(py, venv / 'bin' / 'python3')\n"
+                    "        (venv / 'bin' / 'granian').write_text('#!/old/producer/.venv/bin/python3\\nprint(1)\\n')\n"
+                    "        (venv / 'pyvenv.cfg').write_text(f'home = {Path(py).parent}\\n')\n",
+                )
+            )
+            uv_bin.chmod(uv_bin.stat().st_mode | stat.S_IXUSR)
+
+            # 1. Produce backend-e2e seed: uses --no-dev, --no-install-package playwright, no --compile-bytecode,
+            #    records mode=backend-e2e in manifest, and strips external python* symlinks for cache-pack safety.
+            producer = self._init_repo(root / "producer-e2e")
+            seed_e2e = root / "seed-e2e"
+            res_prod = self._run_setup_backend(
+                producer,
+                uv_cache,
+                bin_dir,
+                extra_env={"ENACT_HOST_CACHE": "", "ENACT_PYTHON_VENV_SEED_EXPORT": str(seed_e2e)},
+                mode="backend-e2e",
+            )
+            self.assertEqual(res_prod.returncode, 0, res_prod.stderr + res_prod.stdout)
+            prod_calls = marker.read_text().splitlines()
+            sync_calls = [c for c in prod_calls if c.startswith("sync ")]
+            self.assertEqual(len(sync_calls), 1, prod_calls)
+            self.assertIn("--no-dev", sync_calls[0])
+            self.assertNotIn("--dev", sync_calls[0])
+            self.assertNotIn("--compile-bytecode", sync_calls[0])
+            self.assertNotIn("--no-install-package playwright", sync_calls[0])
+            manifest = json.loads((seed_e2e / "seed-manifest.json").read_text())
+            self.assertEqual(manifest.get("mode"), "backend-e2e")
+            self.assertFalse((seed_e2e / "venv/bin/python").exists(), "external python symlink should be stripped")
+            self.assertFalse((seed_e2e / "venv/bin/python3").exists(), "external python3 symlink should be stripped")
+
+            # 2. Cross-mode rejection: `backend` (--dev) MUST reject a `backend-e2e` seed (fail closed).
+            marker.unlink()
+            consumer_dev = self._init_repo(root / "consumer-dev")
+            res_dev = self._run_setup_backend(
+                consumer_dev,
+                uv_cache,
+                bin_dir,
+                extra_env={
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "ENACT_HOST_CACHE": "",
+                    "ENACT_PYTHON_VENV_SEED_DIR": str(seed_e2e),
+                },
+                mode="backend",
+            )
+            self.assertEqual(res_dev.returncode, 0, res_dev.stderr + res_dev.stdout)
+            self.assertIn("seed mode mismatch", res_dev.stderr)
+            self.assertIn("python venv seed rejected; falling back to uv sync", res_dev.stderr)
+            dev_calls = marker.read_text().splitlines()
+            self.assertTrue(any("--dev" in c for c in dev_calls), dev_calls)
+            self.assertTrue((seed_e2e / "venv/pyvenv.cfg").is_file(), "rejected seed must not be moved")
+
+            # 3. Matching `backend-e2e` consumer on ephemeral github-hosted hydrates via O(1) mv and relinks python*.
+            marker.unlink()
+            consumer_e2e = self._init_repo(root / "consumer-e2e")
+            res_e2e = self._run_setup_backend(
+                consumer_e2e,
+                uv_cache,
+                bin_dir,
+                extra_env={
+                    "RUNNER_ENVIRONMENT": "github-hosted",
+                    "ENACT_HOST_CACHE": "",
+                    "ENACT_PYTHON_VENV_SEED_DIR": str(seed_e2e),
+                },
+                mode="backend-e2e",
+            )
+            self.assertEqual(res_e2e.returncode, 0, res_e2e.stderr + res_e2e.stdout)
+            self.assertFalse((seed_e2e / "venv").exists(), "ephemeral github-hosted backend-e2e should move seed")
+            self.assertTrue((consumer_e2e / ".venv/bin/python3").is_symlink())
+            self.assertTrue(
+                (consumer_e2e / ".venv/bin/granian")
+                .read_text()
+                .startswith(f"#!{consumer_e2e.resolve() / '.venv/bin/python3'}\n")
+            )
+            e2e_calls = marker.read_text().splitlines() if marker.exists() else []
+            self.assertFalse(any(c.startswith("sync ") for c in e2e_calls), e2e_calls)
 
 
 if __name__ == "__main__":

@@ -103,7 +103,7 @@ fi
 
 pg_url=""
 persons=""
-if [ "${ENACT_RUST_NO_POSTGRES:-0}" != "1" ] && [ -n "${ENVE_SERVICE_POSTGRES_PORT:-}" ] && [ -n "${PGHOST:-}" ] && [ -n "${PGPORT:-}" ]; then
+if [ "${ENACT_RUST_NO_POSTGRES:-0}" != "1" ] && [ -n "${PGHOST:-}" ] && [ -n "${PGPORT:-}" ]; then
     pg_url="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}"
     persons="$pg_url/posthog_persons"
     if [ "${ENACT_RUST_NO_TEST_DB:-0}" != "1" ] && { [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; }; then
@@ -422,7 +422,7 @@ nextest() {
         # Its sqlx pool's limit.
         0:property-defs-rs) args+=(--test-threads=4) ;;
         0:batch-import-worker | 0:cohort-core | 0:common-cohort-team-access)
-            run+=(DATABASE_URL="$TEST_DATABASE_URL")
+            run+=(DATABASE_URL="${TEST_DATABASE_URL:-}")
             ;;
         # The Postgres and ClickHouse tests, against the Django schema's database and this
         # run's ClickHouse (the seeder's CLICKHOUSE_URL; upstream's is its default
@@ -551,7 +551,7 @@ if [ -n "$ws_default_filter" ]; then
     nextest_workspace_batch "$ws_default_filter" || status=1
 fi
 if [ -n "$ws_testdb_filter" ]; then
-    nextest_workspace_batch "$ws_testdb_filter" DATABASE_URL="$TEST_DATABASE_URL" || status=1
+    nextest_workspace_batch "$ws_testdb_filter" DATABASE_URL="${TEST_DATABASE_URL:-}" || status=1
 fi
 
 if [ "$record" -eq 1 ] && { compgen -G "$traces/rust_*.json" >/dev/null || [ "${#passed[@]}" -gt 0 ]; }; then

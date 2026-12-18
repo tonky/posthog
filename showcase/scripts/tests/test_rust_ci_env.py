@@ -80,9 +80,10 @@ class RustCiEnvLinkerFlagsTest(unittest.TestCase):
     def test_mold_forwards_ld_run_path_as_rpath(self) -> None:
         rpath = "/nix/store/aaa-openssl/lib:/nix/store/bbb-zlib/lib:/nix/store/ccc-zstd/lib"
         out = self._source_env(with_mold=True, ld_run_path=rpath)
-        expected = f"-C link-arg=-fuse-ld=mold -C link-arg=-Wl,-rpath,{rpath}"
+        expected = "-C link-arg=-fuse-ld=mold -C link-arg=-Wl,-rpath,/nix/store/aaa-openssl/lib"
         self.assertIn(expected, out["X86"])
         self.assertIn(expected, out["ARM"])
+        self.assertNotIn("bbb-zlib", out["X86"])
         self.assertNotIn("-Wl,-rpath", out["DARWIN"])
         self.assertEqual(out["LINUX_LD"], "__UNSET__")
         self.assertEqual(out["LINUX_RPATH"], "__UNSET__")
@@ -163,12 +164,12 @@ class RustLintDomainPartitionTest(unittest.TestCase):
         assert members_block is not None
         members = re.findall(r'"([^"]+)"', members_block.group(1))
         rust_ci = (repo_root / ".enact/rust_ci.cue").read_text(encoding="utf-8")
-        domain_blocks = re.findall(r"_domainDirs:\s*\[(.*?)\]", rust_ci, re.S)
+        domain_blocks = re.findall(r"(?:_domainDirs|_svcDirs):\s*\[(.*?)\]", rust_ci, re.S)
         mapped: list[str] = []
         for blk in domain_blocks:
             mapped.extend(re.findall(r'"([^"]+)"', blk))
-        self.assertEqual(len(mapped), len(set(mapped)), "duplicate crate dir across rust_lint_* domains")
-        self.assertEqual(set(mapped), set(members), "rust_lint_* domains must cover all rust/Cargo.toml members")
+        self.assertEqual(len(mapped), len(set(mapped)), "duplicate crate dir across rust_lint_* / _rustService components")
+        self.assertEqual(set(mapped), set(members), "rust_lint_* and _rustService components must cover all rust/Cargo.toml members")
 
 
 if __name__ == "__main__":
