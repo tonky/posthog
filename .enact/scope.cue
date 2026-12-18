@@ -32,7 +32,7 @@ pipeline: {
 		"Dockerfile*", "LICENSE", "README.md",
 		"bin/*.py", "bin/*.mjs", "cli/**", "clickhouse-udfs/**",
 		"common/AGENTS.md", "common/CLAUDE.md", "common/README.md", "common/__init__.py",
-		"common/esbuilder/**", "common/fixtures/**", "common/hogql_parser/**", "common/hogvm/**",
+		"common/esbuilder/**", "common/fixtures/**", "common/hogql_parser/**",
 		"common/ingestion/**", "common/log-scrubbing/**", "common/migration_utils/**",
 		"common/plugin_transpiler/**", "common/replay-headless/**", "common/storybook/**",
 		"common/tailwind/**", "conftest.py",
