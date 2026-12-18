@@ -38,7 +38,7 @@ pipeline: {
 		"common/tailwind/**", "conftest.py",
 		"dagster_cloud.yaml", "depot.json", "devenv/**", "dist-workspace.toml",
 		"docker/**", "docker-compose*.yml", "docs/**", "ee/**", "frontend/**",
-		"funnel-udf/**", "hog/**", "hogli.yaml", "hoglint.*", "livestream/**",
+		"funnel-udf/**", "hog/**", "hogli.yaml", "hoglint.*",
 		"manage.py", "nodejs/**", "orca.yaml", "otel-collector-config.dev.yaml",
 		"owners.yaml", "packages/**", "playwright/**", "postcss.config.js",
 		"posthog/**", "posthog.json", "products/README.md",
