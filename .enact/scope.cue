@@ -3,7 +3,7 @@ package replay
 pipeline: {
 	// Include `bin` in every sparse cone (repo toolchain directory) and ignore unonboarded paths.
 	workspace_scope: {
-		include: ["bin"]
+		include: ["bin", "enve"]
 		ignore: [
 		".agents/**", ".claude/**", ".coderabbit.yaml", ".codex/**", ".config/**",
 		".cursor/**", ".cursorignore", ".cursorrules", ".dagster_home/**", ".depot/**",
@@ -39,7 +39,22 @@ pipeline: {
 		"dagster_cloud.yaml", "depot.json", "devenv/**", "dist-workspace.toml",
 		"docker/**", "docker-compose*.yml", "docs/README.md", "docs/internal/**", "docs/plans/**", "docs/published/**", "docs/superpowers/**", "ee/**",
 		"funnel-udf/**", "hog/**", "hogli.yaml", "hoglint.*",
-		"manage.py", "nodejs/**", "orca.yaml", "otel-collector-config.dev.yaml",
+		"manage.py",
+		"nodejs/src/ai-observability/**",
+		"nodejs/src/cdp/**",
+		"nodejs/src/ingestion/**",
+		"nodejs/src/logs/**",
+		"nodejs/src/messaging/**",
+		"nodejs/src/schema-check/**",
+		"nodejs/src/servers/**",
+		"nodejs/src/session-replay/**",
+		"nodejs/tests/ingestion/**",
+		"nodejs/tests/logs/**",
+		"nodejs/tests/scenarios/**",
+		"nodejs/tests/service-e2e/**",
+		"nodejs/tests/session-replay/**",
+		"nodejs/tests/*.serial.test.ts",
+		"orca.yaml", "otel-collector-config.dev.yaml",
 		"owners.yaml", "packages/llm-normalizer/**", "packages/owners-yaml/**", "packages/personhog-proto/**", "playwright/**", "postcss.config.js",
 		"posthog/**", "posthog.json", "products/README.md",
 		"products/__init__.py",
@@ -170,7 +185,7 @@ pipeline: {
 		"products/tasks/skills/**",
 		"products/tasks/tsconfig.json",
 		"products/tasks/turbo.json", "proto/**",
-		"pyproject.toml", "pytest.ini", "pytest_boot_gc.py", "rust/**",
+		"pytest.ini", "pytest_boot_gc.py", "rust/**",
 		"services/README.md",
 		"services/hogql-language-service/**", "services/integration-service/**",
 		"services/llm-gateway/**",
@@ -205,7 +220,7 @@ pipeline: {
 		"tools/traffic-sim/**",
 		"tools/warehouse_sources_vendor_selection.py",
 		"tools/workflow-plan/**",
-		"tsconfig.dev.json", "tsconfig.kea-typegen.json", "uv.lock",
+		"tsconfig.dev.json", "tsconfig.kea-typegen.json",
 		]
 	}
 
@@ -219,6 +234,7 @@ pipeline: {
 			"frontend:test",
 			"hogvm:test",
 			"mcp:test",
+			"nodejs_base:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",
 			"phrocs:test",
