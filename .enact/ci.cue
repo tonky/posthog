@@ -1,0 +1,187 @@
+package replay
+
+import (
+	"enact.dev/schema"
+)
+
+let J = pipeline.#jobs
+
+_preflightStage: {
+	name:      "preflight"
+	select:    [J.typecheck]
+	fail_fast: true
+	services:  "disabled"
+}
+
+_testStage: {
+	name:      "tests"
+	matrix:    true
+	select:    [J.test]
+	fail_fast: false
+	services:  "on_demand"
+}
+
+pipeline: schema.#Pipeline & {
+	name: "posthog-onboard"
+
+	analysis: {
+		record: "auto"
+	}
+
+	toolchain: {
+		node: {
+			package_manager: "pnpm"
+			cache_pack:      true
+		}
+	}
+
+	ci: {
+		gate:                true
+		dev_mode:            true
+		plan_artifact:       true
+		base_branch:         "onboard"
+		publish_environment: "enact-publisher"
+		detect:              {cpus: 4, memory_mb: 6144, prefer: "ax102"}
+		soft_placement:      {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
+		history:             {workflow: ".github/workflows/ci.yml"}
+		scheduler: max_matrix_size: 128
+		remote_cache: {
+			secrets: {
+				endpoint:               "R2_ENDPOINT"
+				bucket:                 "R2_BUCKET"
+				access_key_id:          "R2_ACCESS_KEY_ID"
+				secret_access_key:      "R2_SECRET_ACCESS_KEY"
+				read_access_key_id:     "R2_READ_ACCESS_KEY_ID"
+				read_secret_access_key: "R2_READ_SECRET_ACCESS_KEY"
+			}
+			public_url: "https://posthog-cache.tonky.dev"
+			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
+			repo:       "tonky/posthog"
+			branch:     "onboard"
+			pr: {
+				secrets: {
+					bucket:            "R2_PR_BUCKET"
+					access_key_id:     "R2_PR_ACCESS_KEY_ID"
+					secret_access_key: "R2_PR_SECRET_ACCESS_KEY"
+				}
+				ttl_days: 14
+			}
+		}
+		budget: {enforce: false, untraced_tests: 10, wall_minutes: 10}
+		workers: {
+			github: {
+				preset:             "github-public"
+				labels:             ["ubuntu-26.04"]
+				quota_group:        "github-public"
+				tier:               "on_demand"
+				available:          20
+				cost_per_min:       0
+				setup_overhead_sec: 80
+				throughput:         0.75
+				timeout_minutes:    60
+			}
+			mac1: {
+				labels:          ["self-hosted", "Linux", "ARM64", "tonky-ci"]
+				host_id:         "mac1"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.010
+				throughput:      1.6
+				timeout_minutes: 60
+				pool: {
+					cpus:      16
+					memory_mb: 36864
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 6, memory_mb: 13312}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			standard: {
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
+				host_id:         "ibp8"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.010
+				timeout_minutes: 60
+				pool: {
+					cpus:      14
+					memory_mb: 28672
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 6, memory_mb: 13312}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			l7: {
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
+				host_id:         "l7"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.006
+				throughput:      1.35
+				timeout_minutes: 60
+				pool: {
+					cpus:      16
+					memory_mb: 13312
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 8, memory_mb: 8192}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+			ax102: {
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci", "ax102"]
+				host_id:         "ax102"
+				tier:            "dedicated"
+				available:       1
+				cost_per_min:    0.008
+				throughput:      2.0
+				timeout_minutes: 60
+				pool: {
+					cpus:      32
+					memory_mb: 122880
+					quantization: {
+						label_prefix:       "tonky-ci"
+						cpu_step:           1
+						memory_step_mb:     1024
+						runtime_reserve_mb: 1024
+						min: {cpus: 1, memory_mb: 2048}
+						max: {cpus: 16, memory_mb: 32768}
+						control: {cpus: 2, memory_mb: 6144}
+					}
+				}
+			}
+		}
+	}
+
+	workflows: {
+		ci: {
+			layout:      "staged"
+			services:    "on_demand"
+			concurrency: {scope: "branch", cancel_in_progress: true}
+			triggers: {
+				push: branches: ["onboard"]
+				pull_request: branches: ["onboard"]
+				warm_branches: ["onboard"]
+			}
+			stages: [_preflightStage, _testStage]
+		}
+		local: {layout: "staged", services: "on_demand", stages: [_preflightStage, _testStage]}
+	}
+}
