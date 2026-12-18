@@ -104,6 +104,7 @@ profiles: dev: schema.#Profile & {
 	]
 	environment: {
 		TZ:                                         "UTC"
+		PGTZ:                                       "UTC"
 		TEST:                                       "1"
 		NO_PROXY:                                   "127.0.0.1,localhost,::1"
 		COREPACK_ENABLE_DOWNLOAD_PROMPT:            "0"
@@ -112,5 +113,20 @@ profiles: dev: schema.#Profile & {
 		TURBO_ENV_MODE:                             "loose"
 		UV_PYTHON_PREFERENCE:                       "only-system"
 		UV_PYTHON_DOWNLOADS:                        "never"
+	}
+	services: {
+		postgres: {
+			database: "posthog"
+			user:     "posthog"
+			port:     5432
+			command:  "postgres -D \"$DATA_DIR\" -k \"$SOCKET_DIR\" -p $PORT -c max_connections=1000 -c fsync=off -c synchronous_commit=off -c full_page_writes=off -c autovacuum=off -c idle_in_transaction_session_timeout=300000 -c max_prepared_transactions=10"
+			// initdb takes over the 30 s default hook budget on a loaded shared runner host.
+			lifecycle: {
+				timeout: "2m"
+				init: [
+					"initdb -D \"$DATA_DIR\" -U postgres --auth-local=trust --auth-host=trust --locale=C.UTF-8 --encoding=UTF8",
+				]
+			}
+		}
 	}
 }
