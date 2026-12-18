@@ -10,5 +10,5 @@ pipeline: components: agent: {
 	workspace_scope: include: ["packages/agent", "patches", "bin"]
 	shards: 1
 	resources: {cpus: 4, memory_mb: 6144}
-	test: "pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && pnpm test"
+	test: "GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com bash -c 'pnpm install --frozen-lockfile --prefer-offline --trust-lockfile && pnpm test'"
 }
