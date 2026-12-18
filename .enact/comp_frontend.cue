@@ -1,5 +1,7 @@
 package replay
 
+// Re-recorded on ax102 256 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
+
 pipeline: components: frontend: {
 	name:        "frontend"
 	kind:        "service"
