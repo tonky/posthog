@@ -38,7 +38,7 @@ pipeline: {
 		"owners.yaml", "packages/**", "playwright/**", "postcss.config.js",
 		"posthog/**", "posthog.json", "products/**", "proto/**",
 		"pyproject.toml", "pytest.ini", "pytest_boot_gc.py", "rust/**",
-		"services/README.md", "services/agent-proxy/**", "services/credentials-service/**",
+		"services/README.md", "services/credentials-service/**",
 		"services/hogql-language-service/**", "services/integration-service/**",
 		"services/llm-gateway/**", "services/mcp/**",
 		"services/stripe-app/**", "services/stripe-mock/**",
@@ -82,6 +82,21 @@ pipeline: {
 			resources: {cpus: 2, memory_mb: 2048}
 			typecheck: "pnpm --filter=@posthog/auth-proxy typecheck"
 			test:      #"bash -c 'exec pnpm exec vitest run "${@#services/oauth-proxy/}"' _ {targets}"#
+		}
+		agent_proxy: {
+			name:        "agent_proxy"
+			kind:        "service"
+			root:        "services/agent-proxy"
+			depends_on:  ["js-root"]
+			technology:  "typescript"
+			watch_paths: ["services/agent-proxy/**", "ee/hogai/sandbox/turn_event_contract.json"]
+			workspace_scope: include: ["services/agent-proxy", "ee/hogai/sandbox", "patches", "bin"]
+			target_scope: tests: ["services/agent-proxy/tests/**/*.test.ts"]
+			resources: {cpus: 2, memory_mb: 2048}
+			lint:      "pnpm --filter=@posthog/agent-proxy lint"
+			typecheck: "pnpm --filter=@posthog/agent-proxy typecheck"
+			build:     "pnpm --filter=@posthog/agent-proxy build"
+			test:      #"bash -c 'exec pnpm exec vitest run "${@#services/agent-proxy/}"' _ {targets}"#
 		}
 	}
 }
