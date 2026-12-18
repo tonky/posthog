@@ -397,11 +397,10 @@ pipeline: schema.#Pipeline & {
 				command:          "bash showcase/scripts/build_test_db_template.sh"
 			}
 			used_by: {
-				// All other backend/nodejs/rust/e2e suites consume the template via `needs: ["test_db:template"]`
-				// job outputs; keep `backend-templates` only on `test_db:template` (producer) and `mcp_integration:test`
-				// (which does not depend on `test_db:template`).
-				components: ["test_db", "mcp_integration"]
-				jobs:       [J.template, J.test]
+				// All backend/nodejs/rust/e2e/mcp_integration suites consume the template via
+				// `needs: ["test_db:template"]` job outputs; keep `backend-templates` only on `test_db:template`.
+				components: ["test_db"]
+				jobs:       [J.template]
 			}
 		}
 		"geolite2-mmdb": {

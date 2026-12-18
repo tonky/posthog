@@ -231,6 +231,13 @@ class RustCiEnvNoSccacheTest(unittest.TestCase):
         (warm_rust / "sym.rs").symlink_to("link_target.rs")
         (dst_rust / "sym.rs").symlink_to("link_target.rs")
 
+        # 5. Directory mtimes: unchanged proto/ dir MUST be restored (for tonic_build
+        #    `cargo:rerun-if-changed=../../proto`), while dirty rust/ dir MUST NOT.
+        os.utime(warm_proto, ns=(old_ns, old_ns))
+        os.utime(dst_proto, ns=(new_ns, new_ns))
+        os.utime(warm_rust, ns=(old_ns, old_ns))
+        os.utime(dst_rust, ns=(new_ns, new_ns))
+
         env = {
             "PATH": f"{self.fake_bin}:/usr/bin:/bin",
             "HOME": str(self.tmp),
@@ -252,6 +259,8 @@ class RustCiEnvNoSccacheTest(unittest.TestCase):
         self.assertEqual((dst_rust / "added.rs").stat().st_mtime_ns, new_ns)
         self.assertTrue((dst_rust / "sym.rs").is_symlink())
         self.assertEqual((dst_rust / "link_target.rs").stat().st_mtime_ns, old_ns)
+        self.assertEqual(dst_proto.stat().st_mtime_ns, old_ns)
+        self.assertEqual(dst_rust.stat().st_mtime_ns, new_ns)
 
 
 class RustLintDomainPartitionTest(unittest.TestCase):

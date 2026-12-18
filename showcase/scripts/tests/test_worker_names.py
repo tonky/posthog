@@ -29,6 +29,7 @@ clickhouse-client() { printf 'ch %s\n' "${*: -1}" >> "$LOG"; }
 clone_database() { printf 'clone %s\n' "$1" >> "$LOG"; }
 with_templates() { "$@"; }
 PGUSER=posthog PGHOST=127.0.0.1 PGPORT=5432 REDIS_PORT=6379 CLICKHOUSE_TCP_PORT=9000
+ENVE_SERVICE_CLICKHOUSE_PORT=8123 ENVE_SERVICE_KAFKA_PORT=9092
 worker=$(test_worker_name "$COMPONENT" "$JOB" "$SHARD") || exit 1
 prepare_worker_databases "$worker" || exit 1
 printf 'worker %s\n' "$worker"

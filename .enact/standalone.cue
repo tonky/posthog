@@ -511,7 +511,7 @@ pipeline: components: {
 				recorded_by:      ["live_footprint.py"]
 				resources:        {cpus: 2, memory_mb: 6144}
 				record_resources: resources
-				needs:            list.Concat([_mcpUiAppsNeeds, ["live_flags_rust:build"]])
+				needs:            list.Concat([_mcpUiAppsNeeds, ["live_flags_rust:build", "test_db:template"]])
 				tasks: [
 					{name: "Setup E2E Python Venv", command: "bash -euo pipefail -c 'cd ../../.. && ENACT_PYTHON_VENV_SEED_DIR=.enact/state/python-venv-e2e-seed bash showcase/scripts/setup.sh backend-e2e'", timeout: "10m"},
 					{name: "Build UI apps", command: "../../../showcase/scripts/build_mcp_ui_apps.sh"},

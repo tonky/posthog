@@ -355,7 +355,13 @@ if [ "$record" -eq 1 ]; then
     traces="$(mktemp -d)"
     mkdir "$traces/build"
     if [ "$use_archives" -eq 0 ]; then
-        cargo metadata --format-version 1 >"$traces/build/metadata.json"
+        _host_triple="$(rustc -vV 2>/dev/null | sed -n 's/^host: //p')"
+        if [ -n "$_host_triple" ]; then
+            cargo metadata --format-version 1 --filter-platform "$_host_triple" >"$traces/build/metadata.json"
+        else
+            cargo metadata --format-version 1 >"$traces/build/metadata.json"
+        fi
+        unset _host_triple
     fi
 fi
 wanted() { case $'\n'"$wanted_list"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac; return 1; }
