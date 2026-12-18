@@ -40,7 +40,7 @@ pipeline: {
 		"docker/**", "docker-compose*.yml", "docs/**", "ee/**", "frontend/**",
 		"funnel-udf/**", "hog/**", "hogli.yaml", "hoglint.*",
 		"manage.py", "nodejs/**", "orca.yaml", "otel-collector-config.dev.yaml",
-		"owners.yaml", "packages/llm-normalizer/**", "packages/owners-yaml/**", "packages/personhog-proto/**", "packages/quill/**", "playwright/**", "postcss.config.js",
+		"owners.yaml", "packages/llm-normalizer/**", "packages/owners-yaml/**", "packages/personhog-proto/**", "playwright/**", "postcss.config.js",
 		"posthog/**", "posthog.json", "products/README.md",
 		"products/__init__.py",
 		"products/access_control/**",
