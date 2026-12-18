@@ -17,6 +17,7 @@ describe('crypto STL', () => {
             [null, null],
         ])('sha1(%p) returns lowercase hex', (value, expected) => {
             const argument = value === null ? [op.NULL] : [op.STRING, value]
+            void 0
             expect(execSync(['_H', 1, ...argument, op.CALL_GLOBAL, 'sha1', 1], options)).toBe(expected)
         })
 

@@ -138,3 +138,5 @@ function narrowSeriesByCursor<Meta>(
     }
     return { ...ctx, seriesData: filtered, hoveredSeriesKey, inTrackArea }
 }
+
+export interface _TiaProps { ok?: boolean }

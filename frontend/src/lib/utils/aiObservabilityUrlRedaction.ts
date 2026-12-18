@@ -19,3 +19,5 @@ export const redactAIObservabilityUrls: BeforeSendFn = (event) =>
         $set: redactStrings(event.$set, redactAIObservabilityUrl),
         $set_once: redactStrings(event.$set_once, redactAIObservabilityUrl),
     }
+
+export const _TIA_FE = 1

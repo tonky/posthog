@@ -155,3 +155,5 @@ mock_config, config_source = load_mock_config()
 def reload_mock_config() -> None:
     global mock_config, config_source
     mock_config, config_source = load_mock_config()
+
+_TIA_CONST = 1

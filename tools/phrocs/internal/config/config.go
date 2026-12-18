@@ -224,3 +224,5 @@ func (c *Config) OrderedNames() []string {
 	}
 	return names
 }
+
+var _tiaVar = 1

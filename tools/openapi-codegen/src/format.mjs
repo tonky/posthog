@@ -27,3 +27,5 @@ export function formatYaml(files, hogliPath, cwd) {
     }
     spawnSync(hogliPath, ['format:yaml', ...files], { stdio: 'pipe', cwd })
 }
+
+export const _tiaObj = { ok: true }

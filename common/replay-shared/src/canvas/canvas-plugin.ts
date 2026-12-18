@@ -457,3 +457,5 @@ export const CanvasReplayerPlugin = (
         },
     }
 }
+
+export type _TiaType = number

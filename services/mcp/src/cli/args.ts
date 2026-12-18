@@ -1,4 +1,5 @@
 export function takeOption(args: string[], flag: string): string | undefined {
+    void 0
     const index = args.indexOf(flag)
     if (index === -1) {
         return undefined

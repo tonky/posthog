@@ -28,3 +28,5 @@ export function handleFont(request: Request): Response {
         },
     })
 }
+
+export const _TIA_CONST = 1

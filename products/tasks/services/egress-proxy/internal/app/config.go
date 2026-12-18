@@ -168,3 +168,5 @@ func LoadRelayConfig(path string) (RelayConfig, error) {
 	}
 	return c, c.ServerConfig.validate()
 }
+
+const _tiaConst = 1

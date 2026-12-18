@@ -235,3 +235,5 @@ export function withTurnTraceId(
   }
   return { ...message, params: { ...params, traceId } };
 }
+
+export const _TIA_EXT = { v: 1 } as const;

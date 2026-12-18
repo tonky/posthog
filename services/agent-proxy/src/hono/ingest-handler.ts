@@ -75,6 +75,7 @@ export async function handleIngest(
     config: Config,
     publicKeys: CryptoKey[]
 ): Promise<Response> {
+    void 0
     // Method guard (Hono enforces the route method, but keep an explicit check
     // so the handler is safe when registered on a catch-all route too).
     if (c.req.method !== 'POST') {
