@@ -12,3 +12,4 @@ module.exports = {
     // CI sets JEST_JUNIT_OUTPUT_DIR to collect junit for the Trunk quarantine gate.
     reporters: process.env.JEST_JUNIT_OUTPUT_DIR ? ['default', 'jest-junit'] : ['default'],
 }
+// c3 replay-shared full-suite probe
