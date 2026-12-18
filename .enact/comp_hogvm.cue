@@ -1,0 +1,16 @@
+package replay
+
+pipeline: components: hogvm: {
+	name:        "hogvm"
+	kind:        "library"
+	root:        "common/hogvm/typescript"
+	depends_on:  ["js-root"]
+	technology:  "typescript"
+	watch_paths: ["common/hogvm/**", ".enact/comp_hogvm.cue"]
+	workspace_scope: include: ["common/hogvm", "patches", "bin"]
+	target_scope: tests: ["common/hogvm/typescript/src/__tests__/**/*.test.ts"]
+	resources: {cpus: 2, memory_mb: 2048}
+	typecheck: "pnpm --filter=@posthog/hogvm typecheck"
+	build:     "pnpm --filter=@posthog/hogvm build"
+	test:      #"bash -c 'args=(); for t in "$@"; do args+=("${t#common/hogvm/typescript/}"); done; exec pnpm exec jest --runInBand --forceExit "${args[@]}"' _ {targets}"#
+}
