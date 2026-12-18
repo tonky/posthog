@@ -171,7 +171,7 @@ pipeline: {
 		"products/tasks/tsconfig.json",
 		"products/tasks/turbo.json", "proto/**",
 		"pyproject.toml", "pytest.ini", "pytest_boot_gc.py", "rust/**",
-		"services/README.md", "services/credentials-service/**",
+		"services/README.md",
 		"services/hogql-language-service/**", "services/integration-service/**",
 		"services/llm-gateway/**", "services/mcp/**",
 		"services/stripe-app/**", "services/stripe-mock/**",
