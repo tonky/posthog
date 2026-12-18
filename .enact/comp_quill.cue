@@ -1,6 +1,6 @@
 package replay
 
-// Re-recorded on ax102 256 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
+// Re-recorded on ax102 512 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
 
 pipeline: components: quill: {
 	name:        "quill"
@@ -16,7 +16,7 @@ pipeline: components: quill: {
 		tests:            ["packages/quill/packages/*/src/**/*.test.ts", "packages/quill/packages/*/src/**/*.test.tsx"]
 		incidental_reads: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	}
-	record_resources: resources
+	record_resources: {cpus: 2, memory_mb: 4096}
 	resources: {cpus: 2, memory_mb: 2560}
 	build: "pnpm --filter @posthog/quill-workspace build"
 	jobs: test: {

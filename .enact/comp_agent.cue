@@ -1,6 +1,6 @@
 package replay
 
-// Re-recorded on ax102 256 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
+// Re-recorded on ax102 512 MiB eBPF daemon (77c6e55662, 1536 MB recycle).
 
 pipeline: components: agent: {
 	name:        "agent"
@@ -19,7 +19,7 @@ pipeline: components: agent: {
 		"packages/agent/apps/*/src/**/*.test.tsx",
 	]
 	shards: 1
-	record_resources: resources
+	record_resources: {cpus: 3, memory_mb: 4096}
 	resources: {cpus: 3, memory_mb: 2560}
 	jobs: test: {
 		pr_pass_reuse: true
