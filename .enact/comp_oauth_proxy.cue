@@ -8,6 +8,7 @@ pipeline: components: oauth_proxy: {
 	technology:  "typescript"
 	watch_paths: ["services/oauth-proxy/**", ".enact/comp_oauth_proxy.cue"]
 	workspace_scope: include: ["services/oauth-proxy", "patches", "bin"]
+	recorder: "trace"
 	target_scope: tests: ["services/oauth-proxy/tests/**/*.test.ts"]
 	resources: {cpus: 2, memory_mb: 2048}
 	typecheck: "pnpm --filter=@posthog/auth-proxy typecheck"

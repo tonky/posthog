@@ -8,6 +8,7 @@ pipeline: components: replay_shared: {
 	technology:  "typescript"
 	watch_paths: ["common/replay-shared/**", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs", ".enact/comp_replay_shared.cue"]
 	workspace_scope: include: ["common/replay-shared", "frontend", ".github/scripts", "patches", "bin"]
+	recorder: "trace"
 	target_scope: tests: ["common/replay-shared/src/**/*.test.ts"]
 	resources: {cpus: 2, memory_mb: 2048}
 	test: #"bash -c 'exec pnpm exec jest "${@#common/replay-shared/}"' _ {targets}"#

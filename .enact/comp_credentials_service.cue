@@ -8,6 +8,7 @@ pipeline: components: credentials_service: {
 	technology:  "typescript"
 	watch_paths: ["services/credentials-service/**", "posthog/integrations/catalogue_generated.json", ".enact/comp_credentials_service.cue"]
 	workspace_scope: include: ["services/credentials-service", "posthog/integrations", "patches", "bin"]
+	recorder: "trace"
 	target_scope: tests: ["services/credentials-service/tests/unit/**/*.test.ts"]
 	resources: {cpus: 2, memory_mb: 2048}
 	lint:      "pnpm --filter=@posthog/credentials-service lint"

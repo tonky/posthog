@@ -8,6 +8,7 @@ pipeline: components: agent_proxy: {
 	technology:  "typescript"
 	watch_paths: ["services/agent-proxy/**", "ee/hogai/sandbox/turn_event_contract.json", ".enact/comp_agent_proxy.cue"]
 	workspace_scope: include: ["services/agent-proxy", "ee/hogai/sandbox", "patches", "bin"]
+	recorder: "trace"
 	target_scope: tests: ["services/agent-proxy/tests/**/*.test.ts"]
 	resources: {cpus: 2, memory_mb: 2048}
 	lint:      "pnpm --filter=@posthog/agent-proxy lint"
