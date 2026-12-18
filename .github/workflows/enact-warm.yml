@@ -1599,9 +1599,10 @@ jobs:
           cue.mod
           .github
           bin
+          packages/agent
+          patches
           services/agent-proxy
           ee/hogai/sandbox
-          patches
           services/credentials-service
           posthog/integrations
           common/hogvm/typescript
@@ -1732,7 +1733,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"packages/agent\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
