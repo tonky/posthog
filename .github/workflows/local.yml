@@ -77,10 +77,6 @@ on:
       scope:
         description: "Dev mode: Enact-Scope selectors to run instead of the normal plan, one per line (component, component:job, component:job#test, component:job:path)"
         required: false
-      seed_caches:
-        description: Run the jobs of seeded caches cold and save the caches (on the default branch)
-        required: false
-        default: "false"
       updated:
         description: Component(s) to emulate as updated
         required: false
@@ -93,15 +89,6 @@ permissions:
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-  ENACT_CONE_0: |-
-    common/hogvm
-    common/hogvm/typescript
-    ee/hogai/sandbox
-    patches
-    posthog/integrations
-    services/agent-proxy
-    services/credentials-service
-    services/oauth-proxy
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
   ENVE_CACHE_PUBLIC_KEY: enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg=
@@ -116,7 +103,7 @@ env:
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
   detect:
-    name: Detect Affected Components [enact-prefer=ax102;wait=15]
+    name: Detect Affected Components
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
@@ -128,11 +115,7 @@ jobs:
       actions: read
       contents: read
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c4m7g
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       control_pr_head_sha: ${{ steps.control_restore.outputs.head_sha }}
@@ -792,11 +775,7 @@ jobs:
   dev-scope-guard:
     name: Dev Scope Guard
     if: github.event_name == 'pull_request' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c2m6g
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
     - name: Block Merge When PR Is Dev-Scoped
@@ -836,7 +815,7 @@ jobs:
     - detect
     - preflight
     - test
-    if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
+    if: always() && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -1266,22 +1245,30 @@ jobs:
         path: ${{ runner.temp }}/enact-gate-diagnostics.json
         retention-days: "30"
   preflight:
-    name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
+    name: "Stage: Preflight"
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
         .github
         bin
+        common/hogvm
+        common/hogvm/typescript
         cue.mod
+        ee/hogai/sandbox
+        patches
+        posthog/integrations
+        services/agent-proxy
+        services/credentials-service
+        services/oauth-proxy
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
       contents: read
     needs:
     - detect
-    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
-    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m3g"]') }}
-    timeout-minutes: 60
+    if: ${{ needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
     - name: Probe Runner Caches
       id: runner_caches
@@ -1360,7 +1347,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1370,7 +1357,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1423,7 +1410,6 @@ jobs:
           echo "Reused detect stage plan for [preflight]"
           exit 0
         fi
-        echo "Stage sizing for [preflight]: cap_src=static_fallback (detect stage_work unavailable)"
         RESOLVED=$(enact ci resolve-base) || exit
         eval "$RESOLVED"
         PLAN_ARGS=()
@@ -1471,7 +1457,6 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":3072,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -1569,7 +1554,6 @@ jobs:
         ENACT_PR_RECEIPT_SCOPE: stage-preflight
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_REACH_PULLED: "1"
-        ENACT_RUNNER_ALLOCATION: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].runner_allocation) || '{"cpus":6.0,"memory_mb":3072,"runtime_reserve_mb":1024}' }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' }}
         GITHUB_HEAD_REF: ${{ github.head_ref }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -2096,7 +2080,7 @@ jobs:
       contents: read
     needs:
     - detect
-    if: ${{ needs.detect.outputs.matrix != '{"include":[]}' && needs.detect.outputs.matrix != '[]' && needs.detect.outputs.matrix != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    if: ${{ needs.detect.outputs.matrix != '{"include":[]}' && needs.detect.outputs.matrix != '[]' && needs.detect.outputs.matrix != '' }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.detect.outputs.matrix) }}
@@ -2790,7 +2774,6 @@ jobs:
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'every' || (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard') && 'auto' || 'off' }}
-        ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
@@ -3014,432 +2997,3 @@ jobs:
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-  warm-hosted-caches:
-    name: Warm Hosted Caches
-    env:
-      ENACT_JOB_SPARSE_CONE: |-
-        .enact
-        .enact/comp_egress_proxy.cue
-        .enact/comp_livestream.cue
-        .enact/comp_phrocs.cue
-        .github
-        .github/scripts
-        bin
-        common/replay-shared
-        cue.mod
-        frontend
-        livestream
-        products/tasks/services/egress-proxy
-        tools/phrocs
-    permissions:
-      actions: write
-      contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null) }}
-    environment: enact-publisher
-    runs-on: ubuntu-26.04
-    timeout-minutes: 60
-    concurrency:
-      group: warm-l1-linux-x64
-      cancel-in-progress: false
-    steps:
-    - name: Probe Runner Caches
-      id: runner_caches
-      run: |
-        set -euo pipefail
-        host="${ENACT_HOST_CACHE:-}"
-        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
-        echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
-        host=""
-        fi
-        if [ -n "$host" ]; then
-        mkdir -p "$host/repo/git" "$host/repo/outputs"
-        echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
-        echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
-        fi
-        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
-        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
-        printf 'Host cache: %s\n' "${host:-none}"
-    - name: Fetch enact & enve
-      timeout-minutes: 5
-      run: |
-        set -euo pipefail
-        case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e45d7b59cb51aad6d49e92eeeb696e1d46eb421bb57ed33fd9b4b6aa4a5029b4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="eec10a9aeeba79a401dc6fae9e3c7a3e8d5bded8fa6a92d215a481d8c0a65563" ;;
-          *) P=linux-x86_64; S_enact="26677bcb020d302ad737cedb46405f7742089a14d219b5900232cbd08df515d9"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="e52501acbee8881d5330c103e6341c0291bd754a67ac367097cb31578ed87701" ;;
-        esac
-        tag="enact-bin-a8ed5eb93b49d19e-cb-e21ae1a1dc65"
-        base="https://github.com/tonky/posthog/releases/download/$tag"
-        dest="${ENACT_BINARIES_DIR:?}/$P"
-        mkdir -p "$dest"
-        bins=(enact enve enact-ebpf-loader)
-        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
-        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
-          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
-          mkdir -p "$cdir"
-          ( flock -x 9
-            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
-            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
-              rm -f "$cdir/.complete"
-              dl "$cdir" ".tmp.$$"
-              verify_bins "$cdir" ".tmp.$$"
-              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
-              touch "$cdir/.complete"
-            fi
-            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
-          ) 9>"$cdir/.lock"
-        else
-          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
-        fi
-        verify_bins "$dest"
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Install committed enact & enve builds
-      run: |
-        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
-        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
-        E="$ENACT_BINARIES_DIR/$P/enact"
-        [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
-        [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
-        "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
-        else
-        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
-        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
-        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
-        chmod +x "$E" 2>/dev/null || true
-        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
-        "$E" ci install-binaries
-        fi
-      env:
-        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse)
-      id: sparse_checkout
-      run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_FETCH_DEPTH: "1"
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-    - parallel:
-      - name: Probe R2 Node Cache Pack Freshness
-        id: node_l1_cache
-        if: steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        run: |
-          set -eu
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ -z "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          set -- ci cache-pack fresh \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST" \
-            --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --expected-workflow "$ENACT_WARM_WORKFLOW"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          out="$(GITHUB_OUTPUT= enact "$@" 2>&1 || true)"
-          is_fresh="$(printf '%s\n' "$out" | tail -n 1 | jq -r '.fresh // false' 2>/dev/null || echo false)"
-          if [ "$is_fresh" = "true" ]; then
-            echo "cache-hit=true" >> "$GITHUB_OUTPUT"
-            echo "fresh=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
-      - name: Probe Python build & venv cache
-        id: python_l1_cache_lookup
-        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-          lookup-only: "true"
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
-    - name: Ensure enve & enact CLI on PATH
-      id: setup-runner
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
-      run: enact ci setup-runner
-    - name: Pull Dependencies via enve
-      id: enve_pull
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
-      run: enact ci deps pull --remote signed
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"services/stripe-mock\"]"
-        ENACT_ENVIRONMENT_FILES: "[]"
-        ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
-        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
-        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENVE_CACHE_CONCURRENCY: "16"
-      background: true
-    - name: Restore Python build & venv cache
-      id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
-    - name: Record Restored Package Caches
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '') }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
-    - wait: enve_pull
-    - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '') }}
-      run: enact ci check-store
-    - parallel:
-      - name: Install Project Dependencies
-        if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
-        run: |-
-          RUN_PREFIX=""
-          ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-          ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-          if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-            echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
-            exit 1
-          fi
-          if [ -f "$ENACT_ENV_FILE" ]; then
-            if ! command -v enve >/dev/null 2>&1; then
-              echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-              exit 1
-            fi
-            if [ ! -f "$ENACT_LOCK_FILE" ]; then
-              echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-              exit 1
-            fi
-            RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-          fi
-          _pnpm_store="$npm_config_store_dir"
-          case "$_pnpm_store" in
-            '~/'*) _pnpm_store="$HOME/${_pnpm_store#'~/'}" ;;
-            '~') _pnpm_store="$HOME" ;;
-          esac
-          _pnpm_cache="${ENACT_PNPM_CACHE:-$PWD/.enact/state/pnpm-cache}"
-          rm -rf "$_pnpm_store"
-          mkdir -p "$_pnpm_store" "$_pnpm_cache"
-          export pnpm_config_cache_dir="$_pnpm_cache"
-          echo "📦 Populating fresh pnpm store..."
-          ENACT_INSTALL_INPUTS=$(mktemp "$RUNNER_TEMP/enact-install-inputs.XXXXXX")
-          sha256sum pnpm-lock.yaml > "$ENACT_INSTALL_INPUTS"
-          for input in package.json pnpm-workspace.yaml "$ENACT_ENV_FILE" "${ENACT_ENV_FILE%enve.cue}enve.lock"; do
-            if [ -f "$input" ]; then sha256sum "$input" >> "$ENACT_INSTALL_INPUTS"; fi
-          done
-          $RUN_PREFIX pnpm install --frozen-lockfile --ignore-scripts --store-dir "$_pnpm_store" --config.cache-dir="$_pnpm_cache" --config.audit=false --config.minimum-release-age=0 --config.package-import-method=copy --config.fetch-retries=2 --config.fetch-retry-maxtimeout=10000 --network-concurrency=16 || exit $?
-          sha256sum --check "$ENACT_INSTALL_INPUTS"
-          rm "$ENACT_INSTALL_INPUTS"
-        env:
-          ENACT_ENVIRONMENT_FILE: enve.cue
-          npm_config_store_dir: .enact/state/pnpm-store
-      - name: Install Python Dependencies
-        id: python_install
-        if: ${{ steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
-        run: enact ci deps install python --manager uv
-        env:
-          ENACT_ENVIRONMENT_FILE: enve.cue
-          ENACT_PYTHON_INSTALL: uv sync --project services/stripe-mock --extra test --frozen
-          UV_HTTP_RETRIES: "5"
-          UV_HTTP_TIMEOUT: "120"
-    - name: Prune R2 Node Store
-      id: node_store_prune
-      if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
-      run: |-
-        RUN_PREFIX=""
-        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
-          exit 1
-        fi
-        if [ -f "$ENACT_ENV_FILE" ]; then
-          if ! command -v enve >/dev/null 2>&1; then
-            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-            exit 1
-          fi
-          if [ ! -f "$ENACT_LOCK_FILE" ]; then
-            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-            exit 1
-          fi
-          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-        fi
-        $RUN_PREFIX pnpm store prune
-      env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
-        npm_config_store_dir: .enact/state/pnpm-store
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          python_l1_cache /tmp/.cache/uv
-          python_l1_cache /tmp/.cache/pip
-        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
-        ENACT_UV_PRUNE: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' }}
-    - parallel:
-      - name: Save Python build & venv cache
-        if: (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
-      - name: Save R2 Node Cache Pack
-        if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.node_store_prune.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
-        run: |
-          set -eu
-          target="$ENACT_CACHE_PACK_TARGET"
-          case "$target" in
-            '~/'*) target="$HOME/${target#'~/'}" ;;
-            '~') target="$HOME" ;;
-          esac
-          if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
-            echo "::error::cache-pack source directory missing or empty: $target" >&2
-            exit 1
-          fi
-          if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
-            for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
-              if [ -L "$_link" ]; then
-                case "$(readlink "$_link")" in
-                  /*|..|../*) rm -f "$_link" ;;
-                esac
-              fi
-            done
-            find "$target" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
-            find "$target" -type f -name '*.pyc' -delete 2>/dev/null || true
-          fi
-          if [ "${ENACT_CACHE_PACK_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-          fi
-          if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-            _status_rc=0
-            _pnpm_ver="unknown"
-            if [ -n "${RUN_PREFIX:-}" ]; then
-              _pnpm_ver="$($RUN_PREFIX pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
-            elif command -v enve >/dev/null 2>&1; then
-              if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
-                _pnpm_ver="$(enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
-              else
-                _pnpm_ver="$(enve run --locked -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
-              fi
-            elif command -v pnpm >/dev/null 2>&1; then
-              _pnpm_ver="$(pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              pnpm store status --store-dir "$target" || _status_rc=$?
-            else
-              _status_rc=127
-            fi
-            if [ "$_status_rc" -eq 0 ]; then
-              echo "Verified pnpm store (pnpm $_pnpm_ver) in $target; stamping .enact-pnpm-store-verified" >&2
-              touch "$target/.enact-pnpm-store-verified"
-            elif [ "$_status_rc" -eq 127 ]; then
-              echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
-            else
-              echo "::warning::pnpm store status (pnpm $_pnpm_ver) exited $_status_rc for $target; omitting .enact-pnpm-store-verified and publishing unmarked pack (consumers keep verify-store-integrity=true)" >&2
-            fi
-          fi
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ "${ENACT_CACHE_PACK_RUST_MTIMES:-false}" = "true" ]; then
-            enact cache save-rust-mtimes --target-dir "$target"
-          fi
-          set -- ci cache-pack save \
-            --source "$target" \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inheritance-eligible \
-            --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
-          fi
-          if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
-            set -- "$@" --allow-hardlinks
-          fi
-          if [ "${ENACT_CACHE_PACK_PRESERVE_MTIMES:-false}" = "true" ]; then
-            set -- "$@" --mtime preserve
-          fi
-          enact "$@"
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_PNPM_STORE: "true"
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERIFY_PNPM_STORE: "true"
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_ENVIRONMENT_FILE: enve.cue
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
