@@ -15,3 +15,4 @@ require (
 	golang.org/x/sys v0.48.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 )
+// c3 egress-proxy full-suite probe
