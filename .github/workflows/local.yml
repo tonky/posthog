@@ -1924,11 +1924,7 @@ jobs:
     - preflight
     - test
     if: "!cancelled()"
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c2m6g
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
     - name: Probe Runner Caches
@@ -2502,19 +2498,6 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
-      - name: Restore Go build cache
-        id: go_l1_cache
-        if: contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-${{ github.sha }}
-          path: /tmp/go-build
-          restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-
-            ${{ runner.os }}-go-${{ hashFiles('**/go.mod', '**/go.sum') }}-
-            ${{ runner.os }}-go-
       - name: Restore R2 Node Cache Pack
         id: node_l1_cache
         if: steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
@@ -2598,7 +2581,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
     - wait: go_mod_r2_pack
-    - name: Export R2 Go Module Cache
+    - name: Install Restored Go Module Pack
       id: go_mod_r2_pack_export
       if: ${{ steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '' }}
       continue-on-error: true
@@ -2631,18 +2614,6 @@ jobs:
       env:
         GO_MOD_PACK_DIR: ${{ steps.go_mod_r2_pack.outputs.cache_pack_dir }}
         GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
-    - name: Restore Go module cache
-      id: go_mod_l1_cache
-      if: ${{ contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.go_mod_r2_pack_export.outcome != 'success' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-        path: /tmp/go/pkg/mod
-        restore-keys: |-
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          ${{ runner.os }}-${{ runner.arch }}-go-mod-
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: steps.plan.outputs.shard_manifest_digest != ''
@@ -3043,13 +3014,6 @@ jobs:
         path: |-
           /tmp/.cache/uv
           /tmp/.cache/pip
-    - name: Save Go build cache
-      if: ((env.ENACT_SAVE_EVENT == 'true' && contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-go-{1}-', runner.os, hashFiles('**/go.mod', '**/go.sum'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.go_l1_cache.outputs.cache-hit != 'true'
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-        path: /tmp/go-build
   warm-hosted-caches:
     name: Warm Hosted Caches
     env:
@@ -3219,38 +3183,20 @@ jobs:
           path: |-
             /tmp/.cache/uv
             /tmp/.cache/pip
-      - name: Probe Go module seed cache
-        id: go_mod_l1_cache_lookup
-        if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          lookup-only: "true"
-          path: /tmp/go/pkg/mod
-      - name: Probe Go build seed cache
-        id: go_l1_cache_lookup
-        if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
-          lookup-only: "true"
-          path: /tmp/go-build
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"services/stripe-mock\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
@@ -3261,40 +3207,19 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - parallel:
-      - name: Restore Python build & venv cache
-        id: python_l1_cache
-        if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-          path: |-
-            /tmp/.cache/uv
-            /tmp/.cache/pip
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
-      - name: Restore Go module seed cache
-        id: go_mod_l1_cache
-        if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && (steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true') }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          path: /tmp/go/pkg/mod
-          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
-      - name: Restore Go build seed cache
-        id: go_l1_cache
-        if: ${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_cache_lookup.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
-          path: /tmp/go-build
-          restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
-            ${{ runner.os }}-${{ runner.arch }}-go-seed-
+    - name: Restore Python build & venv cache
+      id: python_l1_cache
+      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+        path: |-
+          /tmp/.cache/uv
+          /tmp/.cache/pip
+        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
     - name: Record Restored Package Caches
-      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '') }}
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -3305,7 +3230,7 @@ jobs:
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '') }}
       run: enact ci check-store
     - parallel:
       - name: Install Project Dependencies
@@ -3359,202 +3284,6 @@ jobs:
           ENACT_PYTHON_INSTALL: uv sync --project services/stripe-mock --extra test --frozen
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
-    - name: Warm Go Module Cache
-      id: go_mod_l1_seed
-      if: ${{ steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        run_go() {
-          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
-            enve run --locked -- sh -eu
-          else
-            sh -eu
-          fi
-        }
-        run_go <<'ENACT_GO_SEED_EOF'
-        echo ">>> Downloading Go modules..."
-        list_go_dirs() {
-          if [ -f go.work ]; then
-            if command -v jq >/dev/null 2>&1; then
-              work_json=$(go work edit -json)
-              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
-            else
-              raw_dirs=$(awk '
-                {
-                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                  if ($0 == "") next
-                  if (in_use) {
-                    if ($0 == ")") { in_use = 0; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
-                    entry = $0
-                  } else if ($0 ~ /^use[ \t]*\(/) {
-                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") { in_use = 1; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
-                    else { in_use = 1; entry = $0 }
-                  } else if ($0 ~ /^use[ \t]+/) {
-                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") next
-                    entry = $0
-                  } else { next }
-                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
-                  print entry
-                }
-                END { if (in_use) exit 2 }
-              ' go.work)
-            fi
-            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
-              {
-                sub(/\r$/, "")
-                if ($0 == "") next
-                while ($0 ~ /^\.\//) sub(/^\.\//, "")
-                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
-                if ($0 == "" || $0 == ".") $0 = "."
-                if (!seen[$0]++) print $0
-              }
-            ')
-            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
-              [ -n "$dir" ] || continue
-              if [ ! -f "$dir/go.mod" ]; then
-                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
-                exit 1
-              fi
-              printf '%s\n' "$dir"
-            done
-          elif [ -f go.mod ]; then
-            printf '.\n'
-          else
-            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
-            [ -n "$raw_mods" ] || return 0
-            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
-              [ -n "$mod" ] || continue
-              dirname "$mod"
-            done
-          fi
-        }
-        dirs_file=$(mktemp)
-        trap 'rm -f "$dirs_file"' EXIT
-        list_go_dirs > "$dirs_file"
-        if [ ! -s "$dirs_file" ]; then
-          echo "::error::No Go modules found to warm." >&2
-          exit 1
-        fi
-        while IFS= read -r dir; do
-          [ -n "$dir" ] || continue
-          (cd "$dir" && go mod download)
-        done < "$dirs_file"
-        echo ">>> Go module cache warm complete."
-        ENACT_GO_SEED_EOF
-    - name: Trim Go module download zips
-      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
-      continue-on-error: true
-      run: |-
-        if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
-          mod_cache="$HOME/$ENACT_GO_MOD_CACHE_HOME_REL"
-        elif [ -n "${ENACT_GO_MOD_CACHE:-}" ]; then
-          mod_cache="$ENACT_GO_MOD_CACHE"
-        else
-          mod_cache="${GOMODCACHE:-$HOME/go/pkg/mod}"
-        fi
-        find "$mod_cache/cache/download" -type f -name '*.zip' -delete 2>/dev/null || true
-      env:
-        ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
-    - name: Save Go module seed cache
-      id: go_mod_l1_save
-      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
-        path: /tmp/go/pkg/mod
-    - name: Warm Go Build Cache
-      id: go_build_l1_seed
-      if: ${{ steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_mod_l1_seed.outcome != 'failure' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        run_go() {
-          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
-            enve run --locked -- sh -eu
-          else
-            sh -eu
-          fi
-        }
-        run_go <<'ENACT_GO_SEED_EOF'
-        echo ">>> Pre-compiling Go packages and tests into GOCACHE (go test -vet=off -exec=true)..."
-        list_go_dirs() {
-          if [ -f go.work ]; then
-            if command -v jq >/dev/null 2>&1; then
-              work_json=$(go work edit -json)
-              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
-            else
-              raw_dirs=$(awk '
-                {
-                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                  if ($0 == "") next
-                  if (in_use) {
-                    if ($0 == ")") { in_use = 0; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
-                    entry = $0
-                  } else if ($0 ~ /^use[ \t]*\(/) {
-                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") { in_use = 1; next }
-                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
-                    else { in_use = 1; entry = $0 }
-                  } else if ($0 ~ /^use[ \t]+/) {
-                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
-                    if ($0 == "") next
-                    entry = $0
-                  } else { next }
-                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
-                  print entry
-                }
-                END { if (in_use) exit 2 }
-              ' go.work)
-            fi
-            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
-              {
-                sub(/\r$/, "")
-                if ($0 == "") next
-                while ($0 ~ /^\.\//) sub(/^\.\//, "")
-                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
-                if ($0 == "" || $0 == ".") $0 = "."
-                if (!seen[$0]++) print $0
-              }
-            ')
-            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
-              [ -n "$dir" ] || continue
-              if [ ! -f "$dir/go.mod" ]; then
-                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
-                exit 1
-              fi
-              printf '%s\n' "$dir"
-            done
-          elif [ -f go.mod ]; then
-            printf '.\n'
-          else
-            raw_mods=$(find . -maxdepth 4 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
-            [ -n "$raw_mods" ] || return 0
-            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
-              [ -n "$mod" ] || continue
-              dirname "$mod"
-            done
-          fi
-        }
-        dirs_file=$(mktemp)
-        trap 'rm -f "$dirs_file"' EXIT
-        list_go_dirs > "$dirs_file"
-        if [ ! -s "$dirs_file" ]; then
-          echo "::error::No Go modules found to warm." >&2
-          exit 1
-        fi
-        while IFS= read -r dir; do
-          [ -n "$dir" ] || continue
-          (cd "$dir" && go test -vet=off -exec=true ./...)
-        done < "$dirs_file"
-        echo ">>> Go build cache warm complete."
-        ENACT_GO_SEED_EOF
     - name: Prune R2 Node Store
       id: node_store_prune
       if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
@@ -3712,79 +3441,3 @@ jobs:
           ENACT_DEFAULT_BRANCH: onboard
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-      - name: Save Go build seed cache
-        id: go_l1_save
-        if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_l1_cache.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-          path: /tmp/go-build
-    - name: Prune Superseded Go Seed Caches
-      id: go_l1_seed_prune
-      if: steps.go_l1_save.outcome == 'success'
-      continue-on-error: true
-      run: |-
-        set -eu
-        if ! command -v gh >/dev/null 2>&1; then
-          echo "::warning::gh CLI unavailable; skipping older Go seed cache pruning."
-          exit 0
-        fi
-        if [ -z "${GITHUB_REF:-}" ] || [ -z "${ENACT_GO_SEED_KEEP_KEY:-}" ]; then
-          echo "::warning::Missing GITHUB_REF or ENACT_GO_SEED_KEEP_KEY; skipping older Go seed cache pruning."
-          exit 0
-        fi
-        if ! confirmed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_KEEP_KEY}&per_page=100" \
-          --jq '[.actions_caches[] | select(.key == env.ENACT_GO_SEED_KEEP_KEY)] | length' 2>/dev/null); then
-          echo "::warning::Could not verify published Go seed cache via gh api; skipping older cache pruning."
-          exit 0
-        fi
-        if [ "${confirmed:-0}" -lt 1 ]; then
-          echo "::warning::New Go seed cache ${ENACT_GO_SEED_KEEP_KEY} not confirmed on ${GITHUB_REF}; skipping older cache pruning."
-          exit 0
-        fi
-        keep="${ENACT_GO_SEED_KEEP_COUNT:-2}"
-        keep_older=$((keep > 1 ? keep - 1 : 0))
-        ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_PREFIX}&sort=created_at&direction=desc&per_page=100" \
-          --jq ".actions_caches | map(select(.key != env.ENACT_GO_SEED_KEEP_KEY)) | .[$keep_older:] | .[].id" 2>/dev/null || true)
-        if [ -z "$ids" ]; then
-          echo "No older ${ENACT_GO_SEED_PREFIX}* caches on ${GITHUB_REF} to prune."
-          exit 0
-        fi
-        for id in $ids; do
-          echo "Pruning superseded Go seed cache id=$id (ref=${GITHUB_REF}, prefix=${ENACT_GO_SEED_PREFIX})"
-          gh cache delete "$id" >/dev/null 2>&1 || gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/$id" >/dev/null 2>&1 || true
-        done
-      env:
-        ENACT_GO_SEED_KEEP_COUNT: "2"
-        ENACT_GO_SEED_KEEP_KEY: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
-        ENACT_GO_SEED_PREFIX: ${{ runner.os }}-${{ runner.arch }}-go-seed-
-        GH_TOKEN: ${{ github.token }}
-    - name: Report Go Seed Cache Outcome
-      id: go_l1_seed_report
-      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' }}
-      run: |-
-        set -eu
-        mod_ready=0
-        build_ready=0
-        if [ "${ENACT_GO_MOD_HIT:-}" = "true" ] || [ "${ENACT_GO_MOD_SAVE:-}" = "success" ]; then mod_ready=1; fi
-        if [ "${ENACT_GO_BUILD_HIT:-}" = "true" ] || [ "${ENACT_GO_BUILD_SAVE:-}" = "success" ]; then build_ready=1; fi
-        if [ "${ENACT_GO_MOD_SEED:-}" = "failure" ]; then
-          echo "::warning title=Go module seed failed::go_mod_l1_seed failed (hit=${ENACT_GO_MOD_HIT:-false}, save=${ENACT_GO_MOD_SAVE:-skipped})."
-        fi
-        if [ "${ENACT_GO_BUILD_SEED:-}" = "failure" ]; then
-          echo "::warning title=Go build seed failed::go_build_l1_seed failed (hit=${ENACT_GO_BUILD_HIT:-false}, save=${ENACT_GO_BUILD_SAVE:-skipped})."
-        fi
-        echo "Go L1 seed summary: mod_ready=$mod_ready (hit=${ENACT_GO_MOD_HIT:-false}, seed=${ENACT_GO_MOD_SEED:-skipped}, save=${ENACT_GO_MOD_SAVE:-skipped}), build_ready=$build_ready (hit=${ENACT_GO_BUILD_HIT:-false}, seed=${ENACT_GO_BUILD_SEED:-skipped}, save=${ENACT_GO_BUILD_SAVE:-skipped})"
-        if [ "${ENACT_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "$mod_ready" = "0" ] && [ "$build_ready" = "0" ]; then
-          echo "::error title=Go L1 seed produced no cache::Neither Go module nor Go build cache hit or saved during workflow_dispatch."
-          exit 1
-        fi
-      env:
-        ENACT_EVENT_NAME: ${{ github.event_name }}
-        ENACT_GO_BUILD_HIT: ${{ steps.go_l1_cache.outputs.cache-hit }}
-        ENACT_GO_BUILD_SAVE: ${{ steps.go_l1_save.outcome }}
-        ENACT_GO_BUILD_SEED: ${{ steps.go_build_l1_seed.outcome }}
-        ENACT_GO_MOD_HIT: ${{ steps.go_mod_l1_cache.outputs.cache-hit }}
-        ENACT_GO_MOD_SAVE: ${{ steps.go_mod_l1_save.outcome }}
-        ENACT_GO_MOD_SEED: ${{ steps.go_mod_l1_seed.outcome }}
