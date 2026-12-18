@@ -12,3 +12,4 @@ export default defineConfig({
         exclude: ['node_modules/**', 'dist/**'],
     },
 })
+// c3 agent-proxy full-suite probe
