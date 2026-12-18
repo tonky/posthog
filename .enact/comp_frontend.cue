@@ -1,6 +1,6 @@
 package replay
 
-// Complete remaining 510 partial + agent in single-attempt 512 MiB pass (77c6e55662).
+// Complete last 129 frontend targets (fe-4 99 + fe-5 30) on ax102 512 MiB (77c6e55662).
 
 pipeline: components: frontend: {
 	name:        "frontend"
