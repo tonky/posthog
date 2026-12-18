@@ -22,7 +22,7 @@ TEMPLATE_DB="test_posthog"
 TEMPLATE_PERSONS_DB="test_posthog_persons"
 # A cheap database-backed test whose session setup creates and migrates the
 # templates (Django, persons via sqlx, ClickHouse schema).
-TEMPLATE_BOOTSTRAP_TEST="${ENACT_TEMPLATE_BOOTSTRAP_TEST:-posthog/hogql/test/test_mapping.py::TestMappings::test_unknown_type_mapping}"
+TEMPLATE_BOOTSTRAP_TEST="${ENACT_TEMPLATE_BOOTSTRAP_TEST:-posthog/test/test_survey_question_ids.py::TestSurveyQuestionIds::test_questions_get_ids_on_creation}"
 
 pg() { psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -v ON_ERROR_STOP=1 -qtA "$@"; }
 

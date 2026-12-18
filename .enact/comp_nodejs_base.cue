@@ -65,7 +65,7 @@ pipeline: components: {
 			name:      "Template"
 			builds:    true
 			worker:    "ax102"
-			resources: {cpus: 2.0, memory_mb: 4096}
+			resources: {cpus: 4.0, memory_mb: 6144}
 			outputs: {
 				arch_independent: true
 				paths: [".enact/state/pg-templates/v3"]
