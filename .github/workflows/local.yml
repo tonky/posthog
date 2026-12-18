@@ -2411,6 +2411,79 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         GH_TOKEN: ${{ github.token }}
+    - name: Start Local R2 Go Module Proxy
+      id: go_mod_r2_proxy
+      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && vars.ENACT_GO_MOD_PROXY == 'true' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        enact_bin="$(command -v enact)"
+        ready_file="$RUNNER_TEMP/enact-go-mod-proxy.url"
+        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
+        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
+        rm -f "$ready_file" "$pid_file" "$log_file"
+        "$enact_bin" ci go-mod-proxy serve \
+          --pointer "${GO_MOD_PROXY_POINTER:-protected-go-mod-proxy}" \
+          --listen 127.0.0.1:0 \
+          --ready-file "$ready_file" \
+          --pid-file "$pid_file" </dev/null >"$log_file" 2>&1 &
+        bg_pid=$!
+        i=0
+        while [ "$i" -lt 150 ]; do
+          if [ -s "$ready_file" ]; then
+            proxy_url="$(cat "$ready_file" | tr -d '\r\n')"
+            case "$proxy_url" in
+              http://127.0.0.1:*)
+                printf 'GOPROXY=%s,off\nGOSUMDB=off\n' "$proxy_url" >> "$GITHUB_ENV"
+                printf 'proxy=ok\n' >> "$GITHUB_OUTPUT"
+                echo "enact go-mod-proxy: ready at $proxy_url (pid=$bg_pid)"
+                exit 0
+                ;;
+            esac
+          fi
+          if ! kill -0 "$bg_pid" 2>/dev/null; then
+            break
+          fi
+          sleep 0.1
+          i=$((i + 1))
+        done
+        echo "::warning::enact go-mod-proxy failed to start; falling back to go_mod_pack" >&2
+        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
+        kill -TERM "$bg_pid" 2>/dev/null || true
+        printf 'proxy=fallback\n' >> "$GITHUB_OUTPUT"
+      env:
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
+        GO_MOD_PACK_REF: refs/heads/onboard
+        GO_MOD_PACK_SCOPE: go-mod-download
+        GO_MOD_PACK_WORKFLOW: posthog-onboard - Warm Hosted Caches
+        GO_MOD_PROXY_POINTER: ${{ vars.ENACT_GO_MOD_PROXY_POINTER || 'protected-go-mod-proxy' }}
+    - name: Restore R2 Go Module Pack
+      id: go_mod_r2_pack
+      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && steps.go_mod_r2_proxy.outputs.proxy != 'ok' }}
+      continue-on-error: true
+      timeout-minutes: 4
+      run: |-
+        set -eu
+        case "${GO_MOD_PACK_GEN_ROOT:?}" in
+          "~/"*) gen_root="${HOME}/${GO_MOD_PACK_GEN_ROOT#\~/}" ;;
+          /*) gen_root="$GO_MOD_PACK_GEN_ROOT" ;;
+          *) gen_root="${PWD}/${GO_MOD_PACK_GEN_ROOT}" ;;
+        esac
+        "$(command -v enact)" ci cache-pack restore \
+          --gen-root "$gen_root" \
+          --gen-prefix "$GO_MOD_PACK_SCOPE" \
+          --scope "$GO_MOD_PACK_SCOPE" \
+          --pointer protected \
+          --expected-git-ref "$GO_MOD_PACK_REF" \
+          --expected-workflow "$GO_MOD_PACK_WORKFLOW"
+      env:
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
+        GO_MOD_PACK_REF: refs/heads/onboard
+        GO_MOD_PACK_SCOPE: go-mod-download
+        GO_MOD_PACK_WORKFLOW: posthog-onboard - Warm Hosted Caches
+      background: true
     - parallel:
       - name: Restore Python build & venv cache
         id: python_l1_cache
@@ -2423,18 +2496,6 @@ jobs:
             /tmp/.cache/uv
             /tmp/.cache/pip
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
-      - name: Restore Go module cache
-        id: go_mod_l1_cache
-        if: contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != ''
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-          path: /tmp/go/pkg/mod
-          restore-keys: |-
-            ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
-            ${{ runner.os }}-${{ runner.arch }}-go-mod-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
-            ${{ runner.os }}-${{ runner.arch }}-go-mod-
       - name: Restore Go build cache
         id: go_l1_cache
         if: contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum') != ''
@@ -2530,6 +2591,52 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
+    - wait: go_mod_r2_pack
+    - name: Export R2 Go Module Cache
+      id: go_mod_r2_pack_export
+      if: ${{ steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        case "${GO_MOD_PACK_TARGET:?}" in
+          "~/"*) target="${HOME}/${GO_MOD_PACK_TARGET#\~/}" ;;
+          /*) target="$GO_MOD_PACK_TARGET" ;;
+          *) target="${PWD}/${GO_MOD_PACK_TARGET}" ;;
+        esac
+        src="${GO_MOD_PACK_DIR:?}"
+        [ -d "$src" ]
+        [ ! -L "$src" ]
+        parent="$(dirname "$target")"
+        mkdir -p "$parent"
+        dev_of() { stat -c %d "$1" 2>/dev/null || stat -f %d "$1"; }
+        [ "$(dev_of "$src")" = "$(dev_of "$parent")" ]
+        if [ -L "$target" ]; then
+          exit 1
+        fi
+        if [ -e "$target" ]; then
+          rmdir "$target"
+        fi
+        if [ -e "$target" ] || [ -L "$target" ]; then
+          exit 1
+        fi
+        mv -T -n "$src" "$target"
+        [ ! -e "$src" ]
+        [ -d "$target" ]
+      env:
+        GO_MOD_PACK_DIR: ${{ steps.go_mod_r2_pack.outputs.cache_pack_dir }}
+        GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
+    - name: Restore Go module cache
+      id: go_mod_l1_cache
+      if: ${{ contains(steps.plan.outputs.technology, 'go') && steps.runner_caches.outputs.host == '' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.go_mod_r2_pack_export.outcome != 'success' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+        path: /tmp/go/pkg/mod
+        restore-keys: |-
+          ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
+          ${{ runner.os }}-${{ runner.arch }}-go-mod-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+          ${{ runner.os }}-${{ runner.arch }}-go-mod-
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: steps.plan.outputs.shard_manifest_digest != ''
@@ -2877,6 +2984,24 @@ jobs:
         name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
+    - name: Stop Local R2 Go Module Proxy
+      id: go_mod_r2_proxy_stop
+      if: always() && steps.go_mod_r2_proxy.outputs.proxy == 'ok'
+      continue-on-error: true
+      run: |-
+        set -eu
+        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
+        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
+        if [ -s "$pid_file" ]; then
+          pid="$(cat "$pid_file" | tr -d '\r\n')"
+          kill -TERM "$pid" 2>/dev/null || true
+          i=0
+          while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
+            sleep 0.1
+            i=$((i + 1))
+          done
+        fi
+        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
     - name: Check Package Caches for New Entries
       id: cache_delta
       if: ${{ !cancelled() && (steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true') && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
