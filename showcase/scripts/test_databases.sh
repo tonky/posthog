@@ -41,6 +41,7 @@ pg_template() {
         --schema-file showcase/scripts/test_databases.sh \
         --schema-file showcase/scripts/template_inputs.py \
         --migrations-prefix rust/persons_migrations/ \
+        --migrations-prefix rust/behavioral_cohorts_migrations/ \
         "$@"
 }
 
@@ -92,7 +93,10 @@ reset_templates() {
 sync_sqlx_migrations() {
     local target_db="${1:-$TEMPLATE_PERSONS_DB}"
     # PG* variables preserve credentials without interpolating them into a URL.
-    DATABASE_URL="postgresql:///$target_db" sqlx migrate run --source rust/persons_migrations
+    DATABASE_URL="postgresql:///$target_db" sqlx migrate run --source rust/persons_migrations || return 1
+    if [ -d rust/behavioral_cohorts_migrations ]; then
+        DATABASE_URL="postgresql:///$TEMPLATE_DB" sqlx migrate run --source rust/behavioral_cohorts_migrations || return 1
+    fi
 }
 
 snapshot_manifest() { # [format]: the dump's own key's, by default this key's
@@ -395,6 +399,15 @@ fresh_django_clone() { # <name>
     [[ "$1" =~ ^test_[a-z0-9_]{1,50}$ ]] || { echo "Invalid test database name: $1" >&2; return 1; }
     pg -d postgres -c "DROP DATABASE IF EXISTS $1 WITH (FORCE);" >/dev/null || return 1
     clone_database "$1" "$TEMPLATE_DB"
+}
+
+# Fresh clones of both the migrated Django+behavioral_cohorts template and the persons
+# template for Rust tests (call through with_templates): 0 SQLx migrations on warm hit.
+fresh_rust_clones() { # <django_db> <persons_db>
+    fresh_django_clone "$1" || return 1
+    [[ "$2" =~ ^[a-z0-9_]{1,50}$ ]] || { echo "Invalid persons database name: $2" >&2; return 1; }
+    pg -d postgres -c "DROP DATABASE IF EXISTS $2 WITH (FORCE);" >/dev/null || return 1
+    clone_database "$2" "$TEMPLATE_PERSONS_DB"
 }
 
 # The product databases (products/db_routing.yaml). Django creates their test databases

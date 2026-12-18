@@ -107,13 +107,12 @@ if [ "${ENACT_RUST_NO_POSTGRES:-0}" != "1" ] && [ -n "${PGHOST:-}" ] && [ -n "${
     pg_url="postgres://${PGUSER}:${PGPASSWORD:-posthog}@${PGHOST}:${PGPORT}"
     persons="$pg_url/posthog_persons"
     if [ "${ENACT_RUST_NO_TEST_DB:-0}" != "1" ] && { [ "$ignored" -eq 0 ] || [[ " $* " == *" rust/feature-flags/"* ]]; }; then
-    # ci-rust.yml's setup_test_environment migrates test_posthog, which feature-flags reads
-    # (TEST_DATABASE_URL) and the behavioral cohorts migrate into. Here test_posthog is the
-    # backend's template, so the tests get a clone of it.
-        with_templates fresh_django_clone test_posthog_rust
+    # ci-rust.yml's setup_test_environment migrates test_posthog (Django + behavioral_cohorts)
+    # and posthog_persons (sqlx persons). Clone both pre-migrated templates directly (0 SQLx
+    # migrations on warm hit; with_templates still runs sync_sqlx_migrations incrementally if a
+    # PR adds a new migration).
+        with_templates fresh_rust_clones test_posthog_rust posthog_persons
         export TEST_DATABASE_URL="$pg_url/test_posthog_rust"
-        DATABASE_URL="$TEST_DATABASE_URL" sqlx migrate run --source rust/behavioral_cohorts_migrations
-        sqlx database reset -y -D "$persons" --source rust/persons_migrations
         # As ci-rust.yml: the persons database feature-flags reads and writes.
         export PERSONS_READ_DATABASE_URL="$persons" PERSONS_WRITE_DATABASE_URL="$persons"
         # As ci-rust.yml: the GeoIP database the feature-flags handler tests resolve (share/ is ignored).

@@ -63,11 +63,72 @@ export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable -C link
 unset _linux_ld _linux_rpath
 
 # On ax102 Btrfs CoW warm-base runners, gha-dispatch mounts a per-job writable CoW snapshot
-# of the host-owned RO warm base at $ENACT_WARM_BASE (/cache/warm-base). Point Cargo at its
-# pre-warmed target dir when present (0 R2 target pack bytes, 0 3p compiles).
-if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/repo/rust/target" ] && [ -z "${CARGO_TARGET_DIR:-}" ]; then
-    export CARGO_TARGET_DIR="$ENACT_WARM_BASE/repo/rust/target"
-    echo "rust_ci_env.sh: using Btrfs warm-base CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >&2
+# of the host-owned RO warm base at $ENACT_WARM_BASE (/cache/warm-base).
+# 1. Use the job-private CoW CARGO_HOME when present (0 Cargo package-cache lock waits).
+# 2. Point Cargo at its pre-warmed target dir when present (0 R2 target bytes, 0 3p compiles).
+# 3. Restore st_mtime_ns from $ENACT_WARM_BASE/repo/{rust,proto} for byte-identical regular
+#    files so untouched workspace crates hit 0 recompiles while modified/new files rebuild.
+if [ -n "${ENACT_WARM_BASE:-}" ]; then
+    if [ -d "$ENACT_WARM_BASE/cargo" ]; then
+        export CARGO_HOME="$ENACT_WARM_BASE/cargo"
+        echo "rust_ci_env.sh: using Btrfs warm-base CARGO_HOME=$CARGO_HOME" >&2
+    fi
+    if [ -d "$ENACT_WARM_BASE/repo/rust/target" ] && [ -z "${CARGO_TARGET_DIR:-}" ]; then
+        export CARGO_TARGET_DIR="$ENACT_WARM_BASE/repo/rust/target"
+        echo "rust_ci_env.sh: using Btrfs warm-base CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >&2
+    fi
+    if [ -d "$ENACT_WARM_BASE/repo/rust" ] && [ -d "$PWD/rust" ] && [ -z "${_ENACT_RUST_MTIMES_RESTORED:-}" ]; then
+        export _ENACT_RUST_MTIMES_RESTORED=1
+        python3 - "$ENACT_WARM_BASE/repo" "$PWD" <<'PY' >&2 || true
+import os, stat, sys, time
+
+warm_repo, dst_repo = sys.argv[1], sys.argv[2]
+t0 = time.monotonic()
+restored = 0
+checked = 0
+skip_dirs = {"target", ".git", "node_modules", "__pycache__"}
+
+for sub in ("rust", "proto"):
+    dst_root = os.path.join(dst_repo, sub)
+    src_root = os.path.join(warm_repo, sub)
+    if not os.path.isdir(dst_root) or not os.path.isdir(src_root):
+        continue
+    for dirpath, dirnames, filenames in os.walk(dst_root, followlinks=False):
+        dirnames[:] = [d for d in dirnames if d not in skip_dirs]
+        rel_dir = os.path.relpath(dirpath, dst_repo)
+        src_dir = os.path.join(warm_repo, rel_dir)
+        if not os.path.isdir(src_dir):
+            continue
+        for fn in filenames:
+            dst_p = os.path.join(dirpath, fn)
+            src_p = os.path.join(src_dir, fn)
+            try:
+                st_dst = os.lstat(dst_p)
+                if not stat.S_ISREG(st_dst.st_mode):
+                    continue
+                st_src = os.lstat(src_p)
+                if not stat.S_ISREG(st_src.st_mode):
+                    continue
+            except OSError:
+                continue
+            checked += 1
+            if st_dst.st_mtime_ns == st_src.st_mtime_ns:
+                continue
+            if st_dst.st_size != st_src.st_size:
+                continue
+            try:
+                with open(dst_p, "rb") as fd_dst, open(src_p, "rb") as fd_src:
+                    if fd_dst.read() != fd_src.read():
+                        continue
+                os.utime(dst_p, ns=(st_src.st_atime_ns, st_src.st_mtime_ns))
+                restored += 1
+            except OSError:
+                continue
+
+elapsed = time.monotonic() - t0
+print(f"rust_ci_env.sh: restored mtimes for {restored}/{checked} unchanged files from {warm_repo} in {elapsed:.2f}s")
+PY
+    fi
 fi
 
 # Rust compilation caching uses ax102's host-owned RO Btrfs warm base (with

@@ -186,6 +186,73 @@ class RustCiEnvNoSccacheTest(unittest.TestCase):
         )
         self.assertEqual(proc2.stdout.strip(), "__UNSET__")
 
+    def test_warm_base_sets_cow_cargo_home_and_restores_identical_mtimes_only(self) -> None:
+        warm_base = self.tmp / "warm-base"
+        warm_cargo = warm_base / "cargo"
+        warm_rust = warm_base / "repo" / "rust" / "crate_a" / "src"
+        warm_proto = warm_base / "repo" / "proto"
+        warm_cargo.mkdir(parents=True)
+        warm_rust.mkdir(parents=True)
+        warm_proto.mkdir(parents=True)
+
+        dst_rust = self.tmp / "rust" / "crate_a" / "src"
+        dst_proto = self.tmp / "proto"
+        dst_rust.mkdir(parents=True)
+        dst_proto.mkdir(parents=True)
+
+        old_ns = 1_700_000_000_123_456_789
+        new_ns = 1_750_000_000_987_654_321
+
+        # 1. Byte-identical regular files (rust + proto) -> mtime MUST be restored
+        for src, dst, body in [
+            (warm_rust / "lib.rs", dst_rust / "lib.rs", b"pub fn ok() -> u32 { 1 }\n"),
+            (warm_proto / "msg.proto", dst_proto / "msg.proto", b"syntax = \"proto3\";\n"),
+        ]:
+            src.write_bytes(body)
+            dst.write_bytes(body)
+            os.utime(src, ns=(old_ns, old_ns))
+            os.utime(dst, ns=(new_ns, new_ns))
+
+        # 2. Same-size edited file -> mtime MUST NOT be restored (1515-opus-conditions)
+        (warm_rust / "same_size.rs").write_bytes(b"pub fn v() -> u32 { 1 }\n")
+        (dst_rust / "same_size.rs").write_bytes(b"pub fn v() -> u32 { 2 }\n")
+        os.utime(warm_rust / "same_size.rs", ns=(old_ns, old_ns))
+        os.utime(dst_rust / "same_size.rs", ns=(new_ns, new_ns))
+
+        # 3. Newly added file -> mtime MUST NOT be touched
+        (dst_rust / "added.rs").write_bytes(b"pub fn added() {}\n")
+        os.utime(dst_rust / "added.rs", ns=(new_ns, new_ns))
+
+        # 4. Symlink -> MUST NOT be followed or restored
+        (warm_rust / "link_target.rs").write_bytes(b"pub fn t() {}\n")
+        (dst_rust / "link_target.rs").write_bytes(b"pub fn t() {}\n")
+        os.utime(warm_rust / "link_target.rs", ns=(old_ns, old_ns))
+        os.utime(dst_rust / "link_target.rs", ns=(new_ns, new_ns))
+        (warm_rust / "sym.rs").symlink_to("link_target.rs")
+        (dst_rust / "sym.rs").symlink_to("link_target.rs")
+
+        env = {
+            "PATH": f"{self.fake_bin}:/usr/bin:/bin",
+            "HOME": str(self.tmp),
+            "ENACT_WARM_BASE": str(warm_base),
+        }
+        cmd = f'source "{RUST_CI_ENV}"\nprintf "%s\\n" "${{CARGO_HOME-__UNSET__}}"\n'
+        proc = subprocess.run(
+            ["/bin/bash", "-euo", "pipefail", "-c", cmd],
+            cwd=self.tmp,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(proc.stdout.strip(), str(warm_cargo))
+        self.assertEqual((dst_rust / "lib.rs").stat().st_mtime_ns, old_ns)
+        self.assertEqual((dst_proto / "msg.proto").stat().st_mtime_ns, old_ns)
+        self.assertEqual((dst_rust / "same_size.rs").stat().st_mtime_ns, new_ns)
+        self.assertEqual((dst_rust / "added.rs").stat().st_mtime_ns, new_ns)
+        self.assertTrue((dst_rust / "sym.rs").is_symlink())
+        self.assertEqual((dst_rust / "link_target.rs").stat().st_mtime_ns, old_ns)
+
 
 class RustLintDomainPartitionTest(unittest.TestCase):
     def test_all_rust_workspace_members_covered_by_lint_domains(self) -> None:

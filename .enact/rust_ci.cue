@@ -669,7 +669,7 @@ pipeline: components: {
 		_domainDepDirs:    ["common", "personhog-*"]
 		_domainDirs:       pipeline.components.rust_lint_ingestion._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_ingestion._domainPkgs
-		depends_on:     ["test_env", "proto", "test_db"]
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainExclude: ["rust/usage-ingestion/tests/{e2e,load,counters}.rs"]
 		_domainNotRun: [
@@ -752,7 +752,7 @@ pipeline: components: {
 		_domainDepDirs:    ["common"]
 		_domainDirs:       pipeline.components.rust_lint_cohorts._domainDirs
 		_domainPkgs:       pipeline.components.rust_lint_cohorts._domainPkgs
-		depends_on:     ["test_env", "proto", "test_db"]
+		depends_on:     ["test_env", "proto", "geoip", "test_db"]
 		_domainNeeds:   ["test_db:template"]
 		_domainNotRun: [
 			{

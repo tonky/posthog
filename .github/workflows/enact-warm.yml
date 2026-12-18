@@ -392,6 +392,7 @@ jobs:
           +^showcase/scripts/template_publications\.py$
           +^posthog/management/commands/setup_test_environment\.py$
           +^rust/persons_migrations(/.*)?$
+          +^rust/behavioral_cohorts_migrations(/.*)?$
           +^posthog/(.*/)?migrations/[^/]*\.py$
           -^posthog/clickhouse/migrations(/.*)?$
           -^posthog/async_migrations/migrations(/.*)?$
@@ -534,9 +535,10 @@ jobs:
           'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh',
           'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -769,9 +771,10 @@ jobs:
           'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh',
           'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -1450,9 +1453,10 @@ jobs:
           'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh',
           'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -1792,6 +1796,7 @@ jobs:
           +^showcase/scripts/build_test_db_template\.sh$
           +^posthog/management/commands/setup_test_environment\.py$
           +^rust/persons_migrations(/.*)?$
+          +^rust/behavioral_cohorts_migrations(/.*)?$
           +^posthog/(.*/)?migrations/[^/]*\.py$
           -^posthog/clickhouse/migrations(/.*)?$
           -^posthog/async_migrations/migrations(/.*)?$
@@ -1933,9 +1938,10 @@ jobs:
           'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh',
           'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-pg-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/live-v1
@@ -2001,9 +2007,10 @@ jobs:
           'showcase/scripts/snapshot_root.sh', 'showcase/scripts/template_lock.sh',
           'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/template_publications.py',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: backend-templates
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/v3
@@ -2199,9 +2206,10 @@ jobs:
           'showcase/scripts/live_migrate_cache.py', 'showcase/scripts/test_databases.sh',
           'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh',
           'posthog/management/commands/setup_test_environment.py', 'rust/persons_migrations/**',
-          'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**',
-          '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**',
-          'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          'rust/behavioral_cohorts_migrations/**', 'posthog/**/migrations/*.py',
+          '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**',
+          'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py',
+          '!products/*/clickhouse/**') }}
         ENACT_CACHE_PACK_SCOPE: live-pg-migrations
         ENACT_CACHE_PACK_SYMLINKS: deny
         ENACT_CACHE_PACK_TARGET: ~/.cache/enact/snapshots/live-v1

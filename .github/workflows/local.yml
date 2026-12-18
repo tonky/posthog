@@ -129,6 +129,7 @@ env:
     packages/agent/packages/agent/src/server/launch/run-policy-cases.json
     packages/agent/packages/agent/src/utils/gateway-routing-cases.json
     packages/agent/packages/harness
+    rust/behavioral_cohorts_migrations
     rust/common/ingestion_warnings/warning_types.generated.json
     rust/persons_migrations
     services/credentials-service/tests/fixtures/content-digest-vectors.json
