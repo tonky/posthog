@@ -91,3 +91,5 @@ func TestNewListenerAcceptsConnections(t *testing.T) {
 	require.NoError(t, conn.Close())
 	require.NoError(t, <-accepted)
 }
+
+// warm-cache verification comment
