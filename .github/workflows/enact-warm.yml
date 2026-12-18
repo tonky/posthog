@@ -299,6 +299,8 @@ jobs:
           bin
           products/tasks/services/egress-proxy
           .enact/comp_egress_proxy.cue
+          tools/phrocs
+          .enact/comp_phrocs.cue
     - parallel:
       - name: Probe Go module seed cache
         id: go_mod_l1_cache_lookup
@@ -388,7 +390,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/replay-shared\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/oauth-proxy\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"products/tasks/services/egress-proxy\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
@@ -1128,7 +1130,7 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/replay-shared\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/oauth-proxy\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/replay-shared\",\"services/agent-proxy\",\"services/oauth-proxy\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
