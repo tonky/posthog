@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "b7a9475f8644539a9fb08c0803d84b3a4a834cfbfb117a7765c89a31cd3d47f6",
-        "inventory_sha256": "2b38f0ed5bce43fd597006f92eac254d644fe7e88955eec371e3de162e9759b1",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "d47ffa8a0fd6000d258378d2f12f37d08546b79845d673b8df7af9a3e0901704",
         "profile": null,
         "version": 2
       },
@@ -1002,6 +1002,9 @@
           ]
         },
         {
+          "hash_name": "k1ny1ilbimmsj4h8rbh2yj5ml9z0hnql-uv-0.13.9"
+        },
+        {
           "hash_name": "k3x2i3dc9i95qqh43wf2i2byl5fwc80s-openssl-3.5.8-dev",
           "nar_hash": "sha256:1w29k75ipjzv83r5ndlq0xjp2vzqwpj2hi990jaflh6prf13i6x5",
           "nar_size": 2030608,
@@ -1804,6 +1807,40 @@
             139,
             49,
             25
+          ],
+          "uv": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ]
         },
         "graph": {
@@ -2326,7 +2363,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "3a10e1781850378626b9d6bc924c72f7c57161ca54c60806e1cee018112a3924"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -2335,6 +2372,8 @@
         "TEST": "1",
         "TURBO_ENV_MODE": "loose",
         "TZ": "UTC",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "UV_PYTHON_PREFERENCE": "only-system",
         "npm_config_manage_package_manager_versions": "false"
       },
       "resolutionVersion": 3,
@@ -2679,13 +2718,57 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "15.2.0"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "rp24rai9i94b9lzzfnafh83fhy336vr7-findutils-4.11.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "k1ny1ilbimmsj4h8rbh2yj5ml9z0hnql-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "b7a9475f8644539a9fb08c0803d84b3a4a834cfbfb117a7765c89a31cd3d47f6",
-        "inventory_sha256": "f4458bca93272524c20cdb61d64094864a53c14b7b203f30e76d72957ad6e202",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "c524f04797a7565bd355c50e20e9012bbb07ac41e9ed88e09d3071153e4c43f6",
         "profile": null,
         "version": 2
       },
@@ -3222,6 +3305,9 @@
             "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib",
             "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15"
           ]
+        },
+        {
+          "hash_name": "8lg0n0z8r4vnfimhh7qcmn9qq7j21kp0-uv-0.13.9"
         },
         {
           "hash_name": "8pjrp4bbyas10qh57byfxsw7r2vw6fai-perl5.42.3-FCGI-ProcManager-0.28",
@@ -4486,6 +4572,40 @@
             139,
             49,
             25
+          ],
+          "uv": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
           ]
         },
         "graph": {
@@ -5076,7 +5196,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "3a10e1781850378626b9d6bc924c72f7c57161ca54c60806e1cee018112a3924"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -5086,6 +5206,8 @@
         "TEST": "1",
         "TURBO_ENV_MODE": "loose",
         "TZ": "UTC",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "UV_PYTHON_PREFERENCE": "only-system",
         "npm_config_manage_package_manager_versions": "false"
       },
       "resolutionVersion": 3,
@@ -5460,13 +5582,57 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "15.2.0"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "8lg0n0z8r4vnfimhh7qcmn9qq7j21kp0-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "b7a9475f8644539a9fb08c0803d84b3a4a834cfbfb117a7765c89a31cd3d47f6",
-        "inventory_sha256": "451fca516fe3184b0248b0f3658a7f45cb4547a779b5075f2bd160a113ee9780",
+        "environment_sha256": "b7482a45acc091a3718d8f71f023396e822a8c3cd602a3bf860f23db3af6ef5e",
+        "inventory_sha256": "2d3d7b3cda784770473b529505cc8a92cd7362712142d00799d796756b99f032",
         "profile": null,
         "version": 2
       },
@@ -6709,6 +6875,9 @@
           "references": []
         },
         {
+          "hash_name": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9"
+        },
+        {
           "hash_name": "p4r0r8hkjvakg593d7w044rgwykxg0mi-perl5.42.3-HTTP-Negotiate-6.01",
           "nar_hash": "sha256:0bn8lh6pxg9m1x5h4l6ghxajpng7xl60wyxrlcx5c17cmhvhkj1d",
           "nar_size": 19688,
@@ -7235,6 +7404,40 @@
             25
           ],
           "python3": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "uv": [
             209,
             114,
             217,
@@ -7857,7 +8060,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "3a10e1781850378626b9d6bc924c72f7c57161ca54c60806e1cee018112a3924"
+        "projectSha256": "d47af097b373224f20e55f3921185fc4a9ec642ab146f0233d109ad13377e10c"
       },
       "environment": {
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
@@ -7867,6 +8070,8 @@
         "TEST": "1",
         "TURBO_ENV_MODE": "loose",
         "TZ": "UTC",
+        "UV_PYTHON_DOWNLOADS": "never",
+        "UV_PYTHON_PREFERENCE": "only-system",
         "npm_config_manage_package_manager_versions": "false"
       },
       "resolutionVersion": 3,
@@ -8241,6 +8446,50 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "15.2.0"
+        },
+        "uv": {
+          "buildIdentity": [
+            209,
+            114,
+            217,
+            225,
+            197,
+            54,
+            31,
+            155,
+            213,
+            194,
+            91,
+            147,
+            5,
+            24,
+            49,
+            84,
+            248,
+            120,
+            138,
+            197,
+            107,
+            53,
+            113,
+            178,
+            129,
+            116,
+            128,
+            120,
+            67,
+            139,
+            49,
+            25
+          ],
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
+            "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ],
+          "closure": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9",
+          "version": "0.13.9"
         }
       }
     }

@@ -174,7 +174,7 @@ pipeline: {
 		"services/README.md",
 		"services/hogql-language-service/**", "services/integration-service/**",
 		"services/llm-gateway/**", "services/mcp/**",
-		"services/stripe-app/**", "services/stripe-mock/**",
+		"services/stripe-app/**",
 		"share/**", "t3.json", "terraform/**", "tools/change-prover/**",
 		"tools/dagster_test_selection.py",
 		"tools/deploy-requirements/**",

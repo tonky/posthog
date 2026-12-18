@@ -1237,7 +1237,7 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy\",\"credentials_service\",\"egress_proxy\",\"oauth_proxy\",\"phrocs\",\"replay_shared\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy\",\"credentials_service\",\"egress_proxy\",\"oauth_proxy\",\"phrocs\",\"replay_shared\",\"stripe_mock\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'true' || 'false' }}
@@ -2770,13 +2770,23 @@ jobs:
         fi
       env:
         ENACT_SELECT_BASE: ${{ steps.plan.outputs.select_base }}
-    - name: Install Project Dependencies
-      if: hashFiles('package.json') != '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
-      run: enact ci deps install node --manager pnpm --filters
-      env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
-        ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
-        ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
+    - parallel:
+      - name: Install Project Dependencies
+        if: hashFiles('package.json') != '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
+        run: enact ci deps install node --manager pnpm --filters
+        env:
+          ENACT_ENVIRONMENT_FILE: enve.cue
+          ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
+          ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
+      - name: Install Python Dependencies
+        id: python_install
+        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && contains(steps.plan.outputs.technology, 'python')
+        run: enact ci deps install python --manager uv
+        env:
+          ENACT_ENVIRONMENT_FILE: enve.cue
+          ENACT_PYTHON_INSTALL: uv sync --project services/stripe-mock --extra test --frozen
+          UV_HTTP_RETRIES: "5"
+          UV_HTTP_TIMEOUT: "120"
     - name: Execute Component Task
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
       env:
@@ -2838,7 +2848,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy credentials_service egress_proxy oauth_proxy phrocs replay_shared
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy credentials_service egress_proxy oauth_proxy phrocs replay_shared stripe_mock
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}
@@ -3021,7 +3031,7 @@ jobs:
           node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
         ENACT_UV_PRUNE: ${{ contains(steps.plan.outputs.technology, 'python') && steps.python_l1_cache.outputs.cache-hit != 'true' }}
     - name: Save Python build & venv cache
-      if: (env.ENACT_SAVE_EVENT == 'true' && contains(steps.plan.outputs.technology, 'python') && steps.runner_caches.outputs.host == '' && hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.cache_delta.outputs.python_l1_cache == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.python_l1_cache.outputs.cache-hit != 'true'
+      if: (!cancelled() && (success() || steps.python_install.outcome == 'success') && (env.ENACT_SAVE_EVENT == 'true' && contains(steps.plan.outputs.technology, 'python') && steps.runner_caches.outputs.host == '' && hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.python_l1_cache.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -3194,6 +3204,17 @@ jobs:
           ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
           ENACT_DEFAULT_BRANCH: onboard
           ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
+      - name: Probe Python build & venv cache
+        id: python_l1_cache_lookup
+        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+          lookup-only: "true"
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
       - name: Probe Go module seed cache
         id: go_mod_l1_cache_lookup
         if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
@@ -3214,18 +3235,18 @@ jobs:
           path: /tmp/go-build
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/replay-shared\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"tools/phrocs\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/replay-shared\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/credentials-service\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[]"
         ENACT_JOB_SERVICES: ""
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
@@ -3237,6 +3258,17 @@ jobs:
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
     - parallel:
+      - name: Restore Python build & venv cache
+        id: python_l1_cache
+        if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-python-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-v2-
       - name: Restore Go module seed cache
         id: go_mod_l1_cache
         if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && (steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true') }}
@@ -3257,52 +3289,72 @@ jobs:
           restore-keys: |-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
             ${{ runner.os }}-${{ runner.arch }}-go-seed-
+    - name: Record Restored Package Caches
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      continue-on-error: true
+      run: enact ci cache-delta record
+      env:
+        ENACT_CACHE_DELTA: |-
+          python_l1_cache /tmp/.cache/uv
+          python_l1_cache /tmp/.cache/pip
+        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
-    - name: Install Project Dependencies
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
-      run: |-
-        RUN_PREFIX=""
-        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
-          exit 1
-        fi
-        if [ -f "$ENACT_ENV_FILE" ]; then
-          if ! command -v enve >/dev/null 2>&1; then
-            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+    - parallel:
+      - name: Install Project Dependencies
+        if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
+        run: |-
+          RUN_PREFIX=""
+          ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+          ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+          if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+            echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
             exit 1
           fi
-          if [ ! -f "$ENACT_LOCK_FILE" ]; then
-            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-            exit 1
+          if [ -f "$ENACT_ENV_FILE" ]; then
+            if ! command -v enve >/dev/null 2>&1; then
+              echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+              exit 1
+            fi
+            if [ ! -f "$ENACT_LOCK_FILE" ]; then
+              echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+              exit 1
+            fi
+            RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
           fi
-          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-        fi
-        _pnpm_store="$npm_config_store_dir"
-        case "$_pnpm_store" in
-          '~/'*) _pnpm_store="$HOME/${_pnpm_store#'~/'}" ;;
-          '~') _pnpm_store="$HOME" ;;
-        esac
-        _pnpm_cache="${ENACT_PNPM_CACHE:-$PWD/.enact/state/pnpm-cache}"
-        rm -rf "$_pnpm_store"
-        mkdir -p "$_pnpm_store" "$_pnpm_cache"
-        export pnpm_config_cache_dir="$_pnpm_cache"
-        echo "📦 Populating fresh pnpm store..."
-        ENACT_INSTALL_INPUTS=$(mktemp "$RUNNER_TEMP/enact-install-inputs.XXXXXX")
-        sha256sum pnpm-lock.yaml > "$ENACT_INSTALL_INPUTS"
-        for input in package.json pnpm-workspace.yaml "$ENACT_ENV_FILE" "${ENACT_ENV_FILE%enve.cue}enve.lock"; do
-          if [ -f "$input" ]; then sha256sum "$input" >> "$ENACT_INSTALL_INPUTS"; fi
-        done
-        $RUN_PREFIX pnpm install --frozen-lockfile --ignore-scripts --store-dir "$_pnpm_store" --config.cache-dir="$_pnpm_cache" --config.audit=false --config.minimum-release-age=0 --config.package-import-method=copy --config.fetch-retries=2 --config.fetch-retry-maxtimeout=10000 --network-concurrency=16 || exit $?
-        sha256sum --check "$ENACT_INSTALL_INPUTS"
-        rm "$ENACT_INSTALL_INPUTS"
-      env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
-        npm_config_store_dir: .enact/state/pnpm-store
+          _pnpm_store="$npm_config_store_dir"
+          case "$_pnpm_store" in
+            '~/'*) _pnpm_store="$HOME/${_pnpm_store#'~/'}" ;;
+            '~') _pnpm_store="$HOME" ;;
+          esac
+          _pnpm_cache="${ENACT_PNPM_CACHE:-$PWD/.enact/state/pnpm-cache}"
+          rm -rf "$_pnpm_store"
+          mkdir -p "$_pnpm_store" "$_pnpm_cache"
+          export pnpm_config_cache_dir="$_pnpm_cache"
+          echo "📦 Populating fresh pnpm store..."
+          ENACT_INSTALL_INPUTS=$(mktemp "$RUNNER_TEMP/enact-install-inputs.XXXXXX")
+          sha256sum pnpm-lock.yaml > "$ENACT_INSTALL_INPUTS"
+          for input in package.json pnpm-workspace.yaml "$ENACT_ENV_FILE" "${ENACT_ENV_FILE%enve.cue}enve.lock"; do
+            if [ -f "$input" ]; then sha256sum "$input" >> "$ENACT_INSTALL_INPUTS"; fi
+          done
+          $RUN_PREFIX pnpm install --frozen-lockfile --ignore-scripts --store-dir "$_pnpm_store" --config.cache-dir="$_pnpm_cache" --config.audit=false --config.minimum-release-age=0 --config.package-import-method=copy --config.fetch-retries=2 --config.fetch-retry-maxtimeout=10000 --network-concurrency=16 || exit $?
+          sha256sum --check "$ENACT_INSTALL_INPUTS"
+          rm "$ENACT_INSTALL_INPUTS"
+        env:
+          ENACT_ENVIRONMENT_FILE: enve.cue
+          npm_config_store_dir: .enact/state/pnpm-store
+      - name: Install Python Dependencies
+        id: python_install
+        if: ${{ steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+        run: enact ci deps install python --manager uv
+        env:
+          ENACT_ENVIRONMENT_FILE: enve.cue
+          ENACT_PYTHON_INSTALL: uv sync --project services/stripe-mock --extra test --frozen
+          UV_HTTP_RETRIES: "5"
+          UV_HTTP_TIMEOUT: "120"
     - name: Warm Go Module Cache
       id: go_mod_l1_seed
       if: ${{ steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
@@ -3525,7 +3577,27 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: enve.cue
         npm_config_store_dir: .enact/state/pnpm-store
+    - name: Check Package Caches for New Entries
+      id: cache_delta
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
+      continue-on-error: true
+      run: enact ci cache-delta check
+      env:
+        ENACT_CACHE_DELTA: |-
+          python_l1_cache /tmp/.cache/uv
+          python_l1_cache /tmp/.cache/pip
+        ENACT_CACHE_HITS: python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_UV_PRUNE: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' }}
     - parallel:
+      - name: Save Python build & venv cache
+        if: (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
       - name: Save R2 Node Cache Pack
         if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.node_store_prune.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
         run: |
