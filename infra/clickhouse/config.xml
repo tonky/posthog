@@ -1,6 +1,9 @@
 <clickhouse>
     <logger>
         <level>error</level>
+        <levels>
+            <StorageKafka>fatal</StorageKafka>
+        </levels>
         <console>1</console>
     </logger>
     <!-- Every listener is one of the service's port slots (enve.cue): the declared one in enve's
