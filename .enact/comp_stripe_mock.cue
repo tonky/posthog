@@ -10,6 +10,7 @@ pipeline: components: stripe_mock: {
 	workspace_scope: include: ["services/stripe-mock", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["services/stripe-mock/tests/test_*.py"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	test: #"bash -c 'args=(); for t in "$@"; do args+=("${t#services/stripe-mock/}"); done; [ ${#args[@]} -eq 0 ] && args=(tests); exec uv run --extra test --frozen pytest "${args[@]}"' _ {targets}"#
 }

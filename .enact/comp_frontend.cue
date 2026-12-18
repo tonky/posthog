@@ -34,11 +34,14 @@ pipeline: components: frontend: {
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
 		"patches",
+		"showcase/scripts",
 		"bin",
 	]
-	recorder: "trace"
+	recorder:    "own_linux"
+	recorded_by: ["enact-node"]
 	target_scope: tests: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	shards: 8
+	record_resources: resources
 	resources: {cpus: 4, memory_mb: 6144}
-	test: #"bash -c 'pnpm build:products && args=(); for t in "$@"; do args+=("${t#frontend/}"); done; exec pnpm exec jest --forceExit --maxWorkers=3 "${args[@]}"' _ {targets}"#
+	test: "bash -c 'pnpm build:products && exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"
 }

@@ -10,6 +10,7 @@ pipeline: components: hogvm: {
 	workspace_scope: include: ["common/hogvm", "patches", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["common/hogvm/typescript/src/__tests__/**/*.test.ts"]
+	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	typecheck: "pnpm --filter=@posthog/hogvm typecheck"
 	build:     "pnpm --filter=@posthog/hogvm build"

@@ -7,9 +7,10 @@ pipeline: components: livestream: {
 	depends_on:  ["root"]
 	technology:  "go"
 	watch_paths: ["livestream/**", ".enact/comp_livestream.cue"]
-	workspace_scope: include: ["livestream", "bin"]
+	workspace_scope: include: ["livestream", "showcase/scripts", "bin"]
 	recorder: "trace"
 	target_scope: tests: ["livestream/**/*_test.go"]
+	record_resources: resources
 	resources: {cpus: 4, memory_mb: 2048}
-	test: #"bash -c 'pkgs=(); for t in "$@"; do p="./${t#livestream/}"; p="${p%/*}"; case " ${pkgs[*]} " in *" $p "*) ;; *) pkgs+=("$p") ;; esac; done; [ ${#pkgs[@]} -eq 0 ] && pkgs=(./...); exec go test -p 2 "${pkgs[@]}"' _ {targets}"#
+	test: "GOFLAGS=-p=2 ../showcase/scripts/run_go_tests.sh {targets}"
 }

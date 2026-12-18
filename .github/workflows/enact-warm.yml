@@ -73,6 +73,7 @@ jobs:
         cue.mod
         livestream
         products/tasks/services/egress-proxy
+        showcase/scripts
         tools/phrocs
     permissions:
       contents: read
@@ -839,6 +840,7 @@ jobs:
           .github
           bin
           products/tasks/services/egress-proxy
+          showcase/scripts
           livestream
           tools/phrocs
           .enact/comp_egress_proxy.cue
@@ -1001,6 +1003,7 @@ jobs:
           .github
           bin
           products/tasks/services/egress-proxy
+          showcase/scripts
           livestream
           tools/phrocs
           .enact/comp_egress_proxy.cue
@@ -1614,6 +1617,7 @@ jobs:
           posthog/hogql_queries/utils/breakdowns.py
           .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           playwright/playwright.quarantine.ts
+          showcase/scripts
           common/hogvm/typescript
           common/hogvm
           services/mcp
