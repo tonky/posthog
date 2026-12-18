@@ -52,7 +52,7 @@ pipeline: {
 			name:        "root"
 			kind:        "toolchain"
 			root:        "."
-			watch_paths: ["enve.cue", "enve.lock", "enve/tools/**", ".enact/ci.cue", ".enact/components.cue", "bin/**"]
+			watch_paths: ["enve.cue", "enve.lock", ".enact/ci.cue", ".enact/components.cue", "bin/**"]
 			workspace_scope: include: ["bin"]
 		}
 		"ci-infra": {
