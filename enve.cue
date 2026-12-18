@@ -57,6 +57,7 @@ profiles: dev: schema.#Profile & {
 	tools: [
 		_node,
 		_pnpm,
+		pkgs.go & {version: "1.26"},
 		pkgs.git,
 		"bash",
 		"coreutils",
