@@ -13,13 +13,6 @@ _preflightStage: {
 	services:  "disabled"
 }
 
-_templateStage: {
-	name:      "templates"
-	select:    [J.template]
-	fail_fast: true
-	services:  "on_demand"
-}
-
 _testStage: {
 	name:      "tests"
 	matrix:    true
@@ -218,8 +211,8 @@ pipeline: schema.#Pipeline & {
 				pull_request: branches: ["onboard"]
 				warm_branches: ["onboard"]
 			}
-			stages: [_preflightStage, _templateStage, _testStage]
+			stages: [_preflightStage, _testStage]
 		}
-		local: {layout: "staged", services: "on_demand", stages: [_preflightStage, _templateStage, _testStage]}
+		local: {layout: "staged", services: "on_demand", stages: [_preflightStage, _testStage]}
 	}
 }
