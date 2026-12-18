@@ -7,16 +7,16 @@ import (
 
 _python: schema.#ArchiveBuildSpec & {
 	pname:   "python3"
-	version: "3.14.7"
+	version: "3.14.10"
 	src: {
-		"aarch64-darwin": "https://github.com/astral-sh/python-build-standalone/releases/download/20260929/cpython-3.14.7%2B20260929-aarch64-apple-darwin-install_only_stripped.tar.gz"
-		"aarch64-linux":  "https://github.com/astral-sh/python-build-standalone/releases/download/20260929/cpython-3.14.7%2B20260929-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
-		"x86_64-linux":   "https://github.com/astral-sh/python-build-standalone/releases/download/20260929/cpython-3.14.7%2B20260929-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
+		"aarch64-darwin": "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.14.10%2B20261201-aarch64-apple-darwin-install_only_stripped.tar.gz"
+		"aarch64-linux":  "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.14.10%2B20261201-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz"
+		"x86_64-linux":   "https://github.com/astral-sh/python-build-standalone/releases/download/20261201/cpython-3.14.10%2B20261201-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz"
 	}
 	sha256: {
-		"aarch64-darwin": "44b4716f4e63bc85e1c07ea2aca730d13a0ec3557d06526d84a13b1d111cf4f9"
-		"aarch64-linux":  "9b8bd45d06fc3fcdc56f2713a62535fe1c019816461ae87c170dd56184dd3f4d"
-		"x86_64-linux":   "da5357f47b1d9c8d4c439004d463d893ef688a44c27438a62b47073d26d1377e"
+		"aarch64-darwin": "3106ec6408d5b9ebbb759ca09a1206e5191223d571af57de5fb34fe8c30fa703"
+		"aarch64-linux":  "c621a9b25eeca6cd6f5d0d7c5b555c3a5d6035703986b0e14625cc181e83a34c"
+		"x86_64-linux":   "5fb0ad8fb10728de5e0edc7d70b816263cbeed6760cea9d0bcd9846fd2039589"
 	}
 	buildInputs: [
 		{pname: "coreutils"},

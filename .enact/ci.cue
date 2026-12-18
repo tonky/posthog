@@ -35,6 +35,7 @@ pipeline: schema.#Pipeline & {
 		}
 		python: {
 			package_manager: "uv"
+			install:         "uv sync --project services/stripe-mock --extra test --frozen"
 		}
 	}
 
