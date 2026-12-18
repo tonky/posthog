@@ -176,7 +176,6 @@ pipeline: schema.#Pipeline & {
 			services:    "on_demand"
 			concurrency: {scope: "branch", cancel_in_progress: true}
 			triggers: {
-				push: branches: ["onboard"]
 				pull_request: branches: ["onboard"]
 				warm_branches: ["onboard"]
 			}
