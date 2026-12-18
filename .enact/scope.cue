@@ -37,7 +37,7 @@ pipeline: {
 		"common/plugin_transpiler/**", "common/replay-headless/**", "common/storybook/**",
 		"common/tailwind/**", "conftest.py",
 		"dagster_cloud.yaml", "depot.json", "devenv/**", "dist-workspace.toml",
-		"docker/**", "docker-compose*.yml", "docs/**", "ee/**", "frontend/**",
+		"docker/**", "docker-compose*.yml", "docs/README.md", "docs/internal/**", "docs/plans/**", "docs/published/**", "docs/superpowers/**", "ee/**",
 		"funnel-udf/**", "hog/**", "hogli.yaml", "hoglint.*",
 		"manage.py", "nodejs/**", "orca.yaml", "otel-collector-config.dev.yaml",
 		"owners.yaml", "packages/llm-normalizer/**", "packages/owners-yaml/**", "packages/personhog-proto/**", "playwright/**", "postcss.config.js",
