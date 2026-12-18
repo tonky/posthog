@@ -62,7 +62,11 @@ pipeline: schema.#Pipeline & {
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:       "tonky/posthog"
 			branch:     "onboard"
-			go_mod_pack: true
+			go_mod_pack:               true
+			go_cacheprog:              true
+			go_cacheprog_packs:        true
+			go_cacheprog_pack_base:    true
+			go_cacheprog_pack_default: "onboard"
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
