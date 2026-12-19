@@ -423,6 +423,19 @@ _kafka_active() {
         && _service_port_open "${ENVE_SERVICE_KAFKA_PORT}"
 }
 
+# enact lists the services it launched for this shard in ENACT_LAUNCHED_SERVICES; a launched
+# Kafka whose broker refuses connections must fail the prep, not silently skip topic creation.
+_kafka_launched() {
+    [[ ",${ENACT_LAUNCHED_SERVICES:-}," == *,kafka,* ]]
+}
+
+# `setup_test_environment --only-clickhouse` always creates the Kafka engine tables, which poll
+# their broker until dropped. Dagster declares no Kafka and its conftest builds the ClickHouse
+# schema without them, as upstream does, so its xdist workers skip this prep.
+_xdist_clickhouse_prep_wanted() {
+    [ "${ENACT_COMPONENT:-}" != "dagster" ] && _clickhouse_active
+}
+
 clone_worker_databases() { # <worker>
     local posthog_db="test_posthog_$1" db
     # Every run starts from fresh clones and an empty ClickHouse database,
@@ -581,6 +594,11 @@ prepare_xdist_worker_databases() { # <base> <num_workers>
     export ENACT_XDIST_BASE_WORKER="$base"
     unset PYTEST_XDIST_WORKER CLICKHOUSE_DATABASE PERSONS_DATABASE_URL PERSONS_DB_WRITER_URL DAGSTER_TEST_POSTGRES_URL
 
+    if _kafka_launched && ! _service_port_open "${ENVE_SERVICE_KAFKA_PORT:-}"; then
+        echo "Kafka was launched for this shard, but its broker on 127.0.0.1:${ENVE_SERVICE_KAFKA_PORT:-<unset>} refuses connections. Check the kafka service log." >&2
+        return 1
+    fi
+
     local pids=() i rc=0
     for ((i = 0; i < num_workers; i++)); do
         (
@@ -591,7 +609,7 @@ prepare_xdist_worker_databases() { # <base> <num_workers>
                 }
                 .venv/bin/python showcase/scripts/create_test_kafka_topics.py --worker "gw${i}" || exit 1
             fi
-            if _clickhouse_active && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
+            if _xdist_clickhouse_prep_wanted && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
                 PYTEST_XDIST_WORKER="gw${i}" CLICKHOUSE_DATABASE="posthog_test_gw${i}" \
                     TEST=1 .venv/bin/python manage.py setup_test_environment --only-clickhouse || exit 1
             fi
