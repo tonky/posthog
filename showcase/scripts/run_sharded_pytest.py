@@ -1097,6 +1097,16 @@ def emit_clean_target_ms(
     return len(entries)
 
 
+def _configure_venv_env(run_env: dict[str, str], root: Path) -> None:
+    """Activate the repo-root `.venv` directly so `DYLD_*` survives on macOS (board 1520)."""
+    venv_dir = root / ".venv"
+    venv_bin = str(venv_dir / "bin")
+    run_env["VIRTUAL_ENV"] = str(venv_dir)
+    path_parts = [p for p in run_env.get("PATH", "").split(os.pathsep) if p]
+    if not path_parts or path_parts[0] != venv_bin:
+        run_env["PATH"] = os.pathsep.join([venv_bin, *path_parts])
+
+
 def build_pytest_command(
     run: PlannedRun,
     *,
@@ -1105,8 +1115,10 @@ def build_pytest_command(
     reuse_db_arg: Sequence[str],
     xdist_workers: int = 0,
     python_exe: str = "python3",
+    repo_root: Path | None = None,
 ) -> list[str]:
-    base = [python_exe, "showcase/scripts/backend_runtime.py", "exec", "uv", "run", "--no-sync"]
+    del python_exe  # retained for signature compatibility; execs repo-root `.venv/bin/python` directly
+    venv_python = str((repo_root or Path.cwd()) / ".venv" / "bin" / "python")
     xdist_args = ["-n", str(xdist_workers), "--dist=load"] if xdist_workers > 1 and run.group != "signals" else []
     tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *xdist_args, *run.args]
     if run.directory == ".":
@@ -1115,10 +1127,10 @@ def build_pytest_command(
             for file_path, node_id in CORE_CASE_DESELECTS
             if _args_may_collect(run.args, file_path)
         ]
-        return [*base, "python", "-m", "pytest", *deselects, *tail]
+        return [venv_python, "-m", "pytest", *deselects, *tail]
     if run.group == "signals":
-        return [*base, "--directory", run.directory, "python", "-c", SIGNALS_PRELOAD_SNIPPET, *tail]
-    return [*base, "--directory", run.directory, "pytest", *tail]
+        return [venv_python, "-c", SIGNALS_PRELOAD_SNIPPET, *tail]
+    return [venv_python, "-m", "pytest", *tail]
 
 
 def _configure_worker_db_env(run_env: dict[str, str], worker_name: str) -> None:
@@ -1283,6 +1295,15 @@ def execute_planned_runs(
                 emitted_early_failures += 1
             return code
 
+        if run_cmd_fn is None:
+            check_code = runner(
+                ["python3", str(root / "showcase" / "scripts" / "backend_runtime.py"), "check"],
+                root,
+                base_env,
+            )
+            if check_code != 0:
+                return check_code
+
         for idx, run in enumerate(runs):
             run_env = dict(base_env)
             if tz_ld_preload:
@@ -1315,29 +1336,33 @@ def execute_planned_runs(
                         w_env["ENACT_TIMINGS_RUN_ID"] = w_tid
                         _configure_worker_db_env(w_env, worker_name)
                         w_timings = _prepare_timings_path(w_env, w_group)
+                        _configure_venv_env(w_env, root)
+                        w_env["ENACT_PYTEST_STARTED_NS"] = str(time.time_ns())
                         w_cmd = build_pytest_command(
                             w_run,
                             plugins=plugins,
                             left_out=left_out,
                             reuse_db_arg=reuse_db_arg,
                             xdist_workers=0,
+                            repo_root=root,
                         )
+                        w_cwd = root if w_run.directory == "." else root / w_run.directory
                         w_out = Path(disp_dir) / f"group-{idx}-{worker_name}.stdout"
                         w_err = Path(disp_dir) / f"group-{idx}-{worker_name}.stderr"
-                        worker_specs.append((w_run, w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err))
+                        worker_specs.append((w_run, w_cmd, w_cwd, w_env, w_disp, w_timings, w_tid, w_out, w_err))
 
                     fatal_code = 0
                     with concurrent.futures.ThreadPoolExecutor(max_workers=len(worker_specs)) as pool:
                         futures = {}
                         for spec in worker_specs:
-                            w_run, w_cmd, w_env, _w_disp, _w_timings, _w_tid, w_out, w_err = spec
+                            w_run, w_cmd, w_cwd, w_env, _w_disp, _w_timings, _w_tid, w_out, w_err = spec
                             if run_cmd_fn is not None:
-                                fut = pool.submit(run_cmd_fn, w_cmd, root, w_env)
+                                fut = pool.submit(run_cmd_fn, w_cmd, w_cwd, w_env)
                             else:
-                                fut = pool.submit(_run_captured, w_cmd, root, w_env, w_out, w_err)
+                                fut = pool.submit(_run_captured, w_cmd, w_cwd, w_env, w_out, w_err)
                             futures[fut] = spec
                         for fut in concurrent.futures.as_completed(futures):
-                            w_run, _w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err = futures[fut]
+                            w_run, _w_cmd, _w_cwd, w_env, w_disp, w_timings, w_tid, w_out, w_err = futures[fut]
                             code = fut.result()
                             if run_cmd_fn is None:
                                 if w_out.is_file() and w_out.stat().st_size > 0:
@@ -1377,14 +1402,18 @@ def execute_planned_runs(
                     _configure_worker_db_env(run_env, "gw0")
 
             timings_path = _prepare_timings_path(run_env, run.group)
+            _configure_venv_env(run_env, root)
+            run_env["ENACT_PYTEST_STARTED_NS"] = str(time.time_ns())
             cmd = build_pytest_command(
                 run,
                 plugins=plugins,
                 left_out=left_out,
                 reuse_db_arg=reuse_db_arg,
                 xdist_workers=effective_xdist,
+                repo_root=root,
             )
-            code = runner(cmd, root, run_env)
+            run_cwd = root if run.directory == "." else root / run.directory
+            code = runner(cmd, run_cwd, run_env)
 
             if services_active and len(runs) > 1 and xdist_workers <= 1 and base_env.get("ENVE_SERVICE_CLICKHOUSE_PORT"):
                 ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
