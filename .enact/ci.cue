@@ -37,7 +37,16 @@ pipeline: schema.#Pipeline & {
 		}
 		python: {
 			package_manager: "uv"
-			install:         "uv sync --project services/stripe-mock --extra test --frozen"
+			install:         "bash showcase/scripts/setup.sh backend"
+			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
+			venv_seed: {
+				enabled:    true
+				cache_pack: true
+				key_files: [
+					"showcase/scripts/setup.sh",
+					"showcase/scripts/backend_runtime.py",
+				]
+			}
 		}
 	}
 
@@ -179,6 +188,18 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 		}
+	}
+
+	services: {
+		postgres:         {name: "postgres", enact: kind: schema.#ServiceKind.Postgres}
+		redis:            {name: "redis", enact: kind: schema.#ServiceKind.Redis}
+		clickhouse:       {name: "clickhouse", enact: kind: schema.#ServiceKind.ClickHouse}
+		kafka:            {name: "kafka", enact: kind: schema.#ServiceKind.Kafka}
+		seaweedfs:        {name: "seaweedfs", enact: {kind: schema.#ServiceKind.ObjectStorage, buckets: ["posthog", "ducklake-dev", "ai-blobs"]}}
+		"seaweedfs-open": {name: "seaweedfs-open", enact: buckets: ["posthog"]}
+		"valkey-cluster": name: "valkey-cluster"
+		dynamodb:         name: "dynamodb"
+		maildev:          name: "maildev"
 	}
 
 	workflows: {

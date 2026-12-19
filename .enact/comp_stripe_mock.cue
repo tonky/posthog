@@ -4,7 +4,7 @@ pipeline: components: stripe_mock: {
 	name:        "stripe_mock"
 	kind:        "service"
 	root:        "services/stripe-mock"
-	depends_on:  ["root"]
+	depends_on:  ["py-root"]
 	technology:  "python"
 	watch_paths: ["services/stripe-mock/**", ".enact/comp_stripe_mock.cue"]
 	workspace_scope: include: ["services/stripe-mock", "bin"]

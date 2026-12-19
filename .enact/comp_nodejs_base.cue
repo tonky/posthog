@@ -1,0 +1,156 @@
+package replay
+
+import (
+	"list"
+	"enact.dev/schema"
+)
+
+_nodejsBaseServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+	{protocol: schema.#Protocol.Http, target: pipeline.services["seaweedfs-open"]},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.dynamodb},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services["valkey-cluster"]},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
+]
+
+pipeline: components: {
+	"test_db": {
+		let _testDbKey = [
+			"enve.cue",
+			"enve.lock",
+			".enact/env/py/enve.cue",
+			".enact/env/py/enve.lock",
+			"uv.lock",
+			"products/db_routing.yaml",
+			"posthog/product_db_config.py",
+			"posthog/product_db_router.py",
+			"showcase/scripts/setup.sh",
+			"showcase/scripts/test_databases.sh",
+			"showcase/scripts/template_inputs.py",
+			"showcase/scripts/template_publications.py",
+			"showcase/scripts/snapshot_root.sh",
+			"showcase/scripts/template_lock.sh",
+			"showcase/scripts/build_test_db_template.sh",
+			"showcase/scripts/backend_runtime.py",
+			"showcase/scripts/create_test_kafka_topics.py",
+			"showcase/scripts/seaweedfs_setup.sh",
+			"rust/persons_migrations/**",
+			"posthog/**/migrations/**",
+			"ee/**/migrations/**",
+			"products/**/migrations/**",
+			"posthog/management/commands/setup_test_environment.py",
+		]
+		name:             "test_db"
+		title:            "Shared test database template"
+		description:      "Builds and publishes the migrated Django & persons Postgres template once per schema key"
+		technology:       "python"
+		environment_file: ".enact/env/py/enve.cue"
+		root:             "."
+		watch_paths:      list.Concat([_testDbKey, ["manage.py", "conftest.py", "docker/**", "common/__init__.py", "common/log-scrubbing/**", "common/migration_utils/**"]])
+		depends_on:       ["py-root"]
+		workspace_scope: {
+			include: [
+				"posthog", "ee", "products", "common", "rust/persons_migrations",
+				"frontend/src/products.json",
+				"packages/owners-yaml", "packages/personhog-proto", "tools/hogli-commands", "tools/hogli",
+				"showcase/scripts", "infra", "docker", "bin",
+				"manage.py", "conftest.py", "pyproject.toml", "uv.lock",
+				".enact/env/py",
+			]
+		}
+		jobs: template: {
+			name:      "Template"
+			builds:    true
+			worker:    "ax102"
+			resources: {cpus: 4.0, memory_mb: 6144}
+			outputs: {
+				arch_independent: true
+				paths: [".enact/state/pg-templates/v3"]
+				key:   _testDbKey
+			}
+			tasks: [{name: "Build test DB template", command: "showcase/scripts/build_test_db_template.sh", timeout: "45m"}]
+		}
+		uses: [
+			{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
+			{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
+		]
+	}
+
+	"nodejs_base": {
+		name:             "nodejs_base"
+		title:            "PostHog Node.js shared core (common, helpers, configs)"
+		kind:             "service"
+		technology:       ["typescript", "python"]
+		environment_file: ".enact/env/nodejs/enve.cue"
+		root:             "."
+		depends_on:       ["js-root", "test_db"]
+		watch_paths: [
+			"nodejs/*",
+			"nodejs/{assets,bin,sql}/**",
+			"nodejs/src/*.yaml",
+			"nodejs/src/{capabilities,lifecycle,plugin-scaffold,types}.ts",
+			"nodejs/src/common/**",
+			"nodejs/tests/{config,utils}.test.ts",
+			"nodejs/tests/{assets,fixtures,helpers,utils}/**",
+			"showcase/scripts/run_nodejs_tests.sh",
+			"showcase/scripts/build_hogvm.sh",
+			"showcase/scripts/exclusive.sh",
+			"showcase/scripts/native_addon_cache.py",
+			"showcase/scripts/rust_ci_env.sh",
+			"common/plugin_transpiler/**",
+			"common/replay-headless/**",
+			"proto/**",
+			".enact/comp_nodejs_base.cue",
+			".enact/env/nodejs/**",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           2
+		resources:        {cpus: 3, memory_mb: 3584}
+		record_resources: {cpus: 3, memory_mb: 4608}
+		target_scope: {
+			tests: [
+				"nodejs/src/common/**/*.test.ts",
+				"nodejs/tests/{config,utils}.test.ts",
+				"nodejs/tests/{helpers,utils}/**/*.test.ts",
+			]
+			not_run: [
+				{
+					tests:  ["nodejs/src/common/personhog/personhog-postgres-parity.serial.test.ts"]
+					reason: "ci-nodejs.yml's postgres-parity step (continue-on-error, on an isolated persons database) isn't modeled"
+				},
+				{
+					tests:  ["nodejs/src/common/utils/geoip-live.test.ts"]
+					reason: "master-only live-database canary for bin/download-mmdb (describe.skip unless GEOIP_LIVE_TEST=1)"
+				},
+				{
+					tests:  ["nodejs/src/common/utils/request-http2.test.ts"]
+					reason: "loads @posthog/replay-anonymizer Rust N-API addon via ml-mirror-image-fetch; owned by native-addon nodejs_replay/nodejs_servers lane"
+				},
+			]
+		}
+		jobs: test: {
+			needs:         ["test_db:template"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh @{targets_file}"
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsBaseServices
+	}
+}
