@@ -491,7 +491,13 @@ if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n
     isolation_flag=(--isolation=host)
 fi
 env_flag=()
-[ -z "${ENACT_ENVIRONMENT_FILE:-}" ] || env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
+if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+    env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
+elif [ -f ".enact/env/nodejs/enve.cue" ]; then
+    env_flag=(-f ".enact/env/nodejs/enve.cue")
+elif [ -f ".enact/env/nodejs-rust/enve.cue" ]; then
+    env_flag=(-f ".enact/env/nodejs-rust/enve.cue")
+fi
 case "${ENACT_COMPONENT:-}" in
     nodejs_ingestion)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs-open"
