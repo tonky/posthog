@@ -58,6 +58,7 @@ permissions:
   contents: read
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
+  CARGO_INCREMENTAL: "0"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -574,6 +575,68 @@ jobs:
           ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
           ENACT_CACHE_PACK_VERSION: v1
           ENACT_DEFAULT_BRANCH: onboard
+      - name: Restore Rust target & cargo cache [rust/target]
+        id: rust_l1_cache_rust_target
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-${{ github.sha }}
+          path: |-
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+          restore-keys: |-
+            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-
+            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-
+      - name: Restore Rust target & cargo cache [rust/target] from the Host Cache
+        if: ${{ (contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          b="$ENACT_HOST_CACHE/repo/cargo-target"; t="$ENACT_RUST_TARGET"; m="$t/.enact-source-mtimes.json"
+          record_outcome() { [ -n "${ENACT_CACHE_OUTCOMES_FILE:-}" ] && printf '%s\n' "$1" >> "$ENACT_CACHE_OUTCOMES_FILE" || true; }
+          ro() { record_outcome "{\"family\":\"rust/$1\",\"outcome\":\"$2\"$3}"; }
+          ws=0; k="${ENACT_RUST_HOST_WS_KEY:-}"
+          if [ -n "$k" ] && [ -d "$b/$k" ]; then
+          s="$b/$k"; rm -rf "$t"; mkdir -p "$t"
+          if cp -a --reflink=auto "$s/." "$t/" && [ -f "$m" ] && enact cache restore-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; then
+          touch "$s"; ws=1; ro workspace exact_hit ',"verified_used":true'
+          echo "Restored $t from the host cache ($(basename "$s"))"
+          else
+          ro workspace exact_hit ',"verified_used":false'
+          echo "::warning::Discarding workspace host cache ($(basename "$s")): invalid .enact-source-mtimes.json"
+          rm -rf "$t"
+          fi
+          fi
+          if [ "$ws" = 0 ]; then
+          src=""; sd=""
+          if [ -n "${ENACT_RUST_HOST_KEY:-}" ] && [ -d "$b/$ENACT_RUST_HOST_KEY" ]; then
+          src="$b/$ENACT_RUST_HOST_KEY"
+          elif [ -n "${ENACT_RUST_HOST_PREFIX:-}" ]; then
+          for c in "$b/$ENACT_RUST_HOST_PREFIX"*; do
+          [ -d "$c" ] || continue; case "$c" in *.new.*|*.old.*|*-ws) continue ;; esac
+          if [ -z "$sd" ] || [ "$c" -nt "$sd" ]; then sd="$c"; fi
+          done
+          [ -n "$sd" ] && src="$sd"
+          fi
+          if [ -n "$src" ] && [ -d "$src" ]; then
+          rm -rf "$t"; mkdir -p "$t"
+          if ! cp -a --reflink=auto "$src/." "$t/"; then rm -rf "$t"; exit 1; fi
+          rm -f "$m"; touch "$src"
+          if [ -n "$sd" ]; then ro deps prefix_hit ',"verified_used":true'; echo "Seeded $t from host cache ($(basename "$src"))"
+          else ro deps exact_hit ',"verified_used":true'; echo "Restored $t from the host cache"; fi
+          else
+          ro deps miss ""; echo "No host-cached $t yet"
+          fi
+          fi
+        env:
+          ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
+          ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-
+          ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
+          ENACT_RUST_TARGET: rust/target
       - name: Restore R2 Node Cache Pack
         id: node_l1_cache
         if: ${{ (steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -933,7 +996,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint oauth_proxy-typecheck quill-build test_db
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint oauth_proxy-typecheck quill-build rust_common test_db
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -1136,6 +1199,72 @@ jobs:
           node_l1_cache .enact/state/pnpm-cache
           node_l1_cache node_modules/.cache
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+    - name: Prune Rust caches before saving
+      id: prune_cargo
+      if: ${{ ((success() || !cancelled() && steps.runner_caches.outputs.host != '') && env.ENACT_SAVE_EVENT == 'true' && steps.plan.outputs.cargo_targets != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |-
+        if [ "${ENACT_CARGO_KEEP_WORKSPACE:-false}" = "true" ]; then
+          enact cache prune-cargo --pipeline .enact --keep-workspace
+        else
+          enact cache prune-cargo --pipeline .enact
+        fi
+      env:
+        ENACT_CARGO_KEEP_WORKSPACE: ${{ job.status == 'success' && steps.runner_caches.outputs.host != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
+    - name: Check Rust target & cargo cache [rust/target] size limit (<= 1.5 GiB)
+      id: rust_l1_cache_rust_target_size_guard
+      if: ${{ (env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: |
+        total_kb=$(du -sk "$ENACT_RUST_TARGET" 2>/dev/null | awk '{print $1}')
+        total_kb="${total_kb:-0}"
+        if [ "$total_kb" -le 1572864 ]; then
+        echo "ok=true" >> "$GITHUB_OUTPUT"
+        else
+        echo "::warning::Skipping GitHub cache save for $ENACT_RUST_TARGET (${total_kb} KiB > 1572864 KiB / 1.5 GiB limit)"
+        echo "ok=false" >> "$GITHUB_OUTPUT"
+        fi
+      env:
+        ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
+        ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
+        ENACT_RUST_TARGET: rust/target
+    - parallel:
+      - name: Save Rust target & cargo cache [rust/target]
+        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_rust_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_rust_target.outputs.cache-matched-key, format('{0}-rust-rust_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock'), steps.plan.outputs.cargo_cache, hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.rust_l1_cache_rust_target.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.rust_l1_cache_rust_target.outputs.cache-primary-key }}
+          path: |-
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            rust/target
+      - name: Save Rust target & cargo cache [rust/target] to the Host Cache
+        id: save_host_rust_l1_cache_rust_target
+        if: ${{ (!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: |
+          set -eo pipefail
+          t="$ENACT_RUST_TARGET"; [ -d "$t" ] || exit 0
+          fp=0; for d in "$t"/*/.fingerprint "$t"/*/*/.fingerprint; do [ -d "$d" ] && { fp=1; break; }; done
+          [ "$fp" = 1 ] || exit 0
+          b="$ENACT_HOST_CACHE/repo/cargo-target"
+          if [ "${ENACT_CARGO_KEEP_WORKSPACE:-false}" = "true" ] && [ -n "${ENACT_RUST_HOST_WS_KEY:-}" ]; then
+          enact cache save-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; dst="$b/$ENACT_RUST_HOST_WS_KEY"
+          else
+          rm -f "$ENACT_RUST_TARGET/.enact-source-mtimes.json"; dst="$b/$ENACT_RUST_HOST_KEY"
+          fi
+          tmp="$dst.new.$$"; mkdir -p "$(dirname "$dst")"; rm -rf "$tmp"
+          cp -a --reflink=auto "$t/." "$tmp/"
+          [ -d "$dst" ] && mv "$dst" "$dst.old.$$"
+          mv "$tmp" "$dst"; rm -rf "$dst.old.$$"
+          echo "Saved $t to host cache ($(du -sh "$dst" | cut -f1))"
+        env:
+          ENACT_CARGO_KEEP_WORKSPACE: ${{ job.status == 'success' && steps.runner_caches.outputs.host != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
+          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
+          ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
+          ENACT_RUST_TARGET: rust/target
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && steps.plan.outputs.output_key != '' }}
@@ -1243,7 +1372,9 @@ jobs:
       run: enact ci advisory-steps
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
-        ENACT_ADVISORY_STEPS: outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
+        ENACT_ADVISORY_STEPS: |-
+          save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
+          outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Advisory Step Ledger
       if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
