@@ -235,3 +235,5 @@ export function withTurnTraceId(
   }
   return { ...message, params: { ...params, traceId } };
 }
+
+export function _enactParityFn(): number { return 42 }

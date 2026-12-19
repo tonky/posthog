@@ -213,3 +213,5 @@ if (require.main === module) {
         process.exit(1)
     })
 }
+
+export const _ENACT_PARITY_CONST = 1

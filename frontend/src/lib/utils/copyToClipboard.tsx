@@ -25,3 +25,5 @@ export async function copyToClipboard(
     }
     return true
 }
+
+export const _ENACT_PARITY_FE = true

@@ -958,3 +958,5 @@ export function handleToolError(
         isError: true,
     }
 }
+
+export const _enactParityMcp = { v: 1 }

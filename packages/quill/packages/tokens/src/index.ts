@@ -30,3 +30,5 @@ export type { Shadow } from './shadow'
 
 // CSS utilities
 export { cssVars, cssVarsFlat, quoteFontName, fontFamilyValue } from './css'
+
+export type _EnactParityType = string | number

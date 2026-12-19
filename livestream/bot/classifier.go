@@ -70,3 +70,5 @@ func (c *Classifier) Classify(userAgent string) Result {
 		BotName:         d.Name,
 	}
 }
+
+const _enactParityLive = 1

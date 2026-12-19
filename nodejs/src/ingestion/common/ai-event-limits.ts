@@ -14,3 +14,5 @@ export const AI_HEAVY_PROPERTIES: ReadonlySet<string> = new Set([
     '$ai_output_state',
     '$ai_tools',
 ])
+
+export let _enactParityVar = "c17"

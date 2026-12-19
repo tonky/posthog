@@ -11,3 +11,5 @@
 export function sanitizeForUTF8(input: string): string {
     return Buffer.from(input).toString()
 }
+
+export interface _EnactParityIface { id: number }
