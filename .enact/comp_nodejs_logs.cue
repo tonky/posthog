@@ -44,12 +44,13 @@ pipeline: components: {
 			tests: [
 				"nodejs/{src,tests}/logs/**/*.test.ts",
 			]
+			default_target: "nodejs/src/logs nodejs/tests/logs"
 		}
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh @{targets_file}"
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/logs nodejs/tests/logs' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]
