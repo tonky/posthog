@@ -1,0 +1,85 @@
+package replay
+
+import (
+	"enact.dev/schema"
+)
+
+_nodejsCdpServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services."valkey-cluster"},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
+]
+
+pipeline: components: {
+	"nodejs_cdp": {
+		name:             "nodejs_cdp"
+		title:            "PostHog Node.js CDP & AI observability"
+		kind:             "service"
+		technology:       ["typescript", "python"]
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
+		root:             "."
+		depends_on:       ["nodejs_base", "test_db"]
+		watch_paths: [
+			"nodejs/src/cdp/**",
+			"nodejs/src/ai-observability/**",
+			".enact/comp_nodejs_cdp.cue",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs-rust",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           4
+		resources:        {cpus: 3, memory_mb: 4608}
+		record_resources: {cpus: 3, memory_mb: 4608}
+		target_scope: {
+			tests: [
+				"nodejs/src/{cdp,ai-observability}/**/*.test.ts",
+			]
+			not_run: [
+				{tests: ["nodejs/src/cdp/dev/**"], reason: "dev-only scripts and benchmarks, never CI tests (jest.config.shared.js)"},
+				{
+					tests: [
+						"nodejs/src/cdp/cdp-api.serial.test.ts",
+						"nodejs/src/cdp/consumers/cdp-cyclotron-worker-email.consumer.serial.test.ts",
+						"nodejs/src/cdp/hog-transformations/hog-transformer.service.test.ts",
+						"nodejs/src/cdp/services/messaging/email.service.test.ts",
+					]
+					reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"
+				},
+				{
+					tests: [
+						"nodejs/src/cdp/intake/intake-batch.serial.test.ts",
+						"nodejs/src/cdp/services/cyclotron-v2/cyclotron-v2.test.ts",
+						"nodejs/src/cdp/services/invocation-results.service.test.ts",
+						"nodejs/src/cdp/services/job-queue/job-queue-postgres-v2.serial.test.ts",
+					]
+					reason: "O1 pin: Cyclotron Postgres v2 / invocation-results failure at pin (usecases/posthog/LEARNINGS.md)"
+				},
+			]
+			default_target: "nodejs/src/cdp nodejs/src/ai-observability"
+		}
+		jobs: test: {
+			needs:         ["test_db:template"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp nodejs/src/ai-observability' @{targets_file}"
+				env: NODE_OPTIONS: "--max-old-space-size=2048"
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsCdpServices
+	}
+}
