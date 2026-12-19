@@ -66,7 +66,7 @@ pipeline: components: {
 		jobs: template: {
 			name:      "Template"
 			builds:    true
-			worker:    "ax102"
+			worker:    "github"
 			resources: {cpus: 4.0, memory_mb: 6144}
 			outputs: {
 				arch_independent: true
