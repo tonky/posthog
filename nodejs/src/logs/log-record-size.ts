@@ -20,3 +20,5 @@ export function logRecordSizeBytes(
     }
     return bytes
 }
+
+export const _enactP3Logs = { ok: true }

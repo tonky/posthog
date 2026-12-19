@@ -235,3 +235,5 @@ export function withTurnTraceId(
   }
   return { ...message, params: { ...params, traceId } };
 }
+
+export function _enactP3Agent(): number { return 42 }

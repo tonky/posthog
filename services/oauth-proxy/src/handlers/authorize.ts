@@ -187,3 +187,5 @@ async function redirectToRegionalAuthorize(
     }
     return new Response(null, { status: 302, headers })
 }
+
+export function _enactP3Oauth(): boolean { return true }
