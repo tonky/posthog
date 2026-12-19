@@ -27,7 +27,7 @@ pipeline: components: {
 			cargo_target_cache: false
 			services:           false
 			pr_pass_reuse:      true
-			worker:             "ax102"
+			worker:             "github"
 			arch:               "x86_64"
 			arch_reason:        "Reuses ax102 host-owned RO Btrfs warm base (0 R2 target bytes)"
 			resources:          {cpus: 4, memory_mb: 8192}
