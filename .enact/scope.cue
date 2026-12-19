@@ -330,6 +330,7 @@ pipeline: {
 			"base_hogql:test",
 			"base_api:test",
 			"base_temporal:test",
+			"base_models:test",
 			"warehouse_sources:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",
