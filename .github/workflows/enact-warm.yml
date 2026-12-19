@@ -2846,13 +2846,13 @@ jobs:
           manage.py
           pyproject.toml
           uv.lock
-          dagster_cloud.yaml
-          .dagster_home
           docker
           infra
           showcase/scripts
           showcase/pytest_plugins
           .enact/env/py
+          dagster_cloud.yaml
+          .dagster_home
           frontend/src/scenes/settings/SettingsMap.tsx
           services/stripe-mock
           rust/persons_migrations

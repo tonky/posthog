@@ -237,6 +237,7 @@ pipeline: {
 			"py_surveys:test",
 			"ee:test",
 			"dagster:test",
+			"base_hogql:test",
 			"warehouse_sources:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",
