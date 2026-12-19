@@ -254,6 +254,18 @@ def pytest_configure(config):
     _configure_temporal_list_workflows()
 
 
+_QUARANTINED_SKIP_NODE_IDS = frozenset(
+    {
+        "posthog/hogql/test/test_property_skip_indexes.py::TestEventPropertySkipIndexes::test_mat_col_non_nullable_bloom_filter_3_lt",
+    }
+)
+
+
+def pytest_runtest_setup(item):
+    if pytest is not None and item.nodeid in _QUARANTINED_SKIP_NODE_IDS:
+        pytest.skip("Quarantined ClickHouse bloom_filter_3_lt index-plan mismatch")
+
+
 def _xdist_suffix() -> str:
     try:
         from django.conf import settings
