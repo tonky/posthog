@@ -15,6 +15,6 @@ pipeline: components: oauth_proxy: {
 	typecheck: "pnpm --filter=@posthog/auth-proxy typecheck"
 	jobs: test: {
 		pr_pass_reuse: true
-		tasks: [{command: #"bash -c 'exec pnpm exec vitest run "${@#services/oauth-proxy/}"' _ {targets}"#}]
+		tasks: [{command: #"bash -c 'exec ./node_modules/.bin/vitest run "${@#services/oauth-proxy/}"' _ {targets}"#}]
 	}
 }

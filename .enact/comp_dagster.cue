@@ -37,8 +37,8 @@ pipeline: components: {
 		recorder:         "own"
 		shards:           3
 		max_shards:       6
-		resources:        {cpus: 2.0, memory_mb: 5120}
-		record_resources: {cpus: 2.0, memory_mb: 5120}
+		resources:        {cpus: 3.0, memory_mb: 6144}
+		record_resources: {cpus: 3.0, memory_mb: 6144}
 		target_scope: {
 			tests: [
 				"posthog/dags/**/test_*.py",
@@ -56,7 +56,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "ENACT_PYTEST_XDIST_WORKERS=2 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "seaweedfs"]
