@@ -27,3 +27,5 @@ indent_size = 4
 trim_trailing_whitespace = false
 max_line_length = off
 indent_size = 4
+
+# enact dev-mode verification: dagster:test steady-state xdist 2 (board 1520)
