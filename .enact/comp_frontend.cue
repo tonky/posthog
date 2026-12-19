@@ -23,6 +23,7 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"showcase/scripts/run_frontend_tests.sh",
 		".enact/comp_frontend.cue",
 	]
 	workspace_scope: include: [
@@ -47,6 +48,6 @@ pipeline: components: frontend: {
 	resources: {cpus: 3, memory_mb: 4608}
 	jobs: test: {
 		pr_pass_reuse: true
-		tasks: [{command: "bash -c 'pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
+		tasks: [{command: "bash -c '../showcase/scripts/exclusive.sh frontend-build-products pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
 	}
 }

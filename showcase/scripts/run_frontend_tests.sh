@@ -186,7 +186,19 @@ module.exports = async (testPaths) => {
 EOF
     fi
     jest_targets_list="$tmp_dir/targets.txt"
-    printf '%s\n' "$@" > "$jest_targets_list"
+    : > "$jest_targets_list"
+    local t
+    for t in "$@"; do
+        if [[ "$t" == /* ]]; then
+            printf '%s\n' "$t" >> "$jest_targets_list"
+        elif [ -e "$repo/$t" ]; then
+            printf '%s\n' "$repo/$t" >> "$jest_targets_list"
+        elif [ -e "$orig_cwd/$t" ]; then
+            printf '%s\n' "$orig_cwd/$t" >> "$jest_targets_list"
+        else
+            printf '%s\n' "$t" >> "$jest_targets_list"
+        fi
+    done
 }
 
 # Exclude upstream date-bomb tests at the pinned commit:
