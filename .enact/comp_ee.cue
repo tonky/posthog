@@ -1,0 +1,53 @@
+package replay
+
+pipeline: components: {
+	"ee": {
+		name:             "ee"
+		title:            "PostHog Enterprise backend (Django/pytest)"
+		kind:             "service"
+		technology:       "python"
+		environment_file: ".enact/env/py/enve.cue"
+		root:             "."
+		depends_on:       ["py-root", "test_db"]
+		watch_paths: [
+			"ee/**",
+			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/run_sharded_pytest.py",
+			"showcase/scripts/product_pytest.py",
+			"showcase/pytest_plugins/**",
+			".enact/comp_ee.cue",
+		]
+		workspace_scope: include: [
+			"posthog", "ee", "products", "common", "rust",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli", "tools/hogli-commands",
+			"frontend/src/products.json", "frontend/src/queries/schema.json",
+			"frontend/src/scenes/settings/SettingsMap.tsx",
+			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
+			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
+			".enact/env/py",
+		]
+		recorder:         "own"
+		shards:           4
+		max_shards:       8
+		resources:        {cpus: 3.0, memory_mb: 5120}
+		record_resources: {cpus: 3.0, memory_mb: 5120}
+		target_scope: {
+			tests: [
+				"ee/**/test_*.py",
+				"ee/**/*_test.py",
+			]
+			fallback: "none"
+		}
+		jobs: test: {
+			needs:         ["test_db:template"]
+			pr_pass_reuse: true
+			tasks: [{
+				command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				timeout:          "30m"
+				error_exit_codes: [2, 3, 4, 5]
+			}]
+		}
+		uses: _pyBackendServices
+	}
+}
