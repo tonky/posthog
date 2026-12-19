@@ -43,7 +43,7 @@ pipeline: components: {
 			name:      "Build Native Addons"
 			builds:    true
 			worker:    "ax102"
-			resources: {cpus: 4.0, memory_mb: 6144}
+			resources: {cpus: 4.0, memory_mb: 3584}
 			outputs: {
 				arch_independent: false
 				paths: [

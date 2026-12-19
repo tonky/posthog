@@ -20,8 +20,6 @@ _nodejsBaseServices: [
 pipeline: components: {
 	"test_db": {
 		let _testDbKey = [
-			"enve.cue",
-			"enve.lock",
 			".enact/env/py/enve.cue",
 			".enact/env/py/enve.lock",
 			"uv.lock",
@@ -123,9 +121,9 @@ pipeline: components: {
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
-		shards:           2
-		resources:        {cpus: 3, memory_mb: 3584}
-		record_resources: {cpus: 3, memory_mb: 4608}
+		shards:           4
+		resources:        {cpus: 3, memory_mb: 2560}
+		record_resources: {cpus: 3, memory_mb: 3072}
 		target_scope: {
 			tests: [
 				"nodejs/src/common/**/*.test.ts",
