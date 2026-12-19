@@ -98,6 +98,7 @@ profiles: dev: schema.#Profile & {
 		"gnumake",
 		"pkg-config",
 		"openssl",
+		{pname: "rdkafka", libraries: true},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},
@@ -108,6 +109,7 @@ profiles: dev: schema.#Profile & {
 		TEST:                                       "1"
 		NO_PROXY:                                   "127.0.0.1,localhost,::1"
 		COREPACK_ENABLE_DOWNLOAD_PROMPT:            "0"
+		BUILD_LIBRDKAFKA:                           "0"
 		NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS: "false"
 		npm_config_manage_package_manager_versions: "false"
 		TURBO_ENV_MODE:                             "loose"

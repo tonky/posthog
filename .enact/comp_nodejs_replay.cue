@@ -28,7 +28,6 @@ pipeline: components: {
 			"nodejs/src/ingestion/pipelines/sessionreplay/**",
 			"nodejs/tests/session-replay/**",
 			"nodejs/tests/ingestion/pipelines/sessionreplay/**",
-			".enact/env/nodejs-rust/**",
 			".enact/comp_nodejs_replay.cue",
 		]
 		workspace_scope: include: [
@@ -45,8 +44,8 @@ pipeline: components: {
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
 		shards:           3
-		resources:        {cpus: 3, memory_mb: 3584}
-		record_resources: {cpus: 3, memory_mb: 4608}
+		resources:        {cpus: 3, memory_mb: 3072}
+		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
 			tests: [
 				"nodejs/src/session-replay/**/*.test.ts",

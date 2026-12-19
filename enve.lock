@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "d08ed0db0d90cc3262e61db6e59cc5cbc7891986d2828b6ed27d0d7b5c429f1e",
-        "inventory_sha256": "e41688bc88cdcea345ae137664e6b884334c52298aaba76078f977fc00070727",
+        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
+        "inventory_sha256": "0ac7cb8267261296c89753973a5696410381486b01d53c9378f172fe6579dc16",
         "profile": null,
         "version": 2
       },
@@ -200,6 +200,14 @@
           ]
         },
         {
+          "hash_name": "1w18ngbqfvqbkjr9754cqr7pzdpvnm9m-db-5.3.28",
+          "nar_hash": "sha256:0wd7s05kykpfp550bj3r6iw8r9g1kh5n7i6p8qc1gygzvyyp5d8d",
+          "nar_size": 3189344,
+          "references": [
+            "1w18ngbqfvqbkjr9754cqr7pzdpvnm9m-db-5.3.28"
+          ]
+        },
+        {
           "hash_name": "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
           "nar_hash": "sha256:0087xk8fz14zljhdldjv5krq54rhs81n949hf6p9wk3vf3p50il3",
           "nar_size": 16912,
@@ -338,6 +346,19 @@
           "references": [
             "5qg9vvvs69p5g74ak3hdxh5d1rmak0vj-simdutf-9.1.1",
             "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
+          ]
+        },
+        {
+          "hash_name": "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
+          "nar_hash": "sha256:15hhdr861kyw30qg5c0746wp0b80kv10bbzalsfxmb927lpk52md",
+          "nar_size": 2683824,
+          "references": [
+            "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
+            "8kn5h4pkns2wf662nvifg08vvz41c0dl-zstd-1.5.7",
+            "9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0",
+            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
+            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
+            "qggg5b741lnm8qy6f8j09wxmai1a73x3-cyrus-sasl-2.1.28"
           ]
         },
         {
@@ -1386,6 +1407,20 @@
           "references": [
             "9jawhkzfs1djkynjj95xxr6r0vd3nxya-nghttp3-1.17.0",
             "q806452xxpzianyil0m44idg12g0kg0g-nghttp3-1.17.0-dev"
+          ]
+        },
+        {
+          "hash_name": "qggg5b741lnm8qy6f8j09wxmai1a73x3-cyrus-sasl-2.1.28",
+          "nar_hash": "sha256:1xdrp08hd3f238jcz9jap37k1xvgb0viwa0w5gm383pr2ccqx0zf",
+          "nar_size": 902352,
+          "references": [
+            "1w18ngbqfvqbkjr9754cqr7pzdpvnm9m-db-5.3.28",
+            "d73j7348argskpyvj28wq8n65mj6yg9x-gettext-1.0",
+            "k3x2i3dc9i95qqh43wf2i2byl5fwc80s-openssl-3.5.8-dev",
+            "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96",
+            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
+            "qggg5b741lnm8qy6f8j09wxmai1a73x3-cyrus-sasl-2.1.28",
+            "zaz7zxvpir7lpd0hpidzqpgbzgmyy0zi-krb5-1.22.2-lib"
           ]
         },
         {
@@ -2454,6 +2489,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-darwin",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265411,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -2489,9 +2553,10 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "aac75b319efed2ce86981837af6d67eae255857c560aa678f6d4cf21bb0635e5"
+        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
       },
       "environment": {
+        "BUILD_LIBRDKAFKA": "0",
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
         "DATABASE_URL": "postgresql://posthog@127.0.0.1:5432/posthog",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
@@ -2856,6 +2921,22 @@
           "closure": "8ghvzgvls30vfjkwq5m7nnw0xxd8q8j0-python3-3.14.10",
           "version": "3.14.10"
         },
+        "rdkafka": {
+          "closure": "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
+          "libraries": true,
+          "outputs": [
+            "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+          ],
+          "source": {
+            "attr": "rdkafka",
+            "build": 347265411,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.15.0"
+        },
         "ripgrep": {
           "closure": "lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0",
           "outputs": [
@@ -2919,8 +3000,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "d08ed0db0d90cc3262e61db6e59cc5cbc7891986d2828b6ed27d0d7b5c429f1e",
-        "inventory_sha256": "a53492ba76b255a574ef51d6a05b76b8c3bdc0afe3ec1bbcc889dffd6c127733",
+        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
+        "inventory_sha256": "c157e03e3aad23a40671cbae56e23baafa8b9b1b9e07e9b89a1540f58438c73b",
         "profile": null,
         "version": 2
       },
@@ -2959,6 +3040,16 @@
           "references": [
             "gg00qwxck8ddxr98x2yizdsw8m540p42-brotli-1.2.0-lib",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "0lsas3yf2bpk5wpxgmgy2sqp9jw44074-db-5.3.28",
+          "nar_hash": "sha256:1d2k57xvmrdipdz8ym56g3zshjak5mvnlzrbpy6s1ylkcrs4wmpk",
+          "nar_size": 4290312,
+          "references": [
+            "0lsas3yf2bpk5wpxgmgy2sqp9jw44074-db-5.3.28",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
           ]
         },
         {
@@ -3963,6 +4054,19 @@
           ]
         },
         {
+          "hash_name": "hbn2n04k3nr7hl6c7p0006a1vlj97r47-cyrus-sasl-2.1.28",
+          "nar_hash": "sha256:1piybx34zvwqr1am5ca3lvw5nk3gp0qkvxbjs8yjj4dv23hcbbgi",
+          "nar_size": 983648,
+          "references": [
+            "0lsas3yf2bpk5wpxgmgy2sqp9jw44074-db-5.3.28",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "hbn2n04k3nr7hl6c7p0006a1vlj97r47-cyrus-sasl-2.1.28",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
+            "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib"
+          ]
+        },
+        {
           "hash_name": "hll7rrhj7iif7k6zn5015bxzhs6vykzg-nodejs-26.10.0",
           "nar_hash": "sha256:0n98frnih1hfm8rwscdxlr6h3621psabn5xzzbi4yjlzmn75b91k",
           "nar_size": 1320176,
@@ -4303,6 +4407,21 @@
           "references": [
             "cj6f94005924dcq8says7xgrmydfwzif-ngtcp2-1.23.0",
             "m28xvsp0sdvckkw63w9xyxn815v2d76m-ngtcp2-1.23.0-dev"
+          ]
+        },
+        {
+          "hash_name": "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
+          "nar_hash": "sha256:0f24plrdsrmx8wk1kfsr3jhgk2kyh9bdryn6r7gfyckwcsls45zp",
+          "nar_size": 4033016,
+          "references": [
+            "37pj113a0sm14a3c8mymvfrm6msfcy82-zstd-1.5.7",
+            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
+            "d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "hbn2n04k3nr7hl6c7p0006a1vlj97r47-cyrus-sasl-2.1.28",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
           ]
         },
         {
@@ -5481,6 +5600,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265412,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -5516,15 +5664,16 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "aac75b319efed2ce86981837af6d67eae255857c560aa678f6d4cf21bb0635e5"
+        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
       },
       "environment": {
+        "BUILD_LIBRDKAFKA": "0",
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
         "DATABASE_URL": "postgresql://posthog@127.0.0.1:5432/posthog",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5432",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://posthog@127.0.0.1:5432/posthog",
-        "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib",
+        "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0/lib",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "PGTZ": "UTC",
@@ -5914,6 +6063,22 @@
           "closure": "7i9p9l44dwi72wclfcqrn26vijw994yi-python3-3.14.10",
           "version": "3.14.10"
         },
+        "rdkafka": {
+          "closure": "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
+          "libraries": true,
+          "outputs": [
+            "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+          ],
+          "source": {
+            "attr": "rdkafka",
+            "build": 347265412,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.15.0"
+        },
         "ripgrep": {
           "closure": "knhpzwcavw3d68lcq14f71d4ag8ykgz1-ripgrep-15.2.0",
           "outputs": [
@@ -5977,8 +6142,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "d08ed0db0d90cc3262e61db6e59cc5cbc7891986d2828b6ed27d0d7b5c429f1e",
-        "inventory_sha256": "65f9938ac9792bad082ccae299f02df1a734f2a5d9968e7e1d718272c48c1e88",
+        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
+        "inventory_sha256": "b932a1634913afe774a6dd430623a7b4cc181738db192f0c8c2e1d387c0edf18",
         "profile": null,
         "version": 2
       },
@@ -6937,6 +7102,21 @@
           ]
         },
         {
+          "hash_name": "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
+          "nar_hash": "sha256:1v5vc2g22kd41ydhia4c6irw4rxq1m2r4jy8l79d40m94fr274w8",
+          "nar_size": 4423168,
+          "references": [
+            "36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "m419ayyrwpqfkgazp2iyv0x7jfj973bn-cyrus-sasl-2.1.28",
+            "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
+            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
+          ]
+        },
+        {
           "hash_name": "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6",
           "nar_hash": "sha256:062lwsabk1dv4igni92nic8359kdj5yixadkph5401kjn59dblay",
           "nar_size": 3882816,
@@ -7261,6 +7441,19 @@
           ]
         },
         {
+          "hash_name": "m419ayyrwpqfkgazp2iyv0x7jfj973bn-cyrus-sasl-2.1.28",
+          "nar_hash": "sha256:1lkldhfkwcz467f9jclzwn0mql6v761szacxfsbla5y7jjjb86rm",
+          "nar_size": 654944,
+          "references": [
+            "80z9njiswl9xm6qk93zsjr5bj8v0z2lm-krb5-1.22.2-lib",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "m419ayyrwpqfkgazp2iyv0x7jfj973bn-cyrus-sasl-2.1.28",
+            "qdy92dmb9czwxirspbbgii6za4mgh4vz-db-5.3.28",
+            "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
+          ]
+        },
+        {
           "hash_name": "m9zz4ws150xi97y90nkvpj66f92sprhg-libhwy-1.4.0-contrib",
           "nar_hash": "sha256:1x73br30rjczkgzcwj0xn7scwqi0iqxrh88m6kgb9714s2dlbr3d",
           "nar_size": 6712368,
@@ -7434,6 +7627,16 @@
             "85lj8x78s9z5v8z8b5ik5phdcwri22ac-gmp-6.3.0",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "qa8pjnpxm0nkpci88dbig628hc7xxf67-mpfr-4.2.2"
+          ]
+        },
+        {
+          "hash_name": "qdy92dmb9czwxirspbbgii6za4mgh4vz-db-5.3.28",
+          "nar_hash": "sha256:03bd8zwz0bxzwmwm27kkv1cp3n34lf2nn085sa7wd259hpff4k88",
+          "nar_size": 4441032,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "qdy92dmb9czwxirspbbgii6za4mgh4vz-db-5.3.28"
           ]
         },
         {
@@ -8539,6 +8742,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265413,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -8574,15 +8806,16 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "aac75b319efed2ce86981837af6d67eae255857c560aa678f6d4cf21bb0635e5"
+        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
       },
       "environment": {
+        "BUILD_LIBRDKAFKA": "0",
         "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0",
         "DATABASE_URL": "postgresql://posthog@127.0.0.1:5432/posthog",
         "ENVE_SERVICE_POSTGRES_HOST": "127.0.0.1",
         "ENVE_SERVICE_POSTGRES_PORT": "5432",
         "ENVE_SERVICE_POSTGRES_URL": "postgresql://posthog@127.0.0.1:5432/posthog",
-        "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib",
+        "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0/lib",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS": "false",
         "PGTZ": "UTC",
@@ -8971,6 +9204,22 @@
           ],
           "closure": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10",
           "version": "3.14.10"
+        },
+        "rdkafka": {
+          "closure": "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
+          "libraries": true,
+          "outputs": [
+            "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+          ],
+          "source": {
+            "attr": "rdkafka",
+            "build": 347265413,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.15.0"
         },
         "ripgrep": {
           "closure": "vli6118fdbngwy46j1w741ansmrzfszr-ripgrep-15.2.0",

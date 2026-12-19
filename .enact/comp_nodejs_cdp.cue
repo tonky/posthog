@@ -42,8 +42,8 @@ pipeline: components: {
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
 		shards:           10
-		resources:        {cpus: 3, memory_mb: 4608}
-		record_resources: {cpus: 3, memory_mb: 4608}
+		resources:        {cpus: 3, memory_mb: 3072}
+		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
 			tests: [
 				"nodejs/src/{cdp,ai-observability}/**/*.test.ts",
