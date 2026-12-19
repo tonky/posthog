@@ -116,7 +116,7 @@ def broker_names(hosts: str | None) -> list[tuple[str, str]]:
     return [(f"'{hosts}'", f"'{UPSTREAM_BROKER}'")]
 
 
-UPSTREAM_BUCKET = "http://host.docker.internal:19000/"
+UPSTREAM_BUCKET = "http://objectstorage:19000/"
 
 
 def bucket_names(domain: str | None) -> list[tuple[str, str]]:
