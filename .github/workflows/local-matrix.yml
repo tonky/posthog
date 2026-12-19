@@ -99,10 +99,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="957606db75babcab97eeba5b989be8121ced31fbf9a31b71f3cdf33986f7dd3e"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="2b7895593461daeac9f769f300f9a001340382fdaec9ebd9fc9248e367ee3550"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="93f79161b66c24f46189b5a32a0b62f8775d794f9a24ac0ae7b5ed0ba0ec6cc4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="57c7672615daf1855e3281d9bd2875c6bbf2058b6229ea0ec21c1fdbd5089b61"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-b3646d90378d0b9a-cb-a5d71ffc7382"
+        tag="enact-bin-62e036bf22178235-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -217,7 +217,8 @@ jobs:
         "output_arch_independent=" + b($t.output_arch_independent == true),
         "output_keys=" + (($t.output_keys // {}) | tojson),
         "runner_allocation=" + (($t.env.ENACT_RUNNER_ALLOCATION // "") | tostring),
-        "shard_weights=" + (($t.env.ENACT_SHARD_WEIGHTS // "") | tostring)
+        "shard_weights=" + (($t.env.ENACT_SHARD_WEIGHTS // "") | tostring),
+        "record_mode=" + (($t.env.ENACT_RECORD // "") | tostring)
         ] | join("\n")
         ' "$plan_file"
         } >> "$GITHUB_OUTPUT"
@@ -971,11 +972,11 @@ jobs:
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
-        ENACT_PR_RECEIPTS_OUT: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
+        ENACT_PR_RECEIPTS_OUT: ${{ (steps.plan.outputs.record_mode == 'off') && '' || format('{0}/enact-pr-receipts-${{ matrix.task_id }}.json', runner.temp) }}
         ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'every' || (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'every' || (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard') && 'auto' || 'off' }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
         ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' }}
@@ -1119,7 +1120,7 @@ jobs:
           retention-days: "1"
       - name: Upload PR Result Receipts
         id: upload_artifact_3
-        if: ${{ (success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ (success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch && steps.plan.outputs.record_mode != 'off') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
