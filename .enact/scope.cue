@@ -331,6 +331,7 @@ pipeline: {
 			"base_api:test",
 			"base_temporal:test",
 			"base_models:test",
+			"base_core:test",
 			"warehouse_sources:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",
