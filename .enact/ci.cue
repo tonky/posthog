@@ -96,8 +96,8 @@ pipeline: schema.#Pipeline & {
 				tier:               "on_demand"
 				available:          20
 				cost_per_min:       0
-				setup_overhead_sec: 80
-				throughput:         0.75
+				setup_overhead_sec: 25
+				throughput:         1.0
 				timeout_minutes:    60
 			}
 			mac1: {

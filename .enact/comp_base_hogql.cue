@@ -32,10 +32,10 @@ pipeline: components: {
 			".enact/env/py",
 		]
 		recorder:         "own"
-		shards:           8
-		max_shards:       10
-		resources:        {cpus: 3.0, memory_mb: 8192}
-		record_resources: {cpus: 3.0, memory_mb: 8192}
+		shards:           10
+		max_shards:       12
+		resources:        {cpus: 2.0, memory_mb: 6144}
+		record_resources: {cpus: 2.0, memory_mb: 6144}
 		target_scope: {
 			tests: [
 				"posthog/hogql/**/test_*.py",
@@ -49,7 +49,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "PYTEST_NUM_WORKERS=2 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "seaweedfs"]
