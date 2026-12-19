@@ -1,5 +1,9 @@
 package replay
 
+import (
+	"enact.dev/schema"
+)
+
 pipeline: components: {
 	"base_hogql": {
 		name:             "base_hogql"
@@ -48,9 +52,14 @@ pipeline: components: {
 				command:          "PYTEST_NUM_WORKERS=2 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
-				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs"]
+				services:         ["postgres", "redis", "clickhouse", "seaweedfs"]
 			}]
 		}
-		uses: _pyBackendServices
+		uses: [
+			{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+			{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+			{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
+			{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+		]
 	}
 }
