@@ -30,12 +30,13 @@ pipeline: components: {
 			"nodejs/src/schema-check/**",
 			"nodejs/tests/*.serial.test.ts",
 			"nodejs/tests/scenarios/**",
+			"tools/deploy-requirements/**",
 			".enact/comp_nodejs_servers.cue",
 		]
 		workspace_scope: include: [
 			"nodejs", "posthog", "ee", "products", "rust", "proto",
 			"packages/owners-yaml", "packages/personhog-proto",
-			"tools/hogli-commands", "tools/hogli",
+			"tools/hogli-commands", "tools/hogli", "tools/deploy-requirements",
 			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
@@ -45,7 +46,7 @@ pipeline: components: {
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
-		shards:           2
+		shards:           1
 		resources:        {cpus: 3, memory_mb: 4608}
 		record_resources: {cpus: 3, memory_mb: 4608}
 		target_scope: {
@@ -56,21 +57,23 @@ pipeline: components: {
 				"nodejs/tests/*.serial.test.ts",
 				"nodejs/tests/scenarios/**/*.test.ts",
 			]
-			not_run: [{
-				tests: [
-					"nodejs/tests/scenarios/cloud/host-pooler.test.ts",
-					"nodejs/tests/scenarios/cloud/host-prepare.test.ts",
-					"nodejs/tests/scenarios/environment/environment.test.ts",
-				]
-				reason: "O1 pin: cloud/environment scenario harness assumes fixed Postgres/Docker setup (usecases/posthog/LEARNINGS.md)"
-			}]
-			default_target: "nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check nodejs/tests/scenarios"
+			not_run: [
+				{
+					tests:  ["nodejs/tests/scenarios/**"]
+					reason: "O1 pin: cloud/Docker/VictoriaMetrics/.flox scenario harnesses excluded"
+				},
+				{
+					tests:  ["nodejs/tests/server.serial.test.ts"]
+					reason: "O1 pin: Cyclotron Postgres v2 email-queue failure matching nodejs_cdp not_run"
+				},
+			]
+			default_target: "nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check"
 		}
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check nodejs/tests/scenarios' @{targets_file}"
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]

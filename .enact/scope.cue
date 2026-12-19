@@ -178,7 +178,6 @@ pipeline: {
 		"services/stripe-app/**",
 		"share/**", "t3.json", "terraform/**", "tools/change-prover/**",
 		"tools/dagster_test_selection.py",
-		"tools/deploy-requirements/**",
 		"tools/hedgebox-dummy/**",
 		"tools/herdr-devbox-plugin/**",
 		"tools/hogbox-preview/**",
