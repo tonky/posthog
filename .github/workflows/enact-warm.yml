@@ -3120,6 +3120,7 @@ jobs:
           tools/hogli-commands
           frontend/src/products.json
           frontend/src/queries/schema.json
+          services/mcp/schema
           conftest.py
           manage.py
           pyproject.toml
