@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
-        "inventory_sha256": "0ac7cb8267261296c89753973a5696410381486b01d53c9378f172fe6579dc16",
+        "environment_sha256": "6c2350f63ca9e7511911c5b40c5d8d1c487556b5749049a6c18f4fa7a2006781",
+        "inventory_sha256": "b51199aee6c389419a3dba0021d08566ea097a77d9be6e97bd60122d78dc5c3c",
         "profile": null,
         "version": 2
       },
@@ -396,6 +396,15 @@
           "references": [
             "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
             "6rsk7jfiamj084mwfirsg17wbcfpxpn7-perl5.42.3-HTTP-CookieJar-0.014"
+          ]
+        },
+        {
+          "hash_name": "72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev",
+          "nar_hash": "sha256:0dx1x38szsgj3b1n4i11kcffyslbh2l32zni9688nim8hrr0pdr6",
+          "nar_size": 606096,
+          "references": [
+            "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
+            "72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev"
           ]
         },
         {
@@ -1594,6 +1603,9 @@
           ]
         },
         {
+          "hash_name": "v3lim43vnvkw4dbrggy9yqs2hclv9224-rdkafka-headers-2.15.0"
+        },
+        {
           "hash_name": "v5f7g13znbvq5mb4ghmjwg462xna46p4-abseil-cpp-20260817.0-dev",
           "nar_hash": "sha256:0ifqfy2g408axks7bhahcdj1ysimc989j8xfpg83zszz2vns65ml",
           "nar_size": 4589504,
@@ -1932,6 +1944,40 @@
             139,
             49,
             25
+          ],
+          "rdkafka-headers": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
           ],
           "uv": [
             209,
@@ -2518,6 +2564,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": "dev",
+                "system": "aarch64-darwin",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265411,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -2553,7 +2628,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
+        "projectSha256": "ed6c1fcfdb13904e89c29c89ee75da1b99c640262e592c122f8dd8f3a5bd65e8"
       },
       "environment": {
         "BUILD_LIBRDKAFKA": "0",
@@ -2925,7 +3000,8 @@
           "closure": "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
           "libraries": true,
           "outputs": [
-            "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0"
+            "5qmvbd8hvcaa5s76s1bi1m4m0vg47x86-rdkafka-2.15.0",
+            "72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev"
           ],
           "source": {
             "attr": "rdkafka",
@@ -2935,6 +3011,50 @@
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
+          "version": "2.15.0"
+        },
+        "rdkafka-headers": {
+          "buildIdentity": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
+          ],
+          "buildInputs": [
+            "72rkbzfdj9kd5dz98zi0wpkg0rpkwcvi-rdkafka-2.15.0-dev",
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "v3lim43vnvkw4dbrggy9yqs2hclv9224-rdkafka-headers-2.15.0",
           "version": "2.15.0"
         },
         "ripgrep": {
@@ -3000,8 +3120,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
-        "inventory_sha256": "c157e03e3aad23a40671cbae56e23baafa8b9b1b9e07e9b89a1540f58438c73b",
+        "environment_sha256": "6c2350f63ca9e7511911c5b40c5d8d1c487556b5749049a6c18f4fa7a2006781",
+        "inventory_sha256": "6a7469793714141a616baecadb2fdda9b57fe6136e23a71783280cdc1ad8436a",
         "profile": null,
         "version": 2
       },
@@ -4356,6 +4476,9 @@
           ]
         },
         {
+          "hash_name": "kziim9vbw4fnyna2jxs7zlb574hv42js-rdkafka-headers-2.15.0"
+        },
+        {
           "hash_name": "l13clvfaq0chhc0azqdp27djk1cn32zv-libev-4.33",
           "nar_hash": "sha256:07a9dhf73s2yvvb202xkwdsjd7w91fflass92wf5wv334pq1rmg4",
           "nar_size": 223072,
@@ -4498,6 +4621,15 @@
             "ag002afcmk9gdsv38vpm1kbhh1mxm6zi-libuv-1.52.1",
             "nad36ah3djlwpb3c6snrznsi7ij5gw2m-uvwasi-0.0.23-dev",
             "wrjjl1zlwaf7v594zfhvh0a9pp5xq7q1-uvwasi-0.0.23"
+          ]
+        },
+        {
+          "hash_name": "nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev",
+          "nar_hash": "sha256:01g18dlk2ggyg927wpq14idsbqzccbdj07v40b80jpfc9sdf634s",
+          "nar_size": 605960,
+          "references": [
+            "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
+            "nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev"
           ]
         },
         {
@@ -4974,6 +5106,40 @@
             139,
             49,
             25
+          ],
+          "rdkafka-headers": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
           ],
           "uv": [
             209,
@@ -5629,6 +5795,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": "dev",
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265412,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -5664,7 +5859,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
+        "projectSha256": "ed6c1fcfdb13904e89c29c89ee75da1b99c640262e592c122f8dd8f3a5bd65e8"
       },
       "environment": {
         "BUILD_LIBRDKAFKA": "0",
@@ -6067,7 +6262,8 @@
           "closure": "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
           "libraries": true,
           "outputs": [
-            "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0"
+            "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
+            "nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev"
           ],
           "source": {
             "attr": "rdkafka",
@@ -6077,6 +6273,50 @@
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
+          "version": "2.15.0"
+        },
+        "rdkafka-headers": {
+          "buildIdentity": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
+          ],
+          "buildInputs": [
+            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "nf8kq84yi5m3gbc7p6381209ymydlya6-rdkafka-2.15.0-dev",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ],
+          "closure": "kziim9vbw4fnyna2jxs7zlb574hv42js-rdkafka-headers-2.15.0",
           "version": "2.15.0"
         },
         "ripgrep": {
@@ -6142,8 +6382,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "f5d1b5a1603a0dc7f3d2b71a8ca39ac1feeb0d8f675b72b1bef714ee096d5ead",
-        "inventory_sha256": "b932a1634913afe774a6dd430623a7b4cc181738db192f0c8c2e1d387c0edf18",
+        "environment_sha256": "6c2350f63ca9e7511911c5b40c5d8d1c487556b5749049a6c18f4fa7a2006781",
+        "inventory_sha256": "e1817836d5c7635fc62445e5b949cf7c0c972e46e79d638ddda3aba1e4279ce2",
         "profile": null,
         "version": 2
       },
@@ -6850,6 +7090,9 @@
           ]
         },
         {
+          "hash_name": "bn3g6dgca7c33mihsm8975vsj4zv6cqq-rdkafka-headers-2.15.0"
+        },
+        {
           "hash_name": "bnckg4d9glf76iq0v34jri959xcbljbr-perl5.42.3-Mozilla-CA-20230821",
           "nar_hash": "sha256:08llf6n22c3pkhv2v6bxpx74lxi19m52cqjwn4drwyblk24n8qqy",
           "nar_size": 477136,
@@ -7240,6 +7483,15 @@
           "nar_size": 2083096,
           "references": [
             "jp8ql2fnd61xhvb4vsfp0bqwrzf16qrp-libunistring-1.4.2"
+          ]
+        },
+        {
+          "hash_name": "jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev",
+          "nar_hash": "sha256:1gf2abngxlz7vnb48px1bpj3v9pmim3151db4iavp6fzh5dr75v3",
+          "nar_size": 605960,
+          "references": [
+            "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
+            "jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev"
           ]
         },
         {
@@ -8117,6 +8369,40 @@
             49,
             25
           ],
+          "rdkafka-headers": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
+          ],
           "uv": [
             209,
             114,
@@ -8771,6 +9057,35 @@
             },
             {
               "constraint": {
+                "attr": "rdkafka",
+                "context": "profiles.dev",
+                "output": "dev",
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "rdkafka",
+                "name": "rdkafka",
+                "origin": {
+                  "Channel": {
+                    "build": 347265413,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev",
+                  "out": "/nix/store/hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+                ],
+                "version": "2.15.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "ripgrep",
                 "context": "profiles.dev",
                 "output": null,
@@ -8806,7 +9121,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "2212c8e7ad202782106ee4edc0b75e159032d32bc850538764e98115648e2a49"
+        "projectSha256": "ed6c1fcfdb13904e89c29c89ee75da1b99c640262e592c122f8dd8f3a5bd65e8"
       },
       "environment": {
         "BUILD_LIBRDKAFKA": "0",
@@ -9209,7 +9524,8 @@
           "closure": "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
           "libraries": true,
           "outputs": [
-            "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0"
+            "hsp9h81siywrp6a0fmx1apyivibdf41s-rdkafka-2.15.0",
+            "jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev"
           ],
           "source": {
             "attr": "rdkafka",
@@ -9219,6 +9535,50 @@
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
+          "version": "2.15.0"
+        },
+        "rdkafka-headers": {
+          "buildIdentity": [
+            1,
+            31,
+            146,
+            100,
+            238,
+            146,
+            238,
+            58,
+            161,
+            193,
+            151,
+            141,
+            235,
+            18,
+            245,
+            2,
+            217,
+            0,
+            113,
+            68,
+            193,
+            127,
+            16,
+            71,
+            196,
+            139,
+            214,
+            236,
+            179,
+            211,
+            35,
+            50
+          ],
+          "buildInputs": [
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "jq7acllmi9s3a7rk1j5fn70kg85l8q38-rdkafka-2.15.0-dev",
+            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev"
+          ],
+          "closure": "bn3g6dgca7c33mihsm8975vsj4zv6cqq-rdkafka-headers-2.15.0",
           "version": "2.15.0"
         },
         "ripgrep": {

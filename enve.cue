@@ -76,6 +76,34 @@ _uv: schema.#ArchiveBuildSpec & {
 		"""
 }
 
+_rdkafkaHeaders: schema.#GenericBuildSpec & {
+	pname:   "rdkafka-headers"
+	version: "2.15.0"
+	src:     "enve/rdkafka-headers"
+	buildInputs: [
+		{pname: "rdkafka", attr: "rdkafka.dev"},
+		{pname: "coreutils"},
+	]
+	buildScript: """
+		set -eu
+		mkdir -p "$out/include"
+		IFS=':'
+		found=0
+		for dir in ${CPATH:-}; do
+			if [ -d "$dir/librdkafka" ]; then
+				cp -a "$dir/librdkafka"/. "$out/include/"
+				found=1
+				break
+			fi
+		done
+		if [ "$found" -ne 1 ]; then
+			echo "ERROR: librdkafka headers not found in CPATH=${CPATH:-}" >&2
+			exit 1
+		fi
+		test -f "$out/include/rdkafkacpp.h"
+		"""
+}
+
 profiles: dev: schema.#Profile & {
 	name: "posthog-ci-js"
 	tools: [
@@ -99,6 +127,8 @@ profiles: dev: schema.#Profile & {
 		"pkg-config",
 		"openssl",
 		{pname: "rdkafka", libraries: true},
+		{pname: "rdkafka", attr: "rdkafka.dev"},
+		_rdkafkaHeaders,
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},

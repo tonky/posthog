@@ -20,8 +20,6 @@ _nodejsBaseServices: [
 pipeline: components: {
 	"test_db": {
 		let _testDbKey = [
-			"enve.cue",
-			"enve.lock",
 			".enact/env/py/enve.cue",
 			".enact/env/py/enve.lock",
 			"uv.lock",
