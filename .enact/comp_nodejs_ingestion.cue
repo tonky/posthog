@@ -47,6 +47,7 @@ pipeline: components: {
 			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
 			".github/scripts/jest-retries.cjs",
+			".github/workflows/update-ai-costs.yml",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
 			".enact/env/nodejs",
 		]
