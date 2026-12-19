@@ -78,4 +78,29 @@ mkdir -p "$out_dir"
 cp -a "$SNAPSHOT_DIR/$gen" "$out_dir/$gen"
 cp -a "$SNAPSHOT_DIR/current-v3" "$out_dir/current-v3"
 template_seed_inputs_json > "$out_dir/seed-inputs.json"
+
+# Export the ClickHouse `posthog_test` DDL schema once so Node.js test shards can apply it
+# directly via `clickhouse-client --multiquery` without needing Python or `.venv`.
+if [ -n "${CLICKHOUSE_TCP_PORT:-}" ]; then
+    TEST=1 KAFKA_HOSTS="__ENACT_KAFKA_HOSTS__" \
+        uv run --no-sync python manage.py setup_test_environment --only-clickhouse
+    {
+        echo "CREATE DATABASE IF NOT EXISTS posthog_test;"
+        clickhouse-client --port "$CLICKHOUSE_TCP_PORT" --format TSVRaw -q "
+            SELECT create_table_query || ';'
+            FROM system.tables
+            WHERE database = 'posthog_test'
+            ORDER BY
+                multiIf(
+                    engine = 'Dictionary', 1,
+                    engine = 'Kafka', 3,
+                    engine IN ('MaterializedView', 'View', 'LiveView', 'WindowView'), 4,
+                    2
+                ),
+                name
+        "
+    } > "$out_dir/clickhouse-schema.sql"
+    echo "test_db:template exported ClickHouse DDL -> $out_dir/clickhouse-schema.sql ($(wc -l < "$out_dir/clickhouse-schema.sql") lines)" >&2
+fi
+
 echo "test_db:template published TEMPLATE_KEY=$TEMPLATE_KEY ($gen) -> $out_dir" >&2

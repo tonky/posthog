@@ -43,6 +43,9 @@ pipeline: components: {
 			"ee/**/migrations/**",
 			"products/**/migrations/**",
 			"posthog/management/commands/setup_test_environment.py",
+			"posthog/clickhouse/**",
+			"ee/clickhouse/**",
+			"docker/kafka/topics.txt",
 		]
 		name:             "test_db"
 		title:            "Shared test database template"
@@ -77,6 +80,7 @@ pipeline: components: {
 		uses: [
 			{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres, title: "Builds migrated Django & persons template databases"},
 			{protocol: schema.#Protocol.Redis, target: pipeline.services.redis, title: "Pytest session setup touches Redis"},
+			{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse, title: "Exports posthog_test ClickHouse DDL schema for Node.js shards"},
 		]
 	}
 
@@ -84,7 +88,7 @@ pipeline: components: {
 		name:             "nodejs_base"
 		title:            "PostHog Node.js shared core (common, helpers, configs)"
 		kind:             "service"
-		technology:       ["typescript", "python"]
+		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "."
 		depends_on:       ["js-root", "test_db"]

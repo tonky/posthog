@@ -229,9 +229,23 @@ describe('CDP batch quarantine against Kafka and Valkey', () => {
             'metadata.broker.list': defaultConfig.KAFKA_HOSTS,
         })
         try {
-            await new Promise<void>((resolve, reject) =>
-                admin.createPartitions(topic, partitions, 10_000, (error) => (error ? reject(error) : resolve()))
-            )
+            try {
+                await new Promise<void>((resolve, reject) =>
+                    admin.createPartitions(topic, partitions, 10_000, (error) => (error ? reject(error) : resolve()))
+                )
+            } catch (error: any) {
+                if (!String(error?.message ?? error).includes('not supported')) {
+                    throw error
+                }
+                await new Promise<void>((resolve) => admin.deleteTopic(topic, 10_000, () => resolve()))
+                await new Promise<void>((resolve, reject) =>
+                    admin.createTopic(
+                        { topic, num_partitions: partitions, replication_factor: 1 },
+                        10_000,
+                        (err) => (err ? reject(err) : resolve())
+                    )
+                )
+            }
         } finally {
             admin.disconnect()
         }

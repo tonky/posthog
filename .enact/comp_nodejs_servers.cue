@@ -20,7 +20,7 @@ pipeline: components: {
 		name:             "nodejs_servers"
 		title:            "PostHog Node.js servers & ingestion e2e"
 		kind:             "service"
-		technology:       ["typescript", "python"]
+		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay", "test_db"]
