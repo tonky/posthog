@@ -46,6 +46,7 @@ pipeline: components: {
 				command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
+				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs"]
 			}]
 		}
 		uses: _pyBackendServices
