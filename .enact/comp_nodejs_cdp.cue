@@ -41,7 +41,7 @@ pipeline: components: {
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
-		shards:           4
+		shards:           6
 		resources:        {cpus: 3, memory_mb: 4608}
 		record_resources: {cpus: 3, memory_mb: 4608}
 		target_scope: {

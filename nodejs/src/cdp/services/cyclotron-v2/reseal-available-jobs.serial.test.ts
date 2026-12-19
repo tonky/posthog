@@ -7,7 +7,7 @@ import { isSignedIntegrationRef, signIntegrationRef } from '../../utils/integrat
 import { decodeJobState, encodeJob, sealInvocation } from './job-codec'
 import { resealAvailableJobs } from './reseal-available-jobs'
 
-const DB_URL = 'postgres://posthog:posthog@localhost:5432/test_cyclotron_node'
+const DB_URL = `postgres://posthog:posthog@localhost:${process.env.PGPORT ?? '5432'}/test_cyclotron_node`
 
 const OLD_SEAL = 'oldseal0oldseal0oldseal0oldseal0'
 const NEW_SEAL = 'newseal0newseal0newseal0newseal0'
