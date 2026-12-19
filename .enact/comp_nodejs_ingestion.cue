@@ -42,7 +42,7 @@ pipeline: components: {
 			".enact/comp_nodejs_ingestion.cue",
 		]
 		workspace_scope: include: [
-			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"nodejs", "posthog", "ee", "products/db_routing.yaml", "products/*/backend", "products/*/package.json", "rust", "proto",
 			"packages/owners-yaml", "packages/personhog-proto",
 			"tools/hogli-commands", "tools/hogli",
 			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
