@@ -59,7 +59,7 @@ pipeline: schema.#Pipeline & {
 		detect:              {cpus: 4, memory_mb: 6144, prefer: "ax102"}
 		soft_placement:      {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
 		history:             {workflow: ".github/workflows/ci.yml"}
-		scheduler: max_matrix_size: 128
+		scheduler: {max_matrix_size: 128, max_queue_wait_s: 120}
 		remote_cache: {
 			secrets: {
 				endpoint:               "R2_ENDPOINT"
@@ -186,6 +186,28 @@ pipeline: schema.#Pipeline & {
 						control: {cpus: 2, memory_mb: 6144}
 					}
 				}
+			}
+		}
+	}
+
+	caches: {
+		"geolite2-mmdb": {
+			name:             "GeoLite2 City MMDB database"
+			paths:            ["share/GeoLite2-City.mmdb", "share/GeoLite2-City.json"]
+			version:          "2"
+			scope:            "shared"
+			arch_independent: true
+			optional:         true
+			refresh:          "rolling"
+			key:              ["bin/download-mmdb"]
+			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded once on `onboard`.
+			seed: {
+				worker:  "github"
+				command: "bash bin/download-mmdb"
+			}
+			used_by: {
+				components: ["rust_common", "base_hogql", "ee", "dagster", "warehouse_sources", "py_surveys"]
+				jobs:       [J.test]
 			}
 		}
 	}

@@ -333,10 +333,13 @@ JEST_REPORTER
             echo "🎙️  tracing $test (the $lane lane) for enact's reach map"
             # The lane's script ends in an array option (--testPathIgnorePatterns): --reporters
             # is one too, and --ci ends it.
+            _t0_ms=$(python3 -c 'import time; print(time.monotonic_ns() // 1_000_000)')
             ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
                 pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$target" || status=1
+            _t1_ms=$(python3 -c 'import time; print(time.monotonic_ns() // 1_000_000)')
+            printf '__ENACT_TARGET_MS__\t%s\t%d\n' "$test" "$((_t1_ms - _t0_ms))"
         done
         if [ "${#rest[@]}" -eq 0 ]; then
             emit_clean_attempt_marker_if_verified
