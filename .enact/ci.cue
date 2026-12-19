@@ -97,7 +97,7 @@ pipeline: schema.#Pipeline & {
 				available:          20
 				cost_per_min:       0
 				setup_overhead_sec: 80
-				throughput:         0.75
+				throughput:         1.0
 				timeout_minutes:    60
 			}
 			mac1: {
@@ -166,7 +166,7 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			ax102: {
-				labels:          ["self-hosted", "Linux", "X64", "tonky-ci", "ax102"]
+				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
 				host_id:         "ax102"
 				tier:            "dedicated"
 				available:       1
