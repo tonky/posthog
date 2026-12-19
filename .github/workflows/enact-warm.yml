@@ -2171,6 +2171,9 @@ jobs:
           docker
           infra
           .enact/env/nodejs
+          .github/workflows/update-ai-costs.yml
+          products/mobile/src/features/replay/web/phonePlayer.generated.replay
+          .enact/env/nodejs-rust
           services/oauth-proxy
           tools/openapi-codegen
           .github/scripts
@@ -2296,7 +2299,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -2967,7 +2970,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\"services/stripe-mock\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -3610,6 +3613,7 @@ jobs:
         ENACT_PUSH_SHA: ${{ github.sha }}
         GH_TOKEN: ${{ github.token }}
         NIX_STORE_PIPELINE_LOCKS: |-
+          .enact/env/nodejs-rust/enve.lock
           .enact/env/nodejs/enve.lock
           .enact/env/py/enve.lock
           enve.lock
@@ -3816,6 +3820,8 @@ jobs:
         ENACT_SPARSE_CONE: |-
           .enact
           .enact/env/nodejs
+          .enact/env/nodejs-rust
+          .enact/env/nodejs-rust/enve.lock
           .enact/env/nodejs/enve.lock
           .enact/env/py
           .enact/env/py/enve.lock
@@ -3975,6 +3981,8 @@ jobs:
         ENACT_SPARSE_CONE: |-
           .enact
           .enact/env/nodejs
+          .enact/env/nodejs-rust
+          .enact/env/nodejs-rust/enve.lock
           .enact/env/nodejs/enve.lock
           .enact/env/py
           .enact/env/py/enve.lock
