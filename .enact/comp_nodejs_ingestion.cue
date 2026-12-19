@@ -38,6 +38,7 @@ pipeline: components: {
 			"nodejs/tests/ingestion/*.ts",
 			"nodejs/tests/ingestion/pipelines/clientwarnings/**",
 			"nodejs/tests/ingestion/pipelines/heatmaps/**",
+			".github/workflows/update-ai-costs.yml",
 			".enact/comp_nodejs_ingestion.cue",
 		]
 		workspace_scope: include: [
