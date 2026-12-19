@@ -119,7 +119,7 @@ pipeline: components: {
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
-		shards:           1
+		shards:           2
 		resources:        {cpus: 3, memory_mb: 3584}
 		record_resources: {cpus: 3, memory_mb: 4608}
 		target_scope: {
@@ -136,6 +136,10 @@ pipeline: components: {
 				{
 					tests:  ["nodejs/src/common/utils/geoip-live.test.ts"]
 					reason: "master-only live-database canary for bin/download-mmdb (describe.skip unless GEOIP_LIVE_TEST=1)"
+				},
+				{
+					tests:  ["nodejs/src/common/utils/request-http2.test.ts"]
+					reason: "loads @posthog/replay-anonymizer Rust N-API addon via ml-mirror-image-fetch; owned by native-addon nodejs_replay/nodejs_servers lane"
 				},
 			]
 		}
