@@ -168,6 +168,8 @@ def group_of(target: str) -> tuple[str, str]:
     for prefix, group in CORE_SEGMENTS:
         if target.startswith(prefix):
             return group, "."
+    if target.split("::", 1)[0] == "posthog/api/test/test_event_definition_python.py":
+        return "core_subprocess", "."
     return "core", "."
 
 
