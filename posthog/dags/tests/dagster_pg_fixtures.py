@@ -58,6 +58,8 @@ def _dagster_postgres_instance():
             yaml.dump(dagster_yaml, f)
 
         instance = DagsterInstance.from_config(tmpdir)
+        # dagster_postgres defaults to NullPool; pool connections across test writes
+        instance.optimize_for_webserver(statement_timeout=0, pool_recycle=3600, max_overflow=20)
         try:
             yield instance
         finally:
