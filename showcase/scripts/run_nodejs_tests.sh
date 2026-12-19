@@ -427,13 +427,21 @@ if [[ ! "${ENACT_PREPARED:-}" =~ (^|,)[[:space:]]*node[[:space:]]*(,|$) ]]; then
         --prefer-offline --store-dir "${ENACT_PNPM_STORE:-$PWD/.enact/state/pnpm-store}"
 fi
 showcase/scripts/build_hogvm.sh
+_has_prebuilt_addons() {
+    [ -f rust/common/hogvm/node/index.node ] \
+        && [ -f rust/replay-anonymizer-node/index.node ] \
+        && [ -f rust/replay-anonymizer-node/dist/index.js ] \
+        && [ -f rust/ai-research/replay-core-v4-node/index.node ]
+}
 case "${ENACT_COMPONENT:-}" in
     nodejs_logs)
         # nodejs_logs neither builds native Rust napi addons nor uses @posthog/replay-headless.
         ;;
     nodejs_servers)
-        # nodejs_servers uses native Rust napi addons (via native_addon_cache.py) but never @posthog/replay-headless.
-        if [ -f showcase/scripts/native_addon_cache.py ]; then
+        # nodejs_servers uses native Rust napi addons (via nodejs_addons:build or native_addon_cache.py) but never @posthog/replay-headless.
+        if _has_prebuilt_addons; then
+            echo "native addons prebuilt (nodejs_addons:build output hit)"
+        elif [ -f showcase/scripts/native_addon_cache.py ]; then
             showcase/scripts/exclusive.sh nodejs-build python3 showcase/scripts/native_addon_cache.py ensure
         else
             showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
@@ -444,7 +452,10 @@ case "${ENACT_COMPONENT:-}" in
         showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build
         ;;
     *)
-        if [ -f showcase/scripts/native_addon_cache.py ]; then
+        if _has_prebuilt_addons; then
+            echo "native addons prebuilt (nodejs_addons:build output hit)"
+            showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build
+        elif [ -f showcase/scripts/native_addon_cache.py ]; then
             showcase/scripts/exclusive.sh nodejs-build bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/replay-headless build'
         else
             showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare

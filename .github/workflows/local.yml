@@ -120,33 +120,37 @@ env:
   UV_CACHE_DIR: /tmp/.cache/uv
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
-  build-outputs:
+  build-outputs-nodejs_addons--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (nodejs_addons:build)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_nodejs_addons__build != '{"include":[]}' && needs.detect.outputs.builds_nodejs_addons__build != '[]' && needs.detect.outputs.builds_nodejs_addons__build != '' }}
+    uses: ./.github/workflows/local-build-root.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_nodejs_addons__build }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
+  build-outputs-test_db--template:
     permissions:
       actions: read
       contents: read
     name: Build Outputs (test_db:template)
     needs:
     - detect
-    if: ${{ needs.detect.outputs.builds != '{"include":[]}' && needs.detect.outputs.builds != '[]' && needs.detect.outputs.builds != '' }}
-    uses: ./.github/workflows/local-matrix.yml
+    if: ${{ needs.detect.outputs.builds_test_db__template != '{"include":[]}' && needs.detect.outputs.builds_test_db__template != '[]' && needs.detect.outputs.builds_test_db__template != '' }}
+    uses: ./.github/workflows/local-build-root.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
-      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
-      force_warm_suites: ${{ inputs.force_warm_suites }}
-      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
-      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
-      matrix: ${{ needs.detect.outputs.builds }}
-      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
-      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      matrix: ${{ needs.detect.outputs.builds_test_db__template }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
-      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
-      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
-      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
-      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
-      warm_reach: ${{ inputs.warm_reach }}
-      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
   detect:
     name: Detect Affected Components [enact-prefer=ax102;wait=15]
@@ -169,8 +173,10 @@ jobs:
     - tonky-ci-c4m7g
     timeout-minutes: 10
     outputs:
-      builds: ${{ steps.diff.outputs.builds }}
-      built: ${{ steps.diff.outputs.built }}
+      builds_nodejs_addons__build: ${{ steps.diff.outputs.builds_nodejs_addons__build }}
+      builds_test_db__template: ${{ steps.diff.outputs.builds_test_db__template }}
+      built_nodejs_addons__build_test_db__template: ${{ steps.diff.outputs.built_nodejs_addons__build_test_db__template }}
+      built_test_db__template: ${{ steps.diff.outputs.built_test_db__template }}
       control_pr_head_sha: ${{ steps.control_restore.outputs.head_sha }}
       dev_record_mode: ${{ steps.diff.outputs.dev_record_mode }}
       empty_plan: ${{ steps.diff.outputs.empty_plan }}
@@ -592,24 +598,44 @@ jobs:
         GATE_EXPECTED=$(printf '%s' "$matrix_for_gate" | jq -c '{matrix: [(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]}')
         GATE_PACKED_MEMBERS=$(printf '%s' "$matrix_for_gate" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
         if [ -f "$GITHUB_OUTPUT" ]; then
-          role_val=$(awk -F= -v k="builds" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="builds_nodejs_addons__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_nodejs_addons__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
-          role_val=$(awk -F= -v k="built" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          role_val=$(awk -F= -v k="builds_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
             *) EMPTY_PLAN=false ;;
           esac
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
-          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built" --argjson ids "$role_ids" '.[$k] = $ids')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_nodejs_addons__build_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_nodejs_addons__build_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           sw_val=$(awk -F= -v k="stage_work" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -698,7 +724,7 @@ jobs:
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
     - name: Cache reach Handoff on the Receiving Host
-      if: steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds != '' && steps.diff.outputs.builds != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}')
+      if: steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}')
       continue-on-error: true
       run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
@@ -759,7 +785,7 @@ jobs:
           retention-days: "30"
       - name: Hand the Reach Map to the Jobs
         id: upload_artifact_4
-        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds != '' && steps.diff.outputs.builds != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
+        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -770,7 +796,7 @@ jobs:
           retention-days: "1"
       - name: Upload PR Recording Reach Map
         id: upload-recording-reach
-        if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds != '' && steps.diff.outputs.builds != '{"include":[]}' || steps.diff.outputs.built != '' && steps.diff.outputs.built != '{"include":[]}') }}
+        if: ${{ steps.pr-reach-seed.outcome == 'success' && steps.pr-reach-seed.outputs.ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -895,8 +921,10 @@ jobs:
     - detect
     - preflight
     - test
-    - build-outputs
-    - test-built
+    - build-outputs-nodejs_addons--build
+    - build-outputs-test_db--template
+    - test-built-nodejs_addons--build-test_db--template
+    - test-built-test_db--template
     if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -960,7 +988,7 @@ jobs:
       run: |
         set -eu
         if [ -z "${ENACT_GATE_STAGES+set}" ]; then
-          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs","kind":"matrix","detect_output":"builds","is_build_producer":true},{"idx":3,"job_key":"test-built","kind":"matrix","detect_output":"built"}]'
+          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-nodejs_addons--build","kind":"matrix","detect_output":"builds_nodejs_addons__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":4,"job_key":"test-built-nodejs_addons--build-test_db--template","kind":"matrix","detect_output":"built_nodejs_addons__build_test_db__template"},{"idx":5,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
         fi
         stage_eval_json=$(enact ci gate-verify --eval-stages --stages-spec-json "$ENACT_GATE_STAGES") || exit 1
         fail=$(printf '%s' "$stage_eval_json" | jq -r '.fail')
@@ -1300,15 +1328,17 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"hogvm-build\",\"hogvm-typecheck\",\"livestream\",\"mcp-lint\",\"oauth_proxy-typecheck\",\"quill-build\",\"rust_common\",\"test_db\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"hogvm-build\",\"hogvm-typecheck\",\"livestream\",\"mcp-lint\",\"nodejs_addons\",\"oauth_proxy-typecheck\",\"quill-build\",\"rust_common\",\"test_db\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ ((github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && needs.detect.outputs.dev_record_mode != 'off') && 'true' || 'false' }}
         ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
-        ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs.result }}
-        ENACT_GATE_STAGE_3_RESULT: ${{ needs.test-built.result }}
+        ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-nodejs_addons--build.result }}
+        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-test_db--template.result }}
+        ENACT_GATE_STAGE_4_RESULT: ${{ needs.test-built-nodejs_addons--build-test_db--template.result }}
+        ENACT_GATE_STAGE_5_RESULT: ${{ needs.test-built-test_db--template.result }}
         ENACT_GATE_STAGE_WORK: ${{ needs.detect.outputs.stage_work }}
         ENACT_GATE_TESTED_COMMIT_SHA: ${{ github.sha }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -2008,8 +2038,10 @@ jobs:
     - detect
     - preflight
     - test
-    - build-outputs
-    - test-built
+    - build-outputs-nodejs_addons--build
+    - build-outputs-test_db--template
+    - test-built-nodejs_addons--build-test_db--template
+    - test-built-test_db--template
     if: "!cancelled()"
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -2201,15 +2233,16 @@ jobs:
       warm_reach: ${{ inputs.warm_reach }}
       workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
     secrets: inherit
-  test-built:
+  test-built-nodejs_addons--build-test_db--template:
     permissions:
       actions: read
       contents: read
-    name: Run Tests after test_db:template
+    name: Run Tests after nodejs_addons:build, test_db:template
     needs:
     - detect
-    - build-outputs
-    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built != '{"include":[]}' && needs.detect.outputs.built != '[]' && needs.detect.outputs.built != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    - build-outputs-nodejs_addons--build
+    - build-outputs-test_db--template
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' && needs.detect.outputs.built_nodejs_addons__build_test_db__template != '[]' && needs.detect.outputs.built_nodejs_addons__build_test_db__template != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
     uses: ./.github/workflows/local-matrix.yml
     with:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
@@ -2218,7 +2251,36 @@ jobs:
       force_warm_suites: ${{ inputs.force_warm_suites }}
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
       history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
-      matrix: ${{ needs.detect.outputs.built }}
+      matrix: ${{ needs.detect.outputs.built_nodejs_addons__build_test_db__template }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
+    secrets: inherit
+  test-built-test_db--template:
+    permissions:
+      actions: read
+      contents: read
+    name: Run Tests after test_db:template
+    needs:
+    - detect
+    - build-outputs-test_db--template
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_test_db__template != '{"include":[]}' && needs.detect.outputs.built_test_db__template != '[]' && needs.detect.outputs.built_test_db__template != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    uses: ./.github/workflows/local-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
+      matrix: ${{ needs.detect.outputs.built_test_db__template }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}

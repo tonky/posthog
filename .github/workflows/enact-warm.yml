@@ -1823,7 +1823,7 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
         ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && inputs.producers || '' }}
-        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
+        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"nodejs_addons\",\"job\":\"build\",\"slug\":\"nodejs_addons--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m7g\"],\"output_paths\":\"rust/common/hogvm/node/index.node\\nrust/replay-anonymizer-node/index.node\\nrust/replay-anonymizer-node/dist\\nrust/ai-research/replay-core-v4-node/index.node\\nrust/ai-research/replay-core-v4-node/dist\\n.enact/state/outputs/nodejs_addons--build.key\\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":7168,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_PIPELINE_CUE: .enact
@@ -2433,10 +2433,11 @@ jobs:
           packages/quill
           packages/llm-normalizer
           nodejs
-          posthog
-          ee
           rust
           proto
+          .enact/env/nodejs-rust
+          posthog
+          ee
           packages/owners-yaml
           packages/personhog-proto
           tools/hogli-commands
@@ -2451,7 +2452,6 @@ jobs:
           infra
           .enact/env/nodejs
           products/mobile/src/features/replay/web/phonePlayer.generated.replay
-          .enact/env/nodejs-rust
           .github/workflows/update-ai-costs.yml
           tools/deploy-requirements
           services/oauth-proxy
@@ -3616,6 +3616,26 @@ jobs:
         GO_MOD_PACK_SCOPE: go-mod-download
         GO_MOD_PACK_WORKFLOW: posthog-onboard - Warm Hosted Caches
       background: true
+    - name: Restore R2 Node Cache Pack
+      id: node_l1_cache
+      if: steps.runner_caches.outputs.host == '' && matrix.slug == 'nodejs_addons--build'
+      continue-on-error: true
+      run: |
+        set -eu
+        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
+        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
+        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
+        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
+        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+      env:
+        ENACT_CACHE_PACK_POINTER: protected-onboard
+        ENACT_CACHE_PACK_SCOPE: node-cache
+        ENACT_CACHE_PACK_SYMLINKS: relative-within-root
+        ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
+        ENACT_CACHE_PACK_VERSION: v4
+        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+        ENACT_DEFAULT_BRANCH: onboard
+        ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
     - name: Restore R2 Python Venv Seed Pack
       id: python_venv_seed
       if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && matrix.slug == 'test_db--template' }}
@@ -3781,6 +3801,12 @@ jobs:
           first_err="$(head -n 1 "$err_file")"
         fi
         echo "::warning::Warm missing-outputs cache restore failed (go_mod_r2_pack=${{ steps.go_mod_r2_pack.outcome }}, go_mod_r2_pack_export=${{ steps.go_mod_r2_pack_export.outcome }}, go_cacheprog_probe=${{ steps.go_cacheprog_probe.outcome }}, go_cacheprog_packs_stage=${{ steps.go_cacheprog_packs_stage.outcome }}, go_cacheprog_verify=${{ steps.go_cacheprog_verify.outcome }}, go_cacheprog_packs=${{ steps.go_cacheprog_packs.outcome }}): ${first_err:-see failed restore step logs}"
+    - name: Install Project Dependencies
+      if: ${{ matrix.slug == 'nodejs_addons--build' && hashFiles('package.json') != '' }}
+      run: enact ci deps install node --manager pnpm
+      env:
+        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
     - name: Install Python Dependencies
       id: python_install
       if: ${{ matrix.slug == 'test_db--template' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
