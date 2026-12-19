@@ -300,6 +300,10 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     }
 
     # Record only the files enact requests (all selected files when no list is supplied).
+    test_name_args=()
+    if [ -n "${ENACT_JEST_TEST_NAME_PATTERN:-}" ]; then
+        test_name_args=(--testNamePattern "$ENACT_JEST_TEST_NAME_PATTERN")
+    fi
     # Each traced file gets its own jest and map; the remaining files run together below.
     # Service setup is shared by the whole shard rather than repeated per recorded file.
     if [ "$suite" = jest ] && [ "$#" -gt 0 ] && [ -n "${ENACT_FOOTPRINT_DIR:-}" ] &&
@@ -349,7 +353,7 @@ JEST_REPORTER
             ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
-                pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$target" || status=1
+                pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
             _t1_ms=$(node -e 'console.log(Date.now())')
             printf '__ENACT_TARGET_MS__\t%s\t%d\n' "$test" "$((_t1_ms - _t0_ms))"
         done
@@ -376,7 +380,7 @@ JEST_REPORTER
         attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
         attempt_reports+=("$attempt_report")
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-            pnpm run test:parallel "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+            pnpm run test:parallel "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
     # Both lanes run; the first failure is the status. No --passWithNoTests: a lane that runs
     # has files (every shard of the suite draws some, and a targeted run lists them).
@@ -385,7 +389,7 @@ JEST_REPORTER
         attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
         attempt_reports+=("$attempt_report")
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-            pnpm run test:serial "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+            pnpm run test:serial "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
     emit_clean_attempt_marker_if_verified
     exit "$status"

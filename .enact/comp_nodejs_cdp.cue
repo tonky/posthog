@@ -48,6 +48,9 @@ pipeline: components: {
 			tests: [
 				"nodejs/src/{cdp,ai-observability}/**/*.test.ts",
 			]
+			exclude: [
+				"nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts",
+			]
 			not_run: [
 				{tests: ["nodejs/src/cdp/dev/**"], reason: "dev-only scripts and benchmarks, never CI tests (jest.config.shared.js)"},
 				{
@@ -77,6 +80,102 @@ pipeline: components: {
 			tasks: [{
 				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp nodejs/src/ai-observability' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsCdpServices
+	}
+
+	"nodejs_cdp_quarantine_core": {
+		name:             "nodejs_cdp_quarantine_core"
+		title:            "PostHog Node.js CDP batch quarantine (core)"
+		kind:             "service"
+		technology:       "typescript"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		root:             "."
+		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
+		watch_paths: [
+			"nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts",
+			".enact/comp_nodejs_cdp.cue",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           1
+		resources:        {cpus: 3, memory_mb: 3072}
+		record_resources: {cpus: 3, memory_mb: 3584}
+		target_scope: {
+			tests: ["nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"]
+			exclude_test_names: "through the hog and dead letter workers"
+			default_target:     "nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"
+		}
+		jobs: test: {
+			needs:         ["test_db:template", "nodejs_addons:build"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
+				env: {
+					NODE_OPTIONS:                "--max-old-space-size=2048"
+					ENACT_JEST_TEST_NAME_PATTERN: "^(?!.*through the hog and dead letter workers)"
+				}
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsCdpServices
+	}
+
+	"nodejs_cdp_quarantine_hog": {
+		name:             "nodejs_cdp_quarantine_hog"
+		title:            "PostHog Node.js CDP batch quarantine (hog & DLQ)"
+		kind:             "service"
+		technology:       "typescript"
+		environment_file: ".enact/env/nodejs/enve.cue"
+		root:             "."
+		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
+		watch_paths: [
+			"nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts",
+			".enact/comp_nodejs_cdp.cue",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           1
+		resources:        {cpus: 3, memory_mb: 3072}
+		record_resources: {cpus: 3, memory_mb: 3584}
+		target_scope: {
+			tests:          ["nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"]
+			test_names:     "through the hog and dead letter workers"
+			default_target: "nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"
+		}
+		jobs: test: {
+			needs:         ["test_db:template", "nodejs_addons:build"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
+				env: {
+					NODE_OPTIONS:                "--max-old-space-size=2048"
+					ENACT_JEST_TEST_NAME_PATTERN: "through the hog and dead letter workers"
+				}
 				timeout: "45m"
 			}]
 		}
