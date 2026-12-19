@@ -19,7 +19,7 @@ pipeline: components: {
 		name:             "nodejs_replay"
 		title:            "PostHog Node.js session replay"
 		kind:             "service"
-		technology:       ["typescript", "python"]
+		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_ingestion_core", "test_db"]

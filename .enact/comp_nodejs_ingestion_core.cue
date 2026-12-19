@@ -16,7 +16,7 @@ pipeline: components: {
 		name:             "nodejs_ingestion_core"
 		title:            "PostHog Node.js ingestion framework & common steps"
 		kind:             "service"
-		technology:       ["typescript", "python"]
+		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_base", "test_db"]

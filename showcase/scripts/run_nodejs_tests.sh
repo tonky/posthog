@@ -195,8 +195,20 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     for kind in persons cyclotron-node behavioral-cohorts; do
         rust/bin/migrate-entry "$kind" --fresh
     done
-    TEST=1 uv run --no-sync python manage.py setup_test_environment --only-clickhouse
-    uv run --no-sync python showcase/scripts/create_test_kafka_topics.py
+    _ch_schema=""
+    for _cand in .enact/state/pg-templates/v3/*/clickhouse-schema.sql; do
+        if [ -f "$_cand" ]; then
+            _ch_schema="$_cand"
+            break
+        fi
+    done
+    if [ -n "$_ch_schema" ]; then
+        sed "s|__ENACT_KAFKA_HOSTS__|${KAFKA_HOSTS}|g" "$_ch_schema" \
+            | clickhouse-client --port "$CLICKHOUSE_TCP_PORT" --multiquery
+    else
+        TEST=1 uv run --no-sync python manage.py setup_test_environment --only-clickhouse
+    fi
+    node showcase/scripts/create_test_kafka_topics.mjs
     # The ingestion e2e suites probe ClickHouse's Kafka engine for 30s, producing at the latest
     # offset. Its ~35 freshly created consumers take ~40s to get their partitions here; on CI
     # the kafka-init and the workspace build before the tests outlast that. Wait for every
@@ -333,12 +345,12 @@ JEST_REPORTER
             echo "🎙️  tracing $test (the $lane lane) for enact's reach map"
             # The lane's script ends in an array option (--testPathIgnorePatterns): --reporters
             # is one too, and --ci ends it.
-            _t0_ms=$(python3 -c 'import time; print(time.monotonic_ns() // 1_000_000)')
+            _t0_ms=$(node -e 'console.log(Date.now())')
             ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
                 pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "$target" || status=1
-            _t1_ms=$(python3 -c 'import time; print(time.monotonic_ns() // 1_000_000)')
+            _t1_ms=$(node -e 'console.log(Date.now())')
             printf '__ENACT_TARGET_MS__\t%s\t%d\n' "$test" "$((_t1_ms - _t0_ms))"
         done
         if [ "${#rest[@]}" -eq 0 ]; then

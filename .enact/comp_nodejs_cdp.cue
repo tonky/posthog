@@ -19,7 +19,7 @@ pipeline: components: {
 		name:             "nodejs_cdp"
 		title:            "PostHog Node.js CDP & AI observability"
 		kind:             "service"
-		technology:       ["typescript", "python"]
+		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-rust/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_base", "test_db"]
@@ -41,7 +41,7 @@ pipeline: components: {
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
-		shards:           6
+		shards:           10
 		resources:        {cpus: 3, memory_mb: 4608}
 		record_resources: {cpus: 3, memory_mb: 4608}
 		target_scope: {
