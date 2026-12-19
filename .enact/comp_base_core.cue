@@ -29,6 +29,7 @@ pipeline: components: {
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"frontend/src/lib/scopes.tsx", "frontend/src/lib/components/SignupReferralSource.tsx",
+			"frontend/src/lib/components/DomainConnect/templates",
 			"services/mcp/schema", "services/credentials-service/tests/fixtures",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
