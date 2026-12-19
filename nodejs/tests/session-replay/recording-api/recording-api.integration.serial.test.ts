@@ -52,7 +52,7 @@ const mockOutputs = {
 } as unknown as IngestionOutputs<ReplayEventsOutput>
 
 // Dev-stack services backing the DynamoDBKeyStore block
-const DYNAMODB_ENDPOINT = 'http://127.0.0.1:18010'
+const DYNAMODB_ENDPOINT = process.env.DYNAMODB_ENDPOINT ?? 'http://127.0.0.1:18010'
 const S3_ENDPOINT = 'http://127.0.0.1:19000'
 const S3_BUCKET = 'posthog'
 const S3_PREFIX = 'session_recordings_recording_api_test'
