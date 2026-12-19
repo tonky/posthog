@@ -1,0 +1,60 @@
+package replay
+
+import (
+	"enact.dev/schema"
+)
+
+_nodejsLogsServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+]
+
+pipeline: components: {
+	"nodejs_logs": {
+		name:             "nodejs_logs"
+		title:            "PostHog Node.js logs ingestion"
+		kind:             "service"
+		technology:       ["typescript", "python"]
+		environment_file: ".enact/env/nodejs/enve.cue"
+		root:             "."
+		depends_on:       ["nodejs_base", "test_db"]
+		watch_paths: [
+			"nodejs/src/logs/**",
+			"nodejs/tests/logs/**",
+			".enact/comp_nodejs_logs.cue",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           1
+		resources:        {cpus: 2, memory_mb: 3584}
+		record_resources: {cpus: 2, memory_mb: 4096}
+		target_scope: {
+			tests: [
+				"nodejs/{src,tests}/logs/**/*.test.ts",
+			]
+			default_target: "nodejs/src/logs nodejs/tests/logs"
+		}
+		jobs: test: {
+			needs:         ["test_db:template"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/logs nodejs/tests/logs' @{targets_file}"
+				env: NODE_OPTIONS: "--max-old-space-size=2048"
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsLogsServices
+	}
+}
