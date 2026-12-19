@@ -2174,6 +2174,7 @@ jobs:
           products/mobile/src/features/replay/web/phonePlayer.generated.replay
           .enact/env/nodejs-rust
           .github/workflows/update-ai-costs.yml
+          tools/deploy-requirements
           services/oauth-proxy
           tools/openapi-codegen
           .github/scripts
@@ -2829,25 +2830,27 @@ jobs:
           enve
           showcase/scripts/setup.sh
           showcase/scripts/backend_runtime.py
-          services/stripe-mock
           posthog
           ee
           products
           common
-          rust/persons_migrations
-          frontend/src/products.json
+          rust
           packages/owners-yaml
           packages/personhog-proto
-          tools/hogli-commands
           tools/hogli
-          showcase/scripts
-          infra
-          docker
-          manage.py
+          tools/hogli-commands
+          frontend/src/products.json
+          frontend/src/queries/schema.json
           conftest.py
+          manage.py
           pyproject.toml
           uv.lock
+          docker
+          infra
+          showcase/scripts
           .enact/env/py
+          services/stripe-mock
+          rust/persons_migrations
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.any == 'true' }}
       timeout-minutes: 5

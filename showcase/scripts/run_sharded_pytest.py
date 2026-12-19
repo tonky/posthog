@@ -1,0 +1,1579 @@
+#!/usr/bin/env python3
+"""Declarative sharded pytest runner with automatic database isolation.
+
+Core Python orchestration for `run_sharded_pytest.sh`:
+  - Resolves test targets from positional arguments, `@argfile`, `*.txt`, or `ENACT_TARGETS_FILE`.
+  - Applies macOS `chdb` target exclusions (U31), returning `--ignore=...` for parent dirs.
+  - Prepares runtime environment (TZDIR, Linux tzdir-shim, frontend stubs, GeoIP mmdb,
+    per-shard DB provisioning via `run_sharded_pytest.sh --provision-db`, ephemeral RSA keys).
+  - Plans per-product and core pytest invocations via `product_pytest.py`, executes them
+    sequentially through `backend_runtime.py`, runs inter-product ClickHouse cleanup,
+    and propagates exit codes (immediate stop on 2/3/4, fail on 5, last non-zero overall).
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import dataclasses
+import fcntl
+import glob
+import json
+import os
+import platform
+import re
+import resource
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+from pathlib import Path
+from typing import Callable, Mapping, Sequence
+
+MACOS_CHDB_EXCLUDED: tuple[str, ...] = (
+    "products/web_analytics/backend/hogql_queries/external/test/test_summary_query_runner.py",
+    "products/web_analytics/dags/tests/test_web_preaggregated_asset_checks.py",
+)
+
+# Exact per-case quarantine matching `base:test` `target_scope.not_run` in `.enact/components.cue`.
+# Keeps the other 37 passing node IDs in `test_markdown_safety.py` active while leaving its 1.0s ReDoS timeout untouched.
+CORE_CASE_DESELECTS: tuple[tuple[str, str], ...] = (
+    (
+        "posthog/helpers/test_markdown_safety.py",
+        "posthog/helpers/test_markdown_safety.py::TestStripExternalLinks::test_non_posthog_urls_defanged_9_leading_bracket_run",
+    ),
+    (
+        "posthog/clickhouse/test/test_cluster.py",
+        "posthog/clickhouse/test/test_cluster.py::test_exception_summary",
+    ),
+    # Upstream 90-day ClickHouse TTL date-bomb: test hardcodes BEFORE=2026-09-17 against
+    # LOG_ENTRIES_TTL_DAYS=90, so the kept row expires on 2026-12-16 during lightweight DELETE.
+    (
+        "products/cdp/backend/test/test_destination_debug_logs.py",
+        "products/cdp/backend/test/test_destination_debug_logs.py::TestDestinationDebugLogs::test_deletes_from_aux_data_table_on_the_local_node_when_topology_collapses",
+    ),
+    (
+        "posthog/clickhouse/test/test_cluster.py",
+        "posthog/clickhouse/test/test_cluster.py::test_lightweight_delete",
+    ),
+    (
+        "posthog/hogql/test/test_property_skip_indexes.py",
+        "posthog/hogql/test/test_property_skip_indexes.py::TestEventPropertySkipIndexes::test_mat_col_non_nullable_bloom_filter_3_lt",
+    ),
+)
+
+SIGNALS_PRELOAD_SNIPPET = (
+    'import sys, pytest; '
+    'P=type("P",(),{"pytest_collection":lambda self: '
+    '(__import__("products.signals.backend.scout_harness.tools.emit"), None)[1]}); '
+    'raise SystemExit(pytest.main(sys.argv[1:], plugins=[P()]))'
+)
+
+TZ_SHIM_C = r"""#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+static const char *enact_tz_remap(const char *p, char *b, size_t cap) {
+    const char *pfx = "/usr/share/zoneinfo";
+    if (!p || strncmp(p, pfx, 19) != 0 || (p[19] != '\0' && p[19] != '/')) return p;
+    const char *tz = getenv("TZDIR");
+    if (!tz || !*tz) return p;
+    int n = snprintf(b, cap, "%s%s", tz, p + 19);
+    return (n > 0 && (size_t)n < cap) ? b : p;
+}
+int __xstat(int v, const char *p, struct stat *s) {
+    static int (*fn)(int, const char *, struct stat *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "__xstat");
+    char b[4096]; return fn(v, enact_tz_remap(p, b, sizeof b), s);
+}
+int __xstat64(int v, const char *p, struct stat64 *s) {
+    static int (*fn)(int, const char *, struct stat64 *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "__xstat64");
+    char b[4096]; return fn(v, enact_tz_remap(p, b, sizeof b), s);
+}
+int stat(const char *p, struct stat *s) {
+    static int (*fn)(const char *, struct stat *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "stat");
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), s);
+}
+int stat64(const char *p, struct stat64 *s) {
+    static int (*fn)(const char *, struct stat64 *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "stat64");
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), s);
+}
+int newfstatat(int fd, const char *p, struct stat *s, int f) {
+    static int (*fn)(int, const char *, struct stat *, int);
+    if (!fn) fn = dlsym(RTLD_NEXT, "newfstatat");
+    char b[4096]; return fn(fd, enact_tz_remap(p, b, sizeof b), s, f);
+}
+int fstatat(int fd, const char *p, struct stat *s, int f) {
+    static int (*fn)(int, const char *, struct stat *, int);
+    if (!fn) fn = dlsym(RTLD_NEXT, "fstatat");
+    char b[4096]; return fn(fd, enact_tz_remap(p, b, sizeof b), s, f);
+}
+int fstatat64(int fd, const char *p, struct stat64 *s, int f) {
+    static int (*fn)(int, const char *, struct stat64 *, int);
+    if (!fn) fn = dlsym(RTLD_NEXT, "fstatat64");
+    char b[4096]; return fn(fd, enact_tz_remap(p, b, sizeof b), s, f);
+}
+DIR *opendir(const char *p) {
+    static DIR *(*fn)(const char *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "opendir");
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b));
+}
+FILE *fopen(const char *p, const char *m) {
+    static FILE *(*fn)(const char *, const char *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "fopen");
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), m);
+}
+FILE *fopen64(const char *p, const char *m) {
+    static FILE *(*fn)(const char *, const char *);
+    if (!fn) fn = dlsym(RTLD_NEXT, "fopen64");
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), m);
+}
+int open(const char *p, int f, ...) {
+    static int (*fn)(const char *, int, mode_t);
+    if (!fn) fn = dlsym(RTLD_NEXT, "open");
+    mode_t m = 0; if (f & O_CREAT) { va_list a; va_start(a, f); m = va_arg(a, int); va_end(a); }
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), f, m);
+}
+int open64(const char *p, int f, ...) {
+    static int (*fn)(const char *, int, mode_t);
+    if (!fn) fn = dlsym(RTLD_NEXT, "open64");
+    mode_t m = 0; if (f & O_CREAT) { va_list a; va_start(a, f); m = va_arg(a, int); va_end(a); }
+    char b[4096]; return fn(enact_tz_remap(p, b, sizeof b), f, m);
+}
+int openat(int fd, const char *p, int f, ...) {
+    static int (*fn)(int, const char *, int, mode_t);
+    if (!fn) fn = dlsym(RTLD_NEXT, "openat");
+    mode_t m = 0; if (f & O_CREAT) { va_list a; va_start(a, f); m = va_arg(a, int); va_end(a); }
+    char b[4096]; return fn(fd, enact_tz_remap(p, b, sizeof b), f, m);
+}
+"""
+
+
+@dataclasses.dataclass(frozen=True)
+class PlannedRun:
+    group: str
+    directory: str
+    args: tuple[str, ...]
+
+
+@dataclasses.dataclass(frozen=True)
+class CollectionDisposition:
+    """Validated per-group collection/deselection evidence for pytest exit code 5."""
+
+    accepted: bool
+    disposition: str
+    collected: int = 0
+    selected: int = 0
+    deselected: int = 0
+    expected_deselected: int = 0
+    unexplained_deselected: int = 0
+    reasons: dict[str, int] = dataclasses.field(default_factory=dict)
+    error: str = ""
+
+
+def _non_bool_int(value: object) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def evaluate_empty_collection_disposition(
+    path: Path,
+    *,
+    expected_group: str = "",
+) -> CollectionDisposition:
+    """Fail-closed evaluation of `pytest_empty_operand_guard`'s disposition JSON on exit 5.
+
+    Returns `accepted=True` ONLY when positive evidence proves `collected > 0`,
+    `selected == 0`, `deselected == collected`, `testsfailed == 0`, and every deselected
+    item was accounted for by an expected CI marker filter (e.g. `requires_vendor_credentials`
+    or active `-m` mark expression). Any missing/malformed file, empty collection
+    (`collected == 0`), or unexplained deselection returns `accepted=False` (fail closed).
+    """
+    if not path.is_file():
+        return CollectionDisposition(accepted=False, disposition="missing", error="no disposition file")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return CollectionDisposition(accepted=False, disposition="invalid", error=str(exc))
+    if not isinstance(data, dict) or data.get("schema") != 1:
+        return CollectionDisposition(accepted=False, disposition="invalid", error="unsupported schema")
+
+    recorded_group = data.get("group", "")
+    if expected_group and recorded_group and recorded_group != expected_group:
+        return CollectionDisposition(
+            accepted=False,
+            disposition="group_mismatch",
+            error=f"expected {expected_group!r}, got {recorded_group!r}",
+        )
+
+    disposition = data.get("disposition")
+    collected = _non_bool_int(data.get("collected"))
+    selected = _non_bool_int(data.get("selected"))
+    deselected = _non_bool_int(data.get("deselected"))
+    expected_deselected = _non_bool_int(data.get("expected_deselected"))
+    unexplained_deselected = _non_bool_int(data.get("unexplained_deselected"))
+    testsfailed = _non_bool_int(data.get("testsfailed"))
+    raw_reasons = data.get("reasons")
+
+    if (
+        not isinstance(disposition, str)
+        or None in (collected, selected, deselected, expected_deselected, unexplained_deselected, testsfailed)
+        or not isinstance(raw_reasons, dict)
+    ):
+        return CollectionDisposition(accepted=False, disposition="invalid", error="malformed disposition fields")
+
+    reasons: dict[str, int] = {}
+    for key, val in raw_reasons.items():
+        count = _non_bool_int(val)
+        if not isinstance(key, str) or not key or count is None or count <= 0:
+            return CollectionDisposition(accepted=False, disposition="invalid", error="malformed reasons map")
+        reasons[key] = count
+
+    assert collected is not None and selected is not None and deselected is not None
+    assert expected_deselected is not None and unexplained_deselected is not None and testsfailed is not None
+
+    accepted = (
+        disposition == "expected_all_deselected"
+        and testsfailed == 0
+        and collected > 0
+        and selected == 0
+        and deselected == collected
+        and expected_deselected == deselected
+        and unexplained_deselected == 0
+        and bool(reasons)
+        and sum(reasons.values()) == expected_deselected
+    )
+    return CollectionDisposition(
+        accepted=accepted,
+        disposition=disposition,
+        collected=collected,
+        selected=selected,
+        deselected=deselected,
+        expected_deselected=expected_deselected,
+        unexplained_deselected=unexplained_deselected,
+        reasons=reasons,
+    )
+
+
+class TargetResolutionError(RuntimeError):
+    """Raised when no valid targets are supplied to a shard."""
+
+
+def _read_nonempty_lines(path: Path) -> list[str]:
+    return [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def resolve_targets(argv: Sequence[str], env: Mapping[str, str], shard: str) -> list[str]:
+    """Resolve test targets from positional args, `@argfile`, `*.txt`, or `ENACT_TARGETS_FILE`."""
+    raw = list(argv)
+    if len(raw) == 1 and raw[0] in ("", "@"):
+        raw = []
+
+    targets_file = env.get("ENACT_TARGETS_FILE", "")
+    if not raw and not targets_file:
+        raise TargetResolutionError(
+            "✗ run_sharded_pytest.sh: no test targets (arguments, @file or ENACT_TARGETS_FILE)"
+        )
+
+    targets: list[str] = []
+    if len(raw) == 1 and raw[0].startswith("@"):
+        file_path = raw[0][1:]
+        if not file_path or not Path(file_path).is_file():
+            raise TargetResolutionError(f"✗ run_sharded_pytest.sh: no test targets in {file_path or raw[0]}")
+        targets = _read_nonempty_lines(Path(file_path))
+        if not targets:
+            raise TargetResolutionError(f"✗ run_sharded_pytest.sh: no test targets in {file_path}")
+    elif len(raw) == 1 and raw[0].endswith(".txt") and Path(raw[0]).is_file():
+        targets = _read_nonempty_lines(Path(raw[0]))
+        if not targets:
+            raise TargetResolutionError(f"✗ run_sharded_pytest.sh: no test targets in {raw[0]}")
+    elif raw:
+        targets = raw
+    elif targets_file and Path(targets_file).is_file():
+        targets = _read_nonempty_lines(Path(targets_file))
+        if not targets:
+            raise TargetResolutionError(f"✗ run_sharded_pytest.sh: no test targets in {targets_file}")
+
+    if not targets:
+        raise TargetResolutionError(f"✗ run_sharded_pytest.sh: shard {shard} has no test targets")
+    return targets
+
+
+def filter_macos_targets(
+    targets: Sequence[str],
+    root: Path,
+    os_name: str,
+) -> tuple[list[str], list[str], list[str]]:
+    """Filter out macOS chdb-importing targets (U31).
+
+    Returns (kept_targets, left_out_ignore_flags, dropped_targets).
+    """
+    if os_name != "Darwin":
+        return list(targets), [], []
+
+    current = list(targets)
+    left_out: list[str] = []
+    dropped: list[str] = []
+    for excluded in MACOS_CHDB_EXCLUDED:
+        kept: list[str] = []
+        held = False
+        for target in current:
+            if target.split("::", 1)[0] == excluded:
+                dropped.append(target)
+                continue
+            kept.append(target)
+            if target.startswith("-"):
+                continue
+            if target == "." or excluded.startswith(target.rstrip("/") + "/"):
+                held = True
+        current = kept
+        if held:
+            left_out.append(f"--ignore={root / excluded}")
+    return current, left_out, dropped
+
+
+def product_object_storage_endpoint(endpoint: str | None) -> str:
+    """Rewrite http://localhost:<port> -> http://localhost.:<port> for product pytest runs."""
+    if endpoint and endpoint.startswith("http://localhost:"):
+        return "http://localhost.:" + endpoint[len("http://localhost:") :]
+    return ""
+
+
+def parse_planned_runs(output: str) -> list[PlannedRun]:
+    """Parse tab-separated `group\\tdir\\tshlex_args` lines from `product_pytest.py`."""
+    runs: list[PlannedRun] = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        parts = line.split("\t", 2)
+        if len(parts) != 3:
+            raise ValueError(f"Malformed product_pytest.py plan line: {line!r}")
+        group, directory, raw_args = parts
+        runs.append(PlannedRun(group=group, directory=directory, args=tuple(shlex.split(raw_args))))
+    return runs
+
+
+def resolve_engine_py_recorders_dir(env: Mapping[str, str]) -> str | None:
+    """Resolve the engine-materialized Python recorder directory (for `pytest_footprint.py`).
+
+    Prefers `$ENACT_RECORDERS_DIR/py`, falling back to `Path($ENACT_FOOTPRINT_CORE).parent`.
+    Appended *after* `showcase/pytest_plugins` on `PYTHONPATH` so PostHog-specific plugin
+    adapters (e.g. `pytest_empty_operand_guard.py`) always win while `pytest_footprint`
+    resolves strictly from the single-source engine binary (`124-opus`, `125-sol`).
+    """
+    recorders_dir = env.get("ENACT_RECORDERS_DIR", "").strip()
+    if recorders_dir:
+        candidate = Path(recorders_dir) / "py"
+        if (candidate / "pytest_footprint.py").is_file():
+            return str(candidate)
+    core_path = env.get("ENACT_FOOTPRINT_CORE", "").strip()
+    if core_path:
+        candidate = Path(core_path).parent
+        if (candidate / "pytest_footprint.py").is_file():
+            return str(candidate)
+    return None
+
+
+def build_pythonpath(root: Path, env: Mapping[str, str]) -> str:
+    parts = [str(root / "showcase" / "pytest_plugins")]
+    engine_py_dir = resolve_engine_py_recorders_dir(env)
+    if engine_py_dir and engine_py_dir not in parts:
+        parts.append(engine_py_dir)
+    existing_pp = env.get("PYTHONPATH", "")
+    if existing_pp:
+        parts.append(existing_pp)
+    return ":".join(parts)
+
+
+def build_plugins(env: Mapping[str, str]) -> list[str]:
+    plugins = [
+        "-p",
+        "pytest_timings",
+        "-p",
+        "pytest_snapshot_worker",
+        "-p",
+        "pytest_fail_early",
+        "-p",
+        "pytest_empty_operand_guard",
+        "-p",
+        "pytest_unmarked_db_setup",
+        "-p",
+        "pytest_query_tags",
+    ]
+    if env.get("ENACT_FOOTPRINT_DIR"):
+        plugins.extend(["-p", "pytest_footprint"])
+    return plugins
+
+
+def is_services_active(env: Mapping[str, str]) -> bool:
+    if not env.get("PGPORT"):
+        return False
+    if env.get("ENACT_SERVICES_ACTIVE", "1") == "0":
+        return False
+    if env.get("ENACT_COLLECT_ONLY", "0") == "1":
+        return False
+    return True
+
+
+def detect_os_name(env: Mapping[str, str]) -> str:
+    """Query `uname -s` (honoring PATH overrides in unit tests), falling back to platform.system()."""
+    try:
+        res = subprocess.run(
+            ["uname", "-s"],
+            env=dict(env),
+            capture_output=True,
+            text=True,
+            close_fds=True,
+            check=True,
+        )
+        name = res.stdout.strip()
+        if name:
+            return name
+    except OSError:
+        pass
+    return platform.system()
+
+
+def resolve_tzdir(root: Path, env: Mapping[str, str]) -> str | None:
+    if env.get("TZDIR") or Path("/usr/share/zoneinfo/tzdata.zi").is_file():
+        return None
+    enve_store = env.get("ENVE_STORE_DIR", "")
+    if not enve_store:
+        py_bin = shutil.which("python3", path=env.get("PATH")) or ""
+        parts = Path(py_bin).parts
+        if len(parts) >= 4:
+            enve_store = str(Path(*parts[:-3]))
+    candidates: list[str] = []
+    if enve_store:
+        candidates.extend(glob.glob(f"{enve_store}/*-tzdata-*/share/zoneinfo"))
+    candidates.extend(glob.glob("/nix/store/*-tzdata-*/share/zoneinfo"))
+    candidates.extend(glob.glob(f"{root}/.venv/lib/python*/site-packages/tzdata/zoneinfo"))
+    for marker in ("tzdata.zi", "UTC"):
+        for tzdir in candidates:
+            if (Path(tzdir) / marker).is_file():
+                return tzdir
+    return None
+
+
+def maybe_build_tz_shim(root: Path, env: Mapping[str, str], os_name: str) -> str:
+    if Path("/usr/share/zoneinfo").is_dir() or not env.get("TZDIR") or os_name != "Linux":
+        return ""
+    if not shutil.which("cc", path=env.get("PATH")):
+        return ""
+    state_dir = root / ".enact" / "state"
+    state_dir.mkdir(parents=True, exist_ok=True)
+    hosttype = env.get("HOSTTYPE") or platform.machine() or "linux"
+    tz_so = state_dir / f"tzdir-shim-v2-{hosttype}.so"
+    if not (tz_so.is_file() and tz_so.stat().st_size > 0):
+        tz_tmp = Path(f"{tz_so}.{os.getpid()}")
+        try:
+            res = subprocess.run(
+                ["cc", "-shared", "-fPIC", "-O2", "-fno-stack-protector", "-x", "c", "-", "-o", str(tz_tmp)],
+                input=TZ_SHIM_C,
+                text=True,
+                env=dict(env),
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                check=False,
+            )
+            if res.returncode == 0 and tz_tmp.is_file():
+                tz_tmp.replace(tz_so)
+            else:
+                tz_tmp.unlink(missing_ok=True)
+        except OSError:
+            tz_tmp.unlink(missing_ok=True)
+    return str(tz_so) if (tz_so.is_file() and tz_so.stat().st_size > 0) else ""
+
+
+def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
+    dist_dir = root / "frontend" / "dist"
+    dist_dir.mkdir(parents=True, exist_ok=True)
+    for page in ("index", "layout", "exporter"):
+        stub = dist_dir / f"{page}.html"
+        if not stub.exists():
+            stub.touch()
+
+    mmdb = root / "share" / "GeoLite2-City.mmdb"
+    host_cache = env.get("ENACT_HOST_CACHE", "")
+    cached = Path(host_cache) / "shared" / "GeoLite2-City.mmdb" if host_cache else None
+
+    def _atomic_copy(src: Path, dst: Path) -> None:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(prefix=f"{dst.name}.tmp.", dir=str(dst.parent))
+        os.close(fd)
+        tmp = Path(tmp_name)
+        try:
+            shutil.copy2(src, tmp)
+            tmp.replace(dst)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
+
+    lock_path = root / ".enact" / "state" / "locks" / "geoip.flock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_path, "a+") as lock_fd:
+        fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
+        if mmdb.is_file() and mmdb.stat().st_size > 0:
+            return
+        if cached is not None and cached.is_file() and cached.stat().st_size > 0:
+            _atomic_copy(cached, mmdb)
+            return
+        try:
+            subprocess.run(
+                ["./bin/download-mmdb"],
+                cwd=str(root),
+                env=dict(env),
+                close_fds=True,
+                check=True,
+            )
+        except BaseException:
+            mmdb.unlink(missing_ok=True)
+            raise
+        if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
+            _atomic_copy(mmdb, cached)
+
+
+def _bootstrap_postgres_if_unmanaged(env: Mapping[str, str]) -> None:
+    if env.get("ENVE_SERVICE_POSTGRES_PORT"):
+        return
+    pg_host = env["PGHOST"]
+    pg_port = env["PGPORT"]
+    pg_user = env["PGUSER"]
+    while True:
+        res = subprocess.run(
+            ["pg_isready", "-h", pg_host, "-p", pg_port, "-q"],
+            env=dict(env),
+            close_fds=True,
+            check=False,
+        )
+        if res.returncode == 0:
+            break
+        time.sleep(0.1)
+
+    whoami = ""
+    try:
+        whoami = subprocess.run(
+            ["whoami"], env=dict(env), capture_output=True, text=True, close_fds=True, check=False
+        ).stdout.strip()
+    except OSError:
+        pass
+    for admin_user in ("postgres", env.get("USER", ""), "runner", whoami):
+        if not admin_user:
+            continue
+        probe = subprocess.run(
+            ["psql", "-h", pg_host, "-p", pg_port, "-U", admin_user, "-d", "postgres", "-c", "SELECT 1;"],
+            env=dict(env),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            check=False,
+        )
+        if probe.returncode == 0:
+            role_sql = (
+                f"DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '{pg_user}') "
+                f"THEN CREATE ROLE {pg_user} WITH SUPERUSER LOGIN CREATEDB PASSWORD 'posthog'; "
+                f"ELSE ALTER ROLE {pg_user} WITH SUPERUSER CREATEDB; END IF; END $$;"
+            )
+            subprocess.run(
+                ["psql", "-h", pg_host, "-p", pg_port, "-U", admin_user, "-d", "postgres", "-c", role_sql],
+                env=dict(env),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                check=False,
+            )
+            subprocess.run(
+                ["psql", "-h", pg_host, "-p", pg_port, "-U", admin_user, "-d", "postgres", "-c", f"CREATE DATABASE {pg_user} OWNER {pg_user};"],
+                env=dict(env),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                close_fds=True,
+                check=False,
+            )
+            break
+
+
+DEFAULT_PRODUCTS_XDIST_WORKERS = 2
+
+
+def resolve_xdist_workers(env: Mapping[str, str]) -> int:
+    """Resolve parallel worker count for this shard.
+
+    - Always serial (`0`) for `--collect-only`.
+    - Honors explicit `ENACT_PYTEST_XDIST_WORKERS` when set (values <= 1 disable parallelism).
+    - Defaults to `2` for isolated per-shard CI `products:test` runs (`GITHUB_ACTIONS=true`),
+      avoiding cgroup thrashing/OOMs on 9 GiB self-hosted containers (3 workers hit 9.1+ GiB),
+      falling back to serial (`0`) on local hosts where shards share one ClickHouse instance.
+    - When `ENACT_FOOTPRINT_DIR` is set, `execute_planned_runs` fans out across `N` parallel
+      standalone `pytest` workers (`gw0..gw{N-1}`) over disjoint file partitions so
+      `pytest_footprint` records complete per-file footprints without xdist split-file issues.
+    """
+    if env.get("ENACT_COLLECT_ONLY", "0") == "1":
+        return 0
+    explicit = env.get("ENACT_PYTEST_XDIST_WORKERS", "").strip()
+    if explicit:
+        try:
+            count = int(explicit)
+        except ValueError:
+            return 0
+        return count if count > 1 else 0
+    if (
+        env.get("GITHUB_ACTIONS") == "true"
+        and env.get("ENACT_COMPONENT") == "products"
+        and env.get("ENACT_JOB", "test") == "test"
+    ):
+        return DEFAULT_PRODUCTS_XDIST_WORKERS
+    return 0
+
+
+def provision_worker_databases(
+    root: Path,
+    env: dict[str, str],
+    shard: str,
+    *,
+    provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
+) -> str:
+    """Provision per-shard databases via `run_sharded_pytest.sh --provision-db` and merge exported env vars."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        out_json = Path(tmp_dir) / "db-env.json"
+        cmd = [
+            "bash",
+            str(root / "showcase" / "scripts" / "run_sharded_pytest.sh"),
+            "--provision-db",
+            str(out_json),
+            shard,
+        ]
+        if provision_runner is not None:
+            res = provision_runner(cmd, root, env)
+            if res.returncode != 0:
+                raise subprocess.CalledProcessError(res.returncode, cmd)
+        else:
+            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+        exported = json.loads(out_json.read_text(encoding="utf-8"))
+        env.update({k: str(v) for k, v in exported.items()})
+        return env["ENACT_WORKER_ID"]
+
+
+def provision_xdist_databases(
+    root: Path,
+    env: dict[str, str],
+    shard: str,
+    num_workers: int,
+    *,
+    provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
+) -> str:
+    """Provision per-xdist-worker databases (`gw0..gw{N-1}`) via `--provision-xdist-db`."""
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        out_json = Path(tmp_dir) / "xdist-db-env.json"
+        cmd = [
+            "bash",
+            str(root / "showcase" / "scripts" / "run_sharded_pytest.sh"),
+            "--provision-xdist-db",
+            str(out_json),
+            shard,
+            str(num_workers),
+        ]
+        if provision_runner is not None:
+            res = provision_runner(cmd, root, env)
+            if res.returncode != 0:
+                raise subprocess.CalledProcessError(res.returncode, cmd)
+        else:
+            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+        exported = json.loads(out_json.read_text(encoding="utf-8"))
+        env.update({k: str(v) for k, v in exported.items()})
+        # Keep controller unset so pytest-xdist workers set gw0..gw{N-1} cleanly.
+        env.pop("PYTEST_XDIST_WORKER", None)
+        env.pop("CLICKHOUSE_DATABASE", None)
+        return env["ENACT_WORKER_ID"]
+
+
+def _maybe_generate_shard_rsa_keys(root: Path, env: dict[str, str]) -> None:
+    if env.get("OIDC_RSA_PRIVATE_KEY") and env.get("SANDBOX_JWT_PRIVATE_KEY"):
+        return
+    venv_py = root / ".venv" / "bin" / "python"
+    if not (venv_py.is_file() and os.access(venv_py, os.X_OK)):
+        return
+    code = (
+        "from cryptography.hazmat.primitives import serialization as s\n"
+        "from cryptography.hazmat.primitives.asymmetric import rsa\n"
+        "key = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n"
+        "print(key.private_bytes(s.Encoding.PEM, s.PrivateFormat.TraditionalOpenSSL, s.NoEncryption()).decode())"
+    )
+    res = subprocess.run(
+        [str(venv_py), "-c", code],
+        cwd=str(root),
+        env=env,
+        capture_output=True,
+        text=True,
+        close_fds=True,
+        check=False,
+    )
+    key = res.stdout.strip()
+    if res.returncode == 0 and key:
+        env.setdefault("OIDC_RSA_PRIVATE_KEY", key)
+        env.setdefault("SANDBOX_JWT_PRIVATE_KEY", key)
+
+
+def _args_may_collect(args: Sequence[str], file_path: str) -> bool:
+    """Return True if pytest operands may collect `file_path` (directly, via an ancestor dir, or whole-suite)."""
+    operands = [a for a in args if not a.startswith("-")]
+    if not operands:
+        return True
+    target = Path(file_path)
+    for op in operands:
+        base = op.split("::", 1)[0].rstrip("/")
+        if not base or base == "." or base == file_path:
+            return True
+        if not base.endswith(".py") and (target == Path(base) or Path(base) in target.parents):
+            return True
+    return False
+
+
+DEFAULT_MAX_STACK_BYTES = 8 * 1024 * 1024
+
+
+def clamp_stack_rlimit(
+    max_bytes: int = DEFAULT_MAX_STACK_BYTES,
+    *,
+    getrlimit_fn: Callable[[int], tuple[int, int]] = resource.getrlimit,
+    setrlimit_fn: Callable[[int, tuple[int, int]], None] = resource.setrlimit,
+) -> tuple[int, int] | None:
+    """Lower an oversized/unlimited RLIMIT_STACK soft limit before spawning pytest.
+
+    CPython 3.14's `_json` checks actual C stack bytes against `RLIMIT_STACK` at process start.
+    Hosts that grant >=14 MiB or unlimited stack (such as GitHub-hosted `ubuntu-26.04`) let
+    100k-deep JSON parse without `RecursionError` and crash PyArrow 26.0.1 in C++ (`abort()`).
+    Returns `(old_soft, new_soft)` when clamped, or `None` when already within `max_bytes`.
+    """
+    soft, hard = getrlimit_fn(resource.RLIMIT_STACK)
+    if soft != resource.RLIM_INFINITY and soft <= max_bytes:
+        return None
+    new_soft = max_bytes if hard == resource.RLIM_INFINITY else min(max_bytes, hard)
+    setrlimit_fn(resource.RLIMIT_STACK, (new_soft, hard))
+    return (soft, new_soft)
+
+
+TARGET_TIMING_PREFIX = "__ENACT_TARGET_MS__\t"
+EARLY_FAILURE_ANNOTATION_LIMIT = 3
+EARLY_FAILURE_MESSAGE_MAX_BYTES = 1024
+EARLY_FAILURE_MAX_NODEIDS = 5
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+
+
+def _strip_control_sequences(value: str) -> str:
+    return _ANSI_ESCAPE_RE.sub("", value).replace("\x00", "")
+
+
+def escape_gha_data(value: str) -> str:
+    """Escape a GitHub Actions workflow-command message body."""
+    cleaned = _strip_control_sequences(value)
+    return cleaned.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def escape_gha_property(value: str) -> str:
+    """Escape a GitHub Actions workflow-command property value (e.g. `title=...`)."""
+    return escape_gha_data(value).replace(":", "%3A").replace(",", "%2C")
+
+
+def _truncate_utf8_escaped(
+    raw: str,
+    *,
+    escape_fn: Callable[[str], str],
+    max_bytes: int,
+) -> str:
+    """Escape `raw` with `escape_fn` and bound the result to `<= max_bytes` UTF-8 bytes without splitting escapes."""
+    cleaned = _strip_control_sequences(raw)
+    escaped = escape_fn(cleaned)
+    if len(escaped.encode("utf-8")) <= max_bytes:
+        return escaped
+    suffix = "..."
+    if max_bytes <= len(suffix):
+        return ""
+    lo, hi = 0, len(cleaned)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        candidate = escape_fn(cleaned[:mid].rstrip() + suffix)
+        if len(candidate.encode("utf-8")) <= max_bytes:
+            lo = mid
+        else:
+            hi = mid - 1
+    return escape_fn(cleaned[:lo].rstrip() + suffix)
+
+
+def _normalize_repo_nodeid(nodeid: str, directory: str) -> str:
+    if "::" in nodeid:
+        raw_file, rest = nodeid.split("::", 1)
+        repo_file = _normalize_repo_test_file(raw_file, directory)
+        return f"{repo_file}::{rest}" if repo_file else nodeid
+    return _normalize_repo_test_file(nodeid, directory) or nodeid
+
+
+@dataclasses.dataclass(frozen=True)
+class FailedTestSummary:
+    nodeid: str
+    phases: tuple[str, ...]
+    attempts: int = 1
+    error: str = ""
+
+
+def extract_final_failed_tests(
+    report: Mapping[str, object],
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+) -> list[FailedTestSummary]:
+    """Extract tests whose final outcome in `timings-*.json` is failed/error (excluding passing retries)."""
+    if report.get("schema") != 1:
+        return []
+    if expected_run_id is not None and report.get("run_id") != expected_run_id:
+        return []
+    tests = report.get("tests")
+    if not isinstance(tests, Mapping) or not tests:
+        return []
+
+    failed: list[FailedTestSummary] = []
+    phase_order = ("setup", "call", "teardown")
+    for nodeid in sorted(k for k in tests if isinstance(k, str)):
+        phases = tests[nodeid]
+        if not isinstance(phases, Mapping):
+            continue
+        ordered_keys = [p for p in phase_order if p in phases] + sorted(
+            k for k in phases if isinstance(k, str) and k not in phase_order
+        )
+        failed_phases: list[str] = []
+        max_attempts = 1
+        first_error = ""
+        for phase_name in ordered_keys:
+            phase_data = phases.get(phase_name)
+            if not isinstance(phase_data, Mapping):
+                continue
+            final_outcome = phase_data.get("final_outcome", phase_data.get("outcome"))
+            if final_outcome not in ("failed", "error"):
+                continue
+            failed_phases.append(phase_name)
+            attempts = phase_data.get("attempts", 1)
+            if isinstance(attempts, int) and not isinstance(attempts, bool) and attempts > max_attempts:
+                max_attempts = attempts
+            err = phase_data.get("error")
+            if not first_error and isinstance(err, str) and err.strip():
+                first_error = err.strip()
+        if failed_phases:
+            failed.append(
+                FailedTestSummary(
+                    nodeid=_normalize_repo_nodeid(nodeid, directory),
+                    phases=tuple(failed_phases),
+                    attempts=max_attempts,
+                    error=first_error,
+                )
+            )
+    return failed
+
+
+def format_early_group_failure(
+    run: PlannedRun,
+    *,
+    exit_code: int,
+    env: Mapping[str, str],
+    failed_tests: Sequence[FailedTestSummary] = (),
+    detail: str = "",
+) -> tuple[str, str]:
+    """Build `(title, raw_message)` for an immediate final-group-failure summary."""
+    component = env.get("ENACT_COMPONENT", "").strip()
+    job = env.get("ENACT_JOB", "").strip()
+    if component and job:
+        suite = f"{component}:{job}"
+    else:
+        suite = component or job or "pytest"
+    shard_idx = (env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1").strip()
+    shard_total = env.get("ENACT_SHARD_TOTAL", "").strip()
+    shard_label = f"{shard_idx}/{shard_total}" if shard_total else shard_idx
+
+    title = f"{suite} shard {shard_label} [{run.group}] failed"
+    parts = [f"suite={suite}", f"shard={shard_label}", f"group={run.group}", f"exit={exit_code}"]
+    if failed_tests:
+        shown: list[str] = []
+        for ft in failed_tests[:EARLY_FAILURE_MAX_NODEIDS]:
+            meta = "/".join(ft.phases)
+            if ft.attempts > 1:
+                meta = f"{meta}, attempts={ft.attempts}"
+            shown.append(f"{ft.nodeid} ({meta})" if meta else ft.nodeid)
+        if len(failed_tests) > EARLY_FAILURE_MAX_NODEIDS:
+            shown.append(f"(+{len(failed_tests) - EARLY_FAILURE_MAX_NODEIDS} more)")
+        parts.append("failed=" + ", ".join(shown))
+    else:
+        operands = [
+            _normalize_repo_nodeid(arg, run.directory)
+            for arg in run.args
+            if arg and not arg.startswith("-")
+        ]
+        if operands:
+            shown_targets = operands[:EARLY_FAILURE_MAX_NODEIDS]
+            if len(operands) > EARLY_FAILURE_MAX_NODEIDS:
+                shown_targets.append(f"(+{len(operands) - EARLY_FAILURE_MAX_NODEIDS} more)")
+            parts.append("targets=" + ", ".join(shown_targets))
+
+    lines = [" ".join(parts)]
+    if detail.strip():
+        lines.append(detail.strip())
+    else:
+        excerpts = [ft.error for ft in failed_tests if ft.error][:2]
+        lines.extend(excerpts)
+    return title, "\n".join(lines)
+
+
+def emit_early_group_failure(
+    run: PlannedRun,
+    *,
+    exit_code: int,
+    env: Mapping[str, str],
+    timings_path: Path | None = None,
+    expected_run_id: str | None = None,
+    detail: str = "",
+    max_bytes: int = EARLY_FAILURE_MESSAGE_MAX_BYTES,
+    stdout_write_fn: Callable[[str], None] | None = None,
+    stderr_write_fn: Callable[[str], None] | None = None,
+) -> str:
+    """Immediately emit a bounded GHA `::error` annotation (or stderr line) for a final group failure."""
+    failed_tests: list[FailedTestSummary] = []
+    if timings_path is not None:
+        try:
+            report = json.loads(timings_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, TypeError):
+            report = None
+        if isinstance(report, Mapping):
+            failed_tests = extract_final_failed_tests(report, run.directory, expected_run_id=expected_run_id)
+
+    title, raw_message = format_early_group_failure(
+        run,
+        exit_code=exit_code,
+        env=env,
+        failed_tests=failed_tests,
+        detail=detail,
+    )
+    if env.get("GITHUB_ACTIONS") == "true":
+        escaped_title = escape_gha_property(title)
+        escaped_message = _truncate_utf8_escaped(raw_message, escape_fn=escape_gha_data, max_bytes=max_bytes)
+        line = f"::error title={escaped_title}::{escaped_message}"
+        writer = stdout_write_fn or (lambda s: print(s, flush=True))
+        writer(line)
+        return line
+
+    bounded_plain = _truncate_utf8_escaped(raw_message, escape_fn=lambda s: s, max_bytes=max_bytes)
+    line = f"✗ early failure [{title}]: {bounded_plain}"
+    writer = stderr_write_fn or (lambda s: print(s, file=sys.stderr, flush=True))
+    writer(line)
+    return line
+
+
+def _normalize_repo_test_file(raw_file: str, directory: str) -> str:
+    clean = raw_file.strip().lstrip("./")
+    if not clean:
+        return ""
+    dir_clean = directory.strip().strip("/")
+    if not dir_clean or dir_clean == ".":
+        return clean
+    if clean == dir_clean or clean.startswith(f"{dir_clean}/"):
+        return clean
+    return f"{dir_clean}/{clean}"
+
+
+def extract_clean_target_ms(
+    report: Mapping[str, object],
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+) -> list[tuple[str, int]]:
+    """Extract `(repo_relative_file, total_ms)` for strictly clean-passing files from `timings-*.json`.
+
+    Follows enact's clean-only contract (`050-sol`, `053-sol`, `217-sol`):
+    - Requires `schema == 1`, `exit_code == 0`, matching `run_id` (when `expected_run_id` is set),
+      and a mapping of `tests`.
+    - Aggregates `setup + call + teardown` seconds per repo-relative file.
+    - Excludes any file containing a failed, errored, rerun, retried (`attempts != 1`),
+      skipped, xfailed, `wasxfail` (including non-strict XPASS), or call-less node.
+    - Never modifies `report` or synthesizes verdicts for missing/non-passing files.
+    """
+    if report.get("schema") != 1 or report.get("exit_code") != 0:
+        return []
+    if expected_run_id is not None and report.get("run_id") != expected_run_id:
+        return []
+    tests = report.get("tests")
+    if not isinstance(tests, Mapping) or not tests:
+        return []
+
+    file_seconds: dict[str, float] = {}
+    dirty_files: set[str] = set()
+
+    for nodeid, phases in tests.items():
+        if not isinstance(nodeid, str) or "::" not in nodeid:
+            continue
+        raw_file = nodeid.split("::", 1)[0]
+        repo_file = _normalize_repo_test_file(raw_file, directory)
+        if not repo_file or repo_file in dirty_files:
+            continue
+        if not isinstance(phases, Mapping) or not phases:
+            dirty_files.add(repo_file)
+            continue
+
+        call_phase = phases.get("call")
+        if not isinstance(call_phase, Mapping) or call_phase.get("outcome") != "passed":
+            dirty_files.add(repo_file)
+            continue
+
+        node_sec = 0.0
+        node_clean = True
+        for phase_data in phases.values():
+            if not isinstance(phase_data, Mapping) or phase_data.get("outcome") != "passed":
+                node_clean = False
+                break
+            if (
+                phase_data.get("had_rerun")
+                or phase_data.get("had_non_passing")
+                or phase_data.get("had_wasxfail")
+                or phase_data.get("wasxfail") is not None
+            ):
+                node_clean = False
+                break
+            if "final_outcome" in phase_data and phase_data.get("final_outcome") != "passed":
+                node_clean = False
+                break
+            attempts = phase_data.get("attempts", 1)
+            if isinstance(attempts, bool) or attempts != 1:
+                node_clean = False
+                break
+            sec = phase_data.get("seconds")
+            if not isinstance(sec, (int, float)) or isinstance(sec, bool) or not (0.0 <= float(sec) < 1e9):
+                node_clean = False
+                break
+            node_sec += float(sec)
+
+        if not node_clean:
+            dirty_files.add(repo_file)
+            continue
+        file_seconds[repo_file] = file_seconds.get(repo_file, 0.0) + node_sec
+
+    out: list[tuple[str, int]] = []
+    for repo_file in sorted(file_seconds):
+        if repo_file in dirty_files:
+            continue
+        total_sec = file_seconds[repo_file]
+        if total_sec <= 0.0:
+            continue
+        ms = max(1, int(round(total_sec * 1000.0)))
+        out.append((repo_file, ms))
+    return out
+
+
+def emit_clean_target_ms(
+    timings_path: Path,
+    directory: str,
+    *,
+    expected_run_id: str | None = None,
+    write_fn: Callable[[str], None] | None = None,
+) -> int:
+    """Read `timings_path` read-only and emit `__ENACT_TARGET_MS__\\t<file>\\t<ms>` lines."""
+    try:
+        report = json.loads(timings_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError, TypeError):
+        return 0
+    if not isinstance(report, Mapping):
+        return 0
+    entries = extract_clean_target_ms(report, directory, expected_run_id=expected_run_id)
+    writer = write_fn or (lambda line: print(line, flush=True))
+    for repo_file, ms in entries:
+        writer(f"{TARGET_TIMING_PREFIX}{repo_file}\t{ms}")
+    return len(entries)
+
+
+def build_pytest_command(
+    run: PlannedRun,
+    *,
+    plugins: Sequence[str],
+    left_out: Sequence[str],
+    reuse_db_arg: Sequence[str],
+    xdist_workers: int = 0,
+    python_exe: str = "python3",
+) -> list[str]:
+    base = [python_exe, "showcase/scripts/backend_runtime.py", "exec", "uv", "run", "--no-sync"]
+    xdist_args = ["-n", str(xdist_workers), "--dist=load"] if xdist_workers > 1 and run.group != "signals" else []
+    tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *xdist_args, *run.args]
+    if run.directory == ".":
+        deselects = [
+            f"--deselect={node_id}"
+            for file_path, node_id in CORE_CASE_DESELECTS
+            if _args_may_collect(run.args, file_path)
+        ]
+        return [*base, "python", "-m", "pytest", *deselects, *tail]
+    if run.group == "signals":
+        return [*base, "--directory", run.directory, "python", "-c", SIGNALS_PRELOAD_SNIPPET, *tail]
+    return [*base, "--directory", run.directory, "pytest", *tail]
+
+
+def _configure_worker_db_env(run_env: dict[str, str], worker_name: str) -> None:
+    """Bind a standalone pytest process to pre-provisioned `gwN` Postgres/ClickHouse/Kafka DBs."""
+    run_env["PYTEST_XDIST_WORKER"] = worker_name
+    run_env["CLICKHOUSE_DATABASE"] = f"posthog_test_{worker_name}"
+    xdist_base = run_env.get("ENACT_XDIST_BASE_WORKER", "")
+    if xdist_base:
+        pg_user = run_env.get("PGUSER", "posthog")
+        pg_pass = run_env.get("PGPASSWORD", pg_user)
+        pg_host = run_env.get("PGHOST", "127.0.0.1")
+        pg_port = run_env.get("PGPORT", "5432")
+        run_env["PGDATABASE"] = f"posthog_{xdist_base}_{worker_name}"
+        run_env["DATABASE_URL"] = (
+            f"postgres://{pg_user}:{pg_pass}@{pg_host}:{pg_port}/posthog_{xdist_base}_{worker_name}"
+        )
+
+
+_PYTEST_FLAG_TAKES_VALUE = frozenset(
+    {
+        "-c",
+        "--rootdir",
+        "-m",
+        "-k",
+        "-p",
+        "-o",
+        "--override-ini",
+        "--reruns",
+        "--force-reruns",
+        "--reruns-delay",
+    }
+)
+
+
+def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) -> list[tuple[str, ...]]:
+    """Partition pytest operands into `<= num_workers` disjoint file-grouped buckets for parallel recording."""
+    if num_workers <= 1:
+        return [tuple(args)]
+    flags: list[str] = []
+    by_file: dict[str, list[str]] = {}
+    file_order: list[str] = []
+    value_next = False
+    for arg in args:
+        if value_next:
+            flags.append(arg)
+            value_next = False
+        elif arg.startswith("-"):
+            flags.append(arg)
+            value_next = arg in _PYTEST_FLAG_TAKES_VALUE
+        else:
+            file_key = arg.split("::", 1)[0]
+            if file_key not in by_file:
+                by_file[file_key] = []
+                file_order.append(file_key)
+            by_file[file_key].append(arg)
+    if len(file_order) <= 1:
+        return [tuple(args)]
+    bucket_count = min(num_workers, len(file_order))
+    buckets: list[list[str]] = [[] for _ in range(bucket_count)]
+    for i, file_key in enumerate(file_order):
+        buckets[i % bucket_count].extend(by_file[file_key])
+    return [(*flags, *bucket) for bucket in buckets if bucket]
+
+
+def execute_planned_runs(
+    runs: Sequence[PlannedRun],
+    *,
+    root: Path,
+    base_env: Mapping[str, str],
+    plugins: Sequence[str],
+    left_out: Sequence[str],
+    reuse_db_arg: Sequence[str],
+    services_active: bool,
+    tz_ld_preload: str,
+    product_endpoint: str,
+    xdist_workers: int = 0,
+    run_cmd_fn: Callable[[list[str], Path, Mapping[str, str]], int] | None = None,
+    early_failure_annotation_limit: int = EARLY_FAILURE_ANNOTATION_LIMIT,
+) -> int:
+    """Execute planned pytest runs (with parallel recording fan-out when applicable) and propagate exit codes."""
+
+    def _default_run_cmd(cmd: list[str], cwd: Path, env: Mapping[str, str]) -> int:
+        return subprocess.run(cmd, cwd=str(cwd), env=dict(env), close_fds=True, check=False).returncode
+
+    def _run_captured(cmd: list[str], cwd: Path, env: Mapping[str, str], out_path: Path, err_path: Path) -> int:
+        with out_path.open("wb") as out_f, err_path.open("wb") as err_f:
+            return subprocess.run(
+                cmd,
+                cwd=str(cwd),
+                env=dict(env),
+                stdout=out_f,
+                stderr=err_f,
+                close_fds=True,
+                check=False,
+            ).returncode
+
+    def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
+        results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
+        if not results_dir:
+            return None
+        try:
+            shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
+        except ValueError:
+            shard_num = 1
+        timings_name = f"timings-shard-{shard_num}" + (f"-{group}" if group else "") + ".json"
+        tpath = Path(results_dir) / timings_name
+        try:
+            tpath.unlink()
+        except OSError:
+            pass
+        return tpath
+
+    runner = run_cmd_fn or _default_run_cmd
+    overall = 0
+    emitted_early_failures = 0
+    with tempfile.TemporaryDirectory(prefix="enact-pytest-disp-") as disp_dir:
+        def _handle_result(
+            target_run: PlannedRun,
+            code: int,
+            run_env: Mapping[str, str],
+            disposition_path: Path,
+            timings_path: Path | None,
+            timings_run_id: str,
+        ) -> int:
+            nonlocal emitted_early_failures
+            if code == 0 and timings_path is not None:
+                emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
+            failure_detail = ""
+            if code == 5:
+                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
+                if disp.accepted:
+                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
+                    print(
+                        f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
+                        f"(collected={disp.collected}, selected={disp.selected}, "
+                        f"deselected={disp.deselected}, reasons={reasons_summary})",
+                        flush=True,
+                    )
+                    code = 0
+                else:
+                    detail = (
+                        f" (disposition={disp.disposition}, collected={disp.collected}, "
+                        f"selected={disp.selected}, deselected={disp.deselected}, "
+                        f"unexplained={disp.unexplained_deselected})"
+                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
+                        else ""
+                    )
+                    failure_detail = f"collected no tests from its targets{detail}"
+                    print(
+                        f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
+                        file=sys.stderr,
+                    )
+            if code != 0 and emitted_early_failures < early_failure_annotation_limit:
+                emit_early_group_failure(
+                    target_run,
+                    exit_code=code,
+                    env=run_env,
+                    timings_path=timings_path,
+                    expected_run_id=timings_run_id,
+                    detail=failure_detail,
+                )
+                emitted_early_failures += 1
+            return code
+
+        for idx, run in enumerate(runs):
+            run_env = dict(base_env)
+            if tz_ld_preload:
+                run_env["LD_PRELOAD"] = tz_ld_preload
+            if (run.directory != "." or run.group == "products") and product_endpoint:
+                run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
+
+            # Parallel recording fan-out: when ENACT_FOOTPRINT_DIR is set and xdist_workers > 1,
+            # run N standalone single-process pytest workers (gw0..gw{N-1}) over disjoint file
+            # partitions instead of `pytest -n N`. Each worker records complete per-file footprints
+            # into ENACT_FOOTPRINT_DIR under a distinct ENACT_PYTEST_GROUP without xdist controller
+            # suppression or split-file incomplete marks.
+            if xdist_workers > 1 and run.group != "signals" and run_env.get("ENACT_FOOTPRINT_DIR"):
+                buckets = _partition_args_for_parallel_workers(run.args, xdist_workers)
+                if len(buckets) > 1:
+                    print(
+                        f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments across {len(buckets)} parallel recording workers (gw0..gw{len(buckets) - 1})",
+                        flush=True,
+                    )
+                    worker_specs: list[tuple[PlannedRun, list[str], dict[str, str], Path, Path | None, str, Path, Path]] = []
+                    for w_idx, bucket_args in enumerate(buckets):
+                        worker_name = f"gw{w_idx}"
+                        w_group = f"{run.group}-{worker_name}" if run.group else worker_name
+                        w_run = PlannedRun(w_group, run.directory, bucket_args)
+                        w_env = dict(run_env)
+                        w_env["ENACT_PYTEST_GROUP"] = w_group
+                        w_disp = Path(disp_dir) / f"group-{idx}-{worker_name}.json"
+                        w_tid = uuid.uuid4().hex
+                        w_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(w_disp)
+                        w_env["ENACT_TIMINGS_RUN_ID"] = w_tid
+                        _configure_worker_db_env(w_env, worker_name)
+                        w_timings = _prepare_timings_path(w_env, w_group)
+                        w_cmd = build_pytest_command(
+                            w_run,
+                            plugins=plugins,
+                            left_out=left_out,
+                            reuse_db_arg=reuse_db_arg,
+                            xdist_workers=0,
+                        )
+                        w_out = Path(disp_dir) / f"group-{idx}-{worker_name}.stdout"
+                        w_err = Path(disp_dir) / f"group-{idx}-{worker_name}.stderr"
+                        worker_specs.append((w_run, w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err))
+
+                    fatal_code = 0
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=len(worker_specs)) as pool:
+                        futures = {}
+                        for spec in worker_specs:
+                            w_run, w_cmd, w_env, _w_disp, _w_timings, _w_tid, w_out, w_err = spec
+                            if run_cmd_fn is not None:
+                                fut = pool.submit(run_cmd_fn, w_cmd, root, w_env)
+                            else:
+                                fut = pool.submit(_run_captured, w_cmd, root, w_env, w_out, w_err)
+                            futures[fut] = spec
+                        for fut in concurrent.futures.as_completed(futures):
+                            w_run, _w_cmd, w_env, w_disp, w_timings, w_tid, w_out, w_err = futures[fut]
+                            code = fut.result()
+                            if run_cmd_fn is None:
+                                if w_out.is_file() and w_out.stat().st_size > 0:
+                                    sys.stdout.flush()
+                                    sys.stdout.buffer.write(w_out.read_bytes())
+                                    sys.stdout.buffer.flush()
+                                if w_err.is_file() and w_err.stat().st_size > 0:
+                                    sys.stderr.flush()
+                                    sys.stderr.buffer.write(w_err.read_bytes())
+                                    sys.stderr.buffer.flush()
+                            code = _handle_result(w_run, code, w_env, w_disp, w_timings, w_tid)
+                            if code in (2, 3, 4) and fatal_code == 0:
+                                fatal_code = code
+                            elif code != 0:
+                                overall = code
+                    if fatal_code:
+                        return fatal_code
+                    continue
+                # Single-file shard in recording mode: run standalone on pre-provisioned gw0 DBs.
+                _configure_worker_db_env(run_env, "gw0")
+                effective_xdist = 0
+            else:
+                effective_xdist = xdist_workers
+
+            if len(runs) > 1:
+                print(f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments", flush=True)
+            disposition_path = Path(disp_dir) / f"group-{idx}.json"
+            timings_run_id = uuid.uuid4().hex
+            run_env["ENACT_PYTEST_GROUP"] = run.group
+            run_env["ENACT_PYTEST_DISPOSITION_FILE"] = str(disposition_path)
+            run_env["ENACT_TIMINGS_RUN_ID"] = timings_run_id
+            if run.directory != "." and run.group == "signals":
+                existing_pp = run_env.get("PYTHONPATH", "")
+                run_env["PYTHONPATH"] = f"{root}:{existing_pp}" if existing_pp else str(root)
+                if xdist_workers > 1:
+                    # signals runs serially for SIGNALS_PRELOAD_SNIPPET; reuse pre-provisioned gw0 DBs.
+                    _configure_worker_db_env(run_env, "gw0")
+
+            timings_path = _prepare_timings_path(run_env, run.group)
+            cmd = build_pytest_command(
+                run,
+                plugins=plugins,
+                left_out=left_out,
+                reuse_db_arg=reuse_db_arg,
+                xdist_workers=effective_xdist,
+            )
+            code = runner(cmd, root, run_env)
+
+            if services_active and len(runs) > 1 and xdist_workers <= 1 and base_env.get("ENVE_SERVICE_CLICKHOUSE_PORT"):
+                ch_db = base_env.get("CLICKHOUSE_DATABASE", "")
+                baseline = base_env.get("ENACT_CH_MAT_BASELINE_FILE", "")
+                if ch_db and baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0:
+                    runner(
+                        [
+                            "python3",
+                            str(root / "showcase" / "pytest_plugins" / "pytest_snapshot_worker.py"),
+                            "cleanup-clickhouse",
+                            ch_db,
+                            baseline,
+                        ],
+                        root,
+                        base_env,
+                    )
+                else:
+                    baseline_exists = "yes" if (baseline and Path(baseline).is_file() and Path(baseline).stat().st_size > 0) else "no"
+                    print(
+                        f"pytest_snapshot_worker: inter-product ClickHouse cleanup skipped in "
+                        f"run_sharded_pytest.sh after [{run.group}]: "
+                        f"CLICKHOUSE_DATABASE={ch_db or '<unset>'} "
+                        f"baseline_exists={baseline_exists} ({baseline or '<unset>'})",
+                        file=sys.stderr,
+                    )
+
+            code = _handle_result(run, code, run_env, disposition_path, timings_path, timings_run_id)
+            if code in (2, 3, 4):
+                return code
+            if code != 0:
+                overall = code
+    return overall
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = list(sys.argv[1:] if argv is None else argv)
+    root = Path.cwd()
+    env = dict(os.environ)
+
+    # Environment hygiene
+    env.pop("LD_PRELOAD", None)
+    env.pop("AWS_ENDPOINT_URL", None)
+    env.pop("AWS_ENDPOINT_URL_S3", None)
+    env["PATH"] = f"{root / 'bin'}:{env.get('PATH', '')}"
+
+    shard = env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1"
+    env["PYTHONPATH"] = build_pythonpath(root, env)
+    env["POSTHOG_REPO_ROOT"] = str(root)
+    env.setdefault("ENACT_REPLAY_RESULTS", str(root / ".enact" / "state" / "pytest"))
+
+    tzdir = resolve_tzdir(root, env)
+    if tzdir:
+        env["TZDIR"] = tzdir
+
+    plugins = build_plugins(env)
+
+    # Validate target args early (before touching services/files)
+    try:
+        targets = resolve_targets(args, env, shard)
+    except TargetResolutionError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+
+    services_active = is_services_active(env)
+    if services_active:
+        pg_host = env.get("PGHOST") or "127.0.0.1"
+        pg_port = env["PGPORT"]
+        pg_user = env.get("PGUSER") or "posthog"
+        env["PGHOST"] = pg_host
+        env["PGPORT"] = pg_port
+        env["PGUSER"] = pg_user
+        env["PGPASSWORD"] = "posthog"
+        env["POSTHOG_DB_USER"] = pg_user
+        env["POSTHOG_DB_PASSWORD"] = "posthog"
+        env["POSTHOG_POSTGRES_PORT"] = pg_port
+        env["POSTHOG_POSTGRES_HOST"] = pg_host
+        _bootstrap_postgres_if_unmanaged(env)
+
+    ensure_needed_files(root, env)
+
+    xdist_workers = resolve_xdist_workers(env)
+
+    if services_active:
+        if xdist_workers > 1:
+            provision_xdist_databases(root, env, shard, xdist_workers)
+        else:
+            worker_id = provision_worker_databases(root, env, shard)
+            baseline_file = root / ".enact" / "state" / f"ch-mat-baseline-{worker_id}.json"
+            env["ENACT_CH_MAT_BASELINE_FILE"] = str(baseline_file)
+            baseline_file.unlink(missing_ok=True)
+            env["WAREHOUSE_SOURCES_DATABASE_URL"] = (
+                f"postgres://{env['PGUSER']}:{env.get('PGPASSWORD', 'posthog')}"
+                f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
+            )
+        _maybe_generate_shard_rsa_keys(root, env)
+
+    env.pop("LD_PRELOAD", None)
+    os_name = detect_os_name(env)
+    tz_ld_preload = maybe_build_tz_shim(root, env, os_name)
+
+    for key, default in (
+        ("PYTHONNODEBUGRANGES", "1"),
+        ("PYTHONDONTWRITEBYTECODE", "1"),
+        ("MALLOC_ARENA_MAX", "2"),
+        ("MALLOC_TRIM_THRESHOLD_", "131072"),
+        ("MALLOC_MMAP_THRESHOLD_", "131072"),
+        ("PYTHON_GC_THRESHOLD_0", "10000"),
+        ("PYTHON_GC_THRESHOLD_1", "10"),
+        ("PYTHON_GC_THRESHOLD_2", "10"),
+        ("AWS_DEFAULT_REGION", "us-east-1"),
+        ("AWS_REGION", "us-east-1"),
+        ("AWS_S3_ADDRESSING_STYLE", "path"),
+    ):
+        env.setdefault(key, default)
+
+    targets, left_out, dropped = filter_macos_targets(targets, root, os_name)
+    for target in dropped:
+        print(f"⊘ {target}: left out on macOS (chdb won't load there, U31)", file=sys.stderr)
+    if not targets:
+        print(f"⊘ run_sharded_pytest.sh: shard {shard}'s every target is left out on macOS", file=sys.stderr)
+        return 0
+
+    if env.get("ENACT_COLLECT_ONLY", "0") == "1":
+        collect_env = dict(env)
+        if tz_ld_preload:
+            collect_env["LD_PRELOAD"] = tz_ld_preload
+        cmd = [
+            "python3",
+            "showcase/scripts/backend_runtime.py",
+            "exec",
+            "uv",
+            "run",
+            "--no-sync",
+            "python",
+            "-m",
+            "pytest",
+            *plugins,
+            *left_out,
+            "-o",
+            "pythonhashseed=0",
+            "--collect-only",
+            "-q",
+            *targets,
+        ]
+        return subprocess.run(cmd, cwd=str(root), env=collect_env, close_fds=True, check=False).returncode
+
+    plan_res = subprocess.run(
+        ["python3", "showcase/scripts/product_pytest.py", "-"],
+        input="\n".join(targets) + "\n",
+        cwd=str(root),
+        env=env,
+        capture_output=True,
+        text=True,
+        close_fds=True,
+        check=True,
+    )
+    runs = parse_planned_runs(plan_res.stdout)
+    if not runs:
+        print(
+            f"✗ run_sharded_pytest.sh: product_pytest.py planned no pytest run for {len(targets)} target(s)",
+            file=sys.stderr,
+        )
+        return 1
+
+    clamped_stack = clamp_stack_rlimit()
+    if clamped_stack is not None:
+        old_soft, new_soft = clamped_stack
+        old_label = "unlimited" if old_soft == resource.RLIM_INFINITY else f"{old_soft} bytes"
+        print(
+            f"run_sharded_pytest: clamped RLIMIT_STACK from {old_label} to {new_soft} bytes for Linux 8 MiB parity",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    reuse_db_arg = ["--reuse-db"] if services_active else []
+    product_endpoint = product_object_storage_endpoint(env.get("OBJECT_STORAGE_ENDPOINT"))
+    return execute_planned_runs(
+        runs,
+        root=root,
+        base_env=env,
+        plugins=plugins,
+        left_out=left_out,
+        reuse_db_arg=reuse_db_arg,
+        services_active=services_active,
+        tz_ld_preload=tz_ld_preload,
+        product_endpoint=product_endpoint,
+        xdist_workers=xdist_workers,
+    )
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
