@@ -33,7 +33,7 @@ pipeline: components: {
 			resources:          {cpus: 4, memory_mb: 8192}
 			tasks: [{
 				dir:     "rust"
-				command: "cargo nextest run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types"
+				command: "bash -c 'source ../showcase/scripts/rust_ci_env.sh && cargo nextest run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types'"
 				timeout: "20m"
 			}]
 		}
