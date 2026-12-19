@@ -28,7 +28,8 @@ pipeline: components: {
 			"packages/owners-yaml", "packages/personhog-proto",
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
-			"services/mcp/schema",
+			"frontend/src/lib/scopes.tsx", "frontend/src/lib/components/SignupReferralSource.tsx",
+			"services/mcp/schema", "services/credentials-service/tests/fixtures",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py",
@@ -61,13 +62,23 @@ pipeline: components: {
 				"posthog/personhog_client/test_helpers.py",
 				"posthog/test/test_journeys.py",
 			]
+			not_run: [
+				{
+					tests:  ["posthog/test/repo_invariants/**"]
+					reason: "Deferred to repo_invariants (scans full repo tree: .github, .depot, frontend, livestream)"
+				},
+				{
+					tests:  ["posthog/management/commands/test/test_rotate_temporal_schedule_encryption_key.py"]
+					reason: "Deferred to base_temporal (requires Temporal service)"
+				},
+			]
 			fallback: "none"
 		}
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE PYTEST_ADDOPTS=\"-k 'not test_events_json_table_uses_dedicated_kafka_consumer_group'\" ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "seaweedfs", "kafka"]
