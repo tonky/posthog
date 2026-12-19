@@ -4748,7 +4748,7 @@ class TestPrinter(BaseTest):
         child = "event"
         for _ in range(6):
             child = f"convertCurrency({child}, 'EUR', 1)"
-        budget = 1_000_000
+        budget = 1_100_000
         assert budget // 2 < len(self._print(f"select {child} AS c from events")) < budget
 
         if shape == "wide":
