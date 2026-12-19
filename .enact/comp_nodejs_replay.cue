@@ -20,9 +20,9 @@ pipeline: components: {
 		title:            "PostHog Node.js session replay"
 		kind:             "service"
 		technology:       "typescript"
-		environment_file: ".enact/env/nodejs-rust/enve.cue"
+		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "."
-		depends_on:       ["nodejs_ingestion_core", "test_db"]
+		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/session-replay/**",
 			"nodejs/src/ingestion/pipelines/sessionreplay/**",
@@ -40,7 +40,7 @@ pipeline: components: {
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 			".github/scripts/jest-retries.cjs",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
-			".enact/env/nodejs-rust",
+			".enact/env/nodejs",
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
@@ -61,7 +61,7 @@ pipeline: components: {
 			default_target: "nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay"
 		}
 		jobs: test: {
-			needs:         ["test_db:template"]
+			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay' @{targets_file}"

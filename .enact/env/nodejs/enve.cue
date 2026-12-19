@@ -37,6 +37,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "gnumake"},
 		{pname: "pkg-config"},
 		{pname: "openssl", attr: "openssl.dev"},
+		{pname: "rdkafka", libraries: true},
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
 		// rust/bin/migrate-entry and test_databases.sh invoke sqlx.
@@ -103,6 +104,7 @@ profiles: dev: schema.#Profile & {
 		NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS: "false"
 		TURBO_ENV_MODE:                             "loose"
 		COREPACK_ENABLE_DOWNLOAD_PROMPT:            "0"
+		BUILD_LIBRDKAFKA:                           "0"
 		NO_PROXY:                                   "127.0.0.1,localhost,::1"
 	}
 

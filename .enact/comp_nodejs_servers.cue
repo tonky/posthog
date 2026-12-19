@@ -21,9 +21,9 @@ pipeline: components: {
 		title:            "PostHog Node.js servers & ingestion e2e"
 		kind:             "service"
 		technology:       "typescript"
-		environment_file: ".enact/env/nodejs-rust/enve.cue"
+		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "."
-		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay", "test_db"]
+		depends_on:       ["nodejs_cdp", "nodejs_logs", "nodejs_ingestion", "nodejs_replay", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/servers/**",
 			"nodejs/src/messaging/**",
@@ -42,7 +42,7 @@ pipeline: components: {
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 			".github/scripts/jest-retries.cjs",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
-			".enact/env/nodejs-rust",
+			".enact/env/nodejs",
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
@@ -70,7 +70,7 @@ pipeline: components: {
 			default_target: "nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check"
 		}
 		jobs: test: {
-			needs:         ["test_db:template"]
+			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check' @{targets_file}"

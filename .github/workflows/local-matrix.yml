@@ -359,59 +359,11 @@ jobs:
         ref: ${{ (github.event_name == 'workflow_dispatch' && inputs.control_pin_required == 'true') && inputs.control_checkout_sha || '' }}
         show-progress: "false"
         submodules: "false"
-    - name: Look Up Built Outputs in the Host Cache
-      id: outputs-host-lookup
-      if: ${{ steps.runner_caches.outputs.host != '' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs lookup
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-    - name: Look Up Built Outputs in the Remote Cache
-      id: outputs-remote-lookup
-      if: ${{ steps.outputs-host-lookup.outputs.cache-hit != 'true' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs remote-lookup
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_CACHE_WRITE: read_only
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-        ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-    - name: Look Up Built Outputs
-      id: outputs-lookup
-      if: ${{ steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        lookup-only: "true"
-        path: ${{ steps.plan.outputs.output_paths }}
-    - name: Skip on Built Outputs Found
-      id: skip
-      if: ${{ steps.plan.outputs.output_key != '' }}
-      run: "[ \"$HIT\" != true ] || echo hit=true >> \"$GITHUB_OUTPUT\""
-      env:
-        HIT: ${{ steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true' }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ !steps.skip.outputs.hit }}
       run: enact ci setup-runner
-    - name: Recover Built Outputs with the Installed CLI
-      id: outputs-host-recover
-      if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs restore-build
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -427,23 +379,23 @@ jobs:
       background: true
     - name: Restore history Handoff
       id: history-host
-      if: ${{ (env.ENACT_HOST_CACHE != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: env.ENACT_HOST_CACHE != ''
       continue-on-error: true
       run: enact ci handoff history --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
       env:
         ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
         GH_TOKEN: ${{ github.token }}
     - name: Write the Build Outputs Producers
-      if: ${{ ((steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
     - name: Restore Built Outputs from the Host Cache
       id: outputs-host
-      if: ${{ (steps.runner_caches.outputs.host != '' && (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       continue-on-error: true
       run: enact ci host-outputs restore
       env:
@@ -452,7 +404,7 @@ jobs:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
     - name: Restore Built Outputs from the Remote Cache
       id: outputs-remote
-      if: ${{ ((steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       continue-on-error: true
       run: enact ci host-outputs remote-restore
       env:
@@ -471,7 +423,7 @@ jobs:
       background: true
     - name: Restore reach Handoff
       id: reach-native
-      if: ${{ (steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true')
       continue-on-error: true
       run: enact ci handoff reach --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
@@ -487,7 +439,7 @@ jobs:
         GH_TOKEN: ${{ github.token }}
     - name: Start Local R2 Go Module Proxy
       id: go_mod_r2_proxy
-      if: ${{ (contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && vars.ENACT_GO_MOD_PROXY == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && vars.ENACT_GO_MOD_PROXY == 'true' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -534,7 +486,7 @@ jobs:
         GO_MOD_PROXY_POINTER: ${{ vars.ENACT_GO_MOD_PROXY_POINTER || 'protected-go-mod-proxy' }}
     - name: Restore R2 Go Module Pack
       id: go_mod_r2_pack
-      if: ${{ (contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && steps.go_mod_r2_proxy.outputs.proxy != 'ok') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && steps.go_mod_r2_proxy.outputs.proxy != 'ok' }}
       continue-on-error: true
       timeout-minutes: 4
       run: |-
@@ -561,7 +513,7 @@ jobs:
     - parallel:
       - name: Restore R2 Python Venv Seed Pack
         id: python_venv_seed
-        if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')
         continue-on-error: true
         run: |
           set -eu
@@ -578,7 +530,7 @@ jobs:
           ENACT_DEFAULT_BRANCH: onboard
       - name: Restore Rust target & cargo cache [rust/target]
         id: rust_l1_cache_rust_target
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host == '' }}
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -592,7 +544,7 @@ jobs:
             ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-
             ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-
       - name: Restore Rust target & cargo cache [rust/target] from the Host Cache
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host != ''
         continue-on-error: true
         run: |
           set -eo pipefail
@@ -640,7 +592,7 @@ jobs:
           ENACT_RUST_TARGET: rust/target
       - name: Restore R2 Node Cache Pack
         id: node_l1_cache
-        if: ${{ (steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
         continue-on-error: true
         run: |
           set -eu
@@ -657,7 +609,7 @@ jobs:
           ENACT_DEFAULT_BRANCH: onboard
       - name: Restore Cache [GeoLite2 City MMDB database]
         id: cache_geolite2_mmdb
-        if: ${{ (contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
@@ -670,7 +622,7 @@ jobs:
             geolite2-mmdb-2-${{ runner.os }}-
       - name: Download the Selected CI History
         id: history-download
-        if: ${{ (steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: steps.history-host.outputs.ready != 'true'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -678,25 +630,24 @@ jobs:
           path: ${{ runner.temp }}/enact-history-input
       - name: Download the Reach Map
         id: reach-download
-        if: ${{ (steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true')
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: enact-reach-map
           path: ${{ runner.temp }}/enact-reach
     - name: Clean Partial CI History Download
-      if: ${{ (steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success' }}
       run: rm -rf ${{ runner.temp }}/enact-history-input
     - name: Retry Selected CI History Download
       id: history-download-retry
-      if: ${{ (steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.history-host.outputs.ready != 'true' && steps.history-download.outcome != 'success' }}
       continue-on-error: true
       uses: actions/download-artifact@v8
       with:
         name: ${{ inputs.history_input_artifact }}
         path: ${{ runner.temp }}/enact-history-input
     - name: Import the Selected CI History
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |-
         export ENACT_HISTORY_DIR="$RUNNER_TEMP/enact-history"
         printf 'ENACT_HISTORY_DIR=%s\n' "$ENACT_HISTORY_DIR" >> "$GITHUB_ENV"
@@ -707,26 +658,42 @@ jobs:
         ENACT_PLAN_FILE: ${{ runner.temp }}/enact-plan/enact-plan.json
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Cache history Handoff on the Receiving Host
-      if: ${{ (env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: env.ENACT_HOST_CACHE != '' && steps.history-host.outputs.ready != 'true'
       continue-on-error: true
       run: enact ci handoff history --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-history-input"
       env:
         ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
     - wait: outputs-remote
-    - name: Restore Built Outputs (test_db:template)
-      id: outputs-test_db--template
-      if: ${{ (fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: enact-outputs-test_db--template-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] }}
-        path: |-
-          .enact/state/pg-templates/v3
-          .enact/state/outputs/test_db--template.key
-          .enact/state/outputs/test_db--template.manifest-v1.json
+    - parallel:
+      - name: Restore Built Outputs (nodejs_addons:build)
+        id: outputs-nodejs_addons--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-nodejs_addons--build-${{ runner.os }}-${{ runner.arch }}-${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] }}
+          path: |-
+            rust/common/hogvm/node/index.node
+            rust/replay-anonymizer-node/index.node
+            rust/replay-anonymizer-node/dist
+            rust/ai-research/replay-core-v4-node/index.node
+            rust/ai-research/replay-core-v4-node/dist
+            .enact/state/outputs/nodejs_addons--build.key
+            .enact/state/outputs/nodejs_addons--build.manifest-v1.json
+      - name: Restore Built Outputs (test_db:template)
+        id: outputs-test_db--template
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-test_db--template-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] }}
+          path: |-
+            .enact/state/pg-templates/v3
+            .enact/state/outputs/test_db--template.key
+            .enact/state/outputs/test_db--template.manifest-v1.json
     - name: Verify GitHub-Cached Built Outputs
       id: outputs-github-verify
-      if: ${{ ((steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       continue-on-error: true
       run: enact ci host-outputs verify-github
       env:
@@ -734,16 +701,60 @@ jobs:
         ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
-    - name: Restore Built Outputs Artifact (test_db:template)
-      id: outputs-artifact-test_db--template
-      if: ${{ (fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true' && (steps.outputs-test_db--template.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['test_db--template'] != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+    - name: Clean Built Outputs Artifact Staging
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
+      run: |-
+        set -eu
+        for slug in nodejs_addons--build test_db--template; do
+          rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
+        done
+    - parallel:
+      - name: Restore Built Outputs Artifact (nodejs_addons:build)
+        id: outputs-artifact-nodejs_addons--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' && (steps.outputs-nodejs_addons--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['nodejs_addons--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-nodejs_addons--build-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-nodejs_addons--build
+      - name: Restore Built Outputs Artifact (test_db:template)
+        id: outputs-artifact-test_db--template
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true' && (steps.outputs-test_db--template.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['test_db--template'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-test_db--template-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-test_db--template
+    - name: Retry Built Outputs Artifact (nodejs_addons:build)
+      id: outputs-artifact-retry-nodejs_addons--build
+      if: ${{ steps.outputs-artifact-nodejs_addons--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-nodejs_addons--build-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-nodejs_addons--build
+    - name: Retry Built Outputs Artifact (test_db:template)
+      id: outputs-artifact-retry-test_db--template
+      if: ${{ steps.outputs-artifact-test_db--template.outcome == 'failure' }}
       continue-on-error: true
       uses: actions/download-artifact@v8
       with:
         name: enact-outputs-test_db--template-${{ runner.os }}
-        path: '.'
+        path: ${{ runner.temp }}/enact-outputs-retry-test_db--template
+    - name: Install Downloaded Built Outputs Artifacts
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
+      run: |-
+        set -eu
+        _i(){ s="$RUNNER_TEMP/enact-outputs-$1"; r="$RUNNER_TEMP/enact-outputs-retry-$1"; if [ "$2" = success ]; then [ -d "$s" ] && [ -n "$(ls -A "$s" 2>/dev/null)" ] && cp -a "$s"/. .; elif [ "$3" = success ]; then [ -d "$r" ] && [ -n "$(ls -A "$r" 2>/dev/null)" ] && cp -a "$r"/. .; fi; rm -rf "$s" "$r"; }
+        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
+        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
+      env:
+        ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-test_db--template.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
     - name: Require Built Outputs
-      if: ${{ ((steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: enact ci host-outputs require
       env:
         ENACT_OUTPUTS_NEEDED: ${{ steps.plan.outputs.output_keys }}
@@ -751,7 +762,7 @@ jobs:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
     - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard'
       continue-on-error: true
       run: enact ci cache-delta record
       env:
@@ -763,12 +774,12 @@ jobs:
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ (steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
     - wait: go_mod_r2_pack
     - name: Install Restored Go Module Pack
       id: go_mod_r2_pack_export
-      if: ${{ (steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '' }}
       continue-on-error: true
       run: |-
         set -eu
@@ -801,7 +812,7 @@ jobs:
         GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
-      if: ${{ (steps.plan.outputs.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.shard_manifest_digest != ''
       run: |-
         if [ -z "${ENACT_HANDOFF_ARTIFACT_ID:-}" ]; then
           echo "::error::Missing shard_manifest_artifact_id for row with shard_manifest_digest" >&2
@@ -811,7 +822,7 @@ jobs:
         ENACT_HANDOFF_ARTIFACT_ID: ${{ inputs.shard_manifest_artifact_id }}
     - name: Restore shard-manifest Handoff
       id: shard-manifest-native
-      if: ${{ (steps.plan.outputs.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != ''
       continue-on-error: true
       run: enact ci handoff shard-manifest --artifact "$ENACT_HANDOFF_ARTIFACT" --artifact-id "$ENACT_HANDOFF_ARTIFACT_ID" --directory "$RUNNER_TEMP/enact-shard-manifest"
       env:
@@ -820,14 +831,14 @@ jobs:
         GH_TOKEN: ${{ github.token }}
     - name: Download the Frozen Shard Manifest
       id: shard-manifest-download
-      if: ${{ (steps.plan.outputs.shard_manifest_digest != '' && steps.shard-manifest-native.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.shard_manifest_digest != '' && steps.shard-manifest-native.outputs.ready != 'true'
       uses: actions/download-artifact@v8
       with:
         artifact-ids: ${{ inputs.shard_manifest_artifact_id }}
         merge-multiple: "true"
         path: ${{ runner.temp }}/enact-shard-manifest
     - name: Cache shard-manifest Handoff on the Receiving Host
-      if: ${{ (steps.plan.outputs.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != '' && steps.shard-manifest-native.outputs.ready != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.shard_manifest_digest != '' && env.ENACT_HOST_CACHE != '' && steps.shard-manifest-native.outputs.ready != 'true'
       continue-on-error: true
       run: enact ci handoff shard-manifest --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --artifact-id "$ENACT_HANDOFF_ARTIFACT_ID" --directory "$RUNNER_TEMP/enact-shard-manifest"
       env:
@@ -835,11 +846,11 @@ jobs:
         ENACT_HANDOFF_ARTIFACT_ID: ${{ inputs.shard_manifest_artifact_id }}
     - name: Pin the Frozen Shard Manifest
       id: shard-manifest-pin
-      if: ${{ (steps.plan.outputs.shard_manifest_digest != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.shard_manifest_digest != ''
       run: echo "ENACT_SHARD_MANIFEST=$RUNNER_TEMP/enact-shard-manifest/manifest.json" >> "$GITHUB_ENV"
     - name: Retry Reach Map Download
       id: reach-download-retry
-      if: ${{ (steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true' && steps.reach-download.outcome != 'success')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && steps.reach-native.outputs.ready != 'true' && steps.reach-download.outcome != 'success')
       continue-on-error: true
       uses: actions/download-artifact@v8
       with:
@@ -847,14 +858,14 @@ jobs:
         path: ${{ runner.temp }}/enact-reach
     - name: Cache reach Handoff on the Receiving Host
       id: reach-verified
-      if: ${{ (steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && env.ENACT_HOST_CACHE != '' && steps.reach-native.outputs.ready != 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.needs_reach != 'false' && (inputs.reach_map_ready == 'true' && env.ENACT_HOST_CACHE != '' && steps.reach-native.outputs.ready != 'true')
       continue-on-error: true
       run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
         ENACT_HANDOFF_ARTIFACT: enact-reach-map
     - name: Download PR Recording Reach Map
       id: recording-reach-download
-      if: ${{ (steps.plan.outputs.needs_reach != 'false' && (inputs.recording_reach_ready == 'true' && inputs.recording_reach_artifact != '')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: steps.plan.outputs.needs_reach != 'false' && (inputs.recording_reach_ready == 'true' && inputs.recording_reach_artifact != '')
       continue-on-error: true
       uses: actions/download-artifact@v8
       with:
@@ -862,7 +873,6 @@ jobs:
         path: ${{ runner.temp }}/enact-recording-reach
     - name: Plan with the Detected Reach Map
       id: reach-pin
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: |
         die(){ echo "::error::$1" >&2; exit 1; }
         if [ -n "${GITHUB_HEAD_SHA:-}" ] && [ -z "$(git rev-list -n1 --no-walk --ignore-missing --missing=allow-any "$GITHUB_HEAD_SHA" -- 2>/dev/null)" ]; then
@@ -918,7 +928,7 @@ jobs:
         ENACT_RECORDING_REACH_READY: ${{ inputs.recording_reach_ready }}
         GITHUB_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     - name: Fetch the Revisions Selection Ages By
-      if: ${{ (steps.plan.outputs.selects_in_job == 'true' || steps.plan.outputs.select_base != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ steps.plan.outputs.selects_in_job == 'true' || steps.plan.outputs.select_base != '' }}
       continue-on-error: true
       run: |-
         FETCH="git fetch --no-tags --depth=1 --filter=blob:none origin"
@@ -933,7 +943,7 @@ jobs:
         ENACT_SELECT_BASE: ${{ steps.plan.outputs.select_base }}
     - parallel:
       - name: Install Project Dependencies
-        if: ${{ (hashFiles('package.json') != '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: hashFiles('package.json') != '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
         run: enact ci deps install node --manager pnpm --filters
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
@@ -941,7 +951,7 @@ jobs:
           ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
       - name: Install Python Dependencies
         id: python_install
-        if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && contains(steps.plan.outputs.technology, 'python')
         run: enact ci deps install python --manager uv
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
@@ -950,7 +960,6 @@ jobs:
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
     - name: Execute Component Task
-      if: ${{ !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
       run: bash -eo pipefail "$ENACT_MATRIX_COMMAND_FILE"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -983,7 +992,7 @@ jobs:
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
     - name: Verify Recording Evidence
-      if: ${{ (success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && steps.plan.outputs.output_key == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') }}
       run: |-
         set -eu
         scope="${ENACT_RECORDING_SCOPE:-}"
@@ -1010,10 +1019,10 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint oauth_proxy-typecheck quill-build rust_common test_db
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck quill-build rust_common test_db
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
-      if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ failure() }}
       run: |-
         if [ -r /sys/fs/cgroup/memory.events ]; then
         oom=$(awk '$1 == "oom_kill" { print $2 }' /sys/fs/cgroup/memory.events 2>/dev/null || echo 0)
@@ -1025,13 +1034,13 @@ jobs:
         fi
         fi
     - name: Diagnose Disk & Btrfs Qgroup on Failure
-      if: ${{ (failure()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ failure() }}
       run: |-
         df -h || true
         df -i || true
         btrfs qgroup show -reF / 2>/dev/null || true
     - name: Log Cgroup Memory & PSI Telemetry
-      if: ${{ (always()) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() }}
       run: |-
         if [ -d /sys/fs/cgroup ]; then
         anon=$(awk '$1 == "anon" { print $2 }' /sys/fs/cgroup/memory.stat 2>/dev/null || echo unknown)
@@ -1047,7 +1056,7 @@ jobs:
         echo "cgroup telemetry: anon=${anon} kernel=${kernel} peak=${peak} max=${limit} events(high=${high:-0},max=${max_ev:-0},oom_kill=${oom:-0}) ${sampled} psi=${psi}"
         fi
     - name: Push Updated Dependencies to the Remote Cache
-      if: ${{ (success() && env.ENACT_REMOTE_SAVE_EVENT == 'true' && env.ENACT_HAS_SIGNING_KEY == 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: success() && env.ENACT_REMOTE_SAVE_EVENT == 'true' && env.ENACT_HAS_SIGNING_KEY == 'true'
       continue-on-error: true
       run: enact ci deps push --signed
       env:
@@ -1058,36 +1067,10 @@ jobs:
         ENVE_CACHE_CONCURRENCY: "16"
         ENVE_CACHE_SECRET_KEY: ${{ secrets.ENVE_CACHE_SECRET_KEY || env.ENVE_CACHE_SECRET_KEY }}
         NIX_SECRET_KEY: ${{ secrets.NIX_SECRET_KEY || env.NIX_SECRET_KEY }}
-    - name: Record Verified Output Fulfillment
-      id: outputs-fulfillment-receipt
-      if: ${{ success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
-      run: |-
-        set -eu
-        if [ "${ENACT_HOST_HIT:-}" = "true" ]; then
-          mode="host_cache"
-        elif [ "${ENACT_REMOTE_HIT:-}" = "true" ]; then
-          mode="remote_cache"
-        elif [ "${ENACT_RECOVER_HIT:-}" = "true" ]; then
-          mode="host_recover"
-        else
-          echo "::error::enact: verified output fulfillment receipt invoked without a manifest-verified hit" >&2
-          exit 1
-        fi
-        mkdir -p .enact/state
-        jq -cn --arg mode "$mode" --arg task_id "${ENACT_TASK_ID:-}" --arg slug "${ENACT_OUTPUT_SLUG:-}" --arg key "${ENACT_OUTPUT_KEY:-}" --arg platform "${ENACT_OUTPUT_PLATFORM:-}" '{fulfillment_mode:$mode,task_id:$task_id,output_slug:$slug,output_key:$key,platform:$platform,verified_manifest:true}' > .enact/state/telemetry.json
-        echo "Recorded verified output fulfillment receipt (mode=$mode, task=$ENACT_TASK_ID, platform=$ENACT_OUTPUT_PLATFORM, key=$ENACT_OUTPUT_KEY)"
-      env:
-        ENACT_HOST_HIT: ${{ steps.outputs-host-lookup.outputs.cache-hit }}
-        ENACT_OUTPUT_KEY: ${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
-        ENACT_OUTPUT_SLUG: ${{ steps.plan.outputs.output_slug }}
-        ENACT_RECOVER_HIT: ${{ steps.outputs-host-recover.outputs.cache-hit }}
-        ENACT_REMOTE_HIT: ${{ steps.outputs-remote-lookup.outputs.cache-hit }}
-        ENACT_TASK_ID: ${{ matrix.task_id }}
     - parallel:
       - name: Upload Telemetry [telemetry-${{ matrix.task_id }}]
         id: upload_artifact_0
-        if: ${{ (always()) && (!steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' || success() && (steps.outputs-host-lookup.outputs.cache-hit == 'true' || steps.outputs-host-recover.outputs.cache-hit == 'true' || steps.outputs-remote-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '') }}
+        if: always()
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1100,7 +1083,7 @@ jobs:
           retention-days: "1"
       - name: Upload Recorded Footprints
         id: upload_artifact_1
-        if: ${{ (success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1110,7 +1093,7 @@ jobs:
           retention-days: "1"
       - name: Upload No-Delta Disposition
         id: upload_artifact_2
-        if: ${{ (success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1120,7 +1103,7 @@ jobs:
           retention-days: "1"
       - name: Upload PR Result Receipts
         id: upload_artifact_3
-        if: ${{ (success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch && steps.plan.outputs.record_mode != 'off') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch && steps.plan.outputs.record_mode != 'off' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1130,7 +1113,7 @@ jobs:
           retention-days: "1"
       - name: Upload Observed Cache Keys
         id: upload_artifact_4
-        if: ${{ (always() && github.event_name == 'push' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ always() && github.event_name == 'push' && github.ref_name == 'onboard' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -1139,7 +1122,7 @@ jobs:
           path: ${{ runner.temp }}/enact-key-index-observed.keys
           retention-days: "1"
     - name: Retry Upload Telemetry [telemetry-${{ matrix.task_id }}]
-      if: ${{ (always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() && !cancelled() && steps.upload_artifact_0.outcome == 'failure' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -1151,7 +1134,7 @@ jobs:
           .enact/state/runs/*/services/*.log
         retention-days: "1"
     - name: Retry Upload Recorded Footprints
-      if: ${{ (always() && !cancelled() && steps.upload_artifact_1.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() && !cancelled() && steps.upload_artifact_1.outcome == 'failure' }}
       uses: actions/upload-artifact@v7
       with:
         if-no-files-found: ignore
@@ -1159,7 +1142,7 @@ jobs:
         path: .enact/state/cache/trace-reach.d/
         retention-days: "1"
     - name: Retry Upload No-Delta Disposition
-      if: ${{ (always() && !cancelled() && steps.upload_artifact_2.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() && !cancelled() && steps.upload_artifact_2.outcome == 'failure' }}
       uses: actions/upload-artifact@v7
       with:
         if-no-files-found: ignore
@@ -1167,7 +1150,7 @@ jobs:
         path: ${{ runner.temp }}/enact-no-delta.json
         retention-days: "1"
     - name: Retry Upload PR Result Receipts
-      if: ${{ (always() && !cancelled() && steps.upload_artifact_3.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() && !cancelled() && steps.upload_artifact_3.outcome == 'failure' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -1176,7 +1159,7 @@ jobs:
         path: ${{ runner.temp }}/enact-pr-receipts-${{ matrix.task_id }}.json
         retention-days: "1"
     - name: Retry Upload Observed Cache Keys
-      if: ${{ (always() && !cancelled() && steps.upload_artifact_4.outcome == 'failure') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ always() && !cancelled() && steps.upload_artifact_4.outcome == 'failure' }}
       continue-on-error: true
       uses: actions/upload-artifact@v7
       with:
@@ -1186,7 +1169,7 @@ jobs:
         retention-days: "1"
     - name: Stop Local R2 Go Module Proxy
       id: go_mod_r2_proxy_stop
-      if: ${{ (always() && steps.go_mod_r2_proxy.outputs.proxy == 'ok') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: always() && steps.go_mod_r2_proxy.outputs.proxy == 'ok'
       continue-on-error: true
       run: |-
         set -eu
@@ -1204,7 +1187,7 @@ jobs:
         [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
     - name: Check Package Caches for New Entries
       id: cache_delta
-      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
       continue-on-error: true
       run: enact ci cache-delta check
       env:
@@ -1215,7 +1198,7 @@ jobs:
         ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Prune Rust caches before saving
       id: prune_cargo
-      if: ${{ ((success() || !cancelled() && steps.runner_caches.outputs.host != '') && env.ENACT_SAVE_EVENT == 'true' && steps.plan.outputs.cargo_targets != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: (success() || !cancelled() && steps.runner_caches.outputs.host != '') && env.ENACT_SAVE_EVENT == 'true' && steps.plan.outputs.cargo_targets != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')
       continue-on-error: true
       run: |-
         if [ "${ENACT_CARGO_KEEP_WORKSPACE:-false}" = "true" ]; then
@@ -1227,7 +1210,7 @@ jobs:
         ENACT_CARGO_KEEP_WORKSPACE: ${{ job.status == 'success' && steps.runner_caches.outputs.host != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
     - name: Check Rust target & cargo cache [rust/target] size limit (<= 1.5 GiB)
       id: rust_l1_cache_rust_target_size_guard
-      if: ${{ (env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      if: env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == ''
       continue-on-error: true
       run: |
         total_kb=$(du -sk "$ENACT_RUST_TARGET" 2>/dev/null | awk '{print $1}')
@@ -1244,7 +1227,7 @@ jobs:
         ENACT_RUST_TARGET: rust/target
     - parallel:
       - name: Save Rust target & cargo cache [rust/target]
-        if: ${{ (((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_rust_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_rust_target.outputs.cache-matched-key, format('{0}-rust-rust_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock'), steps.plan.outputs.cargo_cache, hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.rust_l1_cache_rust_target.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_rust_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_rust_target.outputs.cache-matched-key, format('{0}-rust-rust_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock'), steps.plan.outputs.cargo_cache, hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.rust_l1_cache_rust_target.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1256,7 +1239,7 @@ jobs:
             rust/target
       - name: Save Rust target & cargo cache [rust/target] to the Host Cache
         id: save_host_rust_l1_cache_rust_target
-        if: ${{ (!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: "!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success'"
         continue-on-error: true
         run: |
           set -eo pipefail
@@ -1280,7 +1263,7 @@ jobs:
           ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
           ENACT_RUST_TARGET: rust/target
       - name: Save Cache [GeoLite2 City MMDB database]
-        if: ${{ ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_geolite2_mmdb.outputs.cache-matched-key, format('geolite2-mmdb-2-{0}-{1}-', runner.os, hashFiles('bin/download-mmdb'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: (env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_geolite2_mmdb.outputs.cache-matched-key, format('geolite2-mmdb-2-{0}-{1}-', runner.os, hashFiles('bin/download-mmdb'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@v6
         with:
@@ -1288,116 +1271,13 @@ jobs:
           path: |-
             share/GeoLite2-City.mmdb
             share/GeoLite2-City.json
-    - name: Save Built Outputs to the Host Cache
-      id: outputs-host-save
-      if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs save
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-    - name: Copy Host-Cached Outputs for GitHub's Cache
-      id: outputs-publish
-      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true') && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs restore-build
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-    - name: Cache Built Outputs
-      id: cache_outputs
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      uses: actions/cache/save@v6
-      with:
-        key: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        path: ${{ steps.plan.outputs.output_paths }}
-    - name: Verify Built Outputs Cached
-      id: outputs_cached
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.cache_outputs.outcome == 'success' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        lookup-only: "true"
-        path: ${{ steps.plan.outputs.output_paths }}
-    - name: Pack Built Outputs for Publish
-      id: outputs-pack-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
-      run: enact ci host-outputs pack-publish
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
-        ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
-        ENACT_OUTPUT_SOURCE_REVISION: ${{ github.sha }}
-        ENACT_PUBLISH_OUT_DIR: .enact/state/publish-outputs
-        ENACT_RUN_ATTEMPT: ${{ github.run_attempt }}
-    - name: Upload Built Outputs for Publish
-      id: outputs-upload-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' && steps.plan.outputs.output_key != '' }}
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "0"
-        if-no-files-found: error
-        include-hidden-files: "true"
-        name: enact-publish-output-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
-        path: .enact/state/publish-outputs
-        retention-days: "1"
-    - name: Verify Published Built Outputs
-      id: outputs-remote-verify
-      if: ${{ success() && vars.ENACT_OUTPUTS_PUBLISHER_RECORDS == '1' && vars.ENACT_OUTPUTS_OMIT_ARTIFACT == '1' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs remote-verify
-      env:
-        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
-        AWS_REGION: auto
-        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_CACHE_WRITE: read_only
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_OMIT_ARTIFACT: ${{ vars.ENACT_OUTPUTS_OMIT_ARTIFACT }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-        ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
-        ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
-        ENACT_OUTPUT_PLATFORM: ${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
-        ENACT_OUTPUT_PRODUCER_SCOPE: ${{ matrix.task_id }}
-        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-    - name: Pack Built Outputs Artifact
-      id: outputs-pack-artifact
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      run: enact ci host-outputs pack-artifact
-      env:
-        ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
-        ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
-    - name: Upload Built Outputs Artifact
-      id: outputs-upload-artifact
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (steps.cache_outputs.outcome != 'success' || steps.outputs_cached.outputs.cache-hit != 'true' || !steps.skip.outputs.hit && steps.outputs-lookup.outputs.cache-hit == 'true') && steps.outputs-pack-artifact.outcome == 'success' && steps.plan.outputs.output_key != '' }}
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        compression-level: "0"
-        if-no-files-found: error
-        include-hidden-files: "true"
-        name: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}
-        path: .enact/state/cache/enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}.tar.zst
-        retention-days: "1"
-    - name: Require Cross-Host Built Outputs
-      id: outputs-require-cross-host
-      if: ${{ success() && !((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-verify.outputs.verified != 'true' && steps.plan.outputs.output_key != '' }}
-      run: |-
-        echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
-        exit 1
     - name: Record Advisory Optional-Step Outcomes
       if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
       continue-on-error: true
       run: enact ci advisory-steps
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
-        ENACT_ADVISORY_STEPS: |-
-          save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
-          outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
+        ENACT_ADVISORY_STEPS: save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Advisory Step Ledger
       if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
