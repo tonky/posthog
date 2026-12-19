@@ -380,3 +380,5 @@ class TestValidateCredentials:
 
         assert ok is False
         assert error == UNREACHABLE_ERROR
+
+_ENACT_PARITY_PROBE = 1

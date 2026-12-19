@@ -124,3 +124,5 @@ class TestAlert15MinuteScheduling:
     def test_calculation_interval_to_order_raises_for_unknown_interval(self) -> None:
         with pytest.raises(ValueError, match="Unhandled alert calculation interval"):
             calculation_interval_to_order(cast(AlertCalculationInterval, "every_5_minutes"))
+
+_ENACT_PARITY_PROBE = 1

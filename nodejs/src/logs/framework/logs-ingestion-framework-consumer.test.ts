@@ -437,3 +437,5 @@ describe('LogsIngestionFrameworkConsumer', () => {
         })
     })
 })
+
+const _ENACT_PARITY_PROBE = 1

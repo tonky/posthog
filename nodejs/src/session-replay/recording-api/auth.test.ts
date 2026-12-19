@@ -382,3 +382,5 @@ describe('assertRecordingApiAuthConfigured', () => {
         expect(internalApiAuthExcludedPathPrefixes(role).includes('/replay-blocks/')).toBe(exempt)
     })
 })
+
+const _ENACT_PARITY_PROBE = 1

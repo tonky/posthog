@@ -126,3 +126,5 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+const _ENACT_PARITY_PROBE = 1

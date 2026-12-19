@@ -286,3 +286,5 @@ class TestDesktopFeedback(APIBaseTest):
         assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
         assert not UploadedMedia.objects.exists()
         delete_object.assert_called_once()
+
+_ENACT_PARITY_PROBE = 1

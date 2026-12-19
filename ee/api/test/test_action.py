@@ -104,3 +104,5 @@ class TestActionApi(APIBaseTest):
         )
 
         self.assertListEqual(sorted(response.json()["tags"]), ["a", "b"])
+
+_ENACT_PARITY_PROBE = 1

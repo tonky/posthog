@@ -235,3 +235,5 @@ describe('v4 image fetch consumer wiring', () => {
         }
     )
 })
+
+const _ENACT_PARITY_PROBE = 1

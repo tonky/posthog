@@ -65,3 +65,5 @@ class TestDialectConstantBinding(SimpleTestCase):
         printed, values = self._constant(date(2024, 1, 1), "clickhouse")
         self.assertEqual(printed, "toDate('2024-01-01')")
         self.assertEqual(values, {})
+
+_ENACT_PARITY_PROBE = 1
