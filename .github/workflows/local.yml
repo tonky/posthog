@@ -153,7 +153,7 @@ jobs:
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
     secrets: inherit
   detect:
-    name: Detect Affected Components [enact-prefer=ax102;wait=15]
+    name: Detect Affected Components
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
@@ -1359,7 +1359,7 @@ jobs:
         path: ${{ runner.temp }}/enact-gate-diagnostics.json
         retention-days: "30"
   preflight:
-    name: "Stage: Preflight [enact-prefer=ibp8;wait=15]"
+    name: "Stage: Preflight"
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact

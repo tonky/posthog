@@ -75,7 +75,7 @@ env:
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
   entry:
-    name: ${{ matrix.component }}${{ matrix.scheduling_hint }}
+    name: ${{ matrix.component }}
     env:
       ENACT_CACHE_PACK_SYMLINKS: relative-within-root
       ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev

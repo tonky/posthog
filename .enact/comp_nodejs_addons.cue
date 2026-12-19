@@ -42,7 +42,7 @@ pipeline: components: {
 		jobs: build: {
 			name:      "Build Native Addons"
 			builds:    true
-			worker:    "ax102"
+			worker:    "github"
 			resources: {cpus: 4.0, memory_mb: 3584}
 			outputs: {
 				arch_independent: false
