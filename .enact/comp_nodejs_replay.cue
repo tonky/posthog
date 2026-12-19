@@ -1,0 +1,74 @@
+package replay
+
+import (
+	"enact.dev/schema"
+)
+
+_nodejsReplayServices: [
+	{protocol: schema.#Protocol.Sql, target: pipeline.services.postgres},
+	{protocol: schema.#Protocol.Redis, target: pipeline.services.redis},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.clickhouse},
+	{protocol: schema.#Protocol.Kafka, target: pipeline.services.kafka},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.seaweedfs},
+	{protocol: schema.#Protocol.Http, target: pipeline.services."seaweedfs-open"},
+	{protocol: schema.#Protocol.Http, target: pipeline.services.dynamodb},
+]
+
+pipeline: components: {
+	"nodejs_replay": {
+		name:             "nodejs_replay"
+		title:            "PostHog Node.js session replay"
+		kind:             "service"
+		technology:       ["typescript", "python"]
+		environment_file: ".enact/env/nodejs-rust/enve.cue"
+		root:             "."
+		depends_on:       ["nodejs_ingestion_core", "test_db"]
+		watch_paths: [
+			"nodejs/src/session-replay/**",
+			"nodejs/src/ingestion/pipelines/sessionreplay/**",
+			"nodejs/tests/session-replay/**",
+			"nodejs/tests/ingestion/pipelines/sessionreplay/**",
+			".enact/env/nodejs-rust/**",
+			".enact/comp_nodejs_replay.cue",
+		]
+		workspace_scope: include: [
+			"nodejs", "posthog", "ee", "products", "rust", "proto",
+			"packages/owners-yaml", "packages/personhog-proto",
+			"tools/hogli-commands", "tools/hogli",
+			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
+			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
+			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
+			".github/scripts/jest-retries.cjs",
+			"docker", "infra", "showcase/scripts", "patches", "bin",
+			".enact/env/nodejs-rust",
+		]
+		recorder:         "own_linux"
+		recorded_by:      ["enact-node"]
+		shards:           3
+		resources:        {cpus: 3, memory_mb: 3584}
+		record_resources: {cpus: 3, memory_mb: 4608}
+		target_scope: {
+			tests: [
+				"nodejs/src/session-replay/**/*.test.ts",
+				"nodejs/src/ingestion/pipelines/sessionreplay/**/*.test.ts",
+				"nodejs/tests/session-replay/**/*.test.ts",
+				"nodejs/tests/ingestion/pipelines/sessionreplay/**/*.test.ts",
+			]
+			not_run: [
+				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ai-research/image-fetch-v4/v4-lane.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
+				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/**"], reason: "Separate package excluded by modulePathIgnorePatterns in jest.config.shared.js"},
+			]
+			default_target: "nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay"
+		}
+		jobs: test: {
+			needs:         ["test_db:template"]
+			pr_pass_reuse: true
+			tasks: [{
+				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay' @{targets_file}"
+				env: NODE_OPTIONS: "--max-old-space-size=2048"
+				timeout: "45m"
+			}]
+		}
+		uses: _nodejsReplayServices
+	}
+}

@@ -550,7 +550,7 @@ jobs:
           ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_SAME_REPO_PR: "true"
-          ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
+          ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
           ENACT_WORKFLOW_ID: .github/workflows/ci.yml
           GH_TOKEN: ${{ github.token }}
     - name: Compute Affected Component Matrix
@@ -1298,7 +1298,7 @@ jobs:
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"]}"
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs.result }}
@@ -2232,10 +2232,12 @@ jobs:
         .enact/comp_livestream.cue
         .enact/comp_phrocs.cue
         .enact/env/nodejs
+        .enact/env/nodejs-rust
         .enact/env/py
         .github
         .github/scripts
         .github/scripts/jest-retries.cjs
+        .github/workflows/update-ai-costs.yml
         bin
         common
         common/plugin_transpiler
@@ -2265,6 +2267,7 @@ jobs:
         posthog
         posthog/hogql_queries/utils/breakdowns.py
         products
+        products/mobile/src/features/replay/web/phonePlayer.generated.replay
         products/tasks/services/egress-proxy
         proto
         pyproject.toml
@@ -2488,7 +2491,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/openapi-codegen\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
