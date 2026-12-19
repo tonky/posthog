@@ -28,10 +28,10 @@ pipeline: components: {
 			".enact/env/py",
 		]
 		recorder:         "own"
-		shards:           4
+		shards:           6
 		max_shards:       8
-		resources:        {cpus: 3.0, memory_mb: 5120}
-		record_resources: {cpus: 3.0, memory_mb: 5120}
+		resources:        {cpus: 4.0, memory_mb: 8192}
+		record_resources: {cpus: 4.0, memory_mb: 8192}
 		target_scope: {
 			tests: [
 				"posthog/hogql/**/test_*.py",
