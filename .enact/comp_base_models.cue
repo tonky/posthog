@@ -41,6 +41,9 @@ pipeline: components: {
 				"posthog/models/**/test_*.py",
 				"posthog/models/**/*_test.py",
 			]
+			// Helper module matching `test_*.py` with no tests: pytest collects nothing, so the
+			// shard could never prove its roster and its receipt would stay unbound.
+			exclude: ["posthog/models/ai_events/test_util.py"]
 			fallback: "none"
 		}
 		jobs: test: {
