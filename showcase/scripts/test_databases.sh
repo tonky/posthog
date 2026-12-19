@@ -591,7 +591,9 @@ prepare_xdist_worker_databases() { # <base> <num_workers>
                 }
                 .venv/bin/python showcase/scripts/create_test_kafka_topics.py --worker "gw${i}" || exit 1
             fi
-            if _clickhouse_active && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
+            # setup_test_environment always creates the Kafka engine tables, which poll their broker until
+            # dropped; without Kafka, leave the schema to pytest's conftest, which skips them like upstream does.
+            if _clickhouse_active && _kafka_active && [ -x ".venv/bin/python" ] && [ -f "manage.py" ]; then
                 PYTEST_XDIST_WORKER="gw${i}" CLICKHOUSE_DATABASE="posthog_test_gw${i}" \
                     TEST=1 .venv/bin/python manage.py setup_test_environment --only-clickhouse || exit 1
             fi
