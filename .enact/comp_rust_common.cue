@@ -19,7 +19,7 @@ pipeline: components: {
 		]
 		workspace_scope: {
 			include_dependencies: false
-			include: ["rust", "proto", "showcase/scripts", ".enact/env/rust", "enve.cue", "enve.lock", "cue.mod", "enve"]
+			include: ["rust", "proto", "common/log-scrubbing", "showcase/scripts", ".enact/env/rust", "enve.cue", "enve.lock", "cue.mod", "enve"]
 		}
 		jobs: test: {
 			environment_file:   ".enact/env/rust/enve.cue"
