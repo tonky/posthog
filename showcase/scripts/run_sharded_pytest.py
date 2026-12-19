@@ -631,7 +631,7 @@ def resolve_xdist_workers(env: Mapping[str, str]) -> int:
         return count if count > 1 else 0
     if (
         env.get("GITHUB_ACTIONS") == "true"
-        and env.get("ENACT_COMPONENT") == "products"
+        and env.get("ENACT_COMPONENT") in {"products", "dagster"}
         and env.get("ENACT_JOB", "test") == "test"
     ):
         return DEFAULT_PRODUCTS_XDIST_WORKERS
