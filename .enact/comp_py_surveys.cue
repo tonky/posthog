@@ -43,6 +43,7 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
+			default_target: "products/surveys/backend"
 			tests: [
 				"products/surveys/backend/**/test_*.py",
 				"products/surveys/backend/**/*_test.py",
