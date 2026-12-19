@@ -222,6 +222,7 @@ pipeline: schema.#Pipeline & {
 		"valkey-cluster": name: "valkey-cluster"
 		dynamodb:         name: "dynamodb"
 		maildev:          name: "maildev"
+		temporal:         name: "temporal"
 	}
 
 	workflows: {

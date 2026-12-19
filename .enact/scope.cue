@@ -328,6 +328,7 @@ pipeline: {
 			"dagster:test",
 			"base_hogql:test",
 			"base_api:test",
+			"base_temporal:test",
 			"warehouse_sources:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",
