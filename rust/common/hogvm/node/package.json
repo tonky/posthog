@@ -7,7 +7,7 @@
     "types": "index.d.ts",
     "scripts": {
         "test": "cargo test --features noop",
-        "build": "cargo build --release && pnpm run build:move-lib",
+        "build": "cargo build --release --locked && pnpm run build:move-lib",
         "build:dev": "cargo build && pnpm run build:move-lib:dev",
         "build:move-lib": "TARGET_DIR=${CARGO_TARGET_DIR:-target} && cp \"$TARGET_DIR/release/libhogvm_node.dylib\" index.node 2>/dev/null || cp \"$TARGET_DIR/release/libhogvm_node.so\" index.node || (echo \"No valid library file found in $TARGET_DIR/release/\" && exit 1)",
         "build:move-lib:dev": "TARGET_DIR=${CARGO_TARGET_DIR:-target} && cp \"$TARGET_DIR/debug/libhogvm_node.dylib\" index.node 2>/dev/null || cp \"$TARGET_DIR/debug/libhogvm_node.so\" index.node || (echo \"No valid library file found in $TARGET_DIR/debug/\" && exit 1)",
