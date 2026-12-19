@@ -26,6 +26,7 @@ pipeline: components: {
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
+			"showcase/pytest_plugins/**",
 			".enact/comp_py_surveys.cue",
 		]
 		workspace_scope: include: [
@@ -34,7 +35,7 @@ pipeline: components: {
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
-			"docker", "infra", "showcase/scripts", "bin",
+			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py",
 		]
 		recorder:         "own"
