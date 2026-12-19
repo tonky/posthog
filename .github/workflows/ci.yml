@@ -158,11 +158,8 @@ jobs:
       actions: read
       contents: read
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c4m7g
+    runs-on: ubuntu-26.04
+
     timeout-minutes: 10
     outputs:
       builds: ${{ steps.diff.outputs.builds }}
@@ -845,11 +842,8 @@ jobs:
   dev-scope-guard:
     name: Dev Scope Guard
     if: github.event_name == 'pull_request' && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
-    runs-on:
-    - self-hosted
-    - Linux
-    - tonky-ci
-    - tonky-ci-c2m6g
+    runs-on: ubuntu-26.04
+
     timeout-minutes: 5
     steps:
     - name: Block Merge When PR Is Dev-Scoped
@@ -1338,7 +1332,7 @@ jobs:
     needs:
     - detect
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (needs.detect.outputs.stage_work == '' || fromJson(needs.detect.outputs.stage_work)['preflight'].has_work != false) }}
-    runs-on: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].runs_on || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c6m3g"]') }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
     - name: Probe Runner Caches
