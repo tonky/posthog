@@ -275,7 +275,8 @@ pipeline: {
 		"services/hogql-language-service/**", "services/integration-service/**",
 		"services/llm-gateway/**",
 		"services/stripe-app/**",
-		"share/**", "t3.json", "terraform/**", "tools/change-prover/**",
+		// Script-level unittests (`python3 -I showcase/scripts/tests/<file>.py`); not a CI suite on `onboard`.
+		"share/**", "showcase/scripts/tests/**", "t3.json", "terraform/**", "tools/change-prover/**",
 		"tools/dagster_test_selection.py",
 		"tools/hedgebox-dummy/**",
 		"tools/herdr-devbox-plugin/**",
