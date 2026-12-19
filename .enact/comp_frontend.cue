@@ -23,6 +23,7 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"showcase/scripts/run_frontend_tests.sh",
 		".enact/comp_frontend.cue",
 	]
 	workspace_scope: include: [

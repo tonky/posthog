@@ -8,7 +8,7 @@ pipeline: components: quill: {
 	root:        "packages/quill"
 	depends_on:  ["js-root"]
 	technology:  "typescript"
-	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", ".enact/comp_quill.cue"]
+	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", ".enact/comp_quill.cue"]
 	workspace_scope: include: ["packages/quill", "frontend", "products", ".github/scripts/jest-retries.cjs", "showcase/scripts", "patches", "bin"]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
