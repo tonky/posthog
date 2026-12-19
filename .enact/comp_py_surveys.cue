@@ -20,7 +20,7 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "."
-		depends_on:       ["py-root", "test_db"]
+		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/surveys/backend/**",
 			"showcase/scripts/run_sharded_pytest.sh",

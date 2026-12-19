@@ -236,7 +236,6 @@ pipeline: {
 			"nodejs_servers:test",
 			"py_surveys:test",
 			"ee:test",
-			"base:test",
 			"warehouse_sources:test",
 			"oauth_proxy:test",
 			"openapi_codegen:test",

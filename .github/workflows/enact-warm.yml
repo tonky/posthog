@@ -2843,8 +2843,6 @@ jobs:
           frontend/src/products.json
           frontend/src/queries/schema.json
           frontend/src/scenes/settings/SettingsMap.tsx
-          hog/release/notices.generated.json
-          nodejs/src
           conftest.py
           manage.py
           pyproject.toml
