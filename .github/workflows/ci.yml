@@ -677,7 +677,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5d08adb7e8ae450e31f2c4b1ec326f57053bc483f6f2920060d063bdc2cb6fbd\",\"x86_64-linux\":\"sha256:d129d53bae31a8ac0270b39a7dcaf1d5f2acb2f9c05f604b88feea85326594c3\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4\",\"x86_64-linux\":\"sha256:61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1321,7 +1321,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:5d08adb7e8ae450e31f2c4b1ec326f57053bc483f6f2920060d063bdc2cb6fbd\",\"x86_64-linux\":\"sha256:d129d53bae31a8ac0270b39a7dcaf1d5f2acb2f9c05f604b88feea85326594c3\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4\",\"x86_64-linux\":\"sha256:61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
