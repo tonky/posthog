@@ -22,6 +22,7 @@ profiles: dev: schema.#Profile & {
 		tools.Uv,
 		pkgs.postgresql_15,
 		tools.ClickHouse,
+		tools.Nisshi,
 		pkgs.redis,
 		// base:test runs `node` in test_site_functions.py / plugin_transpiler; products:test runs `npm ci` for canvas_builder.
 		// Azurite already brings a Node runtime, so Node + Pnpm add only ~16 store paths.
@@ -145,8 +146,23 @@ profiles: dev: schema.#Profile & {
 				postStart: "clickhouse-client --port $PORT_NATIVE -q 'SELECT 1; SYSTEM FLUSH LOGS;'"
 			}
 		}
-		// Match Redpanda's 3s initial rebalance delay and admit ClickHouse's 3s Kafka consumer sessions.
-		kafka: command: "cd \"$DATA_DIR\" && exec kafka-server-start.sh server.properties --override group.initial.rebalance.delay.ms=3000 --override group.min.session.timeout.ms=3000"
+		// Native Rust Kafka-compatible broker (Nisshi v0.9.0) — ~20 MB RAM, <1s ready (replaces JVM Apache Kafka).
+		kafka: {
+			package: "nisshi"
+			timeout: "15s"
+			command: "cd \"$DATA_DIR\" && exec nisshi --listener-url tcp://127.0.0.1:$PORT --advertised-listener-url tcp://127.0.0.1:$PORT --storage-engine memory://nisshi/"
+			lifecycle: preStart: "true"
+			healthCheck: {
+				port:    9092
+				command: "nisshi topic list --broker tcp://127.0.0.1:$PORT"
+				timeout: "5s"
+			}
+			readinessProbe: {
+				port:    9092
+				command: "nisshi topic list --broker tcp://127.0.0.1:$PORT"
+				timeout: "10s"
+			}
+		}
 		temporal: {}
 		seaweedfs: _seaweedfs_base & {
 			directory: "../../.."
