@@ -50,6 +50,7 @@ permissions:
   contents: read
 env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
+  CARGO_INCREMENTAL: "0"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
@@ -2300,7 +2301,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -2848,6 +2849,7 @@ jobs:
           docker
           infra
           showcase/scripts
+          showcase/pytest_plugins
           .enact/env/py
           services/stripe-mock
           rust/persons_migrations
@@ -2973,7 +2975,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[\"services/stripe-mock\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
@@ -3619,6 +3621,7 @@ jobs:
           .enact/env/nodejs-rust/enve.lock
           .enact/env/nodejs/enve.lock
           .enact/env/py/enve.lock
+          .enact/env/rust/enve.lock
           enve.lock
     - name: Probe Runner Caches
       id: runner_caches
@@ -3828,6 +3831,8 @@ jobs:
           .enact/env/nodejs/enve.lock
           .enact/env/py
           .enact/env/py/enve.lock
+          .enact/env/rust
+          .enact/env/rust/enve.lock
           enve.cue
           enve.lock
     - name: Checkout enve Lockfiles
@@ -3989,6 +3994,8 @@ jobs:
           .enact/env/nodejs/enve.lock
           .enact/env/py
           .enact/env/py/enve.lock
+          .enact/env/rust
+          .enact/env/rust/enve.lock
           enve.cue
           enve.lock
     - name: Fetch enact & enve

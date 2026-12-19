@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
-        "inventory_sha256": "f11fa7d580497cdc1f4f474fde194c3b495a5deef6497f7e5a76c36e60b712ee",
+        "environment_sha256": "fc6c7748966b491bc627c3415e3a061bb5d16e5cde2e1082c24f9c4cabb07e7c",
+        "inventory_sha256": "e31d08c93e418e8d82952f79e7b9e13b5466606e34abf9bd564e45648d320d39",
         "profile": null,
         "version": 2
       },
@@ -322,6 +322,9 @@
             "8blr250w6kfd48j312d9dmqfcxk8vc73-perl5.42.3-Net-SMTP-SSL-1.04",
             "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083"
           ]
+        },
+        {
+          "hash_name": "8ghvzgvls30vfjkwq5m7nnw0xxd8q8j0-python3-3.14.10"
         },
         {
           "hash_name": "8hkmzp44hd4zgdza7zv700ify7hp4k6d-gmp-with-cxx-6.3.0",
@@ -1223,9 +1226,6 @@
           ]
         },
         {
-          "hash_name": "xqps58gykwh7y9vyxdlp6frzs5460abj-python3-3.14.7"
-        },
-        {
           "hash_name": "xr5dvsavhkvb7bn1ga0mal6dgd7lb6rf-mpdecimal-4.0.1",
           "nar_hash": "sha256:0qjnpwk6ij3xfzxcmxch6495lmck7dyx9jvzd44z7zbc5pdx92mn",
           "nar_size": 223736,
@@ -2065,7 +2065,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
+        "projectSha256": "96cd08b9d5486232dccbe4a8b876ea6213f7d2759843c4f9a59d16e621bf345d"
       },
       "environment": {
         "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -2413,8 +2413,8 @@
             "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
             "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
           ],
-          "closure": "xqps58gykwh7y9vyxdlp6frzs5460abj-python3-3.14.7",
-          "version": "3.14.7"
+          "closure": "8ghvzgvls30vfjkwq5m7nnw0xxd8q8j0-python3-3.14.10",
+          "version": "3.14.10"
         },
         "ripgrep": {
           "closure": "lw5h7x6kxqdx6m8wnsqjjzj6fd1i9x2j-ripgrep-15.2.0",
@@ -2585,8 +2585,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
-        "inventory_sha256": "69cf4152c17e8596aa81bf8374f33c0af8acfe7a5dcc04a5fa87f179995f5392",
+        "environment_sha256": "fc6c7748966b491bc627c3415e3a061bb5d16e5cde2e1082c24f9c4cabb07e7c",
+        "inventory_sha256": "79aae586a390b8271daf8882547ab71cf57a8d368b2451a83dd200a1e9cb3f03",
         "profile": null,
         "version": 2
       },
@@ -2994,6 +2994,9 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "r6knk6hm9l6wsvf2bxwvd32c2k4ccaxx-util-linux-2.42.3-lib"
           ]
+        },
+        {
+          "hash_name": "7i9p9l44dwi72wclfcqrn26vijw994yi-python3-3.14.10"
         },
         {
           "hash_name": "7miqa97jp58gh795298wvqf6a0qkrrrq-python3-3.14.7-env",
@@ -4020,9 +4023,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222"
           ]
-        },
-        {
-          "hash_name": "sm5q5cmv58frx1mcjn9p91hsd4ppy2d2-python3-3.14.7"
         },
         {
           "hash_name": "srkry93vij3paj6ngywynwndvpdfr000-perl5.42.3-Net-SMTP-SSL-1.04",
@@ -5137,7 +5137,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
+        "projectSha256": "96cd08b9d5486232dccbe4a8b876ea6213f7d2759843c4f9a59d16e621bf345d"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/f8n589x4ylycnji497pldwhcfhmf3kvz-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8/lib",
@@ -5532,8 +5532,8 @@
             "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
             "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
           ],
-          "closure": "sm5q5cmv58frx1mcjn9p91hsd4ppy2d2-python3-3.14.7",
-          "version": "3.14.7"
+          "closure": "7i9p9l44dwi72wclfcqrn26vijw994yi-python3-3.14.10",
+          "version": "3.14.10"
         },
         "ripgrep": {
           "closure": "knhpzwcavw3d68lcq14f71d4ag8ykgz1-ripgrep-15.2.0",
@@ -5711,8 +5711,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "f38ec9335dbc5375cb48c858b0af83a444e5351ee6f06fe06119bc3e18ccf9e5",
-        "inventory_sha256": "828fb5424d5741d1248723eecfa4e2aad004b8033cc723678a0eb35a36a2c42c",
+        "environment_sha256": "fc6c7748966b491bc627c3415e3a061bb5d16e5cde2e1082c24f9c4cabb07e7c",
+        "inventory_sha256": "3d6dcc04f7129407c478a1a724196ac875f35893787333100bf3b4bb934d11cb",
         "profile": null,
         "version": 2
       },
@@ -5901,9 +5901,6 @@
             "51aa02zh6by4x3h5l8lzwfci2029fbxd-oniguruma-6.9.10-lib",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
-        },
-        {
-          "hash_name": "53gql97j755v71rakb45xcrxcc0wg9mj-python3-3.14.7"
         },
         {
           "hash_name": "53pxakn1y52i0m0fklnb8xfhas93l3fi-tcb-1.2",
@@ -6385,6 +6382,9 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8"
           ]
+        },
+        {
+          "hash_name": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10"
         },
         {
           "hash_name": "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46",
@@ -8263,7 +8263,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "01111c57b1d8c1c441040b77478fdfc1524380937d1da752a7983889f655d76c"
+        "projectSha256": "96cd08b9d5486232dccbe4a8b876ea6213f7d2759843c4f9a59d16e621bf345d"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib:$ENVE_STORE_DIR/adr7l6vazpqqjy2wab0v27pzp17c4sq6-clang-21.1.8-lib/lib:$ENVE_STORE_DIR/cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8/lib",
@@ -8658,8 +8658,8 @@
             "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
             "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev"
           ],
-          "closure": "53gql97j755v71rakb45xcrxcc0wg9mj-python3-3.14.7",
-          "version": "3.14.7"
+          "closure": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10",
+          "version": "3.14.10"
         },
         "ripgrep": {
           "closure": "vli6118fdbngwy46j1w741ansmrzfszr-ripgrep-15.2.0",
