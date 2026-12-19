@@ -12,7 +12,7 @@ jest.setTimeout(30000)
 
 // Mirrors the SESSION_RECORDING_V2_S3_* defaults, so it shares session replay's store and bucket.
 // SeaweedFS gives each bucket its own volume slots, and a test bucket per run would use them up.
-const ENDPOINT = 'http://localhost:19000'
+const ENDPOINT = process.env.SESSION_RECORDING_V2_S3_ENDPOINT ?? 'http://localhost:19000'
 const BUCKET = 'posthog'
 // URL-significant characters on purpose (the percent-encoded CopySource was a
 // prior review finding, and only a real implementation can falsify it); a
