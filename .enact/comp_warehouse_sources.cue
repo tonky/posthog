@@ -8,7 +8,7 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "."
-		depends_on:       ["py-root"]
+		depends_on:       ["py-root", "base_src"]
 		watch_paths: [
 			"products/warehouse_sources/sources/**",
 			"showcase/scripts/run_sharded_pytest.sh",

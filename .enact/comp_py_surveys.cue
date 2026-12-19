@@ -20,7 +20,7 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/py/enve.cue"
 		root:             "."
-		depends_on:       ["py-root", "test_db"]
+		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/surveys/backend/**",
 			"showcase/scripts/run_sharded_pytest.sh",
@@ -43,6 +43,7 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
+			default_target: "products/surveys/backend"
 			tests: [
 				"products/surveys/backend/**/test_*.py",
 				"products/surveys/backend/**/*_test.py",
@@ -53,9 +54,10 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/surveys/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
+				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs"]
 			}]
 		}
 		uses: _pyBackendServices

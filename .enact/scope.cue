@@ -42,7 +42,7 @@ pipeline: {
 		"nodejs/tests/service-e2e/**",
 		"orca.yaml", "otel-collector-config.dev.yaml",
 		"owners.yaml", "packages/llm-normalizer/**", "playwright/**", "postcss.config.js",
-		"posthog/*", "posthog/*/**", "posthog.json", "products/README.md",
+		"posthog/dags/**", "posthog.json", "products/README.md",
 		"products/__init__.py",
 		"products/access_control/**",
 		"products/account_audits/**",
