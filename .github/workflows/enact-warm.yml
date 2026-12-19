@@ -2171,9 +2171,9 @@ jobs:
           docker
           infra
           .enact/env/nodejs
-          .github/workflows/update-ai-costs.yml
           products/mobile/src/features/replay/web/phonePlayer.generated.replay
           .enact/env/nodejs-rust
+          .github/workflows/update-ai-costs.yml
           services/oauth-proxy
           tools/openapi-codegen
           .github/scripts
