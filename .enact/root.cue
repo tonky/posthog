@@ -30,7 +30,7 @@ pipeline: components: {
 		root:             "."
 		environment_file: ".enact/env/py/enve.cue"
 		depends_on:  ["root"]
-		watch_paths: ["pyproject.toml", "uv.lock", "tools/hogli/**", "tools/hogli-commands/**", "packages/owners-yaml/**", "packages/personhog-proto/**"]
+		watch_paths: ["pyproject.toml", "uv.lock", "showcase/scripts/setup_python.sh", "tools/hogli/**", "tools/hogli-commands/**", "packages/owners-yaml/**", "packages/personhog-proto/**"]
 		workspace_scope: include: ["bin", "showcase/scripts", "tools/hogli", "tools/hogli-commands", "packages/owners-yaml", "packages/personhog-proto"]
 	}
 }

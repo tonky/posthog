@@ -452,7 +452,7 @@ jobs:
         run: enact ci deps install python --manager uv
         env:
           ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '.enact/env/py/enve.cue' }}
-          ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+          ENACT_PYTHON_INSTALL: bash showcase/scripts/setup_python.sh backend
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
     - name: Execute Component Task
