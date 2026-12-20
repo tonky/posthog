@@ -111,7 +111,7 @@ profiles: dev: schema.#Profile & {
 		_pnpm,
 		pkgs.go & {version: "1.26"},
 		_uv,
-		pkgs.git,
+		{pname: "gitMinimal"},
 		"bash",
 		"coreutils",
 		"diffutils",
