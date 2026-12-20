@@ -5,7 +5,8 @@ pipeline: components: replay_shared: {
 	kind:        "library"
 	root:        "common/replay-shared"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["common/replay-shared/**", "frontend/jest.quarantine.ts", ".github/scripts/jest-retries.cjs", ".enact/comp_replay_shared.cue"]
 	workspace_scope: include: ["common/replay-shared", "frontend", ".github/scripts", "patches", "bin"]
 	recorder: "trace"

@@ -7,7 +7,8 @@ pipeline: components: frontend: {
 	kind:        "service"
 	root:        "frontend"
 	depends_on:  ["js-root", "quill", "replay_shared", "hogvm"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: [
 		"frontend/**",
 		"products/*/frontend/**",

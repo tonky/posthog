@@ -5,7 +5,8 @@ pipeline: components: hogvm: {
 	kind:        "library"
 	root:        "common/hogvm/typescript"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["common/hogvm/**", ".enact/comp_hogvm.cue"]
 	workspace_scope: include: ["common/hogvm", "patches", "bin"]
 	recorder: "trace"

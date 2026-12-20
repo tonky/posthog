@@ -5,7 +5,8 @@ pipeline: components: agent_proxy: {
 	kind:        "service"
 	root:        "services/agent-proxy"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["services/agent-proxy/**", "ee/hogai/sandbox/turn_event_contract.json", ".enact/comp_agent_proxy.cue"]
 	workspace_scope: include: ["services/agent-proxy", "ee/hogai/sandbox", "patches", "bin"]
 	recorder: "trace"

@@ -34,7 +34,7 @@ PROTECTED_SNAPSHOT_ROOT="${ENACT_PROTECTED_SNAPSHOT_DIR:-${HOME%/}/.cache/enact/
 pg_template() {
     local sub=$1
     shift
-    "${ENACT_EXE:-${ENACT_BIN:-enact}}" helper pg-template "$sub" \
+    ENACT_ENVIRONMENT_FILE=".enact/env/py/enve.cue" "${ENACT_EXE:-${ENACT_BIN:-enact}}" helper pg-template "$sub" \
         --schema-file products/db_routing.yaml \
         --schema-file posthog/product_db_config.py \
         --schema-file posthog/product_db_router.py \

@@ -5,7 +5,8 @@ pipeline: components: openapi_codegen: {
 	kind:        "library"
 	root:        "tools/openapi-codegen"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["tools/openapi-codegen/**", ".enact/comp_openapi_codegen.cue"]
 	workspace_scope: include: ["tools/openapi-codegen", "patches", "bin"]
 	recorder: "trace"
