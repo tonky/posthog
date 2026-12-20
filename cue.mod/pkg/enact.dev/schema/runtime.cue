@@ -194,6 +194,8 @@ import "time"
 	workspace?: string
 	// CARGO_TARGET_DIR or `.cargo/config.toml`'s `build.target-dir`; default `<workspace>/target`.
 	target_dir?: string
+	// Optional declarative warm build command for `warm-indexed-rust` in this workspace.
+	warm_command?: string
 }
 
 // Browsers a component's tests drive. CI restores `path` from a cache keyed on
