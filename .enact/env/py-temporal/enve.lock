@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "71e524b43348dc42e5e86b2671604de196cacbc770dd963307b50e82dae86b75",
-        "inventory_sha256": "38d7476bc84843c2d314c238187d16e61c8828988ddbb10237d9de5a970d3990",
+        "environment_sha256": "da4da023588b1a380e1490cb83399fa7f3806edcea43b46b2a72d4fa70aa91a5",
+        "inventory_sha256": "f3fa79ffdd10b5b60a40546f8db1db2f3b6e0a11d6cc712a97a16faaa38d26a8",
         "profile": null,
         "version": 2
       },
@@ -1295,7 +1295,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "9bde92a151e24171b438433e58a4eb41598321850ffb969d282d7530a06aef85"
+        "projectSha256": "da525a22224590011e920bdbd6ca29154ec2ffd3333e1c74996d6d9579eb4d6c"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -1843,8 +1843,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "71e524b43348dc42e5e86b2671604de196cacbc770dd963307b50e82dae86b75",
-        "inventory_sha256": "93c2bb30be0039ca84cb3e9e9e1bdefb5c11e11053f64c8a6e74822f19d51f6a",
+        "environment_sha256": "da4da023588b1a380e1490cb83399fa7f3806edcea43b46b2a72d4fa70aa91a5",
+        "inventory_sha256": "1b8810be51e06a00a68b0ba58a2c62d879c066aa1522f5c7ad5469191d8da4b2",
         "profile": null,
         "version": 2
       },
@@ -2033,9 +2033,6 @@
           "nar_hash": "sha256:1svg8wvqhl7sr3jfzf2wr1g9wg27dl49i7k6sn2s0mwqharqlcf1",
           "nar_size": 4968,
           "references": []
-        },
-        {
-          "hash_name": "3rjqzq3gj7whf1v7b748fs1nnvl8nrfr-tzdir-shim-2.0.0"
         },
         {
           "hash_name": "3ygssqsji7w2izhlzsqrxc3bin43v5hq-clickhouse-26.9.5.2"
@@ -3311,40 +3308,6 @@
             49,
             25
           ],
-          "tzdir-shim": [
-            174,
-            190,
-            69,
-            56,
-            113,
-            236,
-            168,
-            92,
-            185,
-            215,
-            116,
-            9,
-            115,
-            239,
-            144,
-            91,
-            15,
-            203,
-            193,
-            82,
-            179,
-            130,
-            178,
-            38,
-            29,
-            122,
-            34,
-            230,
-            254,
-            139,
-            251,
-            175
-          ],
           "uv": [
             209,
             114,
@@ -3973,7 +3936,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "9bde92a151e24171b438433e58a4eb41598321850ffb969d282d7530a06aef85"
+        "projectSha256": "da525a22224590011e920bdbd6ca29154ec2ffd3333e1c74996d6d9579eb4d6c"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -4096,6 +4059,21 @@
           },
           "version": "5.3p15"
         },
+        "binutils": {
+          "closure": "j7hs7iam6fi7d9mk9iq8cc9sk0875hgg-binutils-wrapper-2.46",
+          "outputs": [
+            "j7hs7iam6fi7d9mk9iq8cc9sk0875hgg-binutils-wrapper-2.46"
+          ],
+          "source": {
+            "attr": "binutils",
+            "build": 347089047,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.46"
+        },
         "brotli": {
           "closure": "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0",
           "outputs": [
@@ -4199,6 +4177,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "3.12"
+        },
+        "gcc": {
+          "closure": "99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0",
+          "outputs": [
+            "99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0"
+          ],
+          "source": {
+            "attr": "gcc",
+            "build": 347105965,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "16.2.0"
         },
         "gcc-unwrapped": {
           "closure": "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
@@ -4443,52 +4436,6 @@
           },
           "version": "1.8.3"
         },
-        "tzdir-shim": {
-          "buildIdentity": [
-            174,
-            190,
-            69,
-            56,
-            113,
-            236,
-            168,
-            92,
-            185,
-            215,
-            116,
-            9,
-            115,
-            239,
-            144,
-            91,
-            15,
-            203,
-            193,
-            82,
-            179,
-            130,
-            178,
-            38,
-            29,
-            122,
-            34,
-            230,
-            254,
-            139,
-            251,
-            175
-          ],
-          "buildInputs": [
-            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
-            "99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0",
-            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
-            "j7hs7iam6fi7d9mk9iq8cc9sk0875hgg-binutils-wrapper-2.46",
-            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
-          ],
-          "closure": "3rjqzq3gj7whf1v7b748fs1nnvl8nrfr-tzdir-shim-2.0.0",
-          "libraries": true,
-          "version": "2.0.0"
-        },
         "util-linux": {
           "closure": "ni2yax04sskgrz0nb0y9n578rn6qc467-util-linux-2.42.3-bin",
           "outputs": [
@@ -4552,8 +4499,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "71e524b43348dc42e5e86b2671604de196cacbc770dd963307b50e82dae86b75",
-        "inventory_sha256": "21b310b0f3e3eb5c8bfc0fc65060aa915d6c8b9de71ea63d71a4e74488017ac6",
+        "environment_sha256": "da4da023588b1a380e1490cb83399fa7f3806edcea43b46b2a72d4fa70aa91a5",
+        "inventory_sha256": "8291a2b261f3e7f5902da85291618778d5774461c8ef9b0c57f0fd22de64b6d2",
         "profile": null,
         "version": 2
       },
@@ -5728,9 +5675,6 @@
           ]
         },
         {
-          "hash_name": "x5p629jd3bqlcjs9c3xr3j4q4w5rqx78-tzdir-shim-2.0.0"
-        },
-        {
           "hash_name": "x890di8agmyh7h7cbnrpj5rajlfs7ghk-shadow-4.20.2",
           "nar_hash": "sha256:0a2p7sg6z1jxw5j3cq52r0nkkb3376qh16qk8gviv1li88k6q61s",
           "nar_size": 4653808,
@@ -6019,40 +5963,6 @@
             139,
             49,
             25
-          ],
-          "tzdir-shim": [
-            174,
-            190,
-            69,
-            56,
-            113,
-            236,
-            168,
-            92,
-            185,
-            215,
-            116,
-            9,
-            115,
-            239,
-            144,
-            91,
-            15,
-            203,
-            193,
-            82,
-            179,
-            130,
-            178,
-            38,
-            29,
-            122,
-            34,
-            230,
-            254,
-            139,
-            251,
-            175
           ],
           "uv": [
             209,
@@ -6682,7 +6592,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "9bde92a151e24171b438433e58a4eb41598321850ffb969d282d7530a06aef85"
+        "projectSha256": "da525a22224590011e920bdbd6ca29154ec2ffd3333e1c74996d6d9579eb4d6c"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -6805,6 +6715,21 @@
           },
           "version": "5.3p15"
         },
+        "binutils": {
+          "closure": "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46",
+          "outputs": [
+            "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46"
+          ],
+          "source": {
+            "attr": "binutils",
+            "build": 347089041,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "2.46"
+        },
         "brotli": {
           "closure": "img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0",
           "outputs": [
@@ -6908,6 +6833,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "3.12"
+        },
+        "gcc": {
+          "closure": "j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0",
+          "outputs": [
+            "j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0"
+          ],
+          "source": {
+            "attr": "gcc",
+            "build": 347105966,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "16.2.0"
         },
         "gcc-unwrapped": {
           "closure": "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
@@ -7151,52 +7091,6 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "1.8.3"
-        },
-        "tzdir-shim": {
-          "buildIdentity": [
-            174,
-            190,
-            69,
-            56,
-            113,
-            236,
-            168,
-            92,
-            185,
-            215,
-            116,
-            9,
-            115,
-            239,
-            144,
-            91,
-            15,
-            203,
-            193,
-            82,
-            179,
-            130,
-            178,
-            38,
-            29,
-            122,
-            34,
-            230,
-            254,
-            139,
-            251,
-            175
-          ],
-          "buildInputs": [
-            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
-            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
-            "fy8mxgdjvjvmagv2igmj428a9j17hpcf-binutils-wrapper-2.46",
-            "j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0",
-            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev"
-          ],
-          "closure": "x5p629jd3bqlcjs9c3xr3j4q4w5rqx78-tzdir-shim-2.0.0",
-          "libraries": true,
-          "version": "2.0.0"
         },
         "util-linux": {
           "closure": "vhz3kzcdznprs2wflg44szkbrfji9z3v-util-linux-2.42.3-bin",

@@ -466,11 +466,6 @@ def resolve_tzdir(root: Path, env: Mapping[str, str]) -> str | None:
 def maybe_build_tz_shim(root: Path, env: Mapping[str, str], os_name: str) -> str:
     if Path("/usr/share/zoneinfo").is_dir() or not env.get("TZDIR") or os_name != "Linux":
         return ""
-    for lib_dir in env.get("LD_LIBRARY_PATH", "").split(":"):
-        if lib_dir:
-            prebuilt = Path(lib_dir) / "tzdir-shim-v2.so"
-            if prebuilt.is_file() and prebuilt.stat().st_size > 0:
-                return str(prebuilt)
     if not shutil.which("cc", path=env.get("PATH")):
         return ""
     state_dir = root / ".enact" / "state"

@@ -291,22 +291,3 @@ Nisshi: schema.#ArchiveBuildSpec & {
 		"$out/bin/nisshi" --version
 		"""
 }
-
-// Pre-built Linux LD_PRELOAD shim remapping /usr/share/zoneinfo -> $TZDIR so Python test
-// jobs don't need gcc + binutils at runtime.
-TzdirShim: schema.#GenericBuildSpec & {
-	pname:     "tzdir-shim"
-	version:   "2.0.0"
-	src:       "../../../enve/tools/tzdir-shim"
-	platforms: ["linux"]
-	libraries: true
-	buildInputs: [
-		{pname: "gcc"},
-		{pname: "binutils"},
-	]
-	buildScript: """
-		set -eu
-		mkdir -p "$out/lib"
-		gcc -shared -fPIC -O2 -fno-stack-protector "$src/tzdir_shim.c" -o "$out/lib/tzdir-shim-v2.so"
-		"""
-}
