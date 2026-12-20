@@ -43,6 +43,11 @@ pipeline: components: {
 				"posthog/temporal/**/*_test.py",
 				"posthog/api/test/test_team_deletion.py",
 			]
+			// Helper modules matching test_*.py that collect 0 pytest items (withhold pass-reuse binding).
+			exclude: [
+				"posthog/temporal/ingestion_acceptance_test/test_cases_discovery.py",
+				"posthog/temporal/common/test_utils.py",
+			]
 			fallback: "none"
 		}
 		jobs: test: {
