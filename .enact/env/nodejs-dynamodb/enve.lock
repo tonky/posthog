@@ -2,29 +2,12 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "5f0626158f0ddf825a8a0bcf0d6530f322684393d34fe24f243019de3aab937e",
-        "inventory_sha256": "d0f07fd5d2168f7852398bda09e54fd3aa80d14f45adb6b1943df7de06c7fea3",
+        "environment_sha256": "989249357b5178c96a17287044b31847c647103e9aacc237ed0bf7313f0b299f",
+        "inventory_sha256": "40ab8e507a8c44049c588b314ada016131542ca4ede578c2a418d224bf9d2c65",
         "profile": null,
         "version": 2
       },
       "closures": [
-        {
-          "hash_name": "04csq5w63mlfl2vd4z51cw9jh52ybafp-perl5.42.3-CGI-4.59",
-          "nar_hash": "sha256:0rr15fm37xyqqg8zd6kqjyp8251nnpv4342gq02611rn69c5padk",
-          "nar_size": 324280,
-          "references": [
-            "04csq5w63mlfl2vd4z51cw9jh52ybafp-perl5.42.3-CGI-4.59",
-            "x8fh6wjcphyc3yyzrfxarhga4hppsv2l-perl5.42.3-HTML-Parser-3.85"
-          ]
-        },
-        {
-          "hash_name": "0crhz5px9cf7b21vhpfw7a2ci2sgfacf-perl5.42.3-libnet-3.15",
-          "nar_hash": "sha256:1r30m03y6i56vdjfr3r7x2fmqw38c8a3sa2rhw8q9b5xn567364k",
-          "nar_size": 216056,
-          "references": [
-            "0crhz5px9cf7b21vhpfw7a2ci2sgfacf-perl5.42.3-libnet-3.15"
-          ]
-        },
         {
           "hash_name": "0d63j9ma2simwi7ahsibd3a7vpca99ws-bootstrap-tools",
           "nar_hash": "sha256:1clxbbsf2359199ar2qz0znxm3s3af1ld6kdbix35w7xf3csw5b7",
@@ -34,51 +17,12 @@
           ]
         },
         {
-          "hash_name": "0f4p7kbl8hsdvynpk8n951bcbdx7qn3j-git-2.55.0-doc",
-          "nar_hash": "sha256:1mp66a84bk4lkgxqh03zk5kqdqrcqb6a5r2p6pzfhignwmnmyqzx",
-          "nar_size": 16297536,
-          "references": []
-        },
-        {
-          "hash_name": "0fz1gcmyam04pahr91fzjph2c5mi6rv0-bzip2-1.0.8",
-          "nar_hash": "sha256:1gflxppaw5x0wwp2sw30af5xza6vfvx229mqckqfmr8dfkfx2f61",
-          "nar_size": 104232,
-          "references": [
-            "0fz1gcmyam04pahr91fzjph2c5mi6rv0-bzip2-1.0.8"
-          ]
-        },
-        {
           "hash_name": "0k4r9hnfbnyngn5f3j31siddfs0iglwl-sqlite-3.53.3",
           "nar_hash": "sha256:1gqqbxb2qcsyrlkqz43w6zb02y17sfvj0fbwhrp9wx02dnccnv6v",
           "nar_size": 6408880,
           "references": [
             "0k4r9hnfbnyngn5f3j31siddfs0iglwl-sqlite-3.53.3",
             "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "0kcws5blwbdyxqxjd1w8hjipz61xny3k-python3-3.14.7",
-          "nar_hash": "sha256:1r1qq24pj9f7g2qap94905l24dq63abwsdjajafymagy7gb8jqlz",
-          "nar_size": 121142480,
-          "references": [
-            "0fz1gcmyam04pahr91fzjph2c5mi6rv0-bzip2-1.0.8",
-            "0k4r9hnfbnyngn5f3j31siddfs0iglwl-sqlite-3.53.3",
-            "0kcws5blwbdyxqxjd1w8hjipz61xny3k-python3-3.14.7",
-            "2xyjpks2z1i91klny38h789j483fpz4x-libffi-40",
-            "8kn5h4pkns2wf662nvifg08vvz41c0dl-zstd-1.5.7",
-            "9496m45iskps77ngzq2i16a7snig4dx9-xz-5.8.4",
-            "c1jd49qp0wc5a9nzm2k6m7lw127z8v8x-mailcap-2.1.54",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "ji7chjspdr4nxh0wys6n9klf13l9cxjb-apple-sdk-14.4",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
-            "n9925m4950mn5i2bmlh50lds2ih6yg1v-ncurses-6.6",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "q34491gza1y1ghi36zj4c5zg2p5q02xc-readline-8.3p3",
-            "rhri8qncla0wkx4wpl10a48lxai3ng5b-tzdata-2026d",
-            "rj5p6rhnxpx4cprpx8y1yqpmh6npmbl3-gdbm-1.26-lib",
-            "v1zb8pqd25hsj0wd748nfczsa8ygciba-clang-wrapper-21.1.8",
-            "vj96qf8wawcr0i9wvg191ij0n7y59dg4-expat-2.8.5",
-            "xr5dvsavhkvb7bn1ga0mal6dgd7lb6rf-mpdecimal-4.0.1"
           ]
         },
         {
@@ -100,14 +44,6 @@
           ]
         },
         {
-          "hash_name": "0z16js9y8bcci6f4h1ijqzzl994j742j-perl5.42.3-FCGI-ProcManager-0.28",
-          "nar_hash": "sha256:16mk31mlwn8irnras62y0627m47fwzfmvxfxq2v1d4iiadk8csw1",
-          "nar_size": 28224,
-          "references": [
-            "0z16js9y8bcci6f4h1ijqzzl994j742j-perl5.42.3-FCGI-ProcManager-0.28"
-          ]
-        },
-        {
           "hash_name": "0zly2paqx9cz5mpz7g4mvr6fpwhd2vs5-libffi-3.8.0",
           "nar_hash": "sha256:1ayisjkhmr0qzinarx1g3kzb9ipywx6q8x76vxjqdyk7prs4q9rw",
           "nar_size": 122160,
@@ -121,17 +57,6 @@
           "nar_size": 571168,
           "references": [
             "138qz64mxhacm6jhlxxfibr3bjzfyk20-iana-etc-20251215"
-          ]
-        },
-        {
-          "hash_name": "19hvhv87j7pfv4s8773fg23hrplj71a4-ncurses-6.6-dev",
-          "nar_hash": "sha256:1vwbqms4nfrh72ywrvwkyqagjljb758554za45v5mnlmm8zcf0a5",
-          "nar_size": 401888,
-          "references": [
-            "19hvhv87j7pfv4s8773fg23hrplj71a4-ncurses-6.6-dev",
-            "bsqp1rvs4jf1v4wbhsg9d9yx1vma7754-ncurses-6.6-man",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "n9925m4950mn5i2bmlh50lds2ih6yg1v-ncurses-6.6"
           ]
         },
         {
@@ -191,29 +116,11 @@
           ]
         },
         {
-          "hash_name": "1rh05wa3wd9w1j01pkmrzsgymljl3x3v-perl5.42.3-HTTP-Cookies-6.10",
-          "nar_hash": "sha256:0q4j5gcq84r7n9pdqxax4a1pcnvqy5c33h6bqpxjhbwkxwq08603",
-          "nar_size": 41368,
-          "references": [
-            "1rh05wa3wd9w1j01pkmrzsgymljl3x3v-perl5.42.3-HTTP-Cookies-6.10",
-            "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02"
-          ]
-        },
-        {
           "hash_name": "1w18ngbqfvqbkjr9754cqr7pzdpvnm9m-db-5.3.28",
           "nar_hash": "sha256:0wd7s05kykpfp550bj3r6iw8r9g1kh5n7i6p8qc1gygzvyyp5d8d",
           "nar_size": 3189344,
           "references": [
             "1w18ngbqfvqbkjr9754cqr7pzdpvnm9m-db-5.3.28"
-          ]
-        },
-        {
-          "hash_name": "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-          "nar_hash": "sha256:0087xk8fz14zljhdldjv5krq54rhs81n949hf6p9wk3vf3p50il3",
-          "nar_size": 16912,
-          "references": [
-            "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-            "r5j2gqcdmk3qqnhk70p3sdlcd1njzjww-perl5.42.3-TimeDate-2.33"
           ]
         },
         {
@@ -223,15 +130,6 @@
           "references": [
             "227a23pxxq95x6b9bfd9cv71342h5ay9-ada-4.0.0-dev",
             "xnplrklpgyn80wr6hmvwsmxybphhndzy-ada-4.0.0"
-          ]
-        },
-        {
-          "hash_name": "26f5k4w5psnj9nd705igvvplr55wphaw-perl5.42.3-Net-SSLeay-1.92",
-          "nar_hash": "sha256:1hrks4h3zx9smnxvgx5wdn0ai6n1sl6vna95fxx1dicfyppf20l4",
-          "nar_size": 1145480,
-          "references": [
-            "26f5k4w5psnj9nd705igvvplr55wphaw-perl5.42.3-Net-SSLeay-1.92",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8"
           ]
         },
         {
@@ -249,14 +147,6 @@
           "references": [
             "2gq466fs0wgl10m3ic1hyxkck1y36dfh-c-ares-1.34.8-dev",
             "ga5s56njhaqwjphbz0rw0y66321bri6c-c-ares-1.34.8"
-          ]
-        },
-        {
-          "hash_name": "2xyjpks2z1i91klny38h789j483fpz4x-libffi-40",
-          "nar_hash": "sha256:0csr824sh82pnk0gdcfgr2kjz74kmasaqvvga1zc8ws4l1wi8rj2",
-          "nar_size": 155392,
-          "references": [
-            "2xyjpks2z1i91klny38h789j483fpz4x-libffi-40"
           ]
         },
         {
@@ -278,23 +168,6 @@
             "c1jd49qp0wc5a9nzm2k6m7lw127z8v8x-mailcap-2.1.54",
             "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96",
             "rhri8qncla0wkx4wpl10a48lxai3ng5b-tzdata-2026d"
-          ]
-        },
-        {
-          "hash_name": "3s0pgpndcsz9k52xm39xs6labmmw2iy0-perl5.42.3-Net-HTTP-6.23",
-          "nar_hash": "sha256:123x7zqkixx4cpqf6jjdaajyhp60azsfbyfxqg568cl1s16szrg9",
-          "nar_size": 38696,
-          "references": [
-            "3s0pgpndcsz9k52xm39xs6labmmw2iy0-perl5.42.3-Net-HTTP-6.23",
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36"
-          ]
-        },
-        {
-          "hash_name": "4138zz6aaq9qd0h0s2k4n3v2pvgprv29-libresolv-96-dev",
-          "nar_hash": "sha256:0m56ya8b5qlqbf7qvii08kc4g991yalp8gkv8fski1zjb7q4w3ir",
-          "nar_size": 75872,
-          "references": [
-            "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96"
           ]
         },
         {
@@ -330,21 +203,7 @@
           ]
         },
         {
-          "hash_name": "5jplcvz3yprnb7cm2xv6mw5919qsvxz9-perl5.42.3-MIME-Base32-1.303",
-          "nar_hash": "sha256:00h2lbklvycw1nqd9xdnfpnshmc6wfrmzh4b3j3py3radai7q978",
-          "nar_size": 8648,
-          "references": [
-            "5jplcvz3yprnb7cm2xv6mw5919qsvxz9-perl5.42.3-MIME-Base32-1.303"
-          ]
-        },
-        {
           "hash_name": "5n6r8frc0nv9nwrp3c3pc0xwfkfw5c08-dynamodb-local-3.3.1"
-        },
-        {
-          "hash_name": "5q3z4ymskjsg3llphljlx25j99qnb3xs-cups-headers-2.4.19",
-          "nar_hash": "sha256:03sp4wgk1pcpp59ngmh0w4igqg10d7hn28r4901p89phpc3w6pw0",
-          "nar_size": 188824,
-          "references": []
         },
         {
           "hash_name": "5qg9vvvs69p5g74ak3hdxh5d1rmak0vj-simdutf-9.1.1",
@@ -378,34 +237,6 @@
           ]
         },
         {
-          "hash_name": "66rks4sprzskalsaxifzlhy2adcz2359-perl5.42.3-IO-Compress-2.221",
-          "nar_hash": "sha256:1p69dg7s5zvrxcmcnmd1dm339j92kb2nghrfcd0pc9bdw944p56j",
-          "nar_size": 907112,
-          "references": [
-            "66rks4sprzskalsaxifzlhy2adcz2359-perl5.42.3-IO-Compress-2.221",
-            "7rvr6qjfzk2ybzn1imjw6c6qq1n1a9cr-perl-5.42.3",
-            "wkah32rkh6ndj6wbmbw17saz1zps1kr6-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "zz38k7syg2qhj2k3mz7361z5a7spwpqp-perl5.42.3-Compress-Raw-Zlib-2.222"
-          ]
-        },
-        {
-          "hash_name": "6lr0drm3mhz2bqcwh1pjy9y7znzbhia4-perl5.42.3-Clone-0.46",
-          "nar_hash": "sha256:04ccplsl13j4h49zi193caip4mjw1fdmy7axvm0iff8wlk7287l8",
-          "nar_size": 58320,
-          "references": [
-            "6lr0drm3mhz2bqcwh1pjy9y7znzbhia4-perl5.42.3-Clone-0.46"
-          ]
-        },
-        {
-          "hash_name": "6rsk7jfiamj084mwfirsg17wbcfpxpn7-perl5.42.3-HTTP-CookieJar-0.014",
-          "nar_hash": "sha256:0awada8j5arnvbz8qfvwpq9qshqmvkhlm8ps1dsycxqy665w2nql",
-          "nar_size": 26104,
-          "references": [
-            "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-            "6rsk7jfiamj084mwfirsg17wbcfpxpn7-perl5.42.3-HTTP-CookieJar-0.014"
-          ]
-        },
-        {
           "hash_name": "7bh8h4l0wgf0mp97y9c1lq8aixmf95mj-zlib-ng-2.3.3",
           "nar_hash": "sha256:0mq5qi87y2x4m4lhgnr0ds6a71srqlfsc142bxkq7m78gbh1q44q",
           "nar_size": 176360,
@@ -427,22 +258,6 @@
           "nar_size": 1190336,
           "references": [
             "7hn7f60q7cdc4iws7ndk01wfygfqpsi2-libiconv-1.19"
-          ]
-        },
-        {
-          "hash_name": "7rvr6qjfzk2ybzn1imjw6c6qq1n1a9cr-perl-5.42.3",
-          "nar_hash": "sha256:1nyijfp5m9k19cmkkhq5jvil5f74mq0lccmra7yw11y350whixj7",
-          "nar_size": 52214000,
-          "references": [
-            "4138zz6aaq9qd0h0s2k4n3v2pvgprv29-libresolv-96-dev",
-            "7rvr6qjfzk2ybzn1imjw6c6qq1n1a9cr-perl-5.42.3",
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "bv9m75iparwn90dv5192zxa8a075m4dq-compiler-rt-libc-21.1.8-dev",
-            "j5m4j3walnlw0wp6d89p0219xq5vyj7q-libcxx-21.1.6+apple-sdk-26.5",
-            "m24kxdjb0v9gj5f1sbyffh8x7l02jczg-libiconv-115.100.1-dev",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "r28pkjrbb70avjy6s615c5s3zy1xy3gd-libsbuf-14.1.0-dev",
-            "ykz8n4xawxrxz716j3v2rnn0f903ryn9-libxcrypt-4.5.2"
           ]
         },
         {
@@ -468,15 +283,6 @@
           "references": [
             "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
             "8hkmzp44hd4zgdza7zv700ify7hp4k6d-gmp-with-cxx-6.3.0"
-          ]
-        },
-        {
-          "hash_name": "8blr250w6kfd48j312d9dmqfcxk8vc73-perl5.42.3-Net-SMTP-SSL-1.04",
-          "nar_hash": "sha256:0hjcgx4zlszc1yqc282x8qhcddzzl0jpviy96zq9ycr73h4s1cpn",
-          "nar_size": 5544,
-          "references": [
-            "8blr250w6kfd48j312d9dmqfcxk8vc73-perl5.42.3-Net-SMTP-SSL-1.04",
-            "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083"
           ]
         },
         {
@@ -520,14 +326,6 @@
           ]
         },
         {
-          "hash_name": "9496m45iskps77ngzq2i16a7snig4dx9-xz-5.8.4",
-          "nar_hash": "sha256:0iycb6adhcy93bm61iw5hpfq259qifk8vnw06ckgh3gzx5cjaj65",
-          "nar_size": 185016,
-          "references": [
-            "9496m45iskps77ngzq2i16a7snig4dx9-xz-5.8.4"
-          ]
-        },
-        {
           "hash_name": "9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0",
           "nar_hash": "sha256:0kvzr2q3s6sbqz05c4398f2fcdrbaxhxq55vbccjlbhcf41gwjbc",
           "nar_size": 1019952,
@@ -564,46 +362,11 @@
           ]
         },
         {
-          "hash_name": "9pj0yyq467zw73w4lfqwv2n1f4yh46z4-clang-21.1.8-lib",
-          "nar_hash": "sha256:0g47r5jlsibanpq6shgzmxq3615dbx544k4w8bb2kyrrczr400yg",
-          "nar_size": 301541504,
-          "references": [
-            "9pj0yyq467zw73w4lfqwv2n1f4yh46z4-clang-21.1.8-lib",
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib"
-          ]
-        },
-        {
           "hash_name": "9ywm9qb8v8dn4m3g9z0ycqcvsmj418wj-libev-4.33",
           "nar_hash": "sha256:11nyj829jhnbyhfjx0v62anrxrvfqpm160wz3iah7h93wwg1367p",
           "nar_size": 234552,
           "references": [
             "9ywm9qb8v8dn4m3g9z0ycqcvsmj418wj-libev-4.33"
-          ]
-        },
-        {
-          "hash_name": "9zr22p7w74pz6jviy2qy9g4bnn0zlafa-clang-21.1.8",
-          "nar_hash": "sha256:1mp61gcgzpm44zihlvkm8kyxq2x8my14c6s3s1lngly0h7im01nh",
-          "nar_size": 46584224,
-          "references": [
-            "9pj0yyq467zw73w4lfqwv2n1f4yh46z4-clang-21.1.8-lib",
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib"
-          ]
-        },
-        {
-          "hash_name": "a389zrziq7wll0g9xa3018zynqfjvkkz-ld64-957.1-lib",
-          "nar_hash": "sha256:1j18xc9fkzfgkw7jjbdbfaa4ninqa8ck2rcf10vh8bp2ga8v7f5z",
-          "nar_size": 55344,
-          "references": [
-            "a389zrziq7wll0g9xa3018zynqfjvkkz-ld64-957.1-lib",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8"
-          ]
-        },
-        {
-          "hash_name": "a3i1ash0qjsbsna2f62laqjf23ssw45l-perl5.42.3-TermReadKey-2.38",
-          "nar_hash": "sha256:0l46zbx02skzjx5v36pybnwyms01xgkyssivdplmwdzc2zqnl969",
-          "nar_size": 71560,
-          "references": [
-            "a3i1ash0qjsbsna2f62laqjf23ssw45l-perl5.42.3-TermReadKey-2.38"
           ]
         },
         {
@@ -623,25 +386,6 @@
           "nar_size": 193320,
           "references": [
             "aga39giq6qzlrqxri5xah1mrvrl8cad3-lz4-1.10.0-lib"
-          ]
-        },
-        {
-          "hash_name": "ajm52lvz7w1nyz0l4x0qy601bf14cki8-xcbuild-0.1.1-unstable-2019-11-20",
-          "nar_hash": "sha256:1hhm8hsh5c113ya4kyvrz6c92mfhqxliszkd9cq9rvas2z24v2ax",
-          "nar_size": 4538200,
-          "references": [
-            "ajm52lvz7w1nyz0l4x0qy601bf14cki8-xcbuild-0.1.1-unstable-2019-11-20",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "z1xkb1z8gb94anq0dm7ppm92wvjpcyy3-libxml2-2.15.4"
-          ]
-        },
-        {
-          "hash_name": "ak5yjnphlhn8lx51vinhx1wiyjxg1fsp-llvm-21.1.8",
-          "nar_hash": "sha256:1ynvlj0zvvw14rhbii67cj42p31px4qrh2dajr8jk7ribi5a9qc8",
-          "nar_size": 104468184,
-          "references": [
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2"
           ]
         },
         {
@@ -668,20 +412,6 @@
           "references": [
             "46pwminnw8wb816g09c0f56gmr860asi-llhttp-9.4.3",
             "bqw40w4pzjy30jsw0z2vyifsacjhwlf6-llhttp-9.4.3-dev"
-          ]
-        },
-        {
-          "hash_name": "bsqp1rvs4jf1v4wbhsg9d9yx1vma7754-ncurses-6.6-man",
-          "nar_hash": "sha256:1g5888vclxclndz5c3lh7d831vx9qvg66cky9cqhsr19nysam7qd",
-          "nar_size": 668376,
-          "references": []
-        },
-        {
-          "hash_name": "bv9m75iparwn90dv5192zxa8a075m4dq-compiler-rt-libc-21.1.8-dev",
-          "nar_hash": "sha256:0m4bx51nnadig3k721rxh7ypx7waazx5876m2qbv3x4jwnjhr4bn",
-          "nar_size": 774208,
-          "references": [
-            "hay5zp3kq30gzdmrpdq7rqppqj379hl4-compiler-rt-libc-21.1.8"
           ]
         },
         {
@@ -727,14 +457,6 @@
           ]
         },
         {
-          "hash_name": "chqs6xblyhfzkghnf20ay6vygrls2kgg-perl5.42.3-LWP-MediaTypes-6.04",
-          "nar_hash": "sha256:1dvsz6aa7aibp6a7lla4fdvr35ja2s1qsanfg11k2vbjsdyjab0n",
-          "nar_size": 60168,
-          "references": [
-            "chqs6xblyhfzkghnf20ay6vygrls2kgg-perl5.42.3-LWP-MediaTypes-6.04"
-          ]
-        },
-        {
           "hash_name": "cs6639hb4vvnmc829afcpcprpq7smlvg-util-linux-2.42.3-bin",
           "nar_hash": "sha256:0qx6d79pgpjajqcgq305xq1c1xzbrml5kkpqbz24szd0xhsxxhnw",
           "nar_size": 2823704,
@@ -746,14 +468,6 @@
           ]
         },
         {
-          "hash_name": "cyfhvbjl8axx1zns5n49zyhfmz2bji5c-xcbuild-0.1.1-unstable-2019-11-20-xcrun",
-          "nar_hash": "sha256:0hk54yrg2gpbdivr4f9001gqnsdkrv2jxgr4x1j0nplvqm9r0x34",
-          "nar_size": 536,
-          "references": [
-            "ajm52lvz7w1nyz0l4x0qy601bf14cki8-xcbuild-0.1.1-unstable-2019-11-20"
-          ]
-        },
-        {
           "hash_name": "d73j7348argskpyvj28wq8n65mj6yg9x-gettext-1.0",
           "nar_hash": "sha256:12z3v7w9cp5wi0zj36pzg1bc5rq1930wnc5dsn6j01y1v87ykjan",
           "nar_size": 24823320,
@@ -761,14 +475,6 @@
             "d73j7348argskpyvj28wq8n65mj6yg9x-gettext-1.0",
             "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
             "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
-          ]
-        },
-        {
-          "hash_name": "dpkbk3iwli2ssbw6wmsclaa1y1y8pi6l-perl5.42.3-HTML-Tagset-3.20",
-          "nar_hash": "sha256:0j5sg1769dllvpk2rliwjrn23lk21312kdxvrxpsdnfhs3bp0mj4",
-          "nar_size": 16048,
-          "references": [
-            "dpkbk3iwli2ssbw6wmsclaa1y1y8pi6l-perl5.42.3-HTML-Tagset-3.20"
           ]
         },
         {
@@ -837,17 +543,6 @@
           ]
         },
         {
-          "hash_name": "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-          "nar_hash": "sha256:0bbrfkqc7q3qlyrn7vwav44nik8r84pggad9fiszcymvjcl5v680",
-          "nar_size": 397407704,
-          "references": [
-            "2xyjpks2z1i91klny38h789j483fpz4x-libffi-40",
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "z1xkb1z8gb94anq0dm7ppm92wvjpcyy3-libxml2-2.15.4"
-          ]
-        },
-        {
           "hash_name": "ga5s56njhaqwjphbz0rw0y66321bri6c-c-ares-1.34.8",
           "nar_hash": "sha256:0fg9jpnrzfgikdarz66nc76l5793gga8y2p5nnrx92zzx7icp7sr",
           "nar_size": 367376,
@@ -865,14 +560,6 @@
           ]
         },
         {
-          "hash_name": "ggb6z267fi6jr89r2fcskxw5z0rbhjds-perl5.42.3-HTML-TagCloud-0.38",
-          "nar_hash": "sha256:1957bqx0f5rn9ck3gqc6ifsafada35pc69hvzbzkbp1s8anff88i",
-          "nar_size": 13144,
-          "references": [
-            "ggb6z267fi6jr89r2fcskxw5z0rbhjds-perl5.42.3-HTML-TagCloud-0.38"
-          ]
-        },
-        {
           "hash_name": "gmawcwa87yj2fc5b02cmvrhxr5wh76xh-nisshi-0.9.0"
         },
         {
@@ -880,45 +567,6 @@
           "nar_hash": "sha256:0qlk2ap0h9r2g273k4a6v2hfh047dxxzyspmiwnzsmw4qlw60ijw",
           "nar_size": 37248,
           "references": []
-        },
-        {
-          "hash_name": "gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0",
-          "nar_hash": "sha256:02gyc77gnlydrsp6zyi563hsk205xkdga99zvyh1gq6k29ks7pxy",
-          "nar_size": 41553624,
-          "references": [
-            "04csq5w63mlfl2vd4z51cw9jh52ybafp-perl5.42.3-CGI-4.59",
-            "0crhz5px9cf7b21vhpfw7a2ci2sgfacf-perl5.42.3-libnet-3.15",
-            "0f4p7kbl8hsdvynpk8n951bcbdx7qn3j-git-2.55.0-doc",
-            "0kcws5blwbdyxqxjd1w8hjipz61xny3k-python3-3.14.7",
-            "0z16js9y8bcci6f4h1ijqzzl994j742j-perl5.42.3-FCGI-ProcManager-0.28",
-            "26f5k4w5psnj9nd705igvvplr55wphaw-perl5.42.3-Net-SSLeay-1.92",
-            "7bh8h4l0wgf0mp97y9c1lq8aixmf95mj-zlib-ng-2.3.3",
-            "7f0sryhgq9arkgzmv2pfzyxn40p7j69f-pcre2-10.48",
-            "7rvr6qjfzk2ybzn1imjw6c6qq1n1a9cr-perl-5.42.3",
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "8blr250w6kfd48j312d9dmqfcxk8vc73-perl5.42.3-Net-SMTP-SSL-1.04",
-            "9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0",
-            "a3i1ash0qjsbsna2f62laqjf23ssw45l-perl5.42.3-TermReadKey-2.38",
-            "d73j7348argskpyvj28wq8n65mj6yg9x-gettext-1.0",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "f14505vy0sckbv11qb22s7yd2a7dxq1r-gnugrep-3.12",
-            "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1",
-            "ggb6z267fi6jr89r2fcskxw5z0rbhjds-perl5.42.3-HTML-TagCloud-0.38",
-            "gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0",
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36",
-            "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82",
-            "kvj2l03wlc41mycdl1f8ygcls0li4lpf-perl5.42.3-CGI-Fast-2.16",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
-            "mwjijx51lv2lwszb8ma26cbkwqvhspxk-perl5.42.3-libwww-perl-6.83",
-            "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083",
-            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
-            "s5mhqidsrm8aw2982k3mv82ajanirjm8-gnused-4.10",
-            "vj96qf8wawcr0i9wvg191ij0n7y59dg4-expat-2.8.5",
-            "x4szkfg49740sfm5z2ziajqy570mya4c-gzip-1.14",
-            "x8fh6wjcphyc3yyzrfxarhga4hppsv2l-perl5.42.3-HTML-Parser-3.85",
-            "y22c3b5jlpm8rfbn3na7zch76dmidbaj-perl5.42.3-Digest-HMAC-1.05",
-            "yfwkxxd1mm7s84c1kq4nygri4qsi0vxv-perl5.42.3-Authen-SASL-2.2100"
-          ]
         },
         {
           "hash_name": "gwk6fcbc2s181m4lkclnxw6p4qh6vp4i-icu4c-78.3-dev",
@@ -947,23 +595,6 @@
           "references": []
         },
         {
-          "hash_name": "hay5zp3kq30gzdmrpdq7rqppqj379hl4-compiler-rt-libc-21.1.8",
-          "nar_hash": "sha256:1xrnw13d27llrs301x5f3in5d928cyxc17kz94nimjwf24v13fhp",
-          "nar_size": 6223600,
-          "references": [
-            "hay5zp3kq30gzdmrpdq7rqppqj379hl4-compiler-rt-libc-21.1.8"
-          ]
-        },
-        {
-          "hash_name": "hd5hkq6kn2c55irjb4d5x86mq5svqwkb-cctools-1010.6-libtool",
-          "nar_hash": "sha256:0ywfh96d09zsjfssxryj3y0k9viq55py376lw8767gnnziyiy7bm",
-          "nar_size": 211440,
-          "references": [
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-            "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1"
-          ]
-        },
-        {
           "hash_name": "hy7nwcjbn2spdfz7g2yda6craf8hbx07-temporal_capi-0.2.6-dev",
           "nar_hash": "sha256:1b5j4bhc07r61wcvmwbjywbaz19rr7zakng5gqwns3ysvzk9n32m",
           "nar_size": 618368,
@@ -973,34 +604,11 @@
           ]
         },
         {
-          "hash_name": "i1c7wm2mmwpywkwjnfy40vd4ii9bjdsm-perl5.42.3-File-Listing-6.16",
-          "nar_hash": "sha256:0an62yrhldkq3vi0ldycl81zrlgszid1260fj64zizjq43317mfj",
-          "nar_size": 17664,
-          "references": [
-            "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-            "i1c7wm2mmwpywkwjnfy40vd4ii9bjdsm-perl5.42.3-File-Listing-6.16"
-          ]
-        },
-        {
           "hash_name": "i5gfxrhmkxqjdk4r8ar1gq80sg180z9d-diffutils-3.12",
           "nar_hash": "sha256:0cd1sllmss2fw7f6s1fr0m7hay8b7dm2yl5mwhn329zwcwv5mmcz",
           "nar_size": 548296,
           "references": [
             "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11"
-          ]
-        },
-        {
-          "hash_name": "i9v22pprimqa6an4vc31x7blw6sgja3l-cctools-binutils-darwin-wrapper-1010.6",
-          "nar_hash": "sha256:1xqck40aw020j2wfwv5zi83c0kccivmcfcv29phhlhfh3fyr379x",
-          "nar_size": 36264,
-          "references": [
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "h5rlh4bqnwz0qi62b1wyxzsmjpgx8qs7-libSystem-B",
-            "i9v22pprimqa6an4vc31x7blw6sgja3l-cctools-binutils-darwin-wrapper-1010.6",
-            "ji7chjspdr4nxh0wys6n9klf13l9cxjb-apple-sdk-14.4",
-            "pp0azykqgazflz5s78alb0cnfn8mm7aq-cctools-binutils-darwin-1010.6",
-            "r1glp00746l4rxg5yb6147xlk8yjcgsw-expand-response-params"
           ]
         },
         {
@@ -1035,48 +643,6 @@
           "nar_size": 212424,
           "references": [
             "imwjr83lb0xlhz4ssq96kj8qbqk6qivs-nghttp2-1.70.0-lib"
-          ]
-        },
-        {
-          "hash_name": "j5m4j3walnlw0wp6d89p0219xq5vyj7q-libcxx-21.1.6+apple-sdk-26.5",
-          "nar_hash": "sha256:11p7yklxggycc657mcila938inr6ljpipz6lwicn2i61822ydd5g",
-          "nar_size": 12859776,
-          "references": []
-        },
-        {
-          "hash_name": "ji5aca42ca4ns18x4xmr533hdg5b34fq-perl5.42.3-HTTP-Negotiate-6.01",
-          "nar_hash": "sha256:1kc2661mibgk3djnyi85zqawbibcpiqjw9khkwlwza9rxk5xjifw",
-          "nar_size": 19688,
-          "references": [
-            "ji5aca42ca4ns18x4xmr533hdg5b34fq-perl5.42.3-HTTP-Negotiate-6.01",
-            "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02"
-          ]
-        },
-        {
-          "hash_name": "ji7chjspdr4nxh0wys6n9klf13l9cxjb-apple-sdk-14.4",
-          "nar_hash": "sha256:1qr7rskxy72mskcjz1pi2zj70lsfq36p0k97y33h9dvarmhrxqrn",
-          "nar_size": 344353672,
-          "references": [
-            "19hvhv87j7pfv4s8773fg23hrplj71a4-ncurses-6.6-dev",
-            "4138zz6aaq9qd0h0s2k4n3v2pvgprv29-libresolv-96-dev",
-            "5q3z4ymskjsg3llphljlx25j99qnb3xs-cups-headers-2.4.19",
-            "ajm52lvz7w1nyz0l4x0qy601bf14cki8-xcbuild-0.1.1-unstable-2019-11-20",
-            "cyfhvbjl8axx1zns5n49zyhfmz2bji5c-xcbuild-0.1.1-unstable-2019-11-20-xcrun",
-            "hd5hkq6kn2c55irjb4d5x86mq5svqwkb-cctools-1010.6-libtool",
-            "ji7chjspdr4nxh0wys6n9klf13l9cxjb-apple-sdk-14.4",
-            "ks0bkxx810qz5niir81mfynkp6xmjm0g-libutil-73",
-            "m24kxdjb0v9gj5f1sbyffh8x7l02jczg-libiconv-115.100.1-dev",
-            "pp0azykqgazflz5s78alb0cnfn8mm7aq-cctools-binutils-darwin-1010.6",
-            "r28pkjrbb70avjy6s615c5s3zy1xy3gd-libsbuf-14.1.0-dev"
-          ]
-        },
-        {
-          "hash_name": "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36",
-          "nar_hash": "sha256:19js6v4jxvy2nddq0f7nymi3qxrh6dzlramkvwg2py2kp1l3ghmk",
-          "nar_size": 205080,
-          "references": [
-            "5jplcvz3yprnb7cm2xv6mw5919qsvxz9-perl5.42.3-MIME-Base32-1.303",
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36"
           ]
         },
         {
@@ -1116,49 +682,6 @@
           "references": []
         },
         {
-          "hash_name": "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82",
-          "nar_hash": "sha256:1v9axkrfbrihqcxzmxwz6vhi9rhs10bk9cmjhzn3w65ppd9s6dqr",
-          "nar_size": 101064,
-          "references": [
-            "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82"
-          ]
-        },
-        {
-          "hash_name": "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02",
-          "nar_hash": "sha256:03maagn2fvlm0vyz7m2yb0m827qlzvcap6d95wrhy7s1lmp5kva6",
-          "nar_size": 145864,
-          "references": [
-            "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-            "66rks4sprzskalsaxifzlhy2adcz2359-perl5.42.3-IO-Compress-2.221",
-            "6lr0drm3mhz2bqcwh1pjy9y7znzbhia4-perl5.42.3-Clone-0.46",
-            "chqs6xblyhfzkghnf20ay6vygrls2kgg-perl5.42.3-LWP-MediaTypes-6.04",
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36",
-            "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02",
-            "ngsfmaxvv58xpc18g4zn56vqigygw42r-perl5.42.3-Encode-Locale-1.05",
-            "ppn62z9l4idgz8ah1ycwkmrkkvrfxslp-perl5.42.3-IO-HTML-1.004",
-            "wkah32rkh6ndj6wbmbw17saz1zps1kr6-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "zz38k7syg2qhj2k3mz7361z5a7spwpqp-perl5.42.3-Compress-Raw-Zlib-2.222"
-          ]
-        },
-        {
-          "hash_name": "ks0bkxx810qz5niir81mfynkp6xmjm0g-libutil-73",
-          "nar_hash": "sha256:1dlymrcfn97gvcm14ckaqirppk752y5pypdl1h6fscvllw3079a9",
-          "nar_size": 75144,
-          "references": [
-            "ks0bkxx810qz5niir81mfynkp6xmjm0g-libutil-73"
-          ]
-        },
-        {
-          "hash_name": "kvj2l03wlc41mycdl1f8ygcls0li4lpf-perl5.42.3-CGI-Fast-2.16",
-          "nar_hash": "sha256:0mr983h8bi421cww3da8g5f7bv54972p71h63divf59wyy5x4idc",
-          "nar_size": 13368,
-          "references": [
-            "04csq5w63mlfl2vd4z51cw9jh52ybafp-perl5.42.3-CGI-4.59",
-            "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82",
-            "kvj2l03wlc41mycdl1f8ygcls0li4lpf-perl5.42.3-CGI-Fast-2.16"
-          ]
-        },
-        {
           "hash_name": "ll0xjfk5pjka9mlwslgga80xibp6b4lj-postgresql-15.19-lib",
           "nar_hash": "sha256:0bj062j46v1spz71j6lm7zgpackada6vk4bs31hdq29jw8vbqrkw",
           "nar_size": 582912,
@@ -1195,14 +718,6 @@
           "nar_size": 6490952,
           "references": [
             "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8"
-          ]
-        },
-        {
-          "hash_name": "m24kxdjb0v9gj5f1sbyffh8x7l02jczg-libiconv-115.100.1-dev",
-          "nar_hash": "sha256:1km79i415hi3pqm3872xnrkqz85w873km9r0y4x0ahkqp188nwjd",
-          "nar_size": 6520,
-          "references": [
-            "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
           ]
         },
         {
@@ -1248,46 +763,6 @@
           ]
         },
         {
-          "hash_name": "mwjijx51lv2lwszb8ma26cbkwqvhspxk-perl5.42.3-libwww-perl-6.83",
-          "nar_hash": "sha256:09vbnk40ihz4yhpgfhiv9ihp3s8f9wq0ibbwhn8rjgmd0ffrgii2",
-          "nar_size": 304512,
-          "references": [
-            "1rh05wa3wd9w1j01pkmrzsgymljl3x3v-perl5.42.3-HTTP-Cookies-6.10",
-            "1yzj41i043xv3i3k7ic350h869cwyd8i-perl5.42.3-HTTP-Date-6.08",
-            "3s0pgpndcsz9k52xm39xs6labmmw2iy0-perl5.42.3-Net-HTTP-6.23",
-            "5jplcvz3yprnb7cm2xv6mw5919qsvxz9-perl5.42.3-MIME-Base32-1.303",
-            "66rks4sprzskalsaxifzlhy2adcz2359-perl5.42.3-IO-Compress-2.221",
-            "6lr0drm3mhz2bqcwh1pjy9y7znzbhia4-perl5.42.3-Clone-0.46",
-            "6rsk7jfiamj084mwfirsg17wbcfpxpn7-perl5.42.3-HTTP-CookieJar-0.014",
-            "7rvr6qjfzk2ybzn1imjw6c6qq1n1a9cr-perl-5.42.3",
-            "chqs6xblyhfzkghnf20ay6vygrls2kgg-perl5.42.3-LWP-MediaTypes-6.04",
-            "dpkbk3iwli2ssbw6wmsclaa1y1y8pi6l-perl5.42.3-HTML-Tagset-3.20",
-            "i1c7wm2mmwpywkwjnfy40vd4ii9bjdsm-perl5.42.3-File-Listing-6.16",
-            "ji5aca42ca4ns18x4xmr533hdg5b34fq-perl5.42.3-HTTP-Negotiate-6.01",
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36",
-            "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02",
-            "mwjijx51lv2lwszb8ma26cbkwqvhspxk-perl5.42.3-libwww-perl-6.83",
-            "ngsfmaxvv58xpc18g4zn56vqigygw42r-perl5.42.3-Encode-Locale-1.05",
-            "npz17m0xifyfyc44lf2ldwldzkkj0469-perl5.42.3-WWW-RobotRules-6.02",
-            "nq0fppkvwdji25ysprcyr9wg73k5fp78-perl5.42.3-Try-Tiny-0.31",
-            "ppn62z9l4idgz8ah1ycwkmrkkvrfxslp-perl5.42.3-IO-HTML-1.004",
-            "r5j2gqcdmk3qqnhk70p3sdlcd1njzjww-perl5.42.3-TimeDate-2.33",
-            "wkah32rkh6ndj6wbmbw17saz1zps1kr6-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "x8fh6wjcphyc3yyzrfxarhga4hppsv2l-perl5.42.3-HTML-Parser-3.85",
-            "zz38k7syg2qhj2k3mz7361z5a7spwpqp-perl5.42.3-Compress-Raw-Zlib-2.222"
-          ]
-        },
-        {
-          "hash_name": "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083",
-          "nar_hash": "sha256:1xm1cmcmvfllfbxn57avfrlla9rf72j6kc5hbp6awp1a9qkgmdnk",
-          "nar_size": 492936,
-          "references": [
-            "26f5k4w5psnj9nd705igvvplr55wphaw-perl5.42.3-Net-SSLeay-1.92",
-            "n2igh5g6r1rgndjl7gr423hvgv381qa9-perl5.42.3-IO-Socket-SSL-2.083",
-            "yp7fgc7y2f5jii1cj9mbkf2j6g0x31yi-perl5.42.3-Mozilla-CA-20230821"
-          ]
-        },
-        {
           "hash_name": "n9925m4950mn5i2bmlh50lds2ih6yg1v-ncurses-6.6",
           "nar_hash": "sha256:0fdig0snawqhbksq5cb9rybvpml3q7nps0pmpvz7il1rlkivbjic",
           "nar_size": 3859544,
@@ -1325,14 +800,6 @@
           ]
         },
         {
-          "hash_name": "ngsfmaxvv58xpc18g4zn56vqigygw42r-perl5.42.3-Encode-Locale-1.05",
-          "nar_hash": "sha256:0w2h3h59cdhkwf6qaw0imcxlndyakl466y3y55i9l480giv2z002",
-          "nar_size": 15472,
-          "references": [
-            "ngsfmaxvv58xpc18g4zn56vqigygw42r-perl5.42.3-Encode-Locale-1.05"
-          ]
-        },
-        {
           "hash_name": "nid2y2i5qzlrr5rvacbq245xqh5rzi8j-libhwy-1.4.0-contrib",
           "nar_hash": "sha256:0zlsyjmrnwii4f8s6swm4v37zzavbynghd53qamnnybqd7wl71m0",
           "nar_size": 1055088,
@@ -1341,48 +808,11 @@
           ]
         },
         {
-          "hash_name": "npz17m0xifyfyc44lf2ldwldzkkj0469-perl5.42.3-WWW-RobotRules-6.02",
-          "nar_hash": "sha256:1zr8ah83b94f6ib5g342d8br63nq68p0g2jizr2p4j7pxrffz8hw",
-          "nar_size": 18976,
-          "references": [
-            "jn47bv6nawk6zxig12dkfnqlb4fdpj2x-perl5.42.3-URI-5.36",
-            "npz17m0xifyfyc44lf2ldwldzkkj0469-perl5.42.3-WWW-RobotRules-6.02"
-          ]
-        },
-        {
-          "hash_name": "nq0fppkvwdji25ysprcyr9wg73k5fp78-perl5.42.3-Try-Tiny-0.31",
-          "nar_hash": "sha256:0jvih71v2xrwl3cwgvnjahj14rhbxkwb53y9k3z1hkdl6vvsj2if",
-          "nar_size": 24216,
-          "references": [
-            "nq0fppkvwdji25ysprcyr9wg73k5fp78-perl5.42.3-Try-Tiny-0.31"
-          ]
-        },
-        {
           "hash_name": "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
           "nar_hash": "sha256:118psvb6878q3axblkg8sn4ch11xcxvv1j0ylpv39k07xawhj1g9",
           "nar_size": 110256,
           "references": [
             "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "pp0azykqgazflz5s78alb0cnfn8mm7aq-cctools-binutils-darwin-1010.6",
-          "nar_hash": "sha256:0gqbw6qyisi2mcyjvvrj48yw74d0xdlksc6slr2xqy6zb7cf6ys9",
-          "nar_size": 5512,
-          "references": [
-            "9zr22p7w74pz6jviy2qy9g4bnn0zlafa-clang-21.1.8",
-            "ak5yjnphlhn8lx51vinhx1wiyjxg1fsp-llvm-21.1.8",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1",
-            "zf9fmps2686qfj2201ylbavyjdjhi1w5-cctools-1010.6"
-          ]
-        },
-        {
-          "hash_name": "ppn62z9l4idgz8ah1ycwkmrkkvrfxslp-perl5.42.3-IO-HTML-1.004",
-          "nar_hash": "sha256:117ayw112f9pisw8pjs0yr4pb6c4d50z10a204z0v2ishw87nm36",
-          "nar_size": 22768,
-          "references": [
-            "ppn62z9l4idgz8ah1ycwkmrkkvrfxslp-perl5.42.3-IO-HTML-1.004"
           ]
         },
         {
@@ -1418,25 +848,22 @@
           ]
         },
         {
-          "hash_name": "r1glp00746l4rxg5yb6147xlk8yjcgsw-expand-response-params",
-          "nar_hash": "sha256:0vlcfc9sa9bdr9hadmc9jhrcmlnmh95dwjvq3dvz6x9d9daqx98y",
-          "nar_size": 34816,
-          "references": []
-        },
-        {
-          "hash_name": "r28pkjrbb70avjy6s615c5s3zy1xy3gd-libsbuf-14.1.0-dev",
-          "nar_hash": "sha256:0bh3230g4n1c4hdd14ry1lsms8kd1053nbyag09mdnabw6gcgvxy",
-          "nar_size": 7072,
+          "hash_name": "qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0",
+          "nar_hash": "sha256:1v8mygmyd873xdgrf3afa5zpr7nmqrlzbf5b2wjffhljsf8db83p",
+          "nar_size": 36602536,
           "references": [
-            "wpc2ah60hklf5kyq75fajym29sk728z1-libsbuf-14.1.0"
-          ]
-        },
-        {
-          "hash_name": "r5j2gqcdmk3qqnhk70p3sdlcd1njzjww-perl5.42.3-TimeDate-2.33",
-          "nar_hash": "sha256:065n7di9g2axxa5hn5p8bi73d6pdmvd332pm6c2xwhh6mv4ilz8c",
-          "nar_size": 90248,
-          "references": [
-            "r5j2gqcdmk3qqnhk70p3sdlcd1njzjww-perl5.42.3-TimeDate-2.33"
+            "7bh8h4l0wgf0mp97y9c1lq8aixmf95mj-zlib-ng-2.3.3",
+            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
+            "9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0",
+            "d73j7348argskpyvj28wq8n65mj6yg9x-gettext-1.0",
+            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
+            "f14505vy0sckbv11qb22s7yd2a7dxq1r-gnugrep-3.12",
+            "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1",
+            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
+            "qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0",
+            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
+            "s5mhqidsrm8aw2982k3mv82ajanirjm8-gnused-4.10",
+            "vj96qf8wawcr0i9wvg191ij0n7y59dg4-expat-2.8.5"
           ]
         },
         {
@@ -1445,17 +872,6 @@
           "nar_size": 1190368,
           "references": [
             "r7k52b2q44b3k9rdk72q1kcdiizp361x-libiconv-1.19"
-          ]
-        },
-        {
-          "hash_name": "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1",
-          "nar_hash": "sha256:1s52sc03h5ll8frfnc0saw8y9cskrnfifpb67nlnip85127prwl8",
-          "nar_size": 7076248,
-          "references": [
-            "a389zrziq7wll0g9xa3018zynqfjvkkz-ld64-957.1-lib",
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
-            "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib"
           ]
         },
         {
@@ -1479,14 +895,6 @@
           "nar_hash": "sha256:0fpbm1mh5nz93q58m0gz9ikcslhdc5i6kldr4146x16cq1ss862s",
           "nar_size": 2131536,
           "references": []
-        },
-        {
-          "hash_name": "rj5p6rhnxpx4cprpx8y1yqpmh6npmbl3-gdbm-1.26-lib",
-          "nar_hash": "sha256:1m677nzrjy7pg4hf1lw4njxf1ahxyn3w48pjpkkxbixcy0pfj272",
-          "nar_size": 148096,
-          "references": [
-            "rj5p6rhnxpx4cprpx8y1yqpmh6npmbl3-gdbm-1.26-lib"
-          ]
         },
         {
           "hash_name": "rlin5x6kw1p30pkjr4l22rag6qp2dmfd-gtest-1.18.0-dev",
@@ -1571,26 +979,6 @@
           ]
         },
         {
-          "hash_name": "v1zb8pqd25hsj0wd748nfczsa8ygciba-clang-wrapper-21.1.8",
-          "nar_hash": "sha256:1r37g7w2fp7399g1k0cibnlj972nica8ni9vn4qkdd98wvjgdc69",
-          "nar_size": 73496,
-          "references": [
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "9pj0yyq467zw73w4lfqwv2n1f4yh46z4-clang-21.1.8-lib",
-            "9zr22p7w74pz6jviy2qy9g4bnn0zlafa-clang-21.1.8",
-            "bv9m75iparwn90dv5192zxa8a075m4dq-compiler-rt-libc-21.1.8-dev",
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "f14505vy0sckbv11qb22s7yd2a7dxq1r-gnugrep-3.12",
-            "h5rlh4bqnwz0qi62b1wyxzsmjpgx8qs7-libSystem-B",
-            "hay5zp3kq30gzdmrpdq7rqppqj379hl4-compiler-rt-libc-21.1.8",
-            "i9v22pprimqa6an4vc31x7blw6sgja3l-cctools-binutils-darwin-wrapper-1010.6",
-            "j5m4j3walnlw0wp6d89p0219xq5vyj7q-libcxx-21.1.6+apple-sdk-26.5",
-            "ji7chjspdr4nxh0wys6n9klf13l9cxjb-apple-sdk-14.4",
-            "r1glp00746l4rxg5yb6147xlk8yjcgsw-expand-response-params",
-            "v1zb8pqd25hsj0wd748nfczsa8ygciba-clang-wrapper-21.1.8"
-          ]
-        },
-        {
           "hash_name": "v5f7g13znbvq5mb4ghmjwg462xna46p4-abseil-cpp-20260817.0-dev",
           "nar_hash": "sha256:0ifqfy2g408axks7bhahcdj1ysimc989j8xfpg83zszz2vns65ml",
           "nar_size": 4589504,
@@ -1606,14 +994,6 @@
           "references": [
             "sfv6yncmh9clhalv77h7xvgxczzhvfl9-ngtcp2-1.23.0",
             "v7l51krywghszyl94628r5p00n8239b0-ngtcp2-1.23.0-dev"
-          ]
-        },
-        {
-          "hash_name": "v87x5qaq3y7h8ga1r312q97agnardwki-perl5.42.3-Crypt-URandom-0.55",
-          "nar_hash": "sha256:0y2k2l4ymv94024v8812cqxqicwcyg0rh8b49y11s6d23gl1ln8k",
-          "nar_size": 68240,
-          "references": [
-            "v87x5qaq3y7h8ga1r312q97agnardwki-perl5.42.3-Crypt-URandom-0.55"
           ]
         },
         {
@@ -1678,15 +1058,6 @@
           ]
         },
         {
-          "hash_name": "wkah32rkh6ndj6wbmbw17saz1zps1kr6-perl5.42.3-Compress-Raw-Bzip2-2.218",
-          "nar_hash": "sha256:19xss3j3jq9idhqsbdlfxjiglg2hspm0x01rbh56grfqnl4360w7",
-          "nar_size": 85800,
-          "references": [
-            "0fz1gcmyam04pahr91fzjph2c5mi6rv0-bzip2-1.0.8",
-            "wkah32rkh6ndj6wbmbw17saz1zps1kr6-perl5.42.3-Compress-Raw-Bzip2-2.218"
-          ]
-        },
-        {
           "hash_name": "wm7v59a2lhj1w2k8jz53spcs1iizm9lv-jq-1.8.2-bin",
           "nar_hash": "sha256:0p8h46gz1jyqmwap2pjrw1394jb6qd54yxmniwxld076nzsinn47",
           "nar_size": 39200,
@@ -1697,37 +1068,10 @@
           ]
         },
         {
-          "hash_name": "wpc2ah60hklf5kyq75fajym29sk728z1-libsbuf-14.1.0",
-          "nar_hash": "sha256:04h07d9p5s1a9d90bsn65pvrnhzl6j3zld2irxrmmgh0hw9gckcn",
-          "nar_size": 36008,
-          "references": [
-            "wpc2ah60hklf5kyq75fajym29sk728z1-libsbuf-14.1.0"
-          ]
-        },
-        {
           "hash_name": "wy9cy3g9s2pgzbpg6bwj6imjkpq1m5ah-zlib-1.3.2-static",
           "nar_hash": "sha256:0gh4rdarxlq7qd1ff87h98flgpgch2051b3ww65hxfn2vir55lxd",
           "nar_size": 111400,
           "references": []
-        },
-        {
-          "hash_name": "x4szkfg49740sfm5z2ziajqy570mya4c-gzip-1.14",
-          "nar_hash": "sha256:0g1jgd3hgyx6fm8pshl1xicgv1vbd532p04wyp6cr3bp0mhr145k",
-          "nar_size": 208856,
-          "references": [
-            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
-            "x4szkfg49740sfm5z2ziajqy570mya4c-gzip-1.14"
-          ]
-        },
-        {
-          "hash_name": "x8fh6wjcphyc3yyzrfxarhga4hppsv2l-perl5.42.3-HTML-Parser-3.85",
-          "nar_hash": "sha256:1038r980w74xxs1v3kziyh1xlqdx006224p67hkwlhbvclfl2qmx",
-          "nar_size": 182464,
-          "references": [
-            "dpkbk3iwli2ssbw6wmsclaa1y1y8pi6l-perl5.42.3-HTML-Tagset-3.20",
-            "kpcin6yl39i3xd3pzl4mcd04jz14p0ia-perl5.42.3-HTTP-Message-7.02",
-            "x8fh6wjcphyc3yyzrfxarhga4hppsv2l-perl5.42.3-HTML-Parser-3.85"
-          ]
         },
         {
           "hash_name": "xbwqd6cgp57b9c2c7h5cpmg1ryqvr0i7-postgresql-15.19",
@@ -1749,19 +1093,6 @@
           ]
         },
         {
-          "hash_name": "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib",
-          "nar_hash": "sha256:01pkz8c70vfpx8lcd84klfvbr8q498vfnxg5rkjd7yww5pigihzb",
-          "nar_size": 138160,
-          "references": [
-            "0fz1gcmyam04pahr91fzjph2c5mi6rv0-bzip2-1.0.8",
-            "9496m45iskps77ngzq2i16a7snig4dx9-xz-5.8.4",
-            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib",
-            "z1xkb1z8gb94anq0dm7ppm92wvjpcyy3-libxml2-2.15.4"
-          ]
-        },
-        {
           "hash_name": "xnplrklpgyn80wr6hmvwsmxybphhndzy-ada-4.0.0",
           "nar_hash": "sha256:0zjjsdflqwxbanwhm67fipg80g254l1vbj3rsykcs2ah1xk6fnxy",
           "nar_size": 573464,
@@ -1780,53 +1111,11 @@
           ]
         },
         {
-          "hash_name": "xr5dvsavhkvb7bn1ga0mal6dgd7lb6rf-mpdecimal-4.0.1",
-          "nar_hash": "sha256:0qjnpwk6ij3xfzxcmxch6495lmck7dyx9jvzd44z7zbc5pdx92mn",
-          "nar_size": 223736,
-          "references": [
-            "xr5dvsavhkvb7bn1ga0mal6dgd7lb6rf-mpdecimal-4.0.1"
-          ]
-        },
-        {
-          "hash_name": "y22c3b5jlpm8rfbn3na7zch76dmidbaj-perl5.42.3-Digest-HMAC-1.05",
-          "nar_hash": "sha256:0hvss1isqmsk0rzk5aiarr7vk53xpw1wwhmaayi6m4y39xx3bzx2",
-          "nar_size": 9432,
-          "references": [
-            "y22c3b5jlpm8rfbn3na7zch76dmidbaj-perl5.42.3-Digest-HMAC-1.05"
-          ]
-        },
-        {
           "hash_name": "y3rklbnc8v71s8nys6fcw69mybmjw50z-libhwy-1.4.0",
           "nar_hash": "sha256:1df74k9ha8y93x6p06kr30rcqnqjzk0mvfjq8ha2di1z5jidf9dk",
           "nar_size": 77656,
           "references": [
             "y3rklbnc8v71s8nys6fcw69mybmjw50z-libhwy-1.4.0"
-          ]
-        },
-        {
-          "hash_name": "yfwkxxd1mm7s84c1kq4nygri4qsi0vxv-perl5.42.3-Authen-SASL-2.2100",
-          "nar_hash": "sha256:02jcjri9l66763s0yydfwy1v3n8l0mvigsbbr5zqbk0qclikzb2p",
-          "nar_size": 90648,
-          "references": [
-            "v87x5qaq3y7h8ga1r312q97agnardwki-perl5.42.3-Crypt-URandom-0.55",
-            "y22c3b5jlpm8rfbn3na7zch76dmidbaj-perl5.42.3-Digest-HMAC-1.05",
-            "yfwkxxd1mm7s84c1kq4nygri4qsi0vxv-perl5.42.3-Authen-SASL-2.2100"
-          ]
-        },
-        {
-          "hash_name": "ykz8n4xawxrxz716j3v2rnn0f903ryn9-libxcrypt-4.5.2",
-          "nar_hash": "sha256:1g9sy3pr05fxrm6kbf040xbkq1wxbmrs8nshdh5yj815955ck5nf",
-          "nar_size": 154640,
-          "references": [
-            "ykz8n4xawxrxz716j3v2rnn0f903ryn9-libxcrypt-4.5.2"
-          ]
-        },
-        {
-          "hash_name": "yp7fgc7y2f5jii1cj9mbkf2j6g0x31yi-perl5.42.3-Mozilla-CA-20230821",
-          "nar_hash": "sha256:1dda587k2ilbawl3gdiav3fadwyk3sc7111prl0niqnxk78jsqyp",
-          "nar_size": 477136,
-          "references": [
-            "yp7fgc7y2f5jii1cj9mbkf2j6g0x31yi-perl5.42.3-Mozilla-CA-20230821"
           ]
         },
         {
@@ -1858,32 +1147,11 @@
           ]
         },
         {
-          "hash_name": "zf9fmps2686qfj2201ylbavyjdjhi1w5-cctools-1010.6",
-          "nar_hash": "sha256:0il786r1w3gs0bkkb9bc248vqaxih25y2pwmms23rghgv4vl0dlq",
-          "nar_size": 5033656,
-          "references": [
-            "a389zrziq7wll0g9xa3018zynqfjvkkz-ld64-957.1-lib",
-            "g22z7r4a76yncm4scwz8sm9saaw9apz2-llvm-21.1.8-lib",
-            "hd5hkq6kn2c55irjb4d5x86mq5svqwkb-cctools-1010.6-libtool",
-            "r7y3mm4kwgf91q597qjj1lqdbnpq84bi-ld64-957.1",
-            "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib"
-          ]
-        },
-        {
           "hash_name": "zn5xb6r4br6kr03qa23jqn7hwgclbk3c-sqlx-cli-0.9.0",
           "nar_hash": "sha256:1hy29gznpsbfvmzpsbg2gcc9zfc2642fa114jny0wpvhi51y12d7",
           "nar_size": 20127384,
           "references": [
             "fgrxz4hr8f71hkhsddbvk8nxadpg67bv-libiconv-115.100.1"
-          ]
-        },
-        {
-          "hash_name": "zz38k7syg2qhj2k3mz7361z5a7spwpqp-perl5.42.3-Compress-Raw-Zlib-2.222",
-          "nar_hash": "sha256:177vc0kjkj9k8i63fda5amif8d5dkdwacf6wixz125d8d0bgb8k4",
-          "nar_size": 161648,
-          "references": [
-            "phb97pafnka8z1qpj12is214rshpql65-zlib-1.3.2",
-            "zz38k7syg2qhj2k3mz7361z5a7spwpqp-perl5.42.3-Compress-Raw-Zlib-2.222"
           ]
         }
       ],
@@ -2311,29 +1579,28 @@
             },
             {
               "constraint": {
-                "attr": "git",
+                "attr": "gitMinimal",
                 "context": "profiles.dev",
                 "output": null,
                 "system": "aarch64-darwin",
                 "version": null
               },
               "package": {
-                "attr_path": "git",
-                "name": "git",
+                "attr_path": "gitMinimal",
+                "name": "git-minimal",
                 "origin": {
                   "Channel": {
-                    "build": 347107155,
+                    "build": 347107568,
                     "evaluation": 1829922,
                     "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
                   }
                 },
                 "outputs": {
-                  "doc": "/nix/store/0f4p7kbl8hsdvynpk8n951bcbdx7qn3j-git-2.55.0-doc",
-                  "out": "/nix/store/gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0"
+                  "out": "/nix/store/qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0"
                 },
                 "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
                 "store_paths": [
-                  "/nix/store/gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0"
+                  "/nix/store/qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0"
                 ],
                 "version": "2.55.0"
               }
@@ -2703,7 +1970,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "75067781c21f466dc90c82db2f2378d5610ad0a13f25c86927af6912e5b50202"
+        "projectSha256": "4c2277c174813ae36c65c1f148f88571efa79a09c6c62cf94106c9bbc4f5bbab"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -3007,14 +2274,14 @@
           },
           "version": "16.2.0"
         },
-        "git": {
-          "closure": "gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0",
+        "gitMinimal": {
+          "closure": "qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0",
           "outputs": [
-            "gw7c7m0dwca5lg4152x9lpmxpj171bzw-git-2.55.0"
+            "qmcdmb9zmss7bp9aqcbk0qaxhmzdwm7g-git-minimal-2.55.0"
           ],
           "source": {
-            "attr": "git",
-            "build": 347107155,
+            "attr": "gitMinimal",
+            "build": 347107568,
             "evaluation": 1829922,
             "kind": "channel",
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
@@ -3386,8 +2653,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "5f0626158f0ddf825a8a0bcf0d6530f322684393d34fe24f243019de3aab937e",
-        "inventory_sha256": "cf904a6e7ccbae0dae919ad3111743cc0e00f508ab5a3c811f14e264848bcf53",
+        "environment_sha256": "989249357b5178c96a17287044b31847c647103e9aacc237ed0bf7313f0b299f",
+        "inventory_sha256": "5c7f49d85753f5343665a800cf12bce579da903be76b4daedfb831137951ecdd",
         "profile": null,
         "version": 2
       },
@@ -3400,14 +2667,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
             "r6knk6hm9l6wsvf2bxwvd32c2k4ccaxx-util-linux-2.42.3-lib"
-          ]
-        },
-        {
-          "hash_name": "05ns2m9h20xl17cbfb3k8073ciwxd41m-perl5.42.3-Encode-Locale-1.05",
-          "nar_hash": "sha256:1jklnv7mqsr4nhnvv5rjpb1f6538ycmv1ynp7slx8kk08gx4107p",
-          "nar_size": 15472,
-          "references": [
-            "05ns2m9h20xl17cbfb3k8073ciwxd41m-perl5.42.3-Encode-Locale-1.05"
           ]
         },
         {
@@ -3561,23 +2820,6 @@
           ]
         },
         {
-          "hash_name": "2wgay5g86fx4knybc3rji8099sqic3nj-perl5.42.3-Try-Tiny-0.31",
-          "nar_hash": "sha256:0iknma6hh5ccn01dhsvd69q2bwlfjpldl201a9brpbnzilm6qzms",
-          "nar_size": 24216,
-          "references": [
-            "2wgay5g86fx4knybc3rji8099sqic3nj-perl5.42.3-Try-Tiny-0.31"
-          ]
-        },
-        {
-          "hash_name": "2xii6fvmbwrl71704x9zbrysfsdp6h72-perl5.42.3-Clone-0.46",
-          "nar_hash": "sha256:0yyrqn4yzwx5yljcskrvd102frh7y2zc3463m4d22rlpbc1i06f7",
-          "nar_size": 76736,
-          "references": [
-            "2xii6fvmbwrl71704x9zbrysfsdp6h72-perl5.42.3-Clone-0.46",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "2yvsxc147p0zgmb0fz701svp4ss7m3am-nghttp3-1.17.0",
           "nar_hash": "sha256:19sh08ysc0jvgq8rrw6hvg2j3lb9xmxypxfq57cs5rz824ppbfwn",
           "nar_size": 237928,
@@ -3689,40 +2931,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
             "v6k5hj9w44290svb1r4nv54ajg4il6p5-libhwy-1.4.0"
-          ]
-        },
-        {
-          "hash_name": "51smyzzvgmwqmij7gbxgy3b7ysv3r131-perl5.42.3-libwww-perl-6.83",
-          "nar_hash": "sha256:0xcrxaa6h66jpigs51hzgrkf4yi330696fm0wvl88nqvkkrc39qj",
-          "nar_size": 306088,
-          "references": [
-            "05ns2m9h20xl17cbfb3k8073ciwxd41m-perl5.42.3-Encode-Locale-1.05",
-            "2wgay5g86fx4knybc3rji8099sqic3nj-perl5.42.3-Try-Tiny-0.31",
-            "2xii6fvmbwrl71704x9zbrysfsdp6h72-perl5.42.3-Clone-0.46",
-            "51smyzzvgmwqmij7gbxgy3b7ysv3r131-perl5.42.3-libwww-perl-6.83",
-            "73ky24xx7fryg34gglacirsxhv6z7ywn-perl5.42.3-LWP-MediaTypes-6.04",
-            "b4qrn3vpad80jjvi9znghshv7wmv3n65-perl5.42.3-TimeDate-2.33",
-            "ccr1i6nr0pnz9ni2hpfa8df6fgvw631n-perl5.42.3-File-Listing-6.16",
-            "cgiyd8gms87zwaw5xmvvma6j6kcpamin-perl5.42.3-MIME-Base32-1.303",
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "fjqhwj1lmk8vipgn6pcajc0dc0r6dsnn-perl5.42.3-HTML-Tagset-3.20",
-            "g5gl43aplhkcd2zgkx3nw4xfnpc2gavz-perl5.42.3-WWW-RobotRules-6.02",
-            "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08",
-            "j2vhsq5ppnzv308x5mysjxa2lm751ha7-perl5.42.3-IO-HTML-1.004",
-            "jbjjcjskzaqyqi2mbfi62sdxlsi6jjpi-perl5.42.3-IO-Compress-2.221",
-            "jdw4nbgxaz90f22wq952ac52s91358f3-perl5.42.3-HTTP-Daemon-6.17",
-            "jqvp0yy5g897lbwcbsmv2368swlpwnri-perl5.42.3-Test-Fatal-0.017",
-            "njbhsqlzr9p7m2hb3i8zbic2q88qdaaw-perl5.42.3-HTML-Parser-3.85",
-            "nyp5q4d2cb0pghi4i7nscb97bqkb6kp3-perl-5.42.3",
-            "p6qjzhlwzxg4kjxhcpxfg45y2vrz0lrw-perl5.42.3-Test-RequiresInternet-0.05",
-            "pdg96ir8cllr5g92zk0sp08yfy1zykgh-perl5.42.3-HTTP-CookieJar-0.014",
-            "pdkd2d93yvskx95q7hhdhkfm29j22vq2-perl5.42.3-Test-Needs-0.002010",
-            "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "sxj7mkrp32f8ld9ajivpzid4h9v2m20x-perl5.42.3-HTTP-Negotiate-6.01",
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
-            "wfyjqnyvwlwjf33sglr7qlh5pp40dgyy-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "wq559g4clxy1mcrbx157bm0jhbzb79bl-perl5.42.3-HTTP-Cookies-6.10",
-            "yvzskxzbg4lk6zhgnbpcfkz18ph6zgf2-perl5.42.3-Net-HTTP-6.23"
           ]
         },
         {
@@ -3841,14 +3049,6 @@
           ]
         },
         {
-          "hash_name": "73ky24xx7fryg34gglacirsxhv6z7ywn-perl5.42.3-LWP-MediaTypes-6.04",
-          "nar_hash": "sha256:1fh10sh670jbxrcfp5205vg9x503b432pqxqzbk4binqambyjipi",
-          "nar_size": 60168,
-          "references": [
-            "73ky24xx7fryg34gglacirsxhv6z7ywn-perl5.42.3-LWP-MediaTypes-6.04"
-          ]
-        },
-        {
           "hash_name": "74r7ps7mmjw10fl23xsgcp7ss09jrkjr-sqlite-3.53.3-dev",
           "nar_hash": "sha256:1l12sri6mf2fzbbs22ck3zmd7dw0zfja191ik1b1bgp4zw9chiqw",
           "nar_size": 732112,
@@ -3937,41 +3137,6 @@
           ]
         },
         {
-          "hash_name": "7ns5gvxmsgl0gggsghjydkslb7zpfps6-gzip-1.14",
-          "nar_hash": "sha256:1zyv15cx84dznl4w5rfgs25c9v0s0396a6qqa3pfzfqm7mvi55k4",
-          "nar_size": 195136,
-          "references": [
-            "7ns5gvxmsgl0gggsghjydkslb7zpfps6-gzip-1.14",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "81ag9nxz1flw3xjkv1vvqg8y2ipx2ins-python3-3.14.7",
-          "nar_hash": "sha256:1ywmwyv5g509is0lw6vbx5aafmllnz3srqdswxwz9ffivbndg0c6",
-          "nar_size": 146666000,
-          "references": [
-            "2lyx0wc6ccabpdwpviksww3x5xhsmnvk-sqlite-3.53.3",
-            "37pj113a0sm14a3c8mymvfrm6msfcy82-zstd-1.5.7",
-            "3anfddw01ai5ykdf393s3pbia6agx3df-bzip2-1.0.8",
-            "4av0n5zs4n8vk5allf6s4lig68crwl92-readline-8.3p3",
-            "5g0149dc72bz1rdxjc10qnr4vdh9yp1x-tzdata-2026d",
-            "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
-            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
-            "81ag9nxz1flw3xjkv1vvqg8y2ipx2ins-python3-3.14.7",
-            "932xczyyw1mkrappjd5pn1rh3i09xyx6-libffi-3.8.0",
-            "d8aaaq83sdrzsqyxx19qfc14slcrdjix-xz-5.8.4",
-            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "jiscfdlw4w8kmwfk8kwk5f72q66ncdz4-mpdecimal-4.0.1",
-            "lngldcdpyc39i41g3zrsf7n9rh7mn2gs-util-linux-minimal-2.42.3-lib",
-            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
-            "n7yllvdnm8p1g85b1g0rfc9dicgs0rhp-expat-2.8.5",
-            "n9arsp4izcszcydsggkbrlbxbzzr3dnr-gdbm-1.26-lib",
-            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
-            "xpzpw9ik1hwrb2dvsybgi5pwb3xmf5rl-mailcap-2.1.54"
-          ]
-        },
-        {
           "hash_name": "82643wb56lminz3a4b6gk92d2g4ydwks-gnugrep-3.12",
           "nar_hash": "sha256:1al3vpnqxfp0kw7nya7s83a3qahs9mb08gbh2ff6psiljzq9mlfh",
           "nar_size": 978872,
@@ -4027,14 +3192,6 @@
         },
         {
           "hash_name": "8lg0n0z8r4vnfimhh7qcmn9qq7j21kp0-uv-0.13.9"
-        },
-        {
-          "hash_name": "8pjrp4bbyas10qh57byfxsw7r2vw6fai-perl5.42.3-FCGI-ProcManager-0.28",
-          "nar_hash": "sha256:1fs4mi7cpwwhh8dpqz2hkllx4k0a7z4va6kka6q6bxsn7qmyq7rw",
-          "nar_size": 28224,
-          "references": [
-            "8pjrp4bbyas10qh57byfxsw7r2vw6fai-perl5.42.3-FCGI-ProcManager-0.28"
-          ]
         },
         {
           "hash_name": "8w0qabyr98chcmr4y9hh6h6l26albldx-systemd-261.3",
@@ -4105,14 +3262,6 @@
           ]
         },
         {
-          "hash_name": "910gw87bxpbxnaisq8bd6xz1idgbn022-perl5.42.3-Digest-HMAC-1.05",
-          "nar_hash": "sha256:14cfgb36likh7yyx5d5pkjv25z408v8yamqq192xj4kj90xq71dq",
-          "nar_size": 9432,
-          "references": [
-            "910gw87bxpbxnaisq8bd6xz1idgbn022-perl5.42.3-Digest-HMAC-1.05"
-          ]
-        },
-        {
           "hash_name": "932xczyyw1mkrappjd5pn1rh3i09xyx6-libffi-3.8.0",
           "nar_hash": "sha256:1ilhgqk3ifnfgf0swj1s2fahad71vy94j6xpswb3dai169c4q4yf",
           "nar_size": 145848,
@@ -4144,15 +3293,6 @@
           ]
         },
         {
-          "hash_name": "a5h1239glgbiq7fx59nzr2s078n47zyd-perl5.42.3-CGI-4.59",
-          "nar_hash": "sha256:0x7l504j52ax8b71z3ym3c526mk3rabnnaxp1lhysihsyph62d78",
-          "nar_size": 324280,
-          "references": [
-            "a5h1239glgbiq7fx59nzr2s078n47zyd-perl5.42.3-CGI-4.59",
-            "njbhsqlzr9p7m2hb3i8zbic2q88qdaaw-perl5.42.3-HTML-Parser-3.85"
-          ]
-        },
-        {
           "hash_name": "adxl5k27wzk9jz8zs0psnx7m98pj64v5-util-linux-2.42.3-mount",
           "nar_hash": "sha256:04cfj4dz20z5yqxg255j276knnrmpi10dfixy2mzczp3impw6shg",
           "nar_size": 300648,
@@ -4172,6 +3312,26 @@
           ]
         },
         {
+          "hash_name": "aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0",
+          "nar_hash": "sha256:18a0a1ikyywp75bxcwklnlx7l8fj7svnirv5zylcfsfr3bfwb5ag",
+          "nar_size": 55878576,
+          "references": [
+            "2jk00rxplr3qjmjl2q46l7izbf8gxcs6-gnused-4.10",
+            "2s0fgkjxiy4lh5w3iy8pjld2h3b88kza-zlib-ng-2.3.3",
+            "82643wb56lminz3a4b6gk92d2g4ydwks-gnugrep-3.12",
+            "8aimx510wyy0rzy7mllcjad5299jd17a-gettext-1.0",
+            "aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0",
+            "d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
+            "n7yllvdnm8p1g85b1g0rfc9dicgs0rhp-expat-2.8.5",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
+            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ]
+        },
+        {
           "hash_name": "azrppwsyqnpqkcjjzzw6g4ys88i4r275-nettle-3.10.2",
           "nar_hash": "sha256:1wcqbf1zpagzs6698f3i5d5fw1vw6ww3nr2rgcc7zys5k5sw14w9",
           "nar_size": 821528,
@@ -4179,14 +3339,6 @@
             "669gpb9grdy5a9908vsdsfb4cbll4qdj-gmp-with-cxx-6.3.0",
             "azrppwsyqnpqkcjjzzw6g4ys88i4r275-nettle-3.10.2",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "b4qrn3vpad80jjvi9znghshv7wmv3n65-perl5.42.3-TimeDate-2.33",
-          "nar_hash": "sha256:18d49k8p2vzszn5dx6w7dvnpgw5dlq1x3a3c42hqlp8ab4qs7cr0",
-          "nar_size": 90248,
-          "references": [
-            "b4qrn3vpad80jjvi9znghshv7wmv3n65-perl5.42.3-TimeDate-2.33"
           ]
         },
         {
@@ -4243,23 +3395,6 @@
           ]
         },
         {
-          "hash_name": "ccr1i6nr0pnz9ni2hpfa8df6fgvw631n-perl5.42.3-File-Listing-6.16",
-          "nar_hash": "sha256:1f2v8n5yw64am2ckzh3m8as6lhmfscpp37hr749qikc0snpi4pfl",
-          "nar_size": 17664,
-          "references": [
-            "ccr1i6nr0pnz9ni2hpfa8df6fgvw631n-perl5.42.3-File-Listing-6.16",
-            "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08"
-          ]
-        },
-        {
-          "hash_name": "cgiyd8gms87zwaw5xmvvma6j6kcpamin-perl5.42.3-MIME-Base32-1.303",
-          "nar_hash": "sha256:0dpayp6viagby1ll5dm4sb5aqwpm2nmf2w4dnag5gmyxqv3y8l6p",
-          "nar_size": 8648,
-          "references": [
-            "cgiyd8gms87zwaw5xmvvma6j6kcpamin-perl5.42.3-MIME-Base32-1.303"
-          ]
-        },
-        {
           "hash_name": "cj6f94005924dcq8says7xgrmydfwzif-ngtcp2-1.23.0",
           "nar_hash": "sha256:1nxc86dm03axz4qb8d1ly8c9b5w6dkvakiwxqwb78xvm8r0768j6",
           "nar_size": 532648,
@@ -4289,16 +3424,6 @@
           ]
         },
         {
-          "hash_name": "d12j4g4xpg6rkhrjjl1sfy2jjyl11cqi-perl5.42.3-Net-SSLeay-1.92",
-          "nar_hash": "sha256:0hsjhh89yd2rdzyg6c8apxwq5vbnig7j9hggir0i9qp6frksfans",
-          "nar_size": 1207528,
-          "references": [
-            "d12j4g4xpg6rkhrjjl1sfy2jjyl11cqi-perl5.42.3-Net-SSLeay-1.92",
-            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "d2njw2ndbykq38s15m51s5b68pz2pywq-ada-4.0.0",
           "nar_hash": "sha256:1pkkh7p6q5k1lhgxayakrkqn3qxjqqr2znyga2rjasq36jdgkcpj",
           "nar_size": 805816,
@@ -4306,23 +3431,6 @@
             "bc4x497lhqfiw4mj95f5ayjpdf8g81kx-simdutf-9.1.1",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
-          ]
-        },
-        {
-          "hash_name": "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-          "nar_hash": "sha256:13rrqfl0g61phys2883gaqmd9ywwblw1x7dqw2zb3653x4rgvs5c",
-          "nar_size": 145864,
-          "references": [
-            "05ns2m9h20xl17cbfb3k8073ciwxd41m-perl5.42.3-Encode-Locale-1.05",
-            "2xii6fvmbwrl71704x9zbrysfsdp6h72-perl5.42.3-Clone-0.46",
-            "73ky24xx7fryg34gglacirsxhv6z7ywn-perl5.42.3-LWP-MediaTypes-6.04",
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08",
-            "j2vhsq5ppnzv308x5mysjxa2lm751ha7-perl5.42.3-IO-HTML-1.004",
-            "jbjjcjskzaqyqi2mbfi62sdxlsi6jjpi-perl5.42.3-IO-Compress-2.221",
-            "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
-            "wfyjqnyvwlwjf33sglr7qlh5pp40dgyy-perl5.42.3-Compress-Raw-Bzip2-2.218"
           ]
         },
         {
@@ -4412,14 +3520,6 @@
           "references": []
         },
         {
-          "hash_name": "fjqhwj1lmk8vipgn6pcajc0dc0r6dsnn-perl5.42.3-HTML-Tagset-3.20",
-          "nar_hash": "sha256:15a8xkvw24xgb8fppas5w9isl0r0np25vvqjvbvb3qk9jcdc6pin",
-          "nar_size": 16048,
-          "references": [
-            "fjqhwj1lmk8vipgn6pcajc0dc0r6dsnn-perl5.42.3-HTML-Tagset-3.20"
-          ]
-        },
-        {
           "hash_name": "fryh69xlvrrfx4wcr3hz7ch9sqang640-zlib-1.3.2-static",
           "nar_hash": "sha256:045s0c9lcx7gq151wavhsg5afwp0s0b3jc1rwla7amvnl4ami91x",
           "nar_size": 153136,
@@ -4433,23 +3533,6 @@
             "g46cy22inn05s2ivimmalivgkxvqpija-libbpf-1.7.0",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "wmz81b5i48kxn0w0gj4mxbyb883zxcql-elfutils-0.195"
-          ]
-        },
-        {
-          "hash_name": "g4aznai3s6vcpg57g371nfip0m54q9yy-perl5.42.3-HTML-TagCloud-0.38",
-          "nar_hash": "sha256:0sccdwh28dawpcaiaj6acyy9y854gj87a2p3sn1zwc995hc5s916",
-          "nar_size": 13144,
-          "references": [
-            "g4aznai3s6vcpg57g371nfip0m54q9yy-perl5.42.3-HTML-TagCloud-0.38"
-          ]
-        },
-        {
-          "hash_name": "g5gl43aplhkcd2zgkx3nw4xfnpc2gavz-perl5.42.3-WWW-RobotRules-6.02",
-          "nar_hash": "sha256:1hkzfpih3yvj72bxsa75d73jh01mvksjiz93n20sfdxxd7lf58ns",
-          "nar_size": 18976,
-          "references": [
-            "g5gl43aplhkcd2zgkx3nw4xfnpc2gavz-perl5.42.3-WWW-RobotRules-6.02",
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36"
           ]
         },
         {
@@ -4500,31 +3583,6 @@
           "references": [
             "d3xvwgga6f7mchrbvc77g3gap2yw1pd4-libunistring-1.4.2",
             "gxljc46qyjqzvhrnf5wk5ypyg73qv84n-libidn2-2.3.8"
-          ]
-        },
-        {
-          "hash_name": "gyvsr9yz3llc07p6z64dbkkfgypfl08r-perl5.42.3-CGI-Fast-2.16",
-          "nar_hash": "sha256:1i4rcmgvycxa3hmgiazn1bfbk94l3bd0aghgh65dr52la4lns154",
-          "nar_size": 13368,
-          "references": [
-            "a5h1239glgbiq7fx59nzr2s078n47zyd-perl5.42.3-CGI-4.59",
-            "gyvsr9yz3llc07p6z64dbkkfgypfl08r-perl5.42.3-CGI-Fast-2.16",
-            "i142qml9bmxpgb3ykkr7mja5gcnrh343-perl5.42.3-FCGI-0.82"
-          ]
-        },
-        {
-          "hash_name": "gzjmfgd110655anwlnj6qlj5ws8vacn2-git-2.55.0-doc",
-          "nar_hash": "sha256:1mp66a84bk4lkgxqh03zk5kqdqrcqb6a5r2p6pzfhignwmnmyqzx",
-          "nar_size": 16297536,
-          "references": []
-        },
-        {
-          "hash_name": "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08",
-          "nar_hash": "sha256:0cs2vp0nwmxd6c2n7dbnrk1qva6fzpsaps8gfnksvggq3il7q4zm",
-          "nar_size": 16912,
-          "references": [
-            "b4qrn3vpad80jjvi9znghshv7wmv3n65-perl5.42.3-TimeDate-2.33",
-            "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08"
           ]
         },
         {
@@ -4585,14 +3643,6 @@
           ]
         },
         {
-          "hash_name": "hqdik4346hlzk51b81955ig5lqan6saz-perl5.42.3-libnet-3.15",
-          "nar_hash": "sha256:1iaz8c2i2gz315kv8qc5iaqsfc5y04hb811df723bwdc7wxy2xw4",
-          "nar_size": 216056,
-          "references": [
-            "hqdik4346hlzk51b81955ig5lqan6saz-perl5.42.3-libnet-3.15"
-          ]
-        },
-        {
           "hash_name": "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
           "nar_hash": "sha256:1jmx0pk58iv937afmb3f0la32bd0avaixkxq0cx99vzamxdxg5y0",
           "nar_size": 46943424,
@@ -4600,15 +3650,6 @@
             "ficwc08a9q1rigvr4jv9l3xsvmx3yfqn-xgcc-16.2.0-libgcc",
             "gxljc46qyjqzvhrnf5wk5ypyg73qv84n-libidn2-2.3.8",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "i142qml9bmxpgb3ykkr7mja5gcnrh343-perl5.42.3-FCGI-0.82",
-          "nar_hash": "sha256:1b1d9s2f52lhvmbg07iafrz3v4gpp414p4fj20x7kj93ndj0sqnm",
-          "nar_size": 87344,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "i142qml9bmxpgb3ykkr7mja5gcnrh343-perl5.42.3-FCGI-0.82"
           ]
         },
         {
@@ -4637,24 +3678,7 @@
           ]
         },
         {
-          "hash_name": "igyjhpir19kwc71zqcnpvw16d5jl5nyv-perl5.42.3-Crypt-URandom-0.55",
-          "nar_hash": "sha256:15v4yw6m24gwzix0jz7g8r0ffbrr8ivwmzsrjqpy8ysksknm0svd",
-          "nar_size": 87480,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "igyjhpir19kwc71zqcnpvw16d5jl5nyv-perl5.42.3-Crypt-URandom-0.55"
-          ]
-        },
-        {
           "hash_name": "izd5y85hxmnf741p7fqr63slw9gz4bg1-pnpm-11.28.5"
-        },
-        {
-          "hash_name": "j2vhsq5ppnzv308x5mysjxa2lm751ha7-perl5.42.3-IO-HTML-1.004",
-          "nar_hash": "sha256:1p56v9wr03fm4g4p0kgmsyq9i772qwpm34kp3cgwhm6yxf798bd4",
-          "nar_size": 22768,
-          "references": [
-            "j2vhsq5ppnzv308x5mysjxa2lm751ha7-perl5.42.3-IO-HTML-1.004"
-          ]
         },
         {
           "hash_name": "j4n5hmhavdgw71hy4lq0qi30ivbziad3-libgcrypt-1.12.4-lib",
@@ -4678,43 +3702,6 @@
             "j9sncczr8cbvzzxfar8y2327jwkdjmbr-shadow-4.20.2",
             "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
             "lbbvf2d16q4mzbbp5ayl89nrkdc85nwx-tcb-1.2"
-          ]
-        },
-        {
-          "hash_name": "jbjjcjskzaqyqi2mbfi62sdxlsi6jjpi-perl5.42.3-IO-Compress-2.221",
-          "nar_hash": "sha256:11wvb14c7fsv5fcn10kghqr1by3kzx256hl9qpi12g3xqfhn13as",
-          "nar_size": 907112,
-          "references": [
-            "jbjjcjskzaqyqi2mbfi62sdxlsi6jjpi-perl5.42.3-IO-Compress-2.221",
-            "nyp5q4d2cb0pghi4i7nscb97bqkb6kp3-perl-5.42.3",
-            "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "wfyjqnyvwlwjf33sglr7qlh5pp40dgyy-perl5.42.3-Compress-Raw-Bzip2-2.218"
-          ]
-        },
-        {
-          "hash_name": "jdw4nbgxaz90f22wq952ac52s91358f3-perl5.42.3-HTTP-Daemon-6.17",
-          "nar_hash": "sha256:1sgfv87dfavbxnpk1jgnwzfk0lyy7pfjx1kifv4bmz553dl7z2f6",
-          "nar_size": 35368,
-          "references": [
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "jdw4nbgxaz90f22wq952ac52s91358f3-perl5.42.3-HTTP-Daemon-6.17"
-          ]
-        },
-        {
-          "hash_name": "jiscfdlw4w8kmwfk8kwk5f72q66ncdz4-mpdecimal-4.0.1",
-          "nar_hash": "sha256:0qpjcqzlfys9d5s2j6x01kmazj9xrmz2gz7l1xp62rx1harqj4p4",
-          "nar_size": 289368,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "jqvp0yy5g897lbwcbsmv2368swlpwnri-perl5.42.3-Test-Fatal-0.017",
-          "nar_hash": "sha256:1ni1i1a9v6w5fdy4qs51fmgkwl7ny4wnfg16309f0nz0s6xdqqn6",
-          "nar_size": 18896,
-          "references": [
-            "2wgay5g86fx4knybc3rji8099sqic3nj-perl5.42.3-Try-Tiny-0.31",
-            "jqvp0yy5g897lbwcbsmv2368swlpwnri-perl5.42.3-Test-Fatal-0.017"
           ]
         },
         {
@@ -4776,16 +3763,6 @@
           ]
         },
         {
-          "hash_name": "kilyd2bnj9bhls0l4n6br4k5mvcd8q5v-perl5.42.3-IO-Socket-SSL-2.083",
-          "nar_hash": "sha256:0cipng6pdc0hgcw98a2y3vxpri5absyxiq6571w89k31fb4wakz0",
-          "nar_size": 492936,
-          "references": [
-            "d12j4g4xpg6rkhrjjl1sfy2jjyl11cqi-perl5.42.3-Net-SSLeay-1.92",
-            "kilyd2bnj9bhls0l4n6br4k5mvcd8q5v-perl5.42.3-IO-Socket-SSL-2.083",
-            "pbh9ncy4np1xd1wxg5p3qgcawa8jiwkz-perl5.42.3-Mozilla-CA-20230821"
-          ]
-        },
-        {
           "hash_name": "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib",
           "nar_hash": "sha256:0904kx1bs74r95l5h1bpbv1ndbj156qf8pzkzyl9k0r1wa16ymz2",
           "nar_size": 3402792,
@@ -4794,46 +3771,6 @@
             "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib"
-          ]
-        },
-        {
-          "hash_name": "kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0",
-          "nar_hash": "sha256:03c4g1xwkhqd710q2nzmf8gj34l8hylv2893hcph4ys3gr7a0knc",
-          "nar_size": 58474824,
-          "references": [
-            "2jk00rxplr3qjmjl2q46l7izbf8gxcs6-gnused-4.10",
-            "2s0fgkjxiy4lh5w3iy8pjld2h3b88kza-zlib-ng-2.3.3",
-            "51smyzzvgmwqmij7gbxgy3b7ysv3r131-perl5.42.3-libwww-perl-6.83",
-            "7ns5gvxmsgl0gggsghjydkslb7zpfps6-gzip-1.14",
-            "81ag9nxz1flw3xjkv1vvqg8y2ipx2ins-python3-3.14.7",
-            "82643wb56lminz3a4b6gk92d2g4ydwks-gnugrep-3.12",
-            "8aimx510wyy0rzy7mllcjad5299jd17a-gettext-1.0",
-            "8pjrp4bbyas10qh57byfxsw7r2vw6fai-perl5.42.3-FCGI-ProcManager-0.28",
-            "910gw87bxpbxnaisq8bd6xz1idgbn022-perl5.42.3-Digest-HMAC-1.05",
-            "a5h1239glgbiq7fx59nzr2s078n47zyd-perl5.42.3-CGI-4.59",
-            "d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0",
-            "d12j4g4xpg6rkhrjjl1sfy2jjyl11cqi-perl5.42.3-Net-SSLeay-1.92",
-            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
-            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
-            "g4aznai3s6vcpg57g371nfip0m54q9yy-perl5.42.3-HTML-TagCloud-0.38",
-            "gyvsr9yz3llc07p6z64dbkkfgypfl08r-perl5.42.3-CGI-Fast-2.16",
-            "gzjmfgd110655anwlnj6qlj5ws8vacn2-git-2.55.0-doc",
-            "hqdik4346hlzk51b81955ig5lqan6saz-perl5.42.3-libnet-3.15",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "i142qml9bmxpgb3ykkr7mja5gcnrh343-perl5.42.3-FCGI-0.82",
-            "kilyd2bnj9bhls0l4n6br4k5mvcd8q5v-perl5.42.3-IO-Socket-SSL-2.083",
-            "kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0",
-            "l6hpggwi60r5qp27cass14gbb6sy8vxq-perl5.42.3-TermReadKey-2.38",
-            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
-            "n7yllvdnm8p1g85b1g0rfc9dicgs0rhp-expat-2.8.5",
-            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
-            "njbhsqlzr9p7m2hb3i8zbic2q88qdaaw-perl5.42.3-HTML-Parser-3.85",
-            "nyp5q4d2cb0pghi4i7nscb97bqkb6kp3-perl-5.42.3",
-            "rcdkdkync4pgcdk38sxd6q7mkahp2861-pcre2-10.48",
-            "srkry93vij3paj6ngywynwndvpdfr000-perl5.42.3-Net-SMTP-SSL-1.04",
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
-            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15",
-            "y328ib4slb4cd06i8nzhbd2x1dpk7vws-perl5.42.3-Authen-SASL-2.2100"
           ]
         },
         {
@@ -4884,15 +3821,6 @@
           "references": [
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "l13clvfaq0chhc0azqdp27djk1cn32zv-libev-4.33"
-          ]
-        },
-        {
-          "hash_name": "l6hpggwi60r5qp27cass14gbb6sy8vxq-perl5.42.3-TermReadKey-2.38",
-          "nar_hash": "sha256:1jh0sz9lkhkqmfd6virdd90avvhcg1m3mr7d35y6skdwsrsiaalc",
-          "nar_size": 90464,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "l6hpggwi60r5qp27cass14gbb6sy8vxq-perl5.42.3-TermReadKey-2.38"
           ]
         },
         {
@@ -5067,15 +3995,6 @@
           ]
         },
         {
-          "hash_name": "n9arsp4izcszcydsggkbrlbxbzzr3dnr-gdbm-1.26-lib",
-          "nar_hash": "sha256:13pncd98k599vw64ws1ci9si07kxm8r05w5vg38jgdp6jw0kpi7h",
-          "nar_size": 566328,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "n9arsp4izcszcydsggkbrlbxbzzr3dnr-gdbm-1.26-lib"
-          ]
-        },
-        {
           "hash_name": "n9ggd62fbgfy5f936vfisxgcdic3v9z1-iana-etc-20251215",
           "nar_hash": "sha256:0qs13r4cvyxyi6ggpdy3akfr3d21jfprsxp610ym1bpmr15xcygp",
           "nar_size": 571168,
@@ -5137,66 +4056,10 @@
           ]
         },
         {
-          "hash_name": "njbhsqlzr9p7m2hb3i8zbic2q88qdaaw-perl5.42.3-HTML-Parser-3.85",
-          "nar_hash": "sha256:0r16is1g16bwwqicas8gfqr7a2g3layp0pak3s63d2gs0gmwnacj",
-          "nar_size": 167152,
-          "references": [
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "fjqhwj1lmk8vipgn6pcajc0dc0r6dsnn-perl5.42.3-HTML-Tagset-3.20",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "njbhsqlzr9p7m2hb3i8zbic2q88qdaaw-perl5.42.3-HTML-Parser-3.85"
-          ]
-        },
-        {
           "hash_name": "nw0d09yavkym519xh5cyizds4wihanvm-publicsuffix-list-0-unstable-2026-09-02",
           "nar_hash": "sha256:008v3d21lq0lrgcm8cv7r8fy65mv7m456x2np68xwds3yspdb9b0",
           "nar_size": 338304,
           "references": []
-        },
-        {
-          "hash_name": "nyp5q4d2cb0pghi4i7nscb97bqkb6kp3-perl-5.42.3",
-          "nar_hash": "sha256:1gsi41b8snvl625zqpfs618jn3zs83wvcjj20bchjmhf38ji7g6m",
-          "nar_size": 59504672,
-          "references": [
-            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
-            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
-            "nyp5q4d2cb0pghi4i7nscb97bqkb6kp3-perl-5.42.3"
-          ]
-        },
-        {
-          "hash_name": "p6qjzhlwzxg4kjxhcpxfg45y2vrz0lrw-perl5.42.3-Test-RequiresInternet-0.05",
-          "nar_hash": "sha256:1lsvaizp44p5jq4xskwzxah9zq3fm0halnkz8wxmg1a9jxy7hzrz",
-          "nar_size": 6128,
-          "references": [
-            "p6qjzhlwzxg4kjxhcpxfg45y2vrz0lrw-perl5.42.3-Test-RequiresInternet-0.05"
-          ]
-        },
-        {
-          "hash_name": "pbh9ncy4np1xd1wxg5p3qgcawa8jiwkz-perl5.42.3-Mozilla-CA-20230821",
-          "nar_hash": "sha256:1ispb2wjzckdqnal5513gvfjaxbr99b85d9xmwzil6az2msxlcf2",
-          "nar_size": 477136,
-          "references": [
-            "pbh9ncy4np1xd1wxg5p3qgcawa8jiwkz-perl5.42.3-Mozilla-CA-20230821"
-          ]
-        },
-        {
-          "hash_name": "pdg96ir8cllr5g92zk0sp08yfy1zykgh-perl5.42.3-HTTP-CookieJar-0.014",
-          "nar_hash": "sha256:12h9j6j97bm3vi9zarjzrg8k1ms5nklpd31bl5s8kffwspi0jbn6",
-          "nar_size": 26104,
-          "references": [
-            "h4anxcvgy9kzpvwip36wf60vl9zkydak-perl5.42.3-HTTP-Date-6.08",
-            "pdg96ir8cllr5g92zk0sp08yfy1zykgh-perl5.42.3-HTTP-CookieJar-0.014"
-          ]
-        },
-        {
-          "hash_name": "pdkd2d93yvskx95q7hhdhkfm29j22vq2-perl5.42.3-Test-Needs-0.002010",
-          "nar_hash": "sha256:01776fybns3yk0q6xdmgshx9k6s1s2g4ls50gwwrpr9nf6c9wb8i",
-          "nar_size": 11736,
-          "references": [
-            "pdkd2d93yvskx95q7hhdhkfm29j22vq2-perl5.42.3-Test-Needs-0.002010"
-          ]
         },
         {
           "hash_name": "pi8n61jxw7sk8skmraan4nay1x0si5fp-nodejs-slim-26.10.0",
@@ -5357,16 +4220,6 @@
           ]
         },
         {
-          "hash_name": "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222",
-          "nar_hash": "sha256:0vsv238m9l18235fdph1b8skf0x4yr775gm1aj2jhvsgvp7i5zf2",
-          "nar_size": 130400,
-          "references": [
-            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "rd42578r19d7yk3vj07pxl0j88c02vz6-perl5.42.3-Compress-Raw-Zlib-2.222"
-          ]
-        },
-        {
           "hash_name": "rlfnslpl503gsd57gma8k0w4ym468dx6-brotli-1.2.0-dev",
           "nar_hash": "sha256:162wf997dx3jqdp7g0fg5qjdmzra9qr2m16yrhdm72qncip9j86p",
           "nar_size": 58880,
@@ -5424,24 +4277,6 @@
           ]
         },
         {
-          "hash_name": "srkry93vij3paj6ngywynwndvpdfr000-perl5.42.3-Net-SMTP-SSL-1.04",
-          "nar_hash": "sha256:0z4g5d5nzvw7yjd93w8gpgm6k0han20dq4hfwcgzyvjgbq5m4cl1",
-          "nar_size": 5544,
-          "references": [
-            "kilyd2bnj9bhls0l4n6br4k5mvcd8q5v-perl5.42.3-IO-Socket-SSL-2.083",
-            "srkry93vij3paj6ngywynwndvpdfr000-perl5.42.3-Net-SMTP-SSL-1.04"
-          ]
-        },
-        {
-          "hash_name": "sxj7mkrp32f8ld9ajivpzid4h9v2m20x-perl5.42.3-HTTP-Negotiate-6.01",
-          "nar_hash": "sha256:1f0qygbw4sn3kwmlbb90lkv8njr3rqz1753yc94cays8nnnwdrwj",
-          "nar_size": 19688,
-          "references": [
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "sxj7mkrp32f8ld9ajivpzid4h9v2m20x-perl5.42.3-HTTP-Negotiate-6.01"
-          ]
-        },
-        {
           "hash_name": "v6k5hj9w44290svb1r4nv54ajg4il6p5-libhwy-1.4.0",
           "nar_hash": "sha256:1h64r0k4ri8vp9m0xm199pfg4kmw2d3qk1i39n80grnn76k54byg",
           "nar_size": 155856,
@@ -5459,15 +4294,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "vmgxnnnb50pwdj22p5amsqzmnpkd3chb-libmicrohttpd-1.0.10",
             "z2bv5vw5z8pv0gs7dgamnn1j339vzmn8-gnutls-3.8.13"
-          ]
-        },
-        {
-          "hash_name": "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
-          "nar_hash": "sha256:13g9xgk6jdmpqzq30ckb6chbkasw3x894mzzx76iaqvs13cg9xlw",
-          "nar_size": 205080,
-          "references": [
-            "cgiyd8gms87zwaw5xmvvma6j6kcpamin-perl5.42.3-MIME-Base32-1.303",
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36"
           ]
         },
         {
@@ -5489,16 +4315,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib",
             "wbbicjdz5jbn9gzg01icx6znm1lklifk-postgresql-15.19-lib"
-          ]
-        },
-        {
-          "hash_name": "wfyjqnyvwlwjf33sglr7qlh5pp40dgyy-perl5.42.3-Compress-Raw-Bzip2-2.218",
-          "nar_hash": "sha256:0mwrr8hvqfyi21wb66grjslrgfpmc5xhm9d4rg54hjma4ydlrakd",
-          "nar_size": 87736,
-          "references": [
-            "3anfddw01ai5ykdf393s3pbia6agx3df-bzip2-1.0.8",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "wfyjqnyvwlwjf33sglr7qlh5pp40dgyy-perl5.42.3-Compress-Raw-Bzip2-2.218"
           ]
         },
         {
@@ -5526,15 +4342,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "qxf2b03c1iwiacn90zwxmr429x8h2lwi-json-c-0.18",
             "wmz81b5i48kxn0w0gj4mxbyb883zxcql-elfutils-0.195"
-          ]
-        },
-        {
-          "hash_name": "wq559g4clxy1mcrbx157bm0jhbzb79bl-perl5.42.3-HTTP-Cookies-6.10",
-          "nar_hash": "sha256:1ipb7b8xgjywxp046x4m2zsabfrp513b8kjpn3fd4bwn7388vlcz",
-          "nar_size": 41368,
-          "references": [
-            "d3qrlana9mib7vby23573v6pzdk4r5vn-perl5.42.3-HTTP-Message-7.02",
-            "wq559g4clxy1mcrbx157bm0jhbzb79bl-perl5.42.3-HTTP-Cookies-6.10"
           ]
         },
         {
@@ -5572,16 +4379,6 @@
           ]
         },
         {
-          "hash_name": "y328ib4slb4cd06i8nzhbd2x1dpk7vws-perl5.42.3-Authen-SASL-2.2100",
-          "nar_hash": "sha256:16nwi703k8i11lz1ss79n6nrqgmbqvfww36nyamislp4nxdkylxw",
-          "nar_size": 90648,
-          "references": [
-            "910gw87bxpbxnaisq8bd6xz1idgbn022-perl5.42.3-Digest-HMAC-1.05",
-            "igyjhpir19kwc71zqcnpvw16d5jl5nyv-perl5.42.3-Crypt-URandom-0.55",
-            "y328ib4slb4cd06i8nzhbd2x1dpk7vws-perl5.42.3-Authen-SASL-2.2100"
-          ]
-        },
-        {
           "hash_name": "yggz9vgdf4bqn0c5d04z8lmi0kly0idb-simdjson-4.6.8-dev",
           "nar_hash": "sha256:1qdq73dr5p5bwibz4grwxfqy6raqk48b7rxmr0ysb35f6ljybdhh",
           "nar_size": 7742408,
@@ -5598,15 +4395,6 @@
             "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "yrjqf3fvd545hkwiwjvmhjr36f769g4v-libtpms-0.10.2-unstable-2026-05-06"
-          ]
-        },
-        {
-          "hash_name": "yvzskxzbg4lk6zhgnbpcfkz18ph6zgf2-perl5.42.3-Net-HTTP-6.23",
-          "nar_hash": "sha256:07g0k1pygi4aj3cn4z5fgc9rnlcnixyk98a35ha3xznfrnxim6x4",
-          "nar_size": 38696,
-          "references": [
-            "vprnvm73j50dkisic7mpxxzpry45ay5g-perl5.42.3-URI-5.36",
-            "yvzskxzbg4lk6zhgnbpcfkz18ph6zgf2-perl5.42.3-Net-HTTP-6.23"
           ]
         },
         {
@@ -6107,30 +4895,29 @@
             },
             {
               "constraint": {
-                "attr": "git",
+                "attr": "gitMinimal",
                 "context": "profiles.dev",
                 "output": null,
                 "system": "aarch64-linux",
                 "version": null
               },
               "package": {
-                "attr_path": "git",
-                "name": "git",
+                "attr_path": "gitMinimal",
+                "name": "git-minimal",
                 "origin": {
                   "Channel": {
-                    "build": 347107158,
+                    "build": 347107570,
                     "evaluation": 1829922,
                     "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
                   }
                 },
                 "outputs": {
-                  "debug": "/nix/store/8l21kawpzlskyby6dhkjmdyamp34irpv-git-2.55.0-debug",
-                  "doc": "/nix/store/gzjmfgd110655anwlnj6qlj5ws8vacn2-git-2.55.0-doc",
-                  "out": "/nix/store/kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0"
+                  "debug": "/nix/store/shj57hqrhl1m80npq6c8xvp9gdnk0wbm-git-minimal-2.55.0-debug",
+                  "out": "/nix/store/aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0"
                 },
                 "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
                 "store_paths": [
-                  "/nix/store/kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0"
+                  "/nix/store/aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0"
                 ],
                 "version": "2.55.0"
               }
@@ -6477,7 +5264,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "75067781c21f466dc90c82db2f2378d5610ad0a13f25c86927af6912e5b50202"
+        "projectSha256": "4c2277c174813ae36c65c1f148f88571efa79a09c6c62cf94106c9bbc4f5bbab"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -6782,14 +5569,14 @@
           },
           "version": "16.2.0"
         },
-        "git": {
-          "closure": "kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0",
+        "gitMinimal": {
+          "closure": "aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0",
           "outputs": [
-            "kj6aff4gmz3snpp35rl3gysbl9srd81a-git-2.55.0"
+            "aqhj8c7hlqz9nhgd326d8yj6g4cg01bd-git-minimal-2.55.0"
           ],
           "source": {
-            "attr": "git",
-            "build": 347107158,
+            "attr": "gitMinimal",
+            "build": 347107570,
             "evaluation": 1829922,
             "kind": "channel",
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
@@ -7145,8 +5932,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "5f0626158f0ddf825a8a0bcf0d6530f322684393d34fe24f243019de3aab937e",
-        "inventory_sha256": "03bbbcf2fa652776b6dec7861a6ca192d3e0f4df8664b5fcfbad5eb0deaa4c1e",
+        "environment_sha256": "989249357b5178c96a17287044b31847c647103e9aacc237ed0bf7313f0b299f",
+        "inventory_sha256": "071a16d585f0b225c80f4a1ff7aa434881027fe151b8c2e14c88f4b6b57eff08",
         "profile": null,
         "version": 2
       },
@@ -7189,23 +5976,6 @@
           "references": [
             "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "0ci5jamd4bs9qqp74yyjfyh665622kyk-perl5.42.3-TermReadKey-2.38",
-          "nar_hash": "sha256:0q7dyl0vv5by06v211iln7daikn7y16zcixvn25n81vgh1vy9wwf",
-          "nar_size": 48472,
-          "references": [
-            "0ci5jamd4bs9qqp74yyjfyh665622kyk-perl5.42.3-TermReadKey-2.38",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "0ji766clgygahbs5fncxfr6sqml2vi9n-perl5.42.3-libnet-3.15",
-          "nar_hash": "sha256:0dxn7axb4q16rfk1j9bwgv3xdyd1zc3f6flgjl5kad1k4w0nxji5",
-          "nar_size": 216056,
-          "references": [
-            "0ji766clgygahbs5fncxfr6sqml2vi9n-perl5.42.3-libnet-3.15"
           ]
         },
         {
@@ -7296,15 +6066,6 @@
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib"
-          ]
-        },
-        {
-          "hash_name": "2hhfad8hwbsy5gskb4mpiwybb4y116zr-perl5.42.3-FCGI-0.82",
-          "nar_hash": "sha256:1fr2vgmi7ah2c6g6rszqkn9xdgngnfrlgmqpw9y2r6lw6vgn4h11",
-          "nar_size": 82376,
-          "references": [
-            "2hhfad8hwbsy5gskb4mpiwybb4y116zr-perl5.42.3-FCGI-0.82",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
         },
         {
@@ -7441,23 +6202,6 @@
           "hash_name": "3sa75fw4905i1f1z5ing2fpdcx8wbbh2-nisshi-0.9.0"
         },
         {
-          "hash_name": "42p40pdmsx8qi764d4ci422sk0lbj8q4-perl5.42.3-HTTP-Cookies-6.10",
-          "nar_hash": "sha256:0v4fkrkhq05ivyjdpk58zyyp6n7vqjlj4gyiyi1by4abhn2w37iw",
-          "nar_size": 41368,
-          "references": [
-            "42p40pdmsx8qi764d4ci422sk0lbj8q4-perl5.42.3-HTTP-Cookies-6.10",
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02"
-          ]
-        },
-        {
-          "hash_name": "45cqbq3lxl0s3y37ra9ska51i18c6h3x-perl5.42.3-IO-HTML-1.004",
-          "nar_hash": "sha256:032nxqq4v8b1l99jdw1c5sa82kv0v0l7wpvfh6pprr0qbfczmq2b",
-          "nar_size": 22768,
-          "references": [
-            "45cqbq3lxl0s3y37ra9ska51i18c6h3x-perl5.42.3-IO-HTML-1.004"
-          ]
-        },
-        {
           "hash_name": "45n6szipdgr92xk6a71d68yxy7nk5smb-libmd-1.2.0",
           "nar_hash": "sha256:03sgabx42q36jc4p9cywqhj26cbkbqprizakb0qbdv3pb3l298nw",
           "nar_size": 84840,
@@ -7482,17 +6226,6 @@
             "q0lbdx5yv93a3md74kjhm0v2kljjii89-libidn2-2.3.8",
             "qmhksr7a5niv5kc2yslal3lq55inny75-p11-kit-0.26.2",
             "z7j20jl3wdi418wbajrbximy6j472y2j-gmp-with-cxx-6.3.0"
-          ]
-        },
-        {
-          "hash_name": "4q3sx6m8g4hhl8sj6wnk11d1c0cnxddi-perl5.42.3-HTML-Parser-3.85",
-          "nar_hash": "sha256:1ic1lf7i4wmffingq04wsrn3xggbl23j2dnhjnl97kiih4nz6h6v",
-          "nar_size": 157896,
-          "references": [
-            "4q3sx6m8g4hhl8sj6wnk11d1c0cnxddi-perl5.42.3-HTML-Parser-3.85",
-            "59dasp46j7d5k7yq8iz7dp3g166yywip-perl5.42.3-HTML-Tagset-3.20",
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
         },
         {
@@ -7535,14 +6268,6 @@
           ]
         },
         {
-          "hash_name": "59dasp46j7d5k7yq8iz7dp3g166yywip-perl5.42.3-HTML-Tagset-3.20",
-          "nar_hash": "sha256:08csawf1084j2qnygj5m8w9q8cfq6dg3s46f9lh70xwsbxr57mbd",
-          "nar_size": 16048,
-          "references": [
-            "59dasp46j7d5k7yq8iz7dp3g166yywip-perl5.42.3-HTML-Tagset-3.20"
-          ]
-        },
-        {
           "hash_name": "59sv9nvpm77ff4mazcandbx3q2367qsh-util-linux-2.42.3-login",
           "nar_hash": "sha256:0i2qlsp6gxp6g1f54myagng2aia342gk4ha1ys79xgmmfp6hwf9w",
           "nar_size": 98664,
@@ -7551,12 +6276,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
           ]
-        },
-        {
-          "hash_name": "5f39kd6g3irac28rgk89yqwaamaj01rx-git-2.55.0-doc",
-          "nar_hash": "sha256:1mp66a84bk4lkgxqh03zk5kqdqrcqb6a5r2p6pzfhignwmnmyqzx",
-          "nar_size": 16297536,
-          "references": []
         },
         {
           "hash_name": "5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin",
@@ -7610,23 +6329,6 @@
           ]
         },
         {
-          "hash_name": "67r6zv8c673lc0ymjpyk4qpdkzfc29h1-perl5.42.3-Try-Tiny-0.31",
-          "nar_hash": "sha256:0g9sn01nkdig7iiwwa6gy3a54b82mwlklgqmkmrhw78bimplpsjx",
-          "nar_size": 24216,
-          "references": [
-            "67r6zv8c673lc0ymjpyk4qpdkzfc29h1-perl5.42.3-Try-Tiny-0.31"
-          ]
-        },
-        {
-          "hash_name": "67v4318ajiy9ia2wz14hqj7idy5181is-gdbm-1.26-lib",
-          "nar_hash": "sha256:14mq23p6471fq83mmipaa2grhszn717lxjlyp62jcrmc0gz7x7i9",
-          "nar_size": 463432,
-          "references": [
-            "67v4318ajiy9ia2wz14hqj7idy5181is-gdbm-1.26-lib",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "6sff0zi6fiwghgnvlpq61rwb8zqwacsm-kbd-2.9.0",
           "nar_hash": "sha256:11yaf3mnp6zdc0cq26cfsr4lfh0kp5vn65506skva48hanjwhn4h",
           "nar_size": 2842168,
@@ -7648,15 +6350,6 @@
             "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "6yicn2cxq92b15jq4y794xm6vyl8p9pf-perl5.42.3-HTTP-Daemon-6.17",
-          "nar_hash": "sha256:120gy3ry198280kr9pndlnv2x0la29wmnj89vmkmsnmymh6slh8z",
-          "nar_size": 35368,
-          "references": [
-            "6yicn2cxq92b15jq4y794xm6vyl8p9pf-perl5.42.3-HTTP-Daemon-6.17",
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02"
           ]
         },
         {
@@ -7702,15 +6395,6 @@
           ]
         },
         {
-          "hash_name": "8072bh11hxz20vllyhqh7baad41fmxds-perl5.42.3-Net-HTTP-6.23",
-          "nar_hash": "sha256:0yysqv62v1a5h0l5pkbdp8jngklbzf7wyz87rqyar2azml7h4y6i",
-          "nar_size": 38696,
-          "references": [
-            "8072bh11hxz20vllyhqh7baad41fmxds-perl5.42.3-Net-HTTP-6.23",
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36"
-          ]
-        },
-        {
           "hash_name": "80z9njiswl9xm6qk93zsjr5bj8v0z2lm-krb5-1.22.2-lib",
           "nar_hash": "sha256:09abiqipmsyxx6383sswligayljfpy91559jp716n54wcz7brz1q",
           "nar_size": 2937440,
@@ -7746,43 +6430,6 @@
             "879xd5x23lfd4l93jz71yaz06wa15yc1-zlib-1.3.2-dev",
             "igzrdkid07pdyh30cswrjb7a9yln9mpp-zlib-1.3.2-static",
             "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02",
-          "nar_hash": "sha256:1q4n9z13amhv15laiqp8wa8kgbw75cnvd3ci5sb43i1acpx0gh3q",
-          "nar_size": 145864,
-          "references": [
-            "45cqbq3lxl0s3y37ra9ska51i18c6h3x-perl5.42.3-IO-HTML-1.004",
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02",
-            "90i8qh25nix3q2i6ysfbmakyc7awzm31-perl5.42.3-Clone-0.46",
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-            "f5afhg8xsl7h8w5a6c3gc471i0ff651v-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "l2d76vwk5a7l4zsgr5lqj2chnycccd9l-perl5.42.3-LWP-MediaTypes-6.04",
-            "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-            "miqvjypa5sfy0nns1zyhrm8mwpxvhdd2-perl5.42.3-Encode-Locale-1.05",
-            "pfndc2a1abx3lapr0l5mxnv3kwlkchzr-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "qi1r4yg4dlgv8kqwn026c3gxvyi6dd09-perl5.42.3-IO-Compress-2.221"
-          ]
-        },
-        {
-          "hash_name": "8g4dmf7l8q1mf9w4wfmlcl8gvdgmhb8v-perl-5.42.3",
-          "nar_hash": "sha256:128a88r6a58a5f8f5jq7mp5n87q8ni40c9j7za3lqkfyg21zg5rv",
-          "nar_size": 57856672,
-          "references": [
-            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
-            "8g4dmf7l8q1mf9w4wfmlcl8gvdgmhb8v-perl-5.42.3",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
-            "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
-          ]
-        },
-        {
-          "hash_name": "8r17375r4sm6wabdr4wh0znsr91gnmiy-perl5.42.3-FCGI-ProcManager-0.28",
-          "nar_hash": "sha256:0pgr9c7ccvb15lsmifj56ylha68ddrvky3irj51304givi8b69wa",
-          "nar_size": 28224,
-          "references": [
-            "8r17375r4sm6wabdr4wh0znsr91gnmiy-perl5.42.3-FCGI-ProcManager-0.28"
           ]
         },
         {
@@ -7824,15 +6471,6 @@
           ]
         },
         {
-          "hash_name": "90i8qh25nix3q2i6ysfbmakyc7awzm31-perl5.42.3-Clone-0.46",
-          "nar_hash": "sha256:0n67h7sd9bjdachl7i352z72si3n0s46zkcww0xsi1ckskddsavs",
-          "nar_size": 22520,
-          "references": [
-            "90i8qh25nix3q2i6ysfbmakyc7awzm31-perl5.42.3-Clone-0.46",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "9cs885sjc6cp8qd7q2pmq20kg1s6bck8-brotli-1.2.0-dev",
           "nar_hash": "sha256:0ibr6dqmgw38w55pch0yaysxign5ss5xcb209jqwvj2dw9rpwxv5",
           "nar_size": 58880,
@@ -7857,15 +6495,6 @@
           "nar_hash": "sha256:1xbjd7qddfb3r809w1dyp7bhbpa8xvll9n295q1x38fa05v68spz",
           "nar_size": 119360,
           "references": []
-        },
-        {
-          "hash_name": "9nz03k0n3sbjp44ql8ik8yykszx98r19-perl5.42.3-Test-Fatal-0.017",
-          "nar_hash": "sha256:10kl3yl31js4rla8avd7nir7q4ym1vn5y4vnmk7r9nrrkc4946gz",
-          "nar_size": 18896,
-          "references": [
-            "67r6zv8c673lc0ymjpyk4qpdkzfc29h1-perl5.42.3-Try-Tiny-0.31",
-            "9nz03k0n3sbjp44ql8ik8yykszx98r19-perl5.42.3-Test-Fatal-0.017"
-          ]
         },
         {
           "hash_name": "9rhdsa4c6l469lmfiqiaj379z52g0w61-nodejs-slim-26.10.0-npm",
@@ -7895,15 +6524,6 @@
           ]
         },
         {
-          "hash_name": "a133qf5mgrhy4d0awmmf0a9h298gpmkk-perl5.42.3-Crypt-URandom-0.55",
-          "nar_hash": "sha256:0rxyxw1sdx8z558hx8kj8msw6ih4xg3k1rby1zdyiq33rgjwkynx",
-          "nar_size": 33288,
-          "references": [
-            "a133qf5mgrhy4d0awmmf0a9h298gpmkk-perl5.42.3-Crypt-URandom-0.55",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "abk7a5mlrqgdmgg91a0mmxq2hv1v9jid-libtasn1-4.21.0",
           "nar_hash": "sha256:0kkf82k7agkzdpisp518an65xkyb5ymqv89z9pq8akfjca7cn1df",
           "nar_size": 102200,
@@ -7929,23 +6549,6 @@
             "bcyd9986cxipzp7z4lman7d7p8x5wm3x-cracklib-2.10.3",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
-          ]
-        },
-        {
-          "hash_name": "bnckg4d9glf76iq0v34jri959xcbljbr-perl5.42.3-Mozilla-CA-20230821",
-          "nar_hash": "sha256:08llf6n22c3pkhv2v6bxpx74lxi19m52cqjwn4drwyblk24n8qqy",
-          "nar_size": 477136,
-          "references": [
-            "bnckg4d9glf76iq0v34jri959xcbljbr-perl5.42.3-Mozilla-CA-20230821"
-          ]
-        },
-        {
-          "hash_name": "bpmz1nbs4swi2fxsyp2gk391bj6a0q8s-perl5.42.3-Net-SMTP-SSL-1.04",
-          "nar_hash": "sha256:04lqqp175c670mwlcj4xd6xjdsbbiflji6kr0f1w4gbyd0qg2488",
-          "nar_size": 5544,
-          "references": [
-            "bpmz1nbs4swi2fxsyp2gk391bj6a0q8s-perl5.42.3-Net-SMTP-SSL-1.04",
-            "g05qk8pfkmiy9zh00is27f338ikjh3v9-perl5.42.3-IO-Socket-SSL-2.083"
           ]
         },
         {
@@ -7989,29 +6592,12 @@
           ]
         },
         {
-          "hash_name": "cq65g1vyyiklplv6n2fgrjwxa6b4xfs9-mpdecimal-4.0.1",
-          "nar_hash": "sha256:03n3nlj50sgcjsbnbldpmvvyas5hxr1q8nsgmj9cfzm3ymsyvd2f",
-          "nar_size": 230336,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
           "nar_hash": "sha256:1mipfkysygp3ndksniim66yp7628fll8wsa0r7xdx6nbfx6wz0w1",
           "nar_size": 9439480,
           "references": [
             "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-          "nar_hash": "sha256:0h4ffkky13kw9qi1xv73h8qbg7mcmrvihggpl3p2i6zc7np741z5",
-          "nar_size": 205080,
-          "references": [
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-            "y94a2shw9m2wc45scry5lh1zwnm1q65c-perl5.42.3-MIME-Base32-1.303"
           ]
         },
         {
@@ -8094,27 +6680,7 @@
           ]
         },
         {
-          "hash_name": "f5afhg8xsl7h8w5a6c3gc471i0ff651v-perl5.42.3-Compress-Raw-Bzip2-2.218",
-          "nar_hash": "sha256:1agjw5hwca7syh1vdhl7wvf5wqpvk1cxjaj3r3gxrm3fynq88z8i",
-          "nar_size": 58048,
-          "references": [
-            "f5afhg8xsl7h8w5a6c3gc471i0ff651v-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8"
-          ]
-        },
-        {
           "hash_name": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10"
-        },
-        {
-          "hash_name": "g05qk8pfkmiy9zh00is27f338ikjh3v9-perl5.42.3-IO-Socket-SSL-2.083",
-          "nar_hash": "sha256:1qx8x5x7wbiwx9cx8hkf7whsiv9qdbgmk8cwlpb162c26rfyf0n4",
-          "nar_size": 492936,
-          "references": [
-            "bnckg4d9glf76iq0v34jri959xcbljbr-perl5.42.3-Mozilla-CA-20230821",
-            "g05qk8pfkmiy9zh00is27f338ikjh3v9-perl5.42.3-IO-Socket-SSL-2.083",
-            "l8475vq3qsxh00lhqv1a0f9ghash9k21-perl5.42.3-Net-SSLeay-1.92"
-          ]
         },
         {
           "hash_name": "g60m3aky9f59wgy1gi0y06xwmbw19d6m-xgcc-16.2.0-libgcc",
@@ -8224,6 +6790,26 @@
           ]
         },
         {
+          "hash_name": "hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0",
+          "nar_hash": "sha256:1zcvvawpd6cw7l0a45j3s7j20r5sr36c5nbxff3608z6m4mjrmc0",
+          "nar_size": 56625608,
+          "references": [
+            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
+            "1ggxndc1gd5061j5hqprhnhx9p30yilv-gnused-4.10",
+            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
+            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
+            "35z7pr9hp7fazyqpq7wqjn7a0zmgwal5-zlib-ng-2.3.3",
+            "3668q0d9zhc5n9l2pnyvpd44kz9bjsjm-gnugrep-3.12",
+            "36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "gfkkr23q11kvyz6xxyxz3qbsp1msxdcv-gettext-1.0",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "zrkqwk0989k5wa1gn3cjb76jfga3d8i3-expat-2.8.5"
+          ]
+        },
+        {
           "hash_name": "hn304mycqq2fgs1dq0gwf0ism8s07bjg-simdjson-4.6.8",
           "nar_hash": "sha256:0yqjfnwmdc7jsdabiv7i9s10gmwlqsds8vmpwa9l2kx47j0x37p2",
           "nar_size": 242664,
@@ -8322,15 +6908,6 @@
           ]
         },
         {
-          "hash_name": "jmf46abwl42d9dw9y27l38lsag0228fz-perl5.42.3-CGI-4.59",
-          "nar_hash": "sha256:038kmr7n34pssjdad8s4nszaqgwhm05x68g0vci2s1ff4zkjwxss",
-          "nar_size": 324280,
-          "references": [
-            "4q3sx6m8g4hhl8sj6wnk11d1c0cnxddi-perl5.42.3-HTML-Parser-3.85",
-            "jmf46abwl42d9dw9y27l38lsag0228fz-perl5.42.3-CGI-4.59"
-          ]
-        },
-        {
           "hash_name": "jmxqpfydjj4ha6ba72xjsl1n7885k5f3-temporal_capi-0.2.6",
           "nar_hash": "sha256:0153skf8lg5hzgldwxbbizvxks8543xqajdrfji25db50fzxiq0g",
           "nar_size": 1680264,
@@ -8423,23 +7000,6 @@
           ]
         },
         {
-          "hash_name": "klqwq1z548gdi6qz240rq313zxd36gqi-perl5.42.3-WWW-RobotRules-6.02",
-          "nar_hash": "sha256:06mwpibb1qr230aw851z66f3vh47yqkz23vb09d0l0hrx8mdrd4p",
-          "nar_size": 18976,
-          "references": [
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-            "klqwq1z548gdi6qz240rq313zxd36gqi-perl5.42.3-WWW-RobotRules-6.02"
-          ]
-        },
-        {
-          "hash_name": "kn40bi55g5vgkzwwy2f13i35xjsq5n9c-perl5.42.3-HTML-TagCloud-0.38",
-          "nar_hash": "sha256:19d30hw8jvyqkq6ihg7ig2z7br4x9k9zdfna9z442kdscav20zhm",
-          "nar_size": 13144,
-          "references": [
-            "kn40bi55g5vgkzwwy2f13i35xjsq5n9c-perl5.42.3-HTML-TagCloud-0.38"
-          ]
-        },
-        {
           "hash_name": "krm9vmc3dz68gig0hpbrqbgfzjd74r2h-tpm2-tss-4.2.0",
           "nar_hash": "sha256:1r0y4m7kybjf428hy5mwn96a6xqypzglx4h4yxm3hf6k7dainynn",
           "nar_size": 3591904,
@@ -8451,14 +7011,6 @@
             "krm9vmc3dz68gig0hpbrqbgfzjd74r2h-tpm2-tss-4.2.0",
             "n1i9ph766v9kbjs961j2aiw4qaagc1wj-json-c-0.18",
             "xqwx3h6jz1m6f31was9183phirl7fdpl-libtpms-0.10.2-unstable-2026-05-06"
-          ]
-        },
-        {
-          "hash_name": "l2d76vwk5a7l4zsgr5lqj2chnycccd9l-perl5.42.3-LWP-MediaTypes-6.04",
-          "nar_hash": "sha256:12prxwlf14phydv99j7qzrf5f85fzgs4zjv66w89a2gsqiq42zzs",
-          "nar_size": 60168,
-          "references": [
-            "l2d76vwk5a7l4zsgr5lqj2chnycccd9l-perl5.42.3-LWP-MediaTypes-6.04"
           ]
         },
         {
@@ -8503,91 +7055,6 @@
             "x5hyc0wsiq560p7ipaf2vbicjy5w2i2r-kexec-tools-2.0.32",
             "xjn862icpw4y48i3mnyl2bgxx30fsjbp-libarchive-3.8.9-lib",
             "y0hvrkm9csmqlsqsw9cv8z0rzxdb6ghf-libapparmor-5.0.2"
-          ]
-        },
-        {
-          "hash_name": "l8475vq3qsxh00lhqv1a0f9ghash9k21-perl5.42.3-Net-SSLeay-1.92",
-          "nar_hash": "sha256:1ibrm9q0d5514l1qpr3a3230nbqxyab0lsn326w9kg3aywymscl0",
-          "nar_size": 1136760,
-          "references": [
-            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "l8475vq3qsxh00lhqv1a0f9ghash9k21-perl5.42.3-Net-SSLeay-1.92"
-          ]
-        },
-        {
-          "hash_name": "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-          "nar_hash": "sha256:1y7kzp057whv1h3lavj2d2fv57yn1qn6wwfkmmxbsycqryyikvp3",
-          "nar_size": 16912,
-          "references": [
-            "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-            "zg52i10yhzxlza087amx9hblipm9xc7d-perl5.42.3-TimeDate-2.33"
-          ]
-        },
-        {
-          "hash_name": "lb41b0anx1f98y9y5s9mdv97gjgsq740-python3-3.14.7",
-          "nar_hash": "sha256:07dh1hamhgn2gqsfzkyilnh876xpfcmfzpghvmab0g857v8q9gqv",
-          "nar_size": 143188008,
-          "references": [
-            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
-            "328fx8r0jb6l2ai4cli7fhp8g26fbfnh-util-linux-minimal-2.42.3-lib",
-            "67v4318ajiy9ia2wz14hqj7idy5181is-gdbm-1.26-lib",
-            "9j086va2zn7ifgdc3h3jlqbi2c23j1x5-mailcap-2.1.54",
-            "9x0m6s73sg89fv5awb95vsac2mbns8n0-sqlite-3.53.3",
-            "cq65g1vyyiklplv6n2fgrjwxa6b4xfs9-mpdecimal-4.0.1",
-            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6",
-            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
-            "lb41b0anx1f98y9y5s9mdv97gjgsq740-python3-3.14.7",
-            "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8",
-            "n8fqcpnr5ni28l3i9svqa70wz46798v9-tzdata-2026d",
-            "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
-            "pi2b23y3gv6zgcziwbgnihf8gam1cmlp-libffi-3.8.0",
-            "vkwq2iap75p0srizppc3jl2j5b1lxpln-xz-5.8.4",
-            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
-            "xnam05aa3vc7aqbbdixpwcdb8dpv71xn-readline-8.3p3",
-            "zrkqwk0989k5wa1gn3cjb76jfga3d8i3-expat-2.8.5"
-          ]
-        },
-        {
-          "hash_name": "lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0",
-          "nar_hash": "sha256:05yshfs1yhx4dn5s14k9gy9ikc0ycwy6ifim5n01gicg7rfir70x",
-          "nar_size": 59265984,
-          "references": [
-            "0ci5jamd4bs9qqp74yyjfyh665622kyk-perl5.42.3-TermReadKey-2.38",
-            "0ji766clgygahbs5fncxfr6sqml2vi9n-perl5.42.3-libnet-3.15",
-            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
-            "1ggxndc1gd5061j5hqprhnhx9p30yilv-gnused-4.10",
-            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
-            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
-            "2hhfad8hwbsy5gskb4mpiwybb4y116zr-perl5.42.3-FCGI-0.82",
-            "35z7pr9hp7fazyqpq7wqjn7a0zmgwal5-zlib-ng-2.3.3",
-            "3668q0d9zhc5n9l2pnyvpd44kz9bjsjm-gnugrep-3.12",
-            "36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0",
-            "4q3sx6m8g4hhl8sj6wnk11d1c0cnxddi-perl5.42.3-HTML-Parser-3.85",
-            "5f39kd6g3irac28rgk89yqwaamaj01rx-git-2.55.0-doc",
-            "7v8b5idfzwfl06hx6n0cvd5ikd5p0sbg-pcre2-10.48",
-            "8g4dmf7l8q1mf9w4wfmlcl8gvdgmhb8v-perl-5.42.3",
-            "8r17375r4sm6wabdr4wh0znsr91gnmiy-perl5.42.3-FCGI-ProcManager-0.28",
-            "bpmz1nbs4swi2fxsyp2gk391bj6a0q8s-perl5.42.3-Net-SMTP-SSL-1.04",
-            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-            "g05qk8pfkmiy9zh00is27f338ikjh3v9-perl5.42.3-IO-Socket-SSL-2.083",
-            "gfkkr23q11kvyz6xxyxz3qbsp1msxdcv-gettext-1.0",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
-            "jmf46abwl42d9dw9y27l38lsag0228fz-perl5.42.3-CGI-4.59",
-            "kn40bi55g5vgkzwwy2f13i35xjsq5n9c-perl5.42.3-HTML-TagCloud-0.38",
-            "l8475vq3qsxh00lhqv1a0f9ghash9k21-perl5.42.3-Net-SSLeay-1.92",
-            "lb41b0anx1f98y9y5s9mdv97gjgsq740-python3-3.14.7",
-            "lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0",
-            "mgdb0iabjb3qhcrscsbs04chi0jcadpx-perl5.42.3-CGI-Fast-2.16",
-            "q1wz8yrwi4n8273qwarg62a79cr1kafx-perl5.42.3-Digest-HMAC-1.05",
-            "xxcbgq4h5sgikbx5qdgi3l2iyvw71vmw-perl5.42.3-libwww-perl-6.83",
-            "yr6ar7lsk3yfas4d464z1ysaxwcq2gc5-gzip-1.14",
-            "zp8wlvgvjiysm8z06r5g3z92qjvxlns7-perl5.42.3-Authen-SASL-2.2100",
-            "zrkqwk0989k5wa1gn3cjb76jfga3d8i3-expat-2.8.5"
           ]
         },
         {
@@ -8655,24 +7122,6 @@
           ]
         },
         {
-          "hash_name": "mgdb0iabjb3qhcrscsbs04chi0jcadpx-perl5.42.3-CGI-Fast-2.16",
-          "nar_hash": "sha256:0kjrzilhg11cn3b58basd8vbkmyhh9ff4drxjcj4y0m1h602kvq6",
-          "nar_size": 13368,
-          "references": [
-            "2hhfad8hwbsy5gskb4mpiwybb4y116zr-perl5.42.3-FCGI-0.82",
-            "jmf46abwl42d9dw9y27l38lsag0228fz-perl5.42.3-CGI-4.59",
-            "mgdb0iabjb3qhcrscsbs04chi0jcadpx-perl5.42.3-CGI-Fast-2.16"
-          ]
-        },
-        {
-          "hash_name": "miqvjypa5sfy0nns1zyhrm8mwpxvhdd2-perl5.42.3-Encode-Locale-1.05",
-          "nar_hash": "sha256:1cdqagvizvxn6nki5x2akfqkxa74bxcp4r7xp6c80x72lfc3z63q",
-          "nar_size": 15472,
-          "references": [
-            "miqvjypa5sfy0nns1zyhrm8mwpxvhdd2-perl5.42.3-Encode-Locale-1.05"
-          ]
-        },
-        {
           "hash_name": "mpqgjnlmzy3c5hslbgyc3s7zfz3m32lg-bzip2-1.0.8",
           "nar_hash": "sha256:0wkj1x7a8rjd7gvqimgjlxjla0fafgm3yvhivm7c29n7mncrhbg7",
           "nar_size": 88992,
@@ -8717,15 +7166,6 @@
           "hash_name": "p05mgz48qnqy9aiwgv08wa5xfakn0bnx-uv-0.13.9"
         },
         {
-          "hash_name": "p4r0r8hkjvakg593d7w044rgwykxg0mi-perl5.42.3-HTTP-Negotiate-6.01",
-          "nar_hash": "sha256:0bn8lh6pxg9m1x5h4l6ghxajpng7xl60wyxrlcx5c17cmhvhkj1d",
-          "nar_size": 19688,
-          "references": [
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02",
-            "p4r0r8hkjvakg593d7w044rgwykxg0mi-perl5.42.3-HTTP-Negotiate-6.01"
-          ]
-        },
-        {
           "hash_name": "p53hgy9s8702djxkwy41gscld5b05x3s-uvwasi-0.0.23-dev",
           "nar_hash": "sha256:052dvgnyalzj74f5gh48h1ahlifna5dy4lqcxb27mggk1lr4llqh",
           "nar_size": 43424,
@@ -8759,16 +7199,6 @@
           ]
         },
         {
-          "hash_name": "pfndc2a1abx3lapr0l5mxnv3kwlkchzr-perl5.42.3-Compress-Raw-Zlib-2.222",
-          "nar_hash": "sha256:11qvjrpy9xisqjyabfnqalcwqsqhsc6a8y6asajkai04awpkclqg",
-          "nar_size": 133472,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "pfndc2a1abx3lapr0l5mxnv3kwlkchzr-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2"
-          ]
-        },
-        {
           "hash_name": "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
           "nar_hash": "sha256:0z99i19hzjpni5wfpgvvmm4lajj5170ap7r7l2h313zdj4pplzym",
           "nar_size": 1209248,
@@ -8785,14 +7215,6 @@
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "pi2b23y3gv6zgcziwbgnihf8gam1cmlp-libffi-3.8.0"
-          ]
-        },
-        {
-          "hash_name": "pqx68sqq6n53vlz2q9qb0xssnc2p3bmv-perl5.42.3-Test-Needs-0.002010",
-          "nar_hash": "sha256:15mfg8f5avhpw119rfsqbbdqwb745wn8c97jb067ffz2bfva3fc2",
-          "nar_size": 11736,
-          "references": [
-            "pqx68sqq6n53vlz2q9qb0xssnc2p3bmv-perl5.42.3-Test-Needs-0.002010"
           ]
         },
         {
@@ -8822,14 +7244,6 @@
           ]
         },
         {
-          "hash_name": "q1wz8yrwi4n8273qwarg62a79cr1kafx-perl5.42.3-Digest-HMAC-1.05",
-          "nar_hash": "sha256:0jw2qx5v63zdsry233a7vc195bd537f44n6w0c6cbr1v7jj3g68d",
-          "nar_size": 9432,
-          "references": [
-            "q1wz8yrwi4n8273qwarg62a79cr1kafx-perl5.42.3-Digest-HMAC-1.05"
-          ]
-        },
-        {
           "hash_name": "q230vs5rqpyk1lya3j125ahw35xp0vra-libmicrohttpd-1.0.10",
           "nar_hash": "sha256:01k8w8hxn9yw9mgx72clq17wy3a02ijaxdgs0gpiy95w5r4adgqk",
           "nar_size": 287264,
@@ -8853,17 +7267,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
             "qdy92dmb9czwxirspbbgii6za4mgh4vz-db-5.3.28"
-          ]
-        },
-        {
-          "hash_name": "qi1r4yg4dlgv8kqwn026c3gxvyi6dd09-perl5.42.3-IO-Compress-2.221",
-          "nar_hash": "sha256:1c092600bpk8l6xwpi81356by7z1ddw36722pqw89bfcnlavwk73",
-          "nar_size": 907112,
-          "references": [
-            "8g4dmf7l8q1mf9w4wfmlcl8gvdgmhb8v-perl-5.42.3",
-            "f5afhg8xsl7h8w5a6c3gc471i0ff651v-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "pfndc2a1abx3lapr0l5mxnv3kwlkchzr-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "qi1r4yg4dlgv8kqwn026c3gxvyi6dd09-perl5.42.3-IO-Compress-2.221"
           ]
         },
         {
@@ -8892,14 +7295,6 @@
           ]
         },
         {
-          "hash_name": "r7530pplbd94plhd5rfw9519vzw2qj12-perl5.42.3-Test-RequiresInternet-0.05",
-          "nar_hash": "sha256:07j25l81sk7jqmsiyh8ny608idxhz96d0rwv2fnp7yxrzkc5rapk",
-          "nar_size": 6128,
-          "references": [
-            "r7530pplbd94plhd5rfw9519vzw2qj12-perl5.42.3-Test-RequiresInternet-0.05"
-          ]
-        },
-        {
           "hash_name": "r9n1wja9zhj3w4r71pggxal3c6xqak2a-nghttp3-1.17.0",
           "nar_hash": "sha256:0fk1mljz3yxzqpvsyrb151bxl3b6l71dviky0arbcz28hhwii8w7",
           "nar_size": 238008,
@@ -8909,15 +7304,6 @@
         },
         {
           "hash_name": "rh2cr3z7faz3dz8kwc33hairjfh6fvbn-clickhouse-26.9.5.2"
-        },
-        {
-          "hash_name": "rnndy6vxf07yay6iwdlxf8252k644mws-perl5.42.3-File-Listing-6.16",
-          "nar_hash": "sha256:07x4n9yny3gpv3m3xwvbzvp3lq80qqkilmnccszzmlfp0yv79z03",
-          "nar_size": 17664,
-          "references": [
-            "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-            "rnndy6vxf07yay6iwdlxf8252k644mws-perl5.42.3-File-Listing-6.16"
-          ]
         },
         {
           "hash_name": "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev",
@@ -9226,40 +7612,6 @@
           ]
         },
         {
-          "hash_name": "xxcbgq4h5sgikbx5qdgi3l2iyvw71vmw-perl5.42.3-libwww-perl-6.83",
-          "nar_hash": "sha256:13sc2x803wahikih2qlfickczpwa27qmjraq30j47z73nfq5n2fi",
-          "nar_size": 306088,
-          "references": [
-            "42p40pdmsx8qi764d4ci422sk0lbj8q4-perl5.42.3-HTTP-Cookies-6.10",
-            "45cqbq3lxl0s3y37ra9ska51i18c6h3x-perl5.42.3-IO-HTML-1.004",
-            "4q3sx6m8g4hhl8sj6wnk11d1c0cnxddi-perl5.42.3-HTML-Parser-3.85",
-            "59dasp46j7d5k7yq8iz7dp3g166yywip-perl5.42.3-HTML-Tagset-3.20",
-            "67r6zv8c673lc0ymjpyk4qpdkzfc29h1-perl5.42.3-Try-Tiny-0.31",
-            "6yicn2cxq92b15jq4y794xm6vyl8p9pf-perl5.42.3-HTTP-Daemon-6.17",
-            "8072bh11hxz20vllyhqh7baad41fmxds-perl5.42.3-Net-HTTP-6.23",
-            "89bxvm86wgb2yw7mw2ph99ixcv8f829j-perl5.42.3-HTTP-Message-7.02",
-            "8g4dmf7l8q1mf9w4wfmlcl8gvdgmhb8v-perl-5.42.3",
-            "90i8qh25nix3q2i6ysfbmakyc7awzm31-perl5.42.3-Clone-0.46",
-            "9nz03k0n3sbjp44ql8ik8yykszx98r19-perl5.42.3-Test-Fatal-0.017",
-            "d47n0ilygdw0j32p5d9b83igr4w6mirw-perl5.42.3-URI-5.36",
-            "f5afhg8xsl7h8w5a6c3gc471i0ff651v-perl5.42.3-Compress-Raw-Bzip2-2.218",
-            "klqwq1z548gdi6qz240rq313zxd36gqi-perl5.42.3-WWW-RobotRules-6.02",
-            "l2d76vwk5a7l4zsgr5lqj2chnycccd9l-perl5.42.3-LWP-MediaTypes-6.04",
-            "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-            "miqvjypa5sfy0nns1zyhrm8mwpxvhdd2-perl5.42.3-Encode-Locale-1.05",
-            "p4r0r8hkjvakg593d7w044rgwykxg0mi-perl5.42.3-HTTP-Negotiate-6.01",
-            "pfndc2a1abx3lapr0l5mxnv3kwlkchzr-perl5.42.3-Compress-Raw-Zlib-2.222",
-            "pqx68sqq6n53vlz2q9qb0xssnc2p3bmv-perl5.42.3-Test-Needs-0.002010",
-            "qi1r4yg4dlgv8kqwn026c3gxvyi6dd09-perl5.42.3-IO-Compress-2.221",
-            "r7530pplbd94plhd5rfw9519vzw2qj12-perl5.42.3-Test-RequiresInternet-0.05",
-            "rnndy6vxf07yay6iwdlxf8252k644mws-perl5.42.3-File-Listing-6.16",
-            "xxcbgq4h5sgikbx5qdgi3l2iyvw71vmw-perl5.42.3-libwww-perl-6.83",
-            "y94a2shw9m2wc45scry5lh1zwnm1q65c-perl5.42.3-MIME-Base32-1.303",
-            "ybn9ldz1vxr17pv14zlj57jqjsna1hpw-perl5.42.3-HTTP-CookieJar-0.014",
-            "zg52i10yhzxlza087amx9hblipm9xc7d-perl5.42.3-TimeDate-2.33"
-          ]
-        },
-        {
           "hash_name": "y0hvrkm9csmqlsqsw9cv8z0rzxdb6ghf-libapparmor-5.0.2",
           "nar_hash": "sha256:1yj8pkb91bcbjg0xiz1h7jlqj8dqax9b5ngqcifgcckdx2958m6g",
           "nar_size": 626360,
@@ -9274,23 +7626,6 @@
           "nar_size": 91288,
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "y94a2shw9m2wc45scry5lh1zwnm1q65c-perl5.42.3-MIME-Base32-1.303",
-          "nar_hash": "sha256:15q3xspl8r5r0gk3q36gqhzgwzbmdirzdcfiilhmn671n5xm2a0g",
-          "nar_size": 8648,
-          "references": [
-            "y94a2shw9m2wc45scry5lh1zwnm1q65c-perl5.42.3-MIME-Base32-1.303"
-          ]
-        },
-        {
-          "hash_name": "ybn9ldz1vxr17pv14zlj57jqjsna1hpw-perl5.42.3-HTTP-CookieJar-0.014",
-          "nar_hash": "sha256:090s794jzk2dk6y8k492xsa1a5jdg3mbg9kw8lan22khxvldclvm",
-          "nar_size": 26104,
-          "references": [
-            "laa6pxxwk4iqskg36rsd0nwydbszvrln-perl5.42.3-HTTP-Date-6.08",
-            "ybn9ldz1vxr17pv14zlj57jqjsna1hpw-perl5.42.3-HTTP-CookieJar-0.014"
           ]
         },
         {
@@ -9324,15 +7659,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
             "yjqhjaw5w50jb1yls4y36gxgrgv3w53v-gtest-1.18.0"
-          ]
-        },
-        {
-          "hash_name": "yr6ar7lsk3yfas4d464z1ysaxwcq2gc5-gzip-1.14",
-          "nar_hash": "sha256:02xja2xk5ysakwpcxjl0z65kvwj2wdjlv7qc90b492dy163qxc8i",
-          "nar_size": 163528,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "yr6ar7lsk3yfas4d464z1ysaxwcq2gc5-gzip-1.14"
           ]
         },
         {
@@ -9400,14 +7726,6 @@
           ]
         },
         {
-          "hash_name": "zg52i10yhzxlza087amx9hblipm9xc7d-perl5.42.3-TimeDate-2.33",
-          "nar_hash": "sha256:06z7gv2411vy0509xnxfkzh8a3li3hypg8fv1cgi42r0zn0cq2f2",
-          "nar_size": 90248,
-          "references": [
-            "zg52i10yhzxlza087amx9hblipm9xc7d-perl5.42.3-TimeDate-2.33"
-          ]
-        },
-        {
           "hash_name": "zmcwdg75vlrrr65n28lb279xrm319712-icu4c-78.3",
           "nar_hash": "sha256:00cnp5aj35f0yvimds2y9yx8wsb23l6gw5qpazpilvnl438vk00y",
           "nar_size": 41620296,
@@ -9415,16 +7733,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
             "zmcwdg75vlrrr65n28lb279xrm319712-icu4c-78.3"
-          ]
-        },
-        {
-          "hash_name": "zp8wlvgvjiysm8z06r5g3z92qjvxlns7-perl5.42.3-Authen-SASL-2.2100",
-          "nar_hash": "sha256:10av3rdn7gwndcm0imn0imryfinpd3aans43qfym1vx92sxlyqfw",
-          "nar_size": 90648,
-          "references": [
-            "a133qf5mgrhy4d0awmmf0a9h298gpmkk-perl5.42.3-Crypt-URandom-0.55",
-            "q1wz8yrwi4n8273qwarg62a79cr1kafx-perl5.42.3-Digest-HMAC-1.05",
-            "zp8wlvgvjiysm8z06r5g3z92qjvxlns7-perl5.42.3-Authen-SASL-2.2100"
           ]
         },
         {
@@ -9866,30 +8174,29 @@
             },
             {
               "constraint": {
-                "attr": "git",
+                "attr": "gitMinimal",
                 "context": "profiles.dev",
                 "output": null,
                 "system": "x86_64-linux",
                 "version": null
               },
               "package": {
-                "attr_path": "git",
-                "name": "git",
+                "attr_path": "gitMinimal",
+                "name": "git-minimal",
                 "origin": {
                   "Channel": {
-                    "build": 347107157,
+                    "build": 347107569,
                     "evaluation": 1829922,
                     "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
                   }
                 },
                 "outputs": {
-                  "debug": "/nix/store/jfnrrjgvhv0la9dpzb1yxg8bx2gf9aii-git-2.55.0-debug",
-                  "doc": "/nix/store/5f39kd6g3irac28rgk89yqwaamaj01rx-git-2.55.0-doc",
-                  "out": "/nix/store/lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0"
+                  "debug": "/nix/store/8ml8xggmlg4zicv7nzly15apdy0a1wiy-git-minimal-2.55.0-debug",
+                  "out": "/nix/store/hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0"
                 },
                 "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
                 "store_paths": [
-                  "/nix/store/lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0"
+                  "/nix/store/hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0"
                 ],
                 "version": "2.55.0"
               }
@@ -10236,7 +8543,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "75067781c21f466dc90c82db2f2378d5610ad0a13f25c86927af6912e5b50202"
+        "projectSha256": "4c2277c174813ae36c65c1f148f88571efa79a09c6c62cf94106c9bbc4f5bbab"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -10541,14 +8848,14 @@
           },
           "version": "16.2.0"
         },
-        "git": {
-          "closure": "lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0",
+        "gitMinimal": {
+          "closure": "hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0",
           "outputs": [
-            "lg46w7hrjx7kylsh6645c9l975i8h43b-git-2.55.0"
+            "hm6ihawx1sk1jpsdzb2i4psy2v5p1mhy-git-minimal-2.55.0"
           ],
           "source": {
-            "attr": "git",
-            "build": 347107157,
+            "attr": "gitMinimal",
+            "build": 347107569,
             "evaluation": 1829922,
             "kind": "channel",
             "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",

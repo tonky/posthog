@@ -2,7 +2,6 @@ package enve
 
 import (
 	"github.com/tonky/enve/schema/v1:schema"
-	"github.com/tonky/enve/pkgs:pkgs"
 	"posthog.com/enve/tools"
 )
 
@@ -15,7 +14,7 @@ profiles: dev: schema.#Profile & {
 	tools: [
 		tools.Node,
 		tools.Pnpm,
-		pkgs.git,
+		{pname: "gitMinimal"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

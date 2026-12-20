@@ -11,7 +11,7 @@ profiles: dev: schema.#Profile & {
 	name: "posthog-ci-go"
 	tools: [
 		pkgs.go & {version: "1.26"},
-		pkgs.git,
+		{pname: "gitMinimal"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

@@ -24,7 +24,7 @@ profiles: dev: schema.#Profile & {
 		tools.ClickHouse,
 		tools.Nisshi,
 		pkgs.redis,
-		pkgs.git,
+		{pname: "gitMinimal"},
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and cc/ld for run_sharded_pytest.py's Linux tzdir-shim + cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},

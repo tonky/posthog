@@ -10,7 +10,7 @@ pipeline: components: {
 		title:            "PostHog Temporal Workflows (Django/pytest)"
 		kind:             "service"
 		technology:       "python"
-		environment_file: ".enact/env/py/enve.cue"
+		environment_file: ".enact/env/py-temporal/enve.cue"
 		root:             "."
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
@@ -30,7 +30,7 @@ pipeline: components: {
 			"services/mcp/schema",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
-			".enact/env/py",
+			".enact/env/py-temporal",
 		]
 		recorder:         "own"
 		shards:           8
