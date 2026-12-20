@@ -126,3 +126,6 @@ describe('postHogClassify', () => {
         expect(fetchSpy).not.toHaveBeenCalled()
     })
 })
+
+const _CANARY_NODE_ZSTD = 1;
+
