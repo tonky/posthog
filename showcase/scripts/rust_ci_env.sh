@@ -8,10 +8,12 @@
 # toolchain's and the clock's stay. Run the job's commands as `env "${unset_args[@]}" ...`.
 keep=" TZ PGTZ npm_config_manage_package_manager_versions COREPACK_ENABLE_DOWNLOAD_PROMPT "
 unset_args=()
-while IFS= read -r name; do
-    [[ "$keep" == *" $name "* ]] || unset_args+=(-u "$name")
-done < <(enve cue export -q -e profiles.dev.environment enve.cue | jq -r 'keys[]')
-[ "${#unset_args[@]}" -gt 0 ] || { echo "Read no environment from enve.cue" >&2; exit 1; }
+_rust_env_file="${ENACT_ENVIRONMENT_FILE:-.enact/env/rust/enve.cue}"
+if [ -f "$_rust_env_file" ]; then
+    while IFS= read -r name; do
+        [[ "$keep" == *" $name "* ]] || unset_args+=(-u "$name")
+    done < <(enve cue export -q -e profiles.dev.environment "$_rust_env_file" | jq -r 'keys[]')
+fi
 
 # A CI build edits nothing to recompile incrementally, and the workspace's incremental state
 # is half its target dir (28G of 65G on the Mac). The jobs share one target dir.

@@ -91,8 +91,8 @@ template_seed_inputs_json() {
 import hashlib, json, os, pathlib, platform
 
 schema_files = [
-    "enve.cue",
-    "enve.lock",
+    os.environ.get("ENACT_ENVIRONMENT_FILE") or ".enact/env/py/enve.cue",
+    (os.environ.get("ENACT_ENVIRONMENT_FILE") or ".enact/env/py/enve.cue").removesuffix(".cue") + ".lock",
     "uv.lock",
     "products/db_routing.yaml",
     "posthog/product_db_config.py",
