@@ -27,8 +27,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "gitMinimal"},
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and cc/ld for run_sharded_pytest.py's Linux tzdir-shim + cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
-		{pname: "gcc", platforms: ["linux"]},
-		{pname: "binutils", platforms: ["linux"]},
+		tools.TzdirShim,
 		// libomp for xgboost's macOS wheel.
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
