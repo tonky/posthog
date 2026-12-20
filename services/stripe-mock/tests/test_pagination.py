@@ -89,3 +89,5 @@ class TestPaginateSearch:
             token = result["next_page"]
         assert len(all_ids) == 25
         assert all_ids == [f"obj_{i:03d}" for i in range(25)]
+
+_CANARY = 1
