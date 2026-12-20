@@ -28,7 +28,10 @@ pipeline: schema.#Pipeline & {
 		record: "auto"
 	}
 
-	env: ENACT_PR_PASS_REUSE: "on"
+	env: {
+		ENACT_PR_PASS_REUSE:                "on"
+		ENACT_INDEXED_PACK_MAX_CONCURRENCY: "16"
+	}
 
 	toolchain: {
 		node: {
