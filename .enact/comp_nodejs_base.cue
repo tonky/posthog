@@ -88,7 +88,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["js-root", "test_db"]
 		watch_paths: [
 			"nodejs/*",
@@ -150,7 +150,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh @{targets_file}"
 				timeout: "45m"
 			}]
 		}

@@ -21,7 +21,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/cdp/**",
@@ -78,7 +78,7 @@ pipeline: components: {
 			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp nodejs/src/ai-observability' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp nodejs/src/ai-observability' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]
@@ -92,7 +92,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts",
@@ -123,7 +123,7 @@ pipeline: components: {
 			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
 				env: {
 					NODE_OPTIONS:                "--max-old-space-size=2048"
 					ENACT_JEST_TEST_NAME_PATTERN: "^(?!.*through the hog and dead letter workers)"
@@ -140,7 +140,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts",
@@ -171,7 +171,7 @@ pipeline: components: {
 			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
 				env: {
 					NODE_OPTIONS:                "--max-old-space-size=2048"
 					ENACT_JEST_TEST_NAME_PATTERN: "through the hog and dead letter workers"
