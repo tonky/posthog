@@ -8,7 +8,18 @@ pipeline: components: mcp: {
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["services/mcp/**", ".enact/comp_mcp.cue"]
-	workspace_scope: include: ["services/mcp", "frontend", "products", "packages/quill", "packages/llm-normalizer", "patches", "bin"]
+	workspace_scope: include: [
+		"services/mcp",
+		"frontend/package.json",
+		"frontend/src/mocks/fixtures/api/projects/team_id/insights",
+		"products/*/package.json",
+		"products/*/mcp",
+		"products/product_analytics/frontend/insights/funnels/shared",
+		"packages/quill",
+		"packages/llm-normalizer",
+		"patches",
+		"bin",
+	]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	target_scope: tests: ["services/mcp/tests/unit/**/*.test.ts"]

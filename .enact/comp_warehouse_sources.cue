@@ -18,7 +18,7 @@ pipeline: components: {
 			".enact/comp_warehouse_sources.cue",
 		]
 		workspace_scope: include: [
-			"posthog", "ee", "products", "common", "rust",
+			"posthog", "ee", "products/db_routing.yaml", "products/*/backend", "products/warehouse_sources", "common",
 			"packages/owners-yaml", "packages/personhog-proto",
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
