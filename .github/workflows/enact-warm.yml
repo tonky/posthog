@@ -50,10 +50,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
+        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -100,21 +100,48 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Check indexed cache freshness
+      id: check-fresh
+      run: enact ci indexed-pack check-fresh --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --github-output --file "enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" --require-scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enact ci setup-runner
+    - name: Restore previous indexed Go caches
+      id: restore-prev-indexed-go
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: |-
+        (enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}" || true) &
+        (enact ci indexed-pack go-build-restore --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}" || true) &
+        wait
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Populate Go module cache (livestream)
       id: populate-indexed-go-mod-livestream
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: (cd "livestream" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Populate Go module cache (products/tasks/services/egress-proxy)
       id: populate-indexed-go-mod-products-tasks-services-egress-proxy
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: (cd "products/tasks/services/egress-proxy" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Populate Go module cache (tools/phrocs)
       id: populate-indexed-go-mod-tools-phrocs
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: (cd "tools/phrocs" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Warm indexed Go module cache
       id: warm-indexed-go-mod
-      run: enact ci indexed-pack go-mod-warm --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack go-mod-warm --preserve-existing --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -123,16 +150,30 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Build Go packages (livestream)
       id: build-indexed-go-livestream
-      run: (cd "livestream" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: (cd "livestream" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...)
     - name: Build Go packages (products/tasks/services/egress-proxy)
       id: build-indexed-go-products-tasks-services-egress-proxy
-      run: (cd "products/tasks/services/egress-proxy" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: (cd "products/tasks/services/egress-proxy" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...)
     - name: Build Go packages (tools/phrocs)
       id: build-indexed-go-tools-phrocs
-      run: (cd "tools/phrocs" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: (cd "tools/phrocs" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...)
     - name: Warm indexed Go build cache
       id: warm-indexed-go-build
-      run: if [ -d "${GOCACHE:-/tmp/go-build}" ]; then enact ci indexed-pack go-build-warm --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${GOCACHE:-/tmp/go-build}" || true; fi
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack go-build-warm --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${GOCACHE:-/tmp/go-build}"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Mark indexed cache fresh
+      id: mark-fresh
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack mark-fresh --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --file "enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -152,10 +193,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
+        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -202,15 +243,47 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Check indexed cache freshness
+      id: check-fresh
+      run: enact ci indexed-pack check-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "enve.lock" --file "pnpm-lock.yaml"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enact ci setup-runner
+    - name: Restore previous indexed pnpm store
+      id: restore-prev-indexed-pnpm
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store" || true
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Populate pnpm store
       id: populate-indexed-pnpm
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enve run --locked -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
     - name: Warm indexed pnpm store
       id: warm-indexed-pnpm
-      run: enact ci indexed-pack pnpm-warm --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/pnpm-store"
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack pnpm-warm --preserve-existing --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/pnpm-store"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Mark indexed cache fresh
+      id: mark-fresh
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack mark-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "enve.lock" --file "pnpm-lock.yaml" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -230,10 +303,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
+        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -280,17 +353,48 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Check indexed cache freshness
+      id: check-fresh
+      run: enact ci indexed-pack check-fresh --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "enve.lock" --file "uv.lock" --file "services/stripe-mock/uv.lock"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enact ci setup-runner
+    - name: Restore previous indexed Python wheelhouse
+      id: restore-prev-indexed-python
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" || true
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Warm indexed Python wheelhouse
       id: warm-indexed-python
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: |-
         LOCK_ARGS=""
         for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
         if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
         done
         enact ci indexed-pack python-warm --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/py-wheelhouse" $LOCK_ARGS
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Mark indexed cache fresh
+      id: mark-fresh
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack mark-fresh --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "enve.lock" --file "uv.lock" --file "services/stripe-mock/uv.lock" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -310,10 +414,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
+        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -360,14 +464,39 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Check indexed cache freshness
+      id: check-fresh
+      run: enact ci indexed-pack check-fresh --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" --require-cargo-build "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}=warm-cmd-3072b075" --cargo-workspace-root "$PWD"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enact ci setup-runner
+    - name: Restore previous indexed Rust caches
+      id: restore-prev-indexed-rust
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: |-
+        (enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}" || true) &
+        (enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --target "$PWD"/rust/target || true) &
+        wait
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Populate Cargo sources (rust)
       id: populate-indexed-cargo-rust
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: (cd "rust" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- cargo fetch --locked)
     - name: Warm indexed Cargo sources
       id: warm-indexed-cargo-sources
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: enact ci indexed-pack cargo-warm --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${CARGO_HOME:-$HOME/.cargo}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
@@ -377,9 +506,21 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Build and warm indexed Cargo build cache (rust)
       id: warm-indexed-cargo-build-rust
+      if: steps.check-fresh.outputs.fresh != 'true'
       run: |-
-        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/rust/target}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types' || echo "::warning::indexed-pack(cargo-build-rust): warm_command exited non-zero"
-        if [ -d "${CARGO_TARGET_DIR:-rust/target}" ]; then enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --source "${CARGO_TARGET_DIR:-rust/target}" || true; fi
+        indexed_cargo_target="$PWD"/rust/target
+        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$indexed_cargo_target" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types' &&
+        enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --source "$indexed_cargo_target"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Mark indexed cache fresh
+      id: mark-fresh
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: enact ci indexed-pack mark-fresh --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto

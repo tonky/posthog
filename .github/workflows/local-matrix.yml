@@ -96,10 +96,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
+        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -189,6 +189,8 @@ jobs:
         [
         "component=" + (($t.component // "") | gsub("[\r\n]"; " ")),
         "component_dir=" + ($t.component_dir // ""),
+        "indexed_go_mods=" + (($t.indexed_go_mods // []) | tojson),
+        "indexed_uv_locks=" + (($t.indexed_uv_locks // []) | tojson),
         "technology=" + ($t.technology // ""),
         "topology=" + ($t.topology // ""),
         "shard_index=" + ($t.shard_index // "" | tostring),
@@ -439,13 +441,7 @@ jobs:
         id: restore-indexed-go-mod
         if: contains(steps.plan.outputs.technology, 'go')
         run: |-
-          if GO_MOD_ARGS=""
-          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ] && [ -f "$ENACT_MATRIX_ROOT/go.mod" ]; then
-          GO_MOD_ARGS="--go-mod $ENACT_MATRIX_ROOT/go.mod"
-          elif [ -f go.mod ]; then
-          GO_MOD_ARGS="--go-mod go.mod"
-          fi
-          enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" $GO_MOD_ARGS --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; then
+          if enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --planned-go-mods "${ENACT_INDEXED_GO_MODS:-[]}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; then
             echo "indexed-pack(go-mod): hit"
           else
             echo "indexed-pack(go-mod): miss/error (falling back to cold path)"
@@ -455,7 +451,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_MATRIX_ROOT: ${{ matrix.root }}
+          ENACT_INDEXED_GO_MODS: ${{ steps.plan.outputs.indexed_go_mods || '[]' }}
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -484,14 +480,7 @@ jobs:
         id: restore-indexed-pnpm
         if: contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript')
         run: |-
-          if PNPM_LOCK_ARGS=""
-          if [ -f pnpm-lock.yaml ]; then
-          PNPM_LOCK_ARGS="--pnpm-lock pnpm-lock.yaml"
-          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ]; then
-          PNPM_LOCK_ARGS="$PNPM_LOCK_ARGS --importer $ENACT_MATRIX_ROOT"
-          fi
-          fi
-          enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" $PNPM_LOCK_ARGS --target ".enact/state/pnpm-store"; then
+          if enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters --target ".enact/state/pnpm-store"; then
             echo "indexed-pack(pnpm): hit"
           else
             echo "indexed-pack(pnpm): miss/error (falling back to cold path)"
@@ -501,7 +490,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_MATRIX_ROOT: ${{ matrix.root }}
+          ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -511,16 +500,15 @@ jobs:
         id: restore-indexed-python
         if: contains(steps.plan.outputs.technology, 'python')
         run: |-
-          LOCK_ARGS=""
-          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ] && [ -f "$ENACT_MATRIX_ROOT/uv.lock" ]; then
-          LOCK_ARGS="--uv-lock $ENACT_MATRIX_ROOT/uv.lock"
-          elif [ -f uv.lock ]; then
-          LOCK_ARGS="--uv-lock uv.lock"
-          fi
-          if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
+          if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}"; then
           echo "indexed-pack(python): hit"
           if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
-          enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+          PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-full/enve.cue}"
+          if [ -n "$PY_ENV_FILE" ]; then
+          enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+          else
+          enve run --locked -- uv venv --allow-existing .venv && enve run --locked -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+          fi
           fi
           else
           echo "indexed-pack(python): miss/error (falling back to cold path)"
@@ -530,7 +518,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_MATRIX_ROOT: ${{ matrix.root }}
+          ENACT_INDEXED_UV_LOCKS: ${{ steps.plan.outputs.indexed_uv_locks || '[]' }}
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -557,9 +545,9 @@ jobs:
           ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
       - name: Restore indexed Cargo build cache (rust)
         id: restore-indexed-cargo-build-rust
-        if: contains(steps.plan.outputs.technology, 'rust')
+        if: contains(steps.plan.outputs.technology, 'rust') && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,')
         run: |-
-          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --target "${CARGO_TARGET_DIR:-rust/target}"; then
+          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --target "$PWD"/rust/target; then
             echo "indexed-pack(cargo-build-rust): hit"
           else
             echo "indexed-pack(cargo-build-rust): miss/error (falling back to cold path)"
