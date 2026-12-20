@@ -2540,6 +2540,7 @@ jobs:
           services/stripe-mock
           rust/persons_migrations
           products/tasks/services/egress-proxy
+          .enact/env/go
           .enact/comp_egress_proxy.cue
           livestream
           .enact/comp_livestream.cue
@@ -2657,8 +2658,8 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"livestream\",\"packages/agent\",\"packages/quill\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/openapi-codegen\",\"tools/phrocs\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/openapi-codegen\"]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}

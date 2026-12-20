@@ -5,9 +5,10 @@ pipeline: components: egress_proxy: {
 	kind:        "service"
 	root:        "products/tasks/services/egress-proxy"
 	depends_on:  ["root"]
-	technology:  "go"
-	watch_paths: ["products/tasks/services/egress-proxy/**", ".enact/comp_egress_proxy.cue"]
-	workspace_scope: include: ["products/tasks/services/egress-proxy", "showcase/scripts", "bin"]
+	technology:       "go"
+	environment_file: ".enact/env/go/enve.cue"
+	watch_paths: ["products/tasks/services/egress-proxy/**", ".enact/comp_egress_proxy.cue", ".enact/env/go/**"]
+	workspace_scope: include: ["products/tasks/services/egress-proxy", "showcase/scripts", "bin", ".enact/env/go"]
 	recorder: "trace"
 	target_scope: tests: ["products/tasks/services/egress-proxy/**/*_test.go"]
 	record_resources: resources

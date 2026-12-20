@@ -5,9 +5,10 @@ pipeline: components: livestream: {
 	kind:        "service"
 	root:        "livestream"
 	depends_on:  ["root"]
-	technology:  "go"
-	watch_paths: ["livestream/**", ".enact/comp_livestream.cue"]
-	workspace_scope: include: ["livestream", "showcase/scripts", "bin"]
+	technology:       "go"
+	environment_file: ".enact/env/go/enve.cue"
+	watch_paths: ["livestream/**", ".enact/comp_livestream.cue", ".enact/env/go/**"]
+	workspace_scope: include: ["livestream", "showcase/scripts", "bin", ".enact/env/go"]
 	target_scope: tests: ["livestream/**/*_test.go"]
 	resources: {cpus: 4, memory_mb: 2048}
 	jobs: test: {

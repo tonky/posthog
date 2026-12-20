@@ -105,13 +105,13 @@ jobs:
       run: enact ci setup-runner
     - name: Populate Go module cache (livestream)
       id: populate-indexed-go-mod-livestream
-      run: (cd "livestream" && enve run --locked -- go mod download)
+      run: (cd "livestream" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Populate Go module cache (products/tasks/services/egress-proxy)
       id: populate-indexed-go-mod-products-tasks-services-egress-proxy
-      run: (cd "products/tasks/services/egress-proxy" && enve run --locked -- go mod download)
+      run: (cd "products/tasks/services/egress-proxy" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Populate Go module cache (tools/phrocs)
       id: populate-indexed-go-mod-tools-phrocs
-      run: (cd "tools/phrocs" && enve run --locked -- go mod download)
+      run: (cd "tools/phrocs" && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go mod download)
     - name: Warm indexed Go module cache
       id: warm-indexed-go-mod
       run: enact ci indexed-pack go-mod-warm --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"
@@ -123,13 +123,13 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - name: Build Go packages (livestream)
       id: build-indexed-go-livestream
-      run: (cd "livestream" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -- go build ./...) || true
+      run: (cd "livestream" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
     - name: Build Go packages (products/tasks/services/egress-proxy)
       id: build-indexed-go-products-tasks-services-egress-proxy
-      run: (cd "products/tasks/services/egress-proxy" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -- go build ./...) || true
+      run: (cd "products/tasks/services/egress-proxy" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
     - name: Build Go packages (tools/phrocs)
       id: build-indexed-go-tools-phrocs
-      run: (cd "tools/phrocs" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -- go build ./...) || true
+      run: (cd "tools/phrocs" && GOCACHE="${GOCACHE:-/tmp/go-build}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/go/enve.cue" -- go build ./...) || true
     - name: Warm indexed Go build cache
       id: warm-indexed-go-build
       run: if [ -d "${GOCACHE:-/tmp/go-build}" ]; then enact ci indexed-pack go-build-warm --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${GOCACHE:-/tmp/go-build}" || true; fi

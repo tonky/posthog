@@ -5,9 +5,10 @@ pipeline: components: phrocs: {
 	kind:        "service"
 	root:        "tools/phrocs"
 	depends_on:  ["root"]
-	technology:  "go"
-	watch_paths: ["tools/phrocs/**", ".enact/comp_phrocs.cue"]
-	workspace_scope: include: ["tools/phrocs", "showcase/scripts", "bin"]
+	technology:       "go"
+	environment_file: ".enact/env/go/enve.cue"
+	watch_paths: ["tools/phrocs/**", ".enact/comp_phrocs.cue", ".enact/env/go/**"]
+	workspace_scope: include: ["tools/phrocs", "showcase/scripts", "bin", ".enact/env/go"]
 	recorder: "trace"
 	target_scope: tests: ["tools/phrocs/**/*_test.go"]
 	record_resources: resources
