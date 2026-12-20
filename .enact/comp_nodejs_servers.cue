@@ -41,7 +41,7 @@ pipeline: components: {
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 			".github/scripts/jest-retries.cjs",
-			"docker", "infra", "showcase/scripts", "patches", "bin",
+			"docker", "infra", "showcase/scripts", "patches", "bin", ".enact/env/py",
 			".enact/env/nodejs",
 		]
 		recorder:         "own_linux"

@@ -2518,13 +2518,13 @@ jobs:
           infra
           .enact/env/nodejs-dynamodb
           products/mobile/src/features/replay/web/phonePlayer.generated.replay
+          .enact/env/py
           .enact/env/nodejs
           .github/workflows/update-ai-costs.yml
           tools/deploy-requirements
           services/oauth-proxy
           tools/openapi-codegen
           .github/scripts
-          .enact/env/py
           frontend/src/queries/schema.json
           services/mcp/schema
           conftest.py

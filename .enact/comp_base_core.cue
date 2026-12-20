@@ -32,7 +32,7 @@ pipeline: components: {
 			"frontend/src/lib/components/DomainConnect/templates",
 			"services/mcp/schema", "services/credentials-service/tests/fixtures",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
-			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
+			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin", ".enact/env/py",
 			".enact/env/py-node",
 		]
 		recorder:         "own"
