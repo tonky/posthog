@@ -8,10 +8,10 @@ case "${1:-frontend}" in
         pnpm --filter=@posthog/frontend exec jest --version
         ;;
     backend|backend-e2e)
-        # Standalone Python sub-projects (e.g. services/stripe-mock) manage their own uv.lock/.venv;
-        # skip installing the 569-package root Django .venv.
-        if [ "${ENACT_COMPONENT:-}" = "stripe_mock" ] || { [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "${ENACT_MATRIX_ROOT}" != "." ] && [ -f "${ENACT_MATRIX_ROOT}/uv.lock" ]; }; then
-            echo "setup.sh: skipping root uv sync for standalone Python component (${ENACT_COMPONENT:-${ENACT_MATRIX_ROOT:-}})" >&2
+        # Standalone Python sub-projects (e.g. services/stripe-mock) manage their own uv.lock/.venv
+        # and their sparse cone does not include posthog/settings; skip installing the 569-package root Django .venv.
+        if [ ! -d "posthog/settings" ] && [ -f "services/stripe-mock/uv.lock" ]; then
+            echo "setup.sh: skipping root uv sync for standalone Python sub-project (no posthog/settings)" >&2
             exit 0
         fi
         # The environment's interpreter, by path: uv's own discovery prefers a uv-managed
