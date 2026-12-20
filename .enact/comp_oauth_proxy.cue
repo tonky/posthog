@@ -5,7 +5,8 @@ pipeline: components: oauth_proxy: {
 	kind:        "service"
 	root:        "services/oauth-proxy"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["services/oauth-proxy/**", ".enact/comp_oauth_proxy.cue"]
 	workspace_scope: include: ["services/oauth-proxy", "patches", "bin"]
 	recorder: "trace"

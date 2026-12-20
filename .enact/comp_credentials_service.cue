@@ -5,7 +5,8 @@ pipeline: components: credentials_service: {
 	kind:        "service"
 	root:        "services/credentials-service"
 	depends_on:  ["js-root"]
-	technology:  "typescript"
+	technology:       "typescript"
+	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["services/credentials-service/**", "posthog/integrations/catalogue_generated.json", ".enact/comp_credentials_service.cue"]
 	workspace_scope: include: ["services/credentials-service", "posthog/integrations", "patches", "bin"]
 	recorder: "trace"

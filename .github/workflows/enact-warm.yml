@@ -215,7 +215,7 @@ jobs:
         sparse-checkout: |-
           .enact
           bin
-          enve.lock
+          .enact/env/node/enve.lock
           pnpm-lock.yaml
         sparse-checkout-cone-mode: "false"
     - name: Fetch enact & enve
@@ -275,7 +275,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check indexed cache freshness
       id: check-fresh
-      run: enact ci indexed-pack check-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "enve.lock" --file "pnpm-lock.yaml"
+      run: enact ci indexed-pack check-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -304,7 +304,7 @@ jobs:
     - name: Populate pnpm store
       id: populate-indexed-pnpm
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enve run --locked -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
+      run: enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/node/enve.cue" -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
     - name: Warm indexed pnpm store
       id: warm-indexed-pnpm
       if: steps.check-fresh.outputs.fresh != 'true'
@@ -318,7 +318,7 @@ jobs:
     - name: Mark indexed cache fresh
       id: mark-fresh
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack mark-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "enve.lock" --file "pnpm-lock.yaml" || true
+      run: enact ci indexed-pack mark-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto

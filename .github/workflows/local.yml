@@ -1578,10 +1578,10 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs) || '["common/hogvm/typescript","services/agent-proxy","services/credentials-service","services/oauth-proxy"]' }}
-        ENACT_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files) || '[]' }}
+        ENACT_ENVIRONMENT_DIRS: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_dirs) || '[]' }}
+        ENACT_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].environment_files) || '[".enact/env/node/enve.cue"]' }}
         ENACT_JOB_SERVICES: ""
-        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files) || '["enve.cue"]' }}
+        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ needs.detect.outputs.stage_work != '' && fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files != null && toJson(fromJson(needs.detect.outputs.stage_work)['preflight'].prepare_environment_files) || '[".enact/env/node/enve.cue"]' }}
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -1615,7 +1615,7 @@ jobs:
       if: ${{ (hashFiles('package.json') != '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: enact ci deps install node --manager pnpm --filters
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
+        ENACT_ENVIRONMENT_FILE: .enact/env/node/enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ steps.stage_plan.outputs.stage_filter_args }}
     - name: Execute Stage [Preflight]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -2475,6 +2475,7 @@ jobs:
           .github
           bin
           enve
+          .enact/env/node
           packages/agent
           showcase/scripts
           patches
@@ -2523,6 +2524,7 @@ jobs:
           services/oauth-proxy
           tools/openapi-codegen
           .github/scripts
+          .enact/env/py
           frontend/src/queries/schema.json
           services/mcp/schema
           conftest.py
@@ -2536,7 +2538,6 @@ jobs:
           frontend/src/lib/components/DomainConnect/templates
           services/credentials-service/tests/fixtures
           .enact/env/py-node
-          .enact/env/py
           .enact/env/py-temporal
           dagster_cloud.yaml
           .dagster_home
@@ -2663,10 +2664,10 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"tools/openapi-codegen\"]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/nodejs-dynamodb/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-go/enve.cue\",\".enact/env/py-node/enve.cue\",\".enact/env/py-temporal/enve.cue\",\".enact/env/py-uv/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\",\"enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
-        ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\",\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
@@ -2742,13 +2743,13 @@ jobs:
         if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' }}
         run: enact ci deps install node --manager pnpm
         env:
-          ENACT_ENVIRONMENT_FILE: enve.cue
+          ENACT_ENVIRONMENT_FILE: .enact/env/node/enve.cue
       - name: Install Python Dependencies
         id: python_install
         if: ${{ steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
         run: enact ci deps install python --manager uv
         env:
-          ENACT_ENVIRONMENT_FILE: enve.cue
+          ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
           ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
