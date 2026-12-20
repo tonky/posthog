@@ -50,10 +50,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3dd6d9db8fd3649127be7784438d35bf934c30edaca59592ac95ad61e503c139"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="112d313cac83decc9134e54fdb3183c779dc22f9fd488fe507c26fe0aa902d75"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="84540b87db07fff0a07174efd42899d2ae799d723390dbcb72163e1181218155"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="70b43b88075f9d057a59c0b90be32f83b812d57670d824e2c6503acc0ef7d34b"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-c8788bd28eb2a934-cb-a5d71ffc7382"
+        tag="enact-bin-a25c8fef0a211a9d-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -152,10 +152,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3dd6d9db8fd3649127be7784438d35bf934c30edaca59592ac95ad61e503c139"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="112d313cac83decc9134e54fdb3183c779dc22f9fd488fe507c26fe0aa902d75"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="84540b87db07fff0a07174efd42899d2ae799d723390dbcb72163e1181218155"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="70b43b88075f9d057a59c0b90be32f83b812d57670d824e2c6503acc0ef7d34b"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-c8788bd28eb2a934-cb-a5d71ffc7382"
+        tag="enact-bin-a25c8fef0a211a9d-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -230,10 +230,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3dd6d9db8fd3649127be7784438d35bf934c30edaca59592ac95ad61e503c139"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="112d313cac83decc9134e54fdb3183c779dc22f9fd488fe507c26fe0aa902d75"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="84540b87db07fff0a07174efd42899d2ae799d723390dbcb72163e1181218155"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="70b43b88075f9d057a59c0b90be32f83b812d57670d824e2c6503acc0ef7d34b"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-c8788bd28eb2a934-cb-a5d71ffc7382"
+        tag="enact-bin-a25c8fef0a211a9d-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -308,10 +308,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="3dd6d9db8fd3649127be7784438d35bf934c30edaca59592ac95ad61e503c139"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="112d313cac83decc9134e54fdb3183c779dc22f9fd488fe507c26fe0aa902d75"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="84540b87db07fff0a07174efd42899d2ae799d723390dbcb72163e1181218155"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="70b43b88075f9d057a59c0b90be32f83b812d57670d824e2c6503acc0ef7d34b"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-c8788bd28eb2a934-cb-a5d71ffc7382"
+        tag="enact-bin-a25c8fef0a211a9d-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -376,8 +376,8 @@ jobs:
     - name: Build and warm indexed Cargo build cache (rust)
       id: warm-indexed-cargo-build-rust
       run: |-
-        (cd "rust" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/rust/target}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- cargo test --no-run --locked) || true
-        if [ -d "${CARGO_TARGET_DIR:-rust/target}" ]; then enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --source "${CARGO_TARGET_DIR:-rust/target}" || true; fi
+        (cd "rust" && CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$GITHUB_WORKSPACE/rust/target}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source ../showcase/scripts/rust_ci_env.sh && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types') || true
+        if [ -d "${CARGO_TARGET_DIR:-rust/target}" ]; then enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-8f9edbfb" --source "${CARGO_TARGET_DIR:-rust/target}" || true; fi
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
