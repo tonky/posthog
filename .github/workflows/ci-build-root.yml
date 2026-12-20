@@ -41,11 +41,9 @@ jobs:
   entry:
     name: ${{ matrix.component }}${{ matrix.scheduling_hint }}
     env:
-      ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
       ENACT_HAS_SIGNING_KEY: ${{ (secrets.ENVE_CACHE_SECRET_KEY != '' || secrets.NIX_SECRET_KEY != '') && 'true' || 'false' }}
       ENACT_OBSERVATIONS_ENABLED: "1"
-      ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
+      ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
     permissions:
       actions: read
       contents: read
@@ -62,10 +60,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -387,51 +385,44 @@ jobs:
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
     - parallel:
-      - name: Restore R2 Python Venv Seed Pack
-        id: python_venv_seed
-        if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        run: |
-          set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+      - name: Restore indexed pnpm store
+        id: restore-indexed-pnpm
+        if: ${{ (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        run: |-
+          if enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store"; then
+            echo "indexed-pack(pnpm): hit"
+          else
+            echo "indexed-pack(pnpm): miss/error (falling back to cold path)"
+          fi
         env:
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: python-venv-seed
-          ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
-          ENACT_CACHE_PACK_VERSION: v1
-          ENACT_DEFAULT_BRANCH: onboard
-      - name: Restore R2 Node Cache Pack
-        id: node_l1_cache
-        if: ${{ (steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        run: |
-          set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed Python cache
+        id: restore-indexed-python
+        if: ${{ (contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        run: |-
+          if enact ci indexed-pack python-restore --scope "python-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${UV_CACHE_DIR:-/tmp/.cache/uv}"; then
+            echo "indexed-pack(python): hit"
+          else
+            echo "indexed-pack(python): miss/error (falling back to cold path)"
+          fi
         env:
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_DEFAULT_BRANCH: onboard
-    - name: Record Restored Package Caches
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ (steps.runner_caches.outputs.host != '') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -443,7 +434,6 @@ jobs:
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
-          ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
       - name: Install Python Dependencies
         id: python_install
         if: ${{ (hashFiles('pyproject.toml', 'requirements.txt') != '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
@@ -451,7 +441,6 @@ jobs:
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
-          ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
     - name: Execute Component Task
@@ -471,7 +460,6 @@ jobs:
         ENACT_MATRIX_COMMAND_FILE: ${{ runner.temp }}/enact-plan/command.sh
         ENACT_MAX_PARALLEL: ${{ steps.plan.outputs.max_parallel }}
         ENACT_PREEMPTION_NOTICE_SEC: ${{ steps.plan.outputs.preemption_notice_sec }}
-        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
         ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -598,17 +586,6 @@ jobs:
         name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ (!cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit }}

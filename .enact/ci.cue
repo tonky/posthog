@@ -33,15 +33,13 @@ pipeline: schema.#Pipeline & {
 	toolchain: {
 		node: {
 			package_manager: "pnpm"
-			cache_pack:      true
 		}
 		python: {
 			package_manager: "uv"
 			install:         "bash showcase/scripts/setup.sh backend"
 			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
 			venv_seed: {
-				enabled:    true
-				cache_pack: true
+				enabled: false
 				key_files: [
 					"showcase/scripts/setup.sh",
 					"showcase/scripts/backend_runtime.py",
@@ -71,13 +69,9 @@ pipeline: schema.#Pipeline & {
 			}
 			public_url: "https://posthog-cache.tonky.dev"
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
-			repo:       "tonky/posthog"
-			branch:     "onboard"
-			go_mod_pack:               true
-			go_cacheprog:              true
-			go_cacheprog_packs:        true
-			go_cacheprog_pack_base:    true
-			go_cacheprog_pack_default: "onboard"
+			repo:          "tonky/posthog"
+			branch:        "onboard"
+			indexed_packs: true
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"

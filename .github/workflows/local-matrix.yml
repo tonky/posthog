@@ -77,12 +77,9 @@ jobs:
   entry:
     name: ${{ matrix.component }}${{ matrix.scheduling_hint }}
     env:
-      ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
       ENACT_HAS_SIGNING_KEY: ${{ (secrets.ENVE_CACHE_SECRET_KEY != '' || secrets.NIX_SECRET_KEY != '') && 'true' || 'false' }}
       ENACT_OBSERVATIONS_ENABLED: "1"
       ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
-      ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
     permissions:
       actions: read
       contents: read
@@ -99,10 +96,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -437,189 +434,121 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         GH_TOKEN: ${{ github.token }}
-    - name: Start Local R2 Go Module Proxy
-      id: go_mod_r2_proxy
-      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && vars.ENACT_GO_MOD_PROXY == 'true' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        enact_bin="$(command -v enact)"
-        ready_file="$RUNNER_TEMP/enact-go-mod-proxy.url"
-        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
-        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
-        rm -f "$ready_file" "$pid_file" "$log_file"
-        "$enact_bin" ci go-mod-proxy serve \
-          --pointer "${GO_MOD_PROXY_POINTER:-protected-go-mod-proxy}" \
-          --listen 127.0.0.1:0 \
-          --ready-file "$ready_file" \
-          --pid-file "$pid_file" </dev/null >"$log_file" 2>&1 &
-        bg_pid=$!
-        i=0
-        while [ "$i" -lt 150 ]; do
-          if [ -s "$ready_file" ]; then
-            proxy_url="$(cat "$ready_file" | tr -d '\r\n')"
-            case "$proxy_url" in
-              http://127.0.0.1:*)
-                printf 'GOPROXY=%s,off\nGOSUMDB=off\n' "$proxy_url" >> "$GITHUB_ENV"
-                printf 'proxy=ok\n' >> "$GITHUB_OUTPUT"
-                echo "enact go-mod-proxy: ready at $proxy_url (pid=$bg_pid)"
-                exit 0
-                ;;
-            esac
-          fi
-          if ! kill -0 "$bg_pid" 2>/dev/null; then
-            break
-          fi
-          sleep 0.1
-          i=$((i + 1))
-        done
-        echo "::warning::enact go-mod-proxy failed to start; falling back to go_mod_pack" >&2
-        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
-        kill -TERM "$bg_pid" 2>/dev/null || true
-        printf 'proxy=fallback\n' >> "$GITHUB_OUTPUT"
-      env:
-        ENACT_CACHE_PACK_POINTER: protected-onboard
-        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
-        GO_MOD_PACK_REF: refs/heads/onboard
-        GO_MOD_PACK_SCOPE: go-mod-download
-        GO_MOD_PACK_WORKFLOW: posthog-onboard - Warm Hosted Caches
-        GO_MOD_PROXY_POINTER: ${{ vars.ENACT_GO_MOD_PROXY_POINTER || 'protected-go-mod-proxy' }}
-    - name: Restore R2 Go Module Pack
-      id: go_mod_r2_pack
-      if: ${{ contains(steps.plan.outputs.technology, 'go') && runner.environment == 'github-hosted' && steps.runner_caches.outputs.host == '' && runner.os == 'Linux' && runner.arch == 'X64' && vars.ENACT_GO_MOD_PACK_DISABLE != 'true' && steps.go_mod_r2_proxy.outputs.proxy != 'ok' }}
-      continue-on-error: true
-      timeout-minutes: 4
-      run: |-
-        set -eu
-        case "${GO_MOD_PACK_GEN_ROOT:?}" in
-          "~/"*) gen_root="${HOME}/${GO_MOD_PACK_GEN_ROOT#\~/}" ;;
-          /*) gen_root="$GO_MOD_PACK_GEN_ROOT" ;;
-          *) gen_root="${PWD}/${GO_MOD_PACK_GEN_ROOT}" ;;
-        esac
-        "$(command -v enact)" ci cache-pack restore \
-          --gen-root "$gen_root" \
-          --gen-prefix "$GO_MOD_PACK_SCOPE" \
-          --scope "$GO_MOD_PACK_SCOPE" \
-          --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-          --expected-git-ref "$GO_MOD_PACK_REF" \
-          --expected-workflow "$GO_MOD_PACK_WORKFLOW"
-      env:
-        ENACT_CACHE_PACK_POINTER: protected-onboard
-        GO_MOD_PACK_GEN_ROOT: /tmp/go/pkg/.enact-go-mod-pack
-        GO_MOD_PACK_REF: refs/heads/onboard
-        GO_MOD_PACK_SCOPE: go-mod-download
-        GO_MOD_PACK_WORKFLOW: posthog-onboard - Warm Hosted Caches
-      background: true
     - parallel:
-      - name: Restore R2 Python Venv Seed Pack
-        id: python_venv_seed
-        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')
-        continue-on-error: true
-        run: |
-          set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
-        env:
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: python-venv-seed
-          ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
-          ENACT_CACHE_PACK_VERSION: v1
-          ENACT_DEFAULT_BRANCH: onboard
-      - name: Restore Rust target & cargo cache [rust/target]
-        id: rust_l1_cache_rust_target
-        if: ${{ contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host == '' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-${{ github.sha }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            rust/target
-          restore-keys: |-
-            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-${{ hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') }}-
-            ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-
-      - name: Restore Rust target & cargo cache [rust/target] from the Host Cache
-        if: contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && steps.runner_caches.outputs.host != ''
-        continue-on-error: true
-        run: |
-          set -eo pipefail
-          b="$ENACT_HOST_CACHE/repo/cargo-target"; t="$ENACT_RUST_TARGET"; m="$t/.enact-source-mtimes.json"
-          record_outcome() { [ -n "${ENACT_CACHE_OUTCOMES_FILE:-}" ] && printf '%s\n' "$1" >> "$ENACT_CACHE_OUTCOMES_FILE" || true; }
-          ro() { record_outcome "{\"family\":\"rust/$1\",\"outcome\":\"$2\"$3}"; }
-          ws=0; k="${ENACT_RUST_HOST_WS_KEY:-}"
-          if [ -n "$k" ] && [ -d "$b/$k" ]; then
-          s="$b/$k"; rm -rf "$t"; mkdir -p "$t"
-          if cp -a --reflink=auto "$s/." "$t/" && [ -f "$m" ] && enact cache restore-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; then
-          touch "$s"; ws=1; ro workspace exact_hit ',"verified_used":true'
-          echo "Restored $t from the host cache ($(basename "$s"))"
+      - name: Restore indexed Go module cache
+        id: restore-indexed-go-mod
+        if: contains(steps.plan.outputs.technology, 'go')
+        run: |-
+          if if [ -f go.mod ]; then enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --go-mod go.mod --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; else enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; fi; then
+            echo "indexed-pack(go-mod): hit"
           else
-          ro workspace exact_hit ',"verified_used":false'
-          echo "::warning::Discarding workspace host cache ($(basename "$s")): invalid .enact-source-mtimes.json"
-          rm -rf "$t"
+            echo "indexed-pack(go-mod): miss/error (falling back to cold path)"
           fi
-          fi
-          if [ "$ws" = 0 ]; then
-          src=""; sd=""
-          if [ -n "${ENACT_RUST_HOST_KEY:-}" ] && [ -d "$b/$ENACT_RUST_HOST_KEY" ]; then
-          src="$b/$ENACT_RUST_HOST_KEY"
-          elif [ -n "${ENACT_RUST_HOST_PREFIX:-}" ]; then
-          for c in "$b/$ENACT_RUST_HOST_PREFIX"*; do
-          [ -d "$c" ] || continue; case "$c" in *.new.*|*.old.*|*-ws) continue ;; esac
-          if [ -z "$sd" ] || [ "$c" -nt "$sd" ]; then sd="$c"; fi
-          done
-          [ -n "$sd" ] && src="$sd"
-          fi
-          if [ -n "$src" ] && [ -d "$src" ]; then
-          rm -rf "$t"; mkdir -p "$t"
-          if ! cp -a --reflink=auto "$src/." "$t/"; then rm -rf "$t"; exit 1; fi
-          rm -f "$m"; touch "$src"
-          if [ -n "$sd" ]; then ro deps prefix_hit ',"verified_used":true'; echo "Seeded $t from host cache ($(basename "$src"))"
-          else ro deps exact_hit ',"verified_used":true'; echo "Restored $t from the host cache"; fi
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed Go build cache
+        id: restore-indexed-go-build
+        if: contains(steps.plan.outputs.technology, 'go')
+        run: |-
+          if enact ci indexed-pack go-build-restore --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}"; then
+            echo "indexed-pack(go-build): hit"
           else
-          ro deps miss ""; echo "No host-cached $t yet"
-          fi
+            echo "indexed-pack(go-build): miss/error (falling back to cold path)"
           fi
         env:
-          ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
-          ENACT_RUST_HOST_PREFIX: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-
-          ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
-          ENACT_RUST_TARGET: rust/target
-      - name: Restore R2 Node Cache Pack
-        id: node_l1_cache
-        if: steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript') || contains(steps.plan.outputs.technology, 'node'))
-        continue-on-error: true
-        run: |
-          set -eu
-          set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-          [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-          [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-          enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed pnpm store
+        id: restore-indexed-pnpm
+        if: contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript')
+        run: |-
+          if enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store"; then
+            echo "indexed-pack(pnpm): hit"
+          else
+            echo "indexed-pack(pnpm): miss/error (falling back to cold path)"
+          fi
         env:
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_DEFAULT_BRANCH: onboard
-      - name: Restore Cache [GeoLite2 City MMDB database]
-        id: cache_geolite2_mmdb
-        if: contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: geolite2-mmdb-2-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-${{ github.sha }}
-          path: |-
-            share/GeoLite2-City.mmdb
-            share/GeoLite2-City.json
-          restore-keys: |-
-            geolite2-mmdb-2-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}-
-            geolite2-mmdb-2-${{ runner.os }}-
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed Python cache
+        id: restore-indexed-python
+        if: contains(steps.plan.outputs.technology, 'python')
+        run: |-
+          if enact ci indexed-pack python-restore --scope "python-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${UV_CACHE_DIR:-/tmp/.cache/uv}"; then
+            echo "indexed-pack(python): hit"
+          else
+            echo "indexed-pack(python): miss/error (falling back to cold path)"
+          fi
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed Cargo sources
+        id: restore-indexed-cargo-sources
+        if: contains(steps.plan.outputs.technology, 'rust')
+        run: |-
+          if enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}"; then
+            echo "indexed-pack(cargo-sources): hit"
+          else
+            echo "indexed-pack(cargo-sources): miss/error (falling back to cold path)"
+          fi
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+      - name: Restore indexed Cargo build cache (rust)
+        id: restore-indexed-cargo-build-rust
+        if: contains(steps.plan.outputs.technology, 'rust')
+        run: |-
+          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --target "${CARGO_TARGET_DIR:-rust/target}"; then
+            echo "indexed-pack(cargo-build-rust): hit"
+          else
+            echo "indexed-pack(cargo-build-rust): miss/error (falling back to cold path)"
+          fi
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+          ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+          ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+          ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
       - name: Download the Selected CI History
         id: history-download
         if: steps.history-host.outputs.ready != 'true'
@@ -761,55 +690,10 @@ jobs:
         ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
-    - name: Record Restored Package Caches
-      if: steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard'
-      continue-on-error: true
-      run: enact ci cache-delta record
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
-    - wait: go_mod_r2_pack
-    - name: Install Restored Go Module Pack
-      id: go_mod_r2_pack_export
-      if: ${{ steps.go_mod_r2_pack.outcome == 'success' && steps.go_mod_r2_pack.outputs.cache_pack == 'ok' && steps.go_mod_r2_pack.outputs.cache_pack_dir != '' }}
-      continue-on-error: true
-      run: |-
-        set -eu
-        case "${GO_MOD_PACK_TARGET:?}" in
-          "~/"*) target="${HOME}/${GO_MOD_PACK_TARGET#\~/}" ;;
-          /*) target="$GO_MOD_PACK_TARGET" ;;
-          *) target="${PWD}/${GO_MOD_PACK_TARGET}" ;;
-        esac
-        src="${GO_MOD_PACK_DIR:?}"
-        [ -d "$src" ]
-        [ ! -L "$src" ]
-        parent="$(dirname "$target")"
-        mkdir -p "$parent"
-        dev_of() { stat -c %d "$1" 2>/dev/null || stat -f %d "$1"; }
-        [ "$(dev_of "$src")" = "$(dev_of "$parent")" ]
-        if [ -L "$target" ]; then
-          exit 1
-        fi
-        if [ -e "$target" ]; then
-          rmdir "$target"
-        fi
-        if [ -e "$target" ] || [ -L "$target" ]; then
-          exit 1
-        fi
-        mv -T -n "$src" "$target"
-        [ ! -e "$src" ]
-        [ -d "$target" ]
-      env:
-        GO_MOD_PACK_DIR: ${{ steps.go_mod_r2_pack.outputs.cache_pack_dir }}
-        GO_MOD_PACK_TARGET: /tmp/go/pkg/mod
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: steps.plan.outputs.shard_manifest_digest != ''
@@ -948,7 +832,6 @@ jobs:
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_MATRIX_FILTER_ARGS_FILE: ${{ runner.temp }}/enact-plan/filter_args.txt
-          ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
       - name: Install Python Dependencies
         id: python_install
         if: hashFiles('pyproject.toml', 'requirements.txt') != '' && contains(steps.plan.outputs.technology, 'python')
@@ -956,7 +839,6 @@ jobs:
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
-          ENACT_PYTHON_VENV_SEED_DIR: ${{ steps.python_venv_seed.outputs.cache-hit == 'true' && '~/.cache/enact/python-venv-seed' || '' }}
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
     - name: Execute Component Task
@@ -1166,125 +1048,4 @@ jobs:
         if-no-files-found: ignore
         name: enact-key-index-observed-a${{ github.run_attempt }}-${{ matrix.task_id }}
         path: ${{ runner.temp }}/enact-key-index-observed.keys
-        retention-days: "1"
-    - name: Stop Local R2 Go Module Proxy
-      id: go_mod_r2_proxy_stop
-      if: always() && steps.go_mod_r2_proxy.outputs.proxy == 'ok'
-      continue-on-error: true
-      run: |-
-        set -eu
-        pid_file="$RUNNER_TEMP/enact-go-mod-proxy.pid"
-        log_file="$RUNNER_TEMP/enact-go-mod-proxy.log"
-        if [ -s "$pid_file" ]; then
-          pid="$(cat "$pid_file" | tr -d '\r\n')"
-          kill -TERM "$pid" 2>/dev/null || true
-          i=0
-          while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
-            sleep 0.1
-            i=$((i + 1))
-          done
-        fi
-        [ -f "$log_file" ] && tail -n 20 "$log_file" >&2 || true
-    - name: Check Package Caches for New Entries
-      id: cache_delta
-      if: ${{ !cancelled() && steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' && env.ENACT_SAVE_EVENT == 'true' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
-      continue-on-error: true
-      run: enact ci cache-delta check
-      env:
-        ENACT_CACHE_DELTA: |-
-          node_l1_cache .enact/state/pnpm-store
-          node_l1_cache .enact/state/pnpm-cache
-          node_l1_cache node_modules/.cache
-        ENACT_CACHE_HITS: node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
-    - name: Prune Rust caches before saving
-      id: prune_cargo
-      if: (success() || !cancelled() && steps.runner_caches.outputs.host != '') && env.ENACT_SAVE_EVENT == 'true' && steps.plan.outputs.cargo_targets != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true')
-      continue-on-error: true
-      run: |-
-        if [ "${ENACT_CARGO_KEEP_WORKSPACE:-false}" = "true" ]; then
-          enact cache prune-cargo --pipeline .enact --keep-workspace
-        else
-          enact cache prune-cargo --pipeline .enact
-        fi
-      env:
-        ENACT_CARGO_KEEP_WORKSPACE: ${{ job.status == 'success' && steps.runner_caches.outputs.host != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
-    - name: Check Rust target & cargo cache [rust/target] size limit (<= 1.5 GiB)
-      id: rust_l1_cache_rust_target_size_guard
-      if: env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == ''
-      continue-on-error: true
-      run: |
-        total_kb=$(du -sk "$ENACT_RUST_TARGET" 2>/dev/null | awk '{print $1}')
-        total_kb="${total_kb:-0}"
-        if [ "$total_kb" -le 1572864 ]; then
-        echo "ok=true" >> "$GITHUB_OUTPUT"
-        else
-        echo "::warning::Skipping GitHub cache save for $ENACT_RUST_TARGET (${total_kb} KiB > 1572864 KiB / 1.5 GiB limit)"
-        echo "ok=false" >> "$GITHUB_OUTPUT"
-        fi
-      env:
-        ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
-        ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
-        ENACT_RUST_TARGET: rust/target
-    - parallel:
-      - name: Save Rust target & cargo cache [rust/target]
-        if: ((env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host == '' && steps.rust_l1_cache_rust_target_size_guard.outputs.ok == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.rust_l1_cache_rust_target.outputs.cache-matched-key, format('{0}-rust-rust_target-{1}-{2}-{3}-', runner.os, hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock'), steps.plan.outputs.cargo_cache, hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.rust_l1_cache_rust_target.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.rust_l1_cache_rust_target.outputs.cache-primary-key }}
-          path: |-
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-            rust/target
-      - name: Save Rust target & cargo cache [rust/target] to the Host Cache
-        id: save_host_rust_l1_cache_rust_target
-        if: "!cancelled() && env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,') && hashFiles('rust/Cargo.lock', 'rust/**/Cargo.toml') != '' && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && steps.runner_caches.outputs.host != '' && steps.prune_cargo.outcome == 'success'"
-        continue-on-error: true
-        run: |
-          set -eo pipefail
-          t="$ENACT_RUST_TARGET"; [ -d "$t" ] || exit 0
-          fp=0; for d in "$t"/*/.fingerprint "$t"/*/*/.fingerprint; do [ -d "$d" ] && { fp=1; break; }; done
-          [ "$fp" = 1 ] || exit 0
-          b="$ENACT_HOST_CACHE/repo/cargo-target"
-          if [ "${ENACT_CARGO_KEEP_WORKSPACE:-false}" = "true" ] && [ -n "${ENACT_RUST_HOST_WS_KEY:-}" ]; then
-          enact cache save-rust-mtimes --target-dir "$ENACT_RUST_TARGET"; dst="$b/$ENACT_RUST_HOST_WS_KEY"
-          else
-          rm -f "$ENACT_RUST_TARGET/.enact-source-mtimes.json"; dst="$b/$ENACT_RUST_HOST_KEY"
-          fi
-          tmp="$dst.new.$$"; mkdir -p "$(dirname "$dst")"; rm -rf "$tmp"
-          cp -a --reflink=auto "$t/." "$tmp/"
-          [ -d "$dst" ] && mv "$dst" "$dst.old.$$"
-          mv "$tmp" "$dst"; rm -rf "$dst.old.$$"
-          echo "Saved $t to host cache ($(du -sh "$dst" | cut -f1))"
-        env:
-          ENACT_CARGO_KEEP_WORKSPACE: ${{ job.status == 'success' && steps.runner_caches.outputs.host != '' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
-          ENACT_RUST_HOST_KEY: ${{ runner.os }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}
-          ENACT_RUST_HOST_WS_KEY: ${{ runner.os }}-${{ runner.arch }}-rust-rust_target-${{ hashFiles('enve.lock', 'rust/rust-toolchain.toml', 'rust/rust-toolchain', 'rust/enve.lock') }}-${{ steps.plan.outputs.cargo_cache }}-ws
-          ENACT_RUST_TARGET: rust/target
-      - name: Save Cache [GeoLite2 City MMDB database]
-        if: (env.ENACT_SAVE_EVENT == 'true' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && (steps.plan.outputs.shard_index == '' || steps.plan.outputs.shard_index == '1' || steps.plan.outputs.cache_save_leader == 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.cache_geolite2_mmdb.outputs.cache-matched-key, format('geolite2-mmdb-2-{0}-{1}-', runner.os, hashFiles('bin/download-mmdb'))))) && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
-        continue-on-error: true
-        uses: actions/cache/save@v6
-        with:
-          key: ${{ steps.cache_geolite2_mmdb.outputs.cache-primary-key }}
-          path: |-
-            share/GeoLite2-City.mmdb
-            share/GeoLite2-City.json
-    - name: Record Advisory Optional-Step Outcomes
-      if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
-      continue-on-error: true
-      run: enact ci advisory-steps
-      env:
-        ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
-        ENACT_ADVISORY_STEPS: save_host_rust_l1_cache_rust_target|Save Rust target & cargo cache [rust/target] to the Host Cache|${{ steps.save_host_rust_l1_cache_rust_target.outcome }}||
-        ENACT_TASK_ID: ${{ matrix.task_id }}
-    - name: Upload Advisory Step Ledger
-      if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        if-no-files-found: ignore
-        name: advisory-${{ matrix.task_id }}
-        path: .enact/state/advisory-steps.json
         retention-days: "1"
