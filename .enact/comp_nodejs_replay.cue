@@ -20,7 +20,7 @@ pipeline: components: {
 		title:            "PostHog Node.js session replay"
 		kind:             "service"
 		technology:       "typescript"
-		environment_file: ".enact/env/nodejs/enve.cue"
+		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]
 		watch_paths: [
@@ -29,6 +29,7 @@ pipeline: components: {
 			"nodejs/tests/session-replay/**",
 			"nodejs/tests/ingestion/pipelines/sessionreplay/**",
 			".enact/comp_nodejs_replay.cue",
+			".enact/env/nodejs-dynamodb/**",
 		]
 		workspace_scope: include: [
 			"nodejs", "posthog", "ee", "products/db_routing.yaml", "products/*/backend", "products/*/package.json", "rust", "proto",
@@ -39,7 +40,7 @@ pipeline: components: {
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 			".github/scripts/jest-retries.cjs",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
-			".enact/env/nodejs",
+			".enact/env/nodejs-dynamodb",
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]

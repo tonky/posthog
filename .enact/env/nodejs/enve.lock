@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "a19cc6ced16bf27abff40c0816fded99588ebc52e0259a3c28565c22e7311770",
-        "inventory_sha256": "507ddc8908afd8ec97507c1c691d86757ce6e78faa0af09e90b0b200bcb81520",
+        "environment_sha256": "7a1801748f01e0d5ae341ccd79d2e50a8a751721afef9db88bd77e29ff30cd09",
+        "inventory_sha256": "a520deb231c2006fea75a543e4ad6327eab3be270b1aba6bad40b8a2cc1f3fb4",
         "profile": null,
         "version": 2
       },
@@ -336,9 +336,6 @@
           "references": [
             "5jplcvz3yprnb7cm2xv6mw5919qsvxz9-perl5.42.3-MIME-Base32-1.303"
           ]
-        },
-        {
-          "hash_name": "5n6r8frc0nv9nwrp3c3pc0xwfkfw5c08-dynamodb-local-3.3.1"
         },
         {
           "hash_name": "5q3z4ymskjsg3llphljlx25j99qnb3xs-cups-headers-2.4.19",
@@ -1133,12 +1130,6 @@
           ]
         },
         {
-          "hash_name": "khq0g5x3r1mzb2yya8ddbph9w8532c4l-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
-        },
-        {
           "hash_name": "kkv2kvxgv2azhmkjgizpxll0j0677z2r-perl5.42.3-FCGI-0.82",
           "nar_hash": "sha256:1v9axkrfbrihqcxzmxwz6vhi9rhs10bk9cmjhzn3w65ppd9s6dqr",
           "nar_size": 101064,
@@ -1547,15 +1538,6 @@
           ]
         },
         {
-          "hash_name": "rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11",
-          "nar_hash": "sha256:1d5dcajdcrhgnwn5ssgk0w4cjfw3zz1xjmmfrzcg6h3vnj1kj1kx",
-          "nar_size": 357881632,
-          "references": [
-            "khq0g5x3r1mzb2yya8ddbph9w8532c4l-set-java-classpath-hook",
-            "rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11"
-          ]
-        },
-        {
           "hash_name": "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
           "nar_hash": "sha256:10rg9kfllkbl6x0p4ym3s4lsc3qjb01lbdwm9an75fgbc3rp1gha",
           "nar_size": 8504656,
@@ -1790,17 +1772,6 @@
           ]
         },
         {
-          "hash_name": "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:0m0lcimcll11w8dz7lgsvqkmz3mwyacrvg4lfj96svxbwznd5ify",
-          "nar_size": 237804128,
-          "references": [
-            "138qz64mxhacm6jhlxxfibr3bjzfyk20-iana-etc-20251215",
-            "c1jd49qp0wc5a9nzm2k6m7lw127z8v8x-mailcap-2.1.54",
-            "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96",
-            "rhri8qncla0wkx4wpl10a48lxai3ng5b-tzdata-2026d"
-          ]
-        },
-        {
           "hash_name": "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib",
           "nar_hash": "sha256:01pkz8c70vfpx8lcd84klfvbr8q498vfnxg5rkjd7yww5pigihzb",
           "nar_size": 138160,
@@ -1942,40 +1913,6 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "dynamodb-local": [
             209,
             114,
             217,
@@ -2452,34 +2389,6 @@
             },
             {
               "constraint": {
-                "attr": "jdk21_headless",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": null
-              },
-              "package": {
-                "attr_path": "jdk21_headless",
-                "name": "zulu-ca-jdk",
-                "origin": {
-                  "Channel": {
-                    "build": 347141818,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11"
-                ],
-                "version": "21.0.11"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -2838,34 +2747,6 @@
                 ],
                 "version": "2.42.3"
               }
-            },
-            {
-              "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891737,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
             }
           ],
           "selectionPolicy": 1,
@@ -2876,7 +2757,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "0ba7f6c9d6a01667afa4075cb3ce143513f7582840c1a16f27726c14db8de969"
+        "projectSha256": "8a433b2e8dcbccc293f7464416d896b3d1c8eae6f5d98ec59331384d220868a0"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -2902,9 +2783,6 @@
         "DEBUG": "0",
         "DICTIONARY_STAGING_S3_ENDPOINT": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
         "DJANGO_SECRET_KEY": "6b01eee4f945ca25045b5aab440b953461faf08693a9abbf1166dc7c6b9772da",
-        "DYNAMODB_HOST": "127.0.0.1",
-        "DYNAMODB_PORT": "18010",
-        "DYNAMODB_URL": "http://127.0.0.1:18010",
         "EMBEDDING_API_URL": "http://127.0.0.1:1",
         "ENVE_SERVICE_CLICKHOUSE_HOST": "127.0.0.1",
         "ENVE_SERVICE_CLICKHOUSE_PORT": "8123",
@@ -2913,9 +2791,6 @@
         "ENVE_SERVICE_CLICKHOUSE_PORT_NATIVE": "9000",
         "ENVE_SERVICE_CLICKHOUSE_PORT_RAFT": "9234",
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
-        "ENVE_SERVICE_DYNAMODB_HOST": "127.0.0.1",
-        "ENVE_SERVICE_DYNAMODB_PORT": "18010",
-        "ENVE_SERVICE_DYNAMODB_URL": "http://127.0.0.1:18010",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
@@ -3003,21 +2878,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891737,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
           "outputs": [
@@ -3137,49 +2997,6 @@
           },
           "version": "3.12"
         },
-        "dynamodb-local": {
-          "buildIdentity": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "buildInputs": [
-            "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
-            "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
-            "sjzhqc66j881n9lyg3m15aqiykad4h5k-bash-interactive-5.3p15-dev"
-          ],
-          "closure": "5n6r8frc0nv9nwrp3c3pc0xwfkfw5c08-dynamodb-local-3.3.1",
-          "version": "3.3.1"
-        },
         "gcc-unwrapped": {
           "closure": "fm398nrbz7l334x6l7wwz9c4gxxf7kna-gcc-16.2.0-lib",
           "outputs": [
@@ -3239,21 +3056,6 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "4.10"
-        },
-        "jdk21_headless": {
-          "closure": "rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11",
-          "outputs": [
-            "rq09c9irjxfji5x3vn28nqm7qqjsf39a-zulu-ca-jdk-21.0.11"
-          ],
-          "source": {
-            "attr": "jdk21_headless",
-            "build": 347141818,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "21.0.11"
         },
         "jq": {
           "closure": "wm7v59a2lhj1w2k8jz53spcs1iizm9lv-jq-1.8.2-bin",
@@ -3619,8 +3421,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "a19cc6ced16bf27abff40c0816fded99588ebc52e0259a3c28565c22e7311770",
-        "inventory_sha256": "fe1a81d929755991bda0733289de670766d99e697693730c39b0bdb253e269cb",
+        "environment_sha256": "7a1801748f01e0d5ae341ccd79d2e50a8a751721afef9db88bd77e29ff30cd09",
+        "inventory_sha256": "14071e16c47d1a3f44077bb3aada08fca93cacc2934a740948dcb88d309cf03e",
         "profile": null,
         "version": 2
       },
@@ -3661,12 +3463,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "vbx1vp1sba7j8xyrjgc39dcmfmhl825q-gmp-6.3.0"
           ]
-        },
-        {
-          "hash_name": "0awyj5l7a8f470hy8qnm9fh0irgaqmlx-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
         },
         {
           "hash_name": "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0",
@@ -4450,17 +4246,6 @@
           ]
         },
         {
-          "hash_name": "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:1ivgc44wqavnflf0pjqinqy4w7mpdyg1bhl8qmhhly8dxkm3vfgq",
-          "nar_size": 235952608,
-          "references": [
-            "5g0149dc72bz1rdxjc10qnr4vdh9yp1x-tzdata-2026d",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "n9ggd62fbgfy5f936vfisxgcdic3v9z1-iana-etc-20251215",
-            "xpzpw9ik1hwrb2dvsybgi5pwb3xmf5rl-mailcap-2.1.54"
-          ]
-        },
-        {
           "hash_name": "9jz9m9dx2i17hx0idnhd29089pv23kbf-util-linux-2.42.3-lastlog",
           "nar_hash": "sha256:02hb89z4irby4z6bnnhlx4k125igcyrqmagnz8zrr402k666x3gf",
           "nar_size": 150592,
@@ -4909,21 +4694,6 @@
           ]
         },
         {
-          "hash_name": "hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1",
-          "nar_hash": "sha256:1pw5xgsiww1pgncd23f5lxwc6w0f29r2w16gg8m221s87zxnbsbf",
-          "nar_size": 587493624,
-          "references": [
-            "0awyj5l7a8f470hy8qnm9fh0irgaqmlx-set-java-classpath-hook",
-            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
-            "bylbi6s4mq0gxrw4fwawbhw3ffzhpllf-gcc-16.2.0-libgcc",
-            "hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "m6d33nhx1nf6g4ss10f8bnpv5m9cgzrr-libjpeg-turbo-3.1.4.1",
-            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
-            "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1"
-          ]
-        },
-        {
           "hash_name": "hgmz4zqs3swxkxibxbqaqc6bj0xlpqyr-jemalloc-5.3.1",
           "nar_hash": "sha256:1gka77xf7l6xjb6rkqwwnf867rcg56afy0zx2qya5mzgh1df92wm",
           "nar_size": 1166120,
@@ -5131,9 +4901,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2"
           ]
-        },
-        {
-          "hash_name": "jvjycla6kdb38vnnlv4x6s8xac4zfzgk-dynamodb-local-3.3.1"
         },
         {
           "hash_name": "k09msmwb5g97dkrgl3f9jdf85lrhbrzd-redis-8.10.2",
@@ -5360,14 +5127,6 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "m5lk9kgl9yc5pl2xsfip2vznxx0yl646-rdkafka-2.15.0",
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
-          ]
-        },
-        {
-          "hash_name": "m6d33nhx1nf6g4ss10f8bnpv5m9cgzrr-libjpeg-turbo-3.1.4.1",
-          "nar_hash": "sha256:1ik229hhisfdnsnbnjkkd0xy7jn1bdr3301s0nyhzmscr62bw0yp",
-          "nar_size": 1873152,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
           ]
         },
         {
@@ -5700,15 +5459,6 @@
           "references": [
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "q2pjg7wdh0dikxz506dcp72axrgf4rgg-libcap-ng-0.9.6"
-          ]
-        },
-        {
-          "hash_name": "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1",
-          "nar_hash": "sha256:1xxddc27ph14c5hzn76314ps6isqp2ai5xrgmnwy4aygcyzr29j4",
-          "nar_size": 531352,
-          "references": [
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "qishw631kmfa7k780i1gzcg1vkkd72qk-lcms2-2.19.1"
           ]
         },
         {
@@ -6104,40 +5854,6 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "dynamodb-local": [
             209,
             114,
             217,
@@ -6681,35 +6397,6 @@
             },
             {
               "constraint": {
-                "attr": "jdk21_headless",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "jdk21_headless",
-                "name": "openjdk-headless",
-                "origin": {
-                  "Channel": {
-                    "build": 347141829,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "debug": "/nix/store/70xh9vdpld4ba1sdd8cmbwcrz91di2gy-openjdk-headless-21.0.12.1+1-debug",
-                  "out": "/nix/store/hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1"
-                ],
-                "version": "21.0.12.1+1"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -7045,34 +6732,6 @@
                 ],
                 "version": "2.42.3"
               }
-            },
-            {
-              "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891739,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
             }
           ],
           "selectionPolicy": 1,
@@ -7083,7 +6742,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "0ba7f6c9d6a01667afa4075cb3ce143513f7582840c1a16f27726c14db8de969"
+        "projectSha256": "8a433b2e8dcbccc293f7464416d896b3d1c8eae6f5d98ec59331384d220868a0"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -7109,9 +6768,6 @@
         "DEBUG": "0",
         "DICTIONARY_STAGING_S3_ENDPOINT": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
         "DJANGO_SECRET_KEY": "6b01eee4f945ca25045b5aab440b953461faf08693a9abbf1166dc7c6b9772da",
-        "DYNAMODB_HOST": "127.0.0.1",
-        "DYNAMODB_PORT": "18010",
-        "DYNAMODB_URL": "http://127.0.0.1:18010",
         "EMBEDDING_API_URL": "http://127.0.0.1:1",
         "ENVE_SERVICE_CLICKHOUSE_HOST": "127.0.0.1",
         "ENVE_SERVICE_CLICKHOUSE_PORT": "8123",
@@ -7120,9 +6776,6 @@
         "ENVE_SERVICE_CLICKHOUSE_PORT_NATIVE": "9000",
         "ENVE_SERVICE_CLICKHOUSE_PORT_RAFT": "9234",
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
-        "ENVE_SERVICE_DYNAMODB_HOST": "127.0.0.1",
-        "ENVE_SERVICE_DYNAMODB_PORT": "18010",
-        "ENVE_SERVICE_DYNAMODB_URL": "http://127.0.0.1:18010",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
@@ -7211,21 +6864,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891739,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15",
           "outputs": [
@@ -7360,49 +6998,6 @@
           },
           "version": "3.12"
         },
-        "dynamodb-local": {
-          "buildIdentity": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "buildInputs": [
-            "2ssiw3jmlpf03cdrlf4df2qwpxska7xn-bash-interactive-5.3p15-dev",
-            "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
-            "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
-          ],
-          "closure": "jvjycla6kdb38vnnlv4x6s8xac4zfzgk-dynamodb-local-3.3.1",
-          "version": "3.3.1"
-        },
         "gcc": {
           "closure": "99zij8qfs8wzbb2njrj18ys8hpnrcj3p-gcc-wrapper-16.2.0",
           "outputs": [
@@ -7477,21 +7072,6 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "4.10"
-        },
-        "jdk21_headless": {
-          "closure": "hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1",
-          "outputs": [
-            "hcfvjnm2l2i40ir44mc60cwafvibnx80-openjdk-headless-21.0.12.1+1"
-          ],
-          "source": {
-            "attr": "jdk21_headless",
-            "build": 347141829,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "21.0.12.1+1"
         },
         "jq": {
           "closure": "kr5py0dcqc9f3l9148qd1axh0z77lld3-jq-1.8.2-bin",
@@ -7841,8 +7421,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "a19cc6ced16bf27abff40c0816fded99588ebc52e0259a3c28565c22e7311770",
-        "inventory_sha256": "3ac4b5451db9726cd2683a1d64223da1bbde175d93733064a36cf7c5f8fe52ca",
+        "environment_sha256": "7a1801748f01e0d5ae341ccd79d2e50a8a751721afef9db88bd77e29ff30cd09",
+        "inventory_sha256": "fbd48ff2e27f7c2cda1525b8b0a6b4f2aa15588f2bd0b62851e9a612bcccdc25",
         "profile": null,
         "version": 2
       },
@@ -7876,15 +7456,6 @@
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
             "vkwq2iap75p0srizppc3jl2j5b1lxpln-xz-5.8.4"
-          ]
-        },
-        {
-          "hash_name": "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-          "nar_hash": "sha256:0mmygali5nzbndqwbms40vizqjf8mc5gvrx313ykd4qvgdcpsx6y",
-          "nar_size": 517056,
-          "references": [
-            "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
         },
         {
@@ -8282,9 +7853,6 @@
             "5i9x1yxqa9nk7jl7yflaavnlxvb09wrq-libuv-1.52.1",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
-        },
-        {
-          "hash_name": "5nscq7xprfzr0bkx6xadnrk1iks3w6vp-dynamodb-local-3.3.1"
         },
         {
           "hash_name": "5q6bdxkp7lc70gn9mnf4yiybrx8ry5xq-gcc-16.2.0",
@@ -8793,14 +8361,6 @@
           ]
         },
         {
-          "hash_name": "dkmjavf5yaj6hdcf2ggc6hsj1lp7lwsx-libjpeg-turbo-3.1.4.1",
-          "nar_hash": "sha256:0rysbw86bf054lg09q0pb64d7i5yggxrh7skmajd9fcnl0xl2319",
-          "nar_size": 2057784,
-          "references": [
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
           "hash_name": "dpacn35xr3iajmgvcprb63hnxby21gpx-nghttp2-1.70.0",
           "nar_hash": "sha256:0vv4y4pkmqbfwqd1j5qmj0l3gqf993jx6qp1jw6rrd6waadxi63c",
           "nar_size": 3527032,
@@ -9034,17 +8594,6 @@
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6"
-          ]
-        },
-        {
-          "hash_name": "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:15fd8v6ny49r0f2f01f1js71l2gdx4hxlmpadr4g3lmmk1321ckp",
-          "nar_size": 255285792,
-          "references": [
-            "3ppjkfrmkr0s0c74hs4ddmld3c9cqkzr-iana-etc-20251215",
-            "9j086va2zn7ifgdc3h3jlqbi2c23j1x5-mailcap-2.1.54",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "n8fqcpnr5ni28l3i9svqa70wz46798v9-tzdata-2026d"
           ]
         },
         {
@@ -9623,12 +9172,6 @@
           ]
         },
         {
-          "hash_name": "psb1cy5dk6dj64klgy8xdyxcx1wwvslg-set-java-classpath-hook",
-          "nar_hash": "sha256:150qy2q5j8a4fcn6j54lhcbpml0zammb6wfy0wfac673490i8033",
-          "nar_size": 792,
-          "references": []
-        },
-        {
           "hash_name": "pwb7izgsl4wbdg0hnv8l5r45yq0l9781-libpwquality-1.4.5-lib",
           "nar_hash": "sha256:045zs86y0l029b4194157nmvajbxd11s8ga5qfax9794hi9fiapn",
           "nar_size": 391704,
@@ -9945,21 +9488,6 @@
           "nar_size": 136672,
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
-          ]
-        },
-        {
-          "hash_name": "wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1",
-          "nar_hash": "sha256:1zlsqcxcfpgfnr9bhlx927b9nkah3v9s3sgmrcngaf9ny3h6572s",
-          "nar_size": 595688200,
-          "references": [
-            "0bxbw62y5cy740408migjh1ssa3dyqif-lcms2-2.19.1",
-            "dkmjavf5yaj6hdcf2ggc6hsj1lp7lwsx-libjpeg-turbo-3.1.4.1",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
-            "psb1cy5dk6dj64klgy8xdyxcx1wwvslg-set-java-classpath-hook",
-            "q2mkz6ca1alqfqf750dygvakmq8kjrwz-gcc-16.2.0-libgcc",
-            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
-            "wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1"
           ]
         },
         {
@@ -10326,40 +9854,6 @@
       "coherence": {
         "buildIdentities": {
           "clickhouse": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "dynamodb-local": [
             209,
             114,
             217,
@@ -10903,35 +10397,6 @@
             },
             {
               "constraint": {
-                "attr": "jdk21_headless",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "jdk21_headless",
-                "name": "openjdk-headless",
-                "origin": {
-                  "Channel": {
-                    "build": 347141820,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "debug": "/nix/store/bayqi1hxk728vbyapmwrnvf101z6m920-openjdk-headless-21.0.12.1+1-debug",
-                  "out": "/nix/store/wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1"
-                ],
-                "version": "21.0.12.1+1"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "jq",
                 "context": "profiles.dev",
                 "output": null,
@@ -11267,34 +10732,6 @@
                 ],
                 "version": "2.42.3"
               }
-            },
-            {
-              "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891738,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
             }
           ],
           "selectionPolicy": 1,
@@ -11305,7 +10742,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "0ba7f6c9d6a01667afa4075cb3ce143513f7582840c1a16f27726c14db8de969"
+        "projectSha256": "8a433b2e8dcbccc293f7464416d896b3d1c8eae6f5d98ec59331384d220868a0"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -11331,9 +10768,6 @@
         "DEBUG": "0",
         "DICTIONARY_STAGING_S3_ENDPOINT": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
         "DJANGO_SECRET_KEY": "6b01eee4f945ca25045b5aab440b953461faf08693a9abbf1166dc7c6b9772da",
-        "DYNAMODB_HOST": "127.0.0.1",
-        "DYNAMODB_PORT": "18010",
-        "DYNAMODB_URL": "http://127.0.0.1:18010",
         "EMBEDDING_API_URL": "http://127.0.0.1:1",
         "ENVE_SERVICE_CLICKHOUSE_HOST": "127.0.0.1",
         "ENVE_SERVICE_CLICKHOUSE_PORT": "8123",
@@ -11342,9 +10776,6 @@
         "ENVE_SERVICE_CLICKHOUSE_PORT_NATIVE": "9000",
         "ENVE_SERVICE_CLICKHOUSE_PORT_RAFT": "9234",
         "ENVE_SERVICE_CLICKHOUSE_URL": "http://127.0.0.1:8123",
-        "ENVE_SERVICE_DYNAMODB_HOST": "127.0.0.1",
-        "ENVE_SERVICE_DYNAMODB_PORT": "18010",
-        "ENVE_SERVICE_DYNAMODB_URL": "http://127.0.0.1:18010",
         "ENVE_SERVICE_KAFKA_HOST": "127.0.0.1",
         "ENVE_SERVICE_KAFKA_PORT": "9092",
         "ENVE_SERVICE_KAFKA_URL": "http://127.0.0.1:9092",
@@ -11433,21 +10864,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891738,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
           "outputs": [
@@ -11582,49 +10998,6 @@
           },
           "version": "3.12"
         },
-        "dynamodb-local": {
-          "buildIdentity": [
-            209,
-            114,
-            217,
-            225,
-            197,
-            54,
-            31,
-            155,
-            213,
-            194,
-            91,
-            147,
-            5,
-            24,
-            49,
-            84,
-            248,
-            120,
-            138,
-            197,
-            107,
-            53,
-            113,
-            178,
-            129,
-            116,
-            128,
-            120,
-            67,
-            139,
-            49,
-            25
-          ],
-          "buildInputs": [
-            "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
-            "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
-            "rxgngn06ihrwh52bfi4vmm0i2ds69wsj-bash-interactive-5.3p15-dev"
-          ],
-          "closure": "5nscq7xprfzr0bkx6xadnrk1iks3w6vp-dynamodb-local-3.3.1",
-          "version": "3.3.1"
-        },
         "gcc": {
           "closure": "j1938gsbvbhkyz4kbmvjk56r479mkw3s-gcc-wrapper-16.2.0",
           "outputs": [
@@ -11699,21 +11072,6 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "4.10"
-        },
-        "jdk21_headless": {
-          "closure": "wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1",
-          "outputs": [
-            "wppd2j6g64i2mw646g1bzns2ca0xwjz4-openjdk-headless-21.0.12.1+1"
-          ],
-          "source": {
-            "attr": "jdk21_headless",
-            "build": 347141820,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "21.0.12.1+1"
         },
         "jq": {
           "closure": "m3y7hqmy20nd1ps6qy8410a326255bf0-jq-1.8.2-bin",

@@ -26,7 +26,7 @@ case "${1:-frontend}" in
         else
             VENV_CACHE_PREFIX="venv-v3-"
             UV_SYNC_WARM_FLAGS=(--frozen --dev --no-install-package pytest-split)
-            UV_SYNC_COLD_FLAGS=(--frozen --dev --no-install-package pytest-split --compile-bytecode)
+            UV_SYNC_COLD_FLAGS=(--frozen --dev --no-install-package pytest-split)
         fi
         prune_venv_cache() {
             { ls -1dt "$UV_CACHE_DIR"/"${VENV_CACHE_PREFIX}"* 2>/dev/null || true; } | tail -n +3 | while IFS= read -r stale_venv; do

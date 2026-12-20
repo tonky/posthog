@@ -2,8 +2,8 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "36f4575e472caaee501fe3d33ba0d53b5597c3f42da4cb581e3e3134854700e0",
-        "inventory_sha256": "318201148e9797c111a8a453e6c052912117397050feb1d405e76095db4ed0fd",
+        "environment_sha256": "3819c9feac61daa29daa6f4f435ac84ce49470f2d94f08ffc55293b0045d64f7",
+        "inventory_sha256": "0e8bf857eedba34dd368e96265a756540f96ef54cae0ece37b56bf05d93a4bf2",
         "profile": null,
         "version": 2
       },
@@ -1850,17 +1850,6 @@
           ]
         },
         {
-          "hash_name": "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:0m0lcimcll11w8dz7lgsvqkmz3mwyacrvg4lfj96svxbwznd5ify",
-          "nar_size": 237804128,
-          "references": [
-            "138qz64mxhacm6jhlxxfibr3bjzfyk20-iana-etc-20251215",
-            "c1jd49qp0wc5a9nzm2k6m7lw127z8v8x-mailcap-2.1.54",
-            "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96",
-            "rhri8qncla0wkx4wpl10a48lxai3ng5b-tzdata-2026d"
-          ]
-        },
-        {
           "hash_name": "xkj3i84sphv82plsnpa17h86v9awyyxc-xar-minimal-503-lib",
           "nar_hash": "sha256:01pkz8c70vfpx8lcd84klfvbr8q498vfnxg5rkjd7yww5pigihzb",
           "nar_size": 138160,
@@ -3116,34 +3105,6 @@
                 ],
                 "version": "2.42.3"
               }
-            },
-            {
-              "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-darwin",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891737,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
             }
           ],
           "selectionPolicy": 1,
@@ -3154,7 +3115,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "54ff695b806ac665602d3fb322bdd107eb9eeecf5f2ab2816f5696b328fcb56b"
+        "projectSha256": "eaf884810e915508e9f998821ba0cd766f3f7d7237e85c368a03193a1428460e"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -3281,21 +3242,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "xih6drmibvbzgbbm3zzr1rhndm3693a4-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891737,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "s2vi23sgwpjv4qvnyfknv7l041m8vm94-bash-interactive-5.3p15",
           "outputs": [
@@ -4033,8 +3979,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "36f4575e472caaee501fe3d33ba0d53b5597c3f42da4cb581e3e3134854700e0",
-        "inventory_sha256": "e43954d5295123eb71c14d2e73d3e295c2f781a95512fb99ab523d28389574c4",
+        "environment_sha256": "3819c9feac61daa29daa6f4f435ac84ce49470f2d94f08ffc55293b0045d64f7",
+        "inventory_sha256": "223423cdb77724531f868d927c4be436fe6f7846e1b3cf4a95e7df4b54826d1e",
         "profile": null,
         "version": 2
       },
@@ -4918,17 +4864,6 @@
           "references": [
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "lngldcdpyc39i41g3zrsf7n9rh7mn2gs-util-linux-minimal-2.42.3-lib"
-          ]
-        },
-        {
-          "hash_name": "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:1ivgc44wqavnflf0pjqinqy4w7mpdyg1bhl8qmhhly8dxkm3vfgq",
-          "nar_size": 235952608,
-          "references": [
-            "5g0149dc72bz1rdxjc10qnr4vdh9yp1x-tzdata-2026d",
-            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
-            "n9ggd62fbgfy5f936vfisxgcdic3v9z1-iana-etc-20251215",
-            "xpzpw9ik1hwrb2dvsybgi5pwb3xmf5rl-mailcap-2.1.54"
           ]
         },
         {
@@ -7967,34 +7902,6 @@
             },
             {
               "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "aarch64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891739,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "zlib",
                 "context": "profiles.dev",
                 "output": null,
@@ -8032,7 +7939,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "54ff695b806ac665602d3fb322bdd107eb9eeecf5f2ab2816f5696b328fcb56b"
+        "projectSha256": "eaf884810e915508e9f998821ba0cd766f3f7d7237e85c368a03193a1428460e"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -8160,21 +8067,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "9d698dr5s2nn1kjxb9ril4qx2iwiy2sb-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891739,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15",
           "outputs": [
@@ -8949,8 +8841,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "36f4575e472caaee501fe3d33ba0d53b5597c3f42da4cb581e3e3134854700e0",
-        "inventory_sha256": "77c2fd0328ca9d9192c9436a966d5a6bcde6653daf85cbff36dd1c87eba1f763",
+        "environment_sha256": "3819c9feac61daa29daa6f4f435ac84ce49470f2d94f08ffc55293b0045d64f7",
+        "inventory_sha256": "31643d0b554db16074e3d60a78f0e67d6632fa2608ec0ca91b6da2c933cba9d2",
         "profile": null,
         "version": 2
       },
@@ -10217,17 +10109,6 @@
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6"
-          ]
-        },
-        {
-          "hash_name": "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0",
-          "nar_hash": "sha256:15fd8v6ny49r0f2f01f1js71l2gdx4hxlmpadr4g3lmmk1321ckp",
-          "nar_size": 255285792,
-          "references": [
-            "3ppjkfrmkr0s0c74hs4ddmld3c9cqkzr-iana-etc-20251215",
-            "9j086va2zn7ifgdc3h3jlqbi2c23j1x5-mailcap-2.1.54",
-            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
-            "n8fqcpnr5ni28l3i9svqa70wz46798v9-tzdata-2026d"
           ]
         },
         {
@@ -12883,34 +12764,6 @@
             },
             {
               "constraint": {
-                "attr": "victoriametrics",
-                "context": "profiles.dev",
-                "output": null,
-                "system": "x86_64-linux",
-                "version": null
-              },
-              "package": {
-                "attr_path": "victoriametrics",
-                "name": "VictoriaMetrics",
-                "origin": {
-                  "Channel": {
-                    "build": 347891738,
-                    "evaluation": 1829922,
-                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
-                  }
-                },
-                "outputs": {
-                  "out": "/nix/store/i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-                },
-                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
-                "store_paths": [
-                  "/nix/store/i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-                ],
-                "version": "1.153.0"
-              }
-            },
-            {
-              "constraint": {
                 "attr": "zlib",
                 "context": "profiles.dev",
                 "output": null,
@@ -12948,7 +12801,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "54ff695b806ac665602d3fb322bdd107eb9eeecf5f2ab2816f5696b328fcb56b"
+        "projectSha256": "eaf884810e915508e9f998821ba0cd766f3f7d7237e85c368a03193a1428460e"
       },
       "environment": {
         "AWS_ENDPOINT_URL": "http://127.0.0.1:${ENVE_SERVICE_SEAWEEDFS_PORT}",
@@ -13076,21 +12929,6 @@
       },
       "resolutionVersion": 3,
       "tools": {
-        "VictoriaMetrics": {
-          "closure": "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0",
-          "outputs": [
-            "i03vgfx5k68hy2ccvgww2b6jdv5r9ncw-VictoriaMetrics-1.153.0"
-          ],
-          "source": {
-            "attr": "victoriametrics",
-            "build": 347891738,
-            "evaluation": 1829922,
-            "kind": "channel",
-            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
-            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
-          },
-          "version": "1.153.0"
-        },
         "bash": {
           "closure": "1mv3qz005gkbalxfghk4y3s8ayv4d2dl-bash-interactive-5.3p15",
           "outputs": [
