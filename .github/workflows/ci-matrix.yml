@@ -96,10 +96,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="fad8c82948d4e4317ff2851339d8649705e9ce51a36914a8d450660eb817c023"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="ff627901189764a7a367ab0db77f39854e284a50d0aa1a782efbcdcc16ce5f8d"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
+        tag="enact-bin-a042fd4ea813ef19-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -439,7 +439,13 @@ jobs:
         id: restore-indexed-go-mod
         if: contains(steps.plan.outputs.technology, 'go')
         run: |-
-          if if [ -f go.mod ]; then enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --go-mod go.mod --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; else enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; fi; then
+          if GO_MOD_ARGS=""
+          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ] && [ -f "$ENACT_MATRIX_ROOT/go.mod" ]; then
+          GO_MOD_ARGS="--go-mod $ENACT_MATRIX_ROOT/go.mod"
+          elif [ -f go.mod ]; then
+          GO_MOD_ARGS="--go-mod go.mod"
+          fi
+          enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" $GO_MOD_ARGS --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; then
             echo "indexed-pack(go-mod): hit"
           else
             echo "indexed-pack(go-mod): miss/error (falling back to cold path)"
@@ -449,6 +455,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_MATRIX_ROOT: ${{ matrix.root }}
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -477,7 +484,14 @@ jobs:
         id: restore-indexed-pnpm
         if: contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript')
         run: |-
-          if enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store"; then
+          if PNPM_LOCK_ARGS=""
+          if [ -f pnpm-lock.yaml ]; then
+          PNPM_LOCK_ARGS="--pnpm-lock pnpm-lock.yaml"
+          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ]; then
+          PNPM_LOCK_ARGS="$PNPM_LOCK_ARGS --importer $ENACT_MATRIX_ROOT"
+          fi
+          fi
+          enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" $PNPM_LOCK_ARGS --target ".enact/state/pnpm-store"; then
             echo "indexed-pack(pnpm): hit"
           else
             echo "indexed-pack(pnpm): miss/error (falling back to cold path)"
@@ -487,6 +501,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_MATRIX_ROOT: ${{ matrix.root }}
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
@@ -497,9 +512,11 @@ jobs:
         if: contains(steps.plan.outputs.technology, 'python')
         run: |-
           LOCK_ARGS=""
-          for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
-          if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
-          done
+          if [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "$ENACT_MATRIX_ROOT" != "." ] && [ -f "$ENACT_MATRIX_ROOT/uv.lock" ]; then
+          LOCK_ARGS="--uv-lock $ENACT_MATRIX_ROOT/uv.lock"
+          elif [ -f uv.lock ]; then
+          LOCK_ARGS="--uv-lock uv.lock"
+          fi
           if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
           echo "indexed-pack(python): hit"
           if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
@@ -513,6 +530,7 @@ jobs:
           AWS_REGION: auto
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
           ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_MATRIX_ROOT: ${{ matrix.root }}
           ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
