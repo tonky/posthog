@@ -594,3 +594,5 @@ fn percent_decode(text: &str) -> Cow<'_, str> {
         char::from(byte).to_string()
     })
 }
+
+// canary aligned rust build 2
