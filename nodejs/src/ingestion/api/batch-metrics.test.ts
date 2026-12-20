@@ -61,3 +61,6 @@ describe('batch metrics', () => {
         expect(await eventSecondsInFlight()).toBe(408)
     })
 })
+
+const _CANARY_V2_NODE = 1;
+
