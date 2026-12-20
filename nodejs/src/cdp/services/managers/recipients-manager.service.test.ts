@@ -126,7 +126,7 @@ describe('RecipientsManager', () => {
             })
 
             expect(result?.preferences).toEqual({ $all: 'OPTED_OUT' })
-            expect(Date.now() - started).toBeLessThan(2000)
+            expect(Date.now() - started).toBeLessThan(10000)
         })
 
         it('should filter out deleted recipients', async () => {

@@ -18,7 +18,7 @@ pipeline: {
 		".github/new-events-schema-targets.txt", ".github/openapi-problem-matcher.json",
 		".github/owners.yaml", ".github/posthog-logo-*.svg", ".github/pr-deploy/**",
 		".github/pull_request_template.md", ".github/renovate.json5",
-		".github/required-status-checks.txt", ".github/rust-images.yml", "enve/**",
+		".github/required-status-checks.txt", ".github/rust-images.yml",
 		".github/scripts/**", ".github/shared-image-releases.yaml",
 		".github/ty-problem-matcher.json",
 		".gitignore", ".greptile/**", ".husky/**", ".idea/**", ".interface-design/**",
