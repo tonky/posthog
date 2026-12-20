@@ -410,6 +410,12 @@ def build_plugins(env: Mapping[str, str]) -> list[str]:
     ]
     if env.get("ENACT_FOOTPRINT_DIR"):
         plugins.extend(["-p", "pytest_footprint"])
+    if (
+        env.get("ENACT_PY_IMPORT_REPORT")
+        or env.get("ENACT_PY_SKIP_FILE")
+        or Path(".enact/state/py-wheelhouse/.skipped-dists.txt").is_file()
+    ):
+        plugins.extend(["-p", "pytest_py_skip_guard"])
     return plugins
 
 

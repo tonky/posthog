@@ -34,13 +34,21 @@ case "${1:-frontend}" in
             UV_SYNC_WARM_FLAGS=(--frozen --dev --no-install-package pytest-split)
             UV_SYNC_COLD_FLAGS=(--frozen --dev --no-install-package pytest-split)
         fi
+        PY_SKIP_DISTS_FILE=".enact/state/py-wheelhouse/.skipped-dists.txt"
+        if [ -s "$PY_SKIP_DISTS_FILE" ]; then
+            while IFS= read -r _skip_dist; do
+                [ -n "$_skip_dist" ] || continue
+                UV_SYNC_WARM_FLAGS+=(--no-install-package "$_skip_dist")
+                UV_SYNC_COLD_FLAGS+=(--no-install-package "$_skip_dist")
+            done < "$PY_SKIP_DISTS_FILE"
+        fi
         prune_venv_cache() {
-            { ls -1dt "$UV_CACHE_DIR"/"${VENV_CACHE_PREFIX}"* 2>/dev/null || true; } | tail -n +3 | while IFS= read -r stale_venv; do
+            { ls -1dt "$UV_CACHE_DIR"/"${VENV_CACHE_PREFIX}"* 2>/dev/null || true; } | tail -n +6 | while IFS= read -r stale_venv; do
                 rm -rf -- "$stale_venv" 2>/dev/null || true
             done
         }
         if [ -n "${UV_CACHE_DIR:-}" ] && { [ "${GITHUB_ACTIONS:-}" != "true" ] || [ -n "${ENACT_HOST_CACHE:-}" ]; }; then
-            VENV_KEY="$({ printf '%s\n%s\n' "$SETUP_MODE" "$PY_BIN"; sha256sum uv.lock pyproject.toml 2>/dev/null || shasum -a 256 uv.lock pyproject.toml; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)"
+            VENV_KEY="$({ printf '%s\n%s\n' "$SETUP_MODE" "$PY_BIN"; sha256sum uv.lock pyproject.toml 2>/dev/null || shasum -a 256 uv.lock pyproject.toml; if [ -s "$PY_SKIP_DISTS_FILE" ]; then sha256sum "$PY_SKIP_DISTS_FILE" 2>/dev/null || shasum -a 256 "$PY_SKIP_DISTS_FILE"; fi; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)"
             VENV_CACHE="${UV_CACHE_DIR}/${VENV_CACHE_PREFIX}${VENV_KEY}"
             CACHE_VENV_WRITE=1
             UV_WORK_BASE="${ENACT_UV_WORK_DIR:-$UV_CACHE_DIR/work}"
