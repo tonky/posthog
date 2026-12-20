@@ -19,12 +19,13 @@ pipeline: components: {
 			"rust/common/{cache,dns,ingestion-response,keyed-stash}/**",
 			"rust/replay-anonymizer/**",
 			".github/rust-images.yml",
+			"posthog/security/crosslang/oob_domains.json",
 			".enact/env/rust/**",
 			".enact/comp_rust_services.cue",
 		]
 		workspace_scope: {
 			include_dependencies: false
-			include: ["rust", "proto", "common/log-scrubbing", "common/hogvm", ".github/rust-images.yml", "showcase/scripts", ".enact/env/rust", "cue.mod", "enve"]
+			include: ["rust", "proto", "common/log-scrubbing", "common/hogvm", ".github/rust-images.yml", "posthog/security/crosslang/oob_domains.json", "showcase/scripts", ".enact/env/rust", "cue.mod", "enve"]
 		}
 		jobs: test: {
 			environment_file: ".enact/env/rust/enve.cue"
