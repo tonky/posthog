@@ -14,7 +14,8 @@ pipeline: components: egress_proxy: {
 	record_resources: resources
 	resources: {cpus: 2, memory_mb: 2048}
 	jobs: test: {
-		pr_pass_reuse: true
+		// Go targets are pkg::TestName while outcomes/step.rs credits *_test.go; disable pass-reuse until fixed.
+		pr_pass_reuse: false
 		tasks: [{command: "../../../../showcase/scripts/run_go_tests.sh {targets}"}]
 	}
 }

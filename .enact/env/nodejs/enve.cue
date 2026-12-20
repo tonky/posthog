@@ -32,11 +32,6 @@ profiles: dev: schema.#Profile & {
 		tools.Pnpm,
 		pkgs.git,
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
-		{pname: "gcc", platforms: ["linux"]},
-		{pname: "binutils", platforms: ["linux"]},
-		{pname: "gnumake"},
-		{pname: "pkg-config"},
-		{pname: "openssl", attr: "openssl.dev"},
 		{pname: "rdkafka", libraries: true},
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
@@ -45,9 +40,6 @@ profiles: dev: schema.#Profile & {
 		{pname: "util-linux"},
 		{pname: "curl"},
 		{pname: "brotli"},
-		{pname: "jdk21_headless"},
-		tools.DynamoDbLocal,
-		{pname: "VictoriaMetrics", attr: "victoriametrics"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},
@@ -169,12 +161,6 @@ profiles: dev: schema.#Profile & {
 		"seaweedfs-open": schema.#SeaweedfsService & _seaweedfs_base & {
 			port: 8333
 			ports: {master: 9333, volume: 18080, filer: 18889, s3_grpc: 28333, master_grpc: 19333, volume_grpc: 28080, filer_grpc: 28889}
-		}
-		dynamodb: {
-			port:    18010
-			command: "dynamodb-local -inMemory -sharedDb -disableTelemetry -port $PORT"
-			readinessProbe: command: "curl -s -o /dev/null http://127.0.0.1:$PORT/"
-			timeout: "60s"
 		}
 		maildev: {
 			directory: "../../.."

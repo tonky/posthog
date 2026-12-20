@@ -532,13 +532,13 @@ case "${ENACT_COMPONENT:-}" in
     nodejs_replay)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,dynamodb"
         ;;
-    nodejs_cdp)
+    nodejs_cdp|nodejs_cdp_quarantine_hog|nodejs_cdp_quarantine_core)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,valkey-cluster,maildev"
         ;;
     nodejs_servers)
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,maildev"
         ;;
-    nodejs_logs)
+    nodejs_logs|nodejs_ingestion_core)
         nodejs_services="postgres,redis,clickhouse,kafka"
         ;;
     *)

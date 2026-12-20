@@ -54,7 +54,6 @@ profiles: dev: schema.#Profile & {
 		{pname: "brotli"},
 		{pname: "jdk21_headless"},
 		tools.DynamoDbLocal,
-		{pname: "VictoriaMetrics", attr: "victoriametrics"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},

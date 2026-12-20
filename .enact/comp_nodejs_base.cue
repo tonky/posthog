@@ -87,7 +87,7 @@ pipeline: components: {
 		title:            "PostHog Node.js shared core (common, helpers, configs)"
 		kind:             "service"
 		technology:       "typescript"
-		environment_file: ".enact/env/nodejs/enve.cue"
+		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "."
 		depends_on:       ["js-root", "test_db"]
 		watch_paths: [
@@ -107,6 +107,7 @@ pipeline: components: {
 			"common/replay-headless/**",
 			"proto/**",
 			".enact/comp_nodejs_base.cue",
+			".enact/env/nodejs-dynamodb/**",
 			".enact/env/nodejs/**",
 		]
 		workspace_scope: include: [
@@ -117,7 +118,7 @@ pipeline: components: {
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
 			".github/scripts/jest-retries.cjs",
 			"docker", "infra", "showcase/scripts", "patches", "bin",
-			".enact/env/nodejs",
+			".enact/env/nodejs-dynamodb",
 		]
 		recorder:         "own_linux"
 		recorded_by:      ["enact-node"]
