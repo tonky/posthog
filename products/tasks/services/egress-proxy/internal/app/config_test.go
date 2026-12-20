@@ -41,3 +41,5 @@ func TestConfigurationRejectsUnsafeLimitsAndListeners(t *testing.T) {
 		t.Fatal("relay accepted public administration listener")
 	}
 }
+
+var _ = 2
