@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(inputs.matrix) }}
-    runs-on: ${{ matrix.runs_on }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
     - name: Fetch enact & enve
