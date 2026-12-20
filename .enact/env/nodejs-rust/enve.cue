@@ -37,7 +37,7 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		pkgs.git,
+		{pname: "gitMinimal"},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},

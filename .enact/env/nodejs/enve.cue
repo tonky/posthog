@@ -30,7 +30,7 @@ profiles: dev: schema.#Profile & {
 		pkgs.redis,
 		tools.Node,
 		tools.Pnpm,
-		pkgs.git,
+		{pname: "gitMinimal"},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "rdkafka", libraries: true},
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},

@@ -6,7 +6,7 @@ pipeline: components: {
 		title:            "Warehouse source vendors (pytest)"
 		kind:             "service"
 		technology:       "python"
-		environment_file: ".enact/env/py/enve.cue"
+		environment_file: ".enact/env/py-uv/enve.cue"
 		root:             "."
 		depends_on:       ["py-root", "base_src"]
 		watch_paths: [
@@ -24,7 +24,7 @@ pipeline: components: {
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
-			".enact/env/py",
+			".enact/env/py-uv",
 		]
 		recorder:         "own"
 		shards:           4

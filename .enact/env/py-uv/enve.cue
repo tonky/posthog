@@ -2,7 +2,6 @@ package enve
 
 import (
 	"github.com/tonky/enve/schema/v1:schema"
-	"github.com/tonky/enve/pkgs:pkgs"
 	"posthog.com/enve/tools"
 )
 
@@ -13,7 +12,8 @@ profiles: dev: schema.#Profile & {
 	tools: [
 		tools.Python,
 		tools.Uv,
-		pkgs.git,
+		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
+		{pname: "gitMinimal"},
 		{pname: "bash"},
 		{pname: "coreutils"},
 	]
