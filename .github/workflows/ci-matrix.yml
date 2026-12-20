@@ -915,7 +915,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck quill-build rust_common rust_services test_db
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck enve_locks hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck quill-build rust_common rust_services test_db
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}
