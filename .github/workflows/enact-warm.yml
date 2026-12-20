@@ -45,15 +45,28 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        filter: blob:none
+        sparse-checkout: |-
+          .enact
+          bin
+          enve.lock
+          livestream/go.mod
+          livestream/go.sum
+          products/tasks/services/egress-proxy/go.mod
+          products/tasks/services/egress-proxy/go.sum
+          tools/phrocs/go.mod
+          tools/phrocs/go.sum
+        sparse-checkout-cone-mode: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="695432843cf220ec3dbd27490db47ce84fec5aa398ba2b32e2abd1770cd04ddf"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="35e5e9323ed4f464d9965e45051bebbe05081fd3a1a8bc811859ebfcc9e8a181"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
+        tag="enact-bin-20257fd7ed78729c-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -109,6 +122,10 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: git sparse-checkout disable
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: steps.check-fresh.outputs.fresh != 'true'
@@ -188,15 +205,23 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        filter: blob:none
+        sparse-checkout: |-
+          .enact
+          bin
+          enve.lock
+          pnpm-lock.yaml
+        sparse-checkout-cone-mode: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="695432843cf220ec3dbd27490db47ce84fec5aa398ba2b32e2abd1770cd04ddf"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="35e5e9323ed4f464d9965e45051bebbe05081fd3a1a8bc811859ebfcc9e8a181"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
+        tag="enact-bin-20257fd7ed78729c-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -252,6 +277,10 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: git sparse-checkout disable
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: steps.check-fresh.outputs.fresh != 'true'
@@ -298,15 +327,24 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        filter: blob:none
+        sparse-checkout: |-
+          .enact
+          bin
+          enve.lock
+          uv.lock
+          services/stripe-mock/uv.lock
+        sparse-checkout-cone-mode: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="695432843cf220ec3dbd27490db47ce84fec5aa398ba2b32e2abd1770cd04ddf"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="35e5e9323ed4f464d9965e45051bebbe05081fd3a1a8bc811859ebfcc9e8a181"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
+        tag="enact-bin-20257fd7ed78729c-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -409,15 +447,24 @@ jobs:
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
+      with:
+        filter: blob:none
+        sparse-checkout: |-
+          .enact
+          bin
+          enve.lock
+          rust/Cargo.lock
+          rust/Cargo.toml
+        sparse-checkout-cone-mode: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b03a9d9a5f51b992d979eac9e81116e1071ef86cbaaa1a9aeeb7ef6ab84f5c26"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="5f806ce456022e6b7af5665bbea3a5c278d9462976b5e30937cdab10f53ddebe"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="695432843cf220ec3dbd27490db47ce84fec5aa398ba2b32e2abd1770cd04ddf"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="35e5e9323ed4f464d9965e45051bebbe05081fd3a1a8bc811859ebfcc9e8a181"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-87ebd18fbcbe8577-cb-a5d71ffc7382"
+        tag="enact-bin-20257fd7ed78729c-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -473,6 +520,10 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: steps.check-fresh.outputs.fresh != 'true'
+      run: git sparse-checkout disable
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: steps.check-fresh.outputs.fresh != 'true'
