@@ -594,3 +594,5 @@ fn percent_decode(text: &str) -> Cow<'_, str> {
         char::from(byte).to_string()
     })
 }
+
+#[allow(dead_code)] const _CANARY: u8 = 1;
