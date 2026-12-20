@@ -19,7 +19,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_ingestion_core", "test_db"]
 		watch_paths: [
 			"nodejs/src/ingestion/ingestion-consumer.ts",
@@ -79,7 +79,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]

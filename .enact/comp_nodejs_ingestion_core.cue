@@ -18,7 +18,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db"]
 		watch_paths: [
 			"nodejs/src/ingestion/framework/**",
@@ -64,7 +64,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/framework nodejs/src/ingestion/common nodejs/tests/ingestion/framework nodejs/tests/ingestion/common' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/framework nodejs/src/ingestion/common nodejs/tests/ingestion/framework nodejs/tests/ingestion/common' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]

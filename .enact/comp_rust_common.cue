@@ -27,7 +27,6 @@ pipeline: components: {
 		jobs: test: {
 			environment_file:   ".enact/env/rust/enve.cue"
 			technology:         "rust"
-			cargo_target_cache: false
 			services:           false
 			pr_pass_reuse:      true
 			worker:             "ax102"

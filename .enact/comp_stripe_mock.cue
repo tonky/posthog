@@ -15,6 +15,6 @@ pipeline: components: stripe_mock: {
 	resources: {cpus: 2, memory_mb: 2048}
 	jobs: test: {
 		pr_pass_reuse: true
-		tasks: [{command: #"bash -c 'if [ -f ../../.enact/state/py-wheelhouse/.restored-reqs.txt ] && [ ! -d .venv ]; then uv venv --python "$(command -v python3)" .venv && uv pip install --python .venv/bin/python --offline --no-index --find-links ../../.enact/state/py-wheelhouse --no-deps -r ../../.enact/state/py-wheelhouse/.restored-reqs.txt || true; fi; args=(); for t in "$@"; do args+=("${t#services/stripe-mock/}"); done; [ ${#args[@]} -eq 0 ] && args=(tests); exec uv run --extra test --frozen pytest "${args[@]}"' _ {targets}"#}]
+		tasks: [{command: #"bash -c 'if [ -f ../../.enact/state/py-wheelhouse/.restored-reqs.txt ] && [ ! -d .venv ]; then uv venv --python "$(command -v python3)" .venv && uv pip install --python .venv/bin/python --offline --no-index --find-links ../../.enact/state/py-wheelhouse --no-deps -r ../../.enact/state/py-wheelhouse/.restored-reqs.txt; fi; args=(); for t in "$@"; do args+=("${t#services/stripe-mock/}"); done; [ ${#args[@]} -eq 0 ] && args=(tests); exec uv run --offline --extra test --frozen pytest "${args[@]}"' _ {targets}"#}]
 	}
 }

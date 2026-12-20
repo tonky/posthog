@@ -21,7 +21,7 @@ pipeline: components: {
 		kind:             "service"
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
-		root:             "."
+		root:             "nodejs"
 		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]
 		watch_paths: [
 			"nodejs/src/session-replay/**",
@@ -64,7 +64,7 @@ pipeline: components: {
 			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]

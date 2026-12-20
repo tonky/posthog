@@ -8,6 +8,12 @@ case "${1:-frontend}" in
         pnpm --filter=@posthog/frontend exec jest --version
         ;;
     backend|backend-e2e)
+        # Standalone Python sub-projects (e.g. services/stripe-mock) manage their own uv.lock/.venv;
+        # skip installing the 569-package root Django .venv.
+        if [ "${ENACT_COMPONENT:-}" = "stripe_mock" ] || { [ -n "${ENACT_MATRIX_ROOT:-}" ] && [ "${ENACT_MATRIX_ROOT}" != "." ] && [ -f "${ENACT_MATRIX_ROOT}/uv.lock" ]; }; then
+            echo "setup.sh: skipping root uv sync for standalone Python component (${ENACT_COMPONENT:-${ENACT_MATRIX_ROOT:-}})" >&2
+            exit 0
+        fi
         # The environment's interpreter, by path: uv's own discovery prefers a uv-managed
         # Python (~/.local/share/uv/python) and downloads one when none fits requires-python.
         # Bytecode compiled once here for `backend` (pytest runs set PYTHONDONTWRITEBYTECODE);
