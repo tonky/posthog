@@ -18,7 +18,7 @@ pipeline: components: {
 			".enact/comp_py_feature_flags.cue",
 		]
 		workspace_scope: include: [
-			"posthog", "ee", "products/db_routing.yaml", "products/*/backend", "common",
+			"posthog", "ee", "products/db_routing.yaml", "products/*/backend", "common", "rust/persons_migrations",
 			"packages/owners-yaml", "packages/personhog-proto",
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
