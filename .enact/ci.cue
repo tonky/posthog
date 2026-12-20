@@ -36,12 +36,12 @@ pipeline: schema.#Pipeline & {
 		}
 		python: {
 			package_manager: "uv"
-			install:         "bash showcase/scripts/setup.sh backend"
+			install:         "bash showcase/scripts/setup_python.sh backend"
 			outputs:         [".venv/pyvenv.cfg", ".venv/.replay-provisioned.json"]
 			venv_seed: {
 				enabled: false
 				key_files: [
-					"showcase/scripts/setup.sh",
+					"showcase/scripts/setup_python.sh",
 					"showcase/scripts/backend_runtime.py",
 				]
 			}

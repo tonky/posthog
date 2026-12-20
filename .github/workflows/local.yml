@@ -2549,6 +2549,7 @@ jobs:
           .enact/env/py-uv
           rust/persons_migrations
           products/warehouse_sources
+          showcase/scripts/setup_python.sh
           products/tasks/services/egress-proxy
           .enact/env/go
           .enact/comp_egress_proxy.cue
@@ -2754,7 +2755,7 @@ jobs:
         run: enact ci deps install python --manager uv
         env:
           ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
-          ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
+          ENACT_PYTHON_INSTALL: bash showcase/scripts/setup_python.sh backend
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
     - name: Warm Go Module Cache
