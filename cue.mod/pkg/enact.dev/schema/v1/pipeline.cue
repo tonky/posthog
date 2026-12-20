@@ -474,6 +474,10 @@ package schema
 	// With `go_mod_pack: true`, selects whether to pack `$GOMODCACHE/cache/download` only
 	// (`"download"`, default) or full `$GOMODCACHE` (`"full"`) for live canary A/B testing.
 	go_mod_pack_mode?: "download" | "full"
+	// Unified indexed streaming pack cache (`enact ci indexed-pack`) across Go, Node (pnpm),
+	// Python (uv/wheels/venv), and Rust (Cargo). Off by default; when true, replaces legacy
+	// bespoke cache restore/warm steps with unified indexed-pack steps.
+	indexed_packs?: bool
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).

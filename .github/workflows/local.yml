@@ -97,15 +97,6 @@ env:
   ACTIONS_ALLOW_USE_UNSECURE_NODE_VERSION: "true"
   CARGO_INCREMENTAL: "0"
   COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
-  ENACT_CONE_0: |-
-    common/hogvm
-    common/hogvm/typescript
-    ee/hogai/sandbox
-    patches
-    posthog/integrations
-    services/agent-proxy
-    services/credentials-service
-    services/oauth-proxy
   ENACT_PR_PASS_REUSE: "on"
   ENACT_REMOTE_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
   ENACT_SAVE_EVENT: ${{ github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
@@ -219,10 +210,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -677,7 +668,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4\",\"x86_64-linux\":\"sha256:61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43\",\"x86_64-linux\":\"sha256:0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -934,10 +925,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1321,7 +1312,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4\",\"x86_64-linux\":\"sha256:61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43\",\"x86_64-linux\":\"sha256:0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1365,8 +1356,16 @@ jobs:
         .enact
         .github
         bin
+        common/hogvm
+        common/hogvm/typescript
         cue.mod
+        ee/hogai/sandbox
         enve
+        patches
+        posthog/integrations
+        services/agent-proxy
+        services/credentials-service
+        services/oauth-proxy
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
@@ -1399,10 +1398,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1454,7 +1453,7 @@ jobs:
       if: ${{ steps.runner_caches.outputs.host != '' }}
       continue-on-error: true
       run: |
-        enact ci checkout --mode host --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode host --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1464,7 +1463,7 @@ jobs:
       id: sparse_checkout
       if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
       run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
+        enact ci checkout --mode cold --cone-env ENACT_JOB_SPARSE_CONE
       env:
         ENACT_CONTROL_CHECKOUT_SHA: ${{ inputs.control_checkout_sha }}
         ENACT_CONTROL_PIN_REQUIRED: ${{ inputs.control_pin_required }}
@@ -1590,26 +1589,26 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore R2 Node Cache Pack
-      id: node_l1_cache
-      if: ${{ (steps.runner_caches.outputs.host == '' && steps.stage_plan.outputs.stage_needs_node == 'true') && steps.stage_plan.outputs.stage_has_work == 'true' }}
-      continue-on-error: true
-      run: |
-        set -eu
-        set -- ci cache-pack restore --scope "$ENACT_CACHE_PACK_SCOPE" --short-os-arch --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" --require-inheritance-eligible --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" --expected-workflow "$ENACT_WARM_WORKFLOW" --symlinks "$ENACT_CACHE_PACK_SYMLINKS" --link-target "$ENACT_CACHE_PACK_TARGET"
-        [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-}" = true ] && set -- "$@" --arch-independent
-        [ -n "${ENACT_CACHE_PACK_VERSION:-}" ] && set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-        [ -n "${ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST:-}" ] && set -- "$@" --expected-inputs-digest "$ENACT_CACHE_PACK_EXPECTED_INPUTS_DIGEST"
-        enact "$@" || { echo "cache-hit=false" >> "$GITHUB_OUTPUT"; echo "cache_pack=fallback" >> "$GITHUB_OUTPUT"; }
+    - name: Restore indexed pnpm store
+      id: restore-indexed-pnpm
+      if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
+      run: |-
+        if enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store"; then
+          echo "indexed-pack(pnpm): hit"
+        else
+          echo "indexed-pack(pnpm): miss/error (falling back to cold path)"
+        fi
       env:
-        ENACT_CACHE_PACK_POINTER: protected-onboard
-        ENACT_CACHE_PACK_SCOPE: node-cache
-        ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-        ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-        ENACT_CACHE_PACK_VERSION: v4
-        ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
-        ENACT_DEFAULT_BRANCH: onboard
-        ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ (steps.runner_caches.outputs.host != '') && steps.stage_plan.outputs.stage_has_work == 'true' }}
@@ -1620,7 +1619,6 @@ jobs:
       env:
         ENACT_ENVIRONMENT_FILE: enve.cue
         ENACT_MATRIX_FILTER_ARGS: ${{ steps.stage_plan.outputs.stage_filter_args }}
-        ENACT_PNPM_STORE_VERIFIED_PACK: ${{ steps.node_l1_cache.outcome == 'success' && steps.node_l1_cache.outputs.cache_pack == 'ok' && steps.node_l1_cache.outputs.cache_pack_dir || '' }}
     - name: Execute Stage [Preflight]
       if: ${{ steps.stage_plan.outputs.stage_has_work == 'true' }}
       run: |-
@@ -1785,10 +1783,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1937,10 +1935,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2068,10 +2066,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2294,81 +2292,10 @@ jobs:
     secrets: inherit
   warm-hosted-caches:
     name: Warm Hosted Caches
-    env:
-      ENACT_JOB_SPARSE_CONE: |-
-        .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
-        .dagster_home
-        .enact
-        .enact/comp_egress_proxy.cue
-        .enact/comp_livestream.cue
-        .enact/comp_phrocs.cue
-        .enact/env/nodejs
-        .enact/env/nodejs-rust
-        .enact/env/py
-        .github
-        .github/scripts
-        .github/scripts/jest-retries.cjs
-        .github/workflows/update-ai-costs.yml
-        bin
-        common
-        common/plugin_transpiler
-        common/replay-headless
-        common/replay-shared
-        conftest.py
-        cue.mod
-        dagster_cloud.yaml
-        docker
-        docs/onboarding
-        ee
-        enve
-        frontend
-        frontend/jest.quarantine.ts
-        frontend/public/services
-        frontend/src/lib/components/DomainConnect/templates
-        frontend/src/lib/components/SignupReferralSource.tsx
-        frontend/src/lib/scopes.tsx
-        frontend/src/products.json
-        frontend/src/queries/schema.json
-        frontend/src/scenes/settings/SettingsMap.tsx
-        infra
-        livestream
-        manage.py
-        nodejs
-        packages
-        packages/agent
-        packages/llm-normalizer
-        packages/owners-yaml
-        packages/personhog-proto
-        packages/quill
-        playwright/playwright.quarantine.ts
-        posthog
-        posthog/hogql_queries/utils/breakdowns.py
-        products
-        products/mobile/src/features/replay/web/phonePlayer.generated.replay
-        products/tasks/services/egress-proxy
-        proto
-        pyproject.toml
-        rust
-        rust/persons_migrations
-        services/credentials-service/tests/fixtures
-        services/mcp
-        services/mcp/schema
-        services/stripe-mock
-        showcase/pytest_plugins
-        showcase/scripts
-        showcase/scripts/backend_runtime.py
-        showcase/scripts/setup.sh
-        tools/deploy-requirements
-        tools/hogli
-        tools/hogli-commands
-        tools/openapi-codegen
-        tools/phrocs
-        uv.lock
     permissions:
       actions: write
       contents: read
     if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'push' && github.ref_name == github.event.repository.default_branch || github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null) }}
-    environment: enact-publisher
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -2392,15 +2319,284 @@ jobs:
         echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
         printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout Repository (sparse)
+      id: sparse_checkout
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+        scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        if [ "$scored_control" -ne 1 ]; then
+        echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+        exit 1
+        fi
+        case "$ENACT_CONTROL_CHECKOUT_SHA" in
+        *[!0-9a-fA-F]*)
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        ;;
+        esac
+        if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        fi
+        target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+        echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+        exit 1
+        fi
+        export GIT_CONFIG_COUNT=1
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        is_sha1_hex() {
+        [ "${#1}" -eq 40 ] || return 1
+        case "$1" in
+        *[!0-9a-fA-F]*) return 1 ;;
+        esac
+        }
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+        pr_base_sha="$base_ref"
+        fi
+        cd "$GITHUB_WORKSPACE"
+        # shellcheck disable=SC2015
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local protocol.version 2
+        git config --local fetch.parallel 0
+        git config --local checkout.workers 0
+        git config --local index.threads 0
+        git config --local advice.detachedHead false
+        git config --local gc.auto 0
+        cone=()
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+        for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+        [ -n "$_cone_src" ] || continue
+        while IFS= read -r entry; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        [ -n "$entry" ] && cone+=("$entry")
+        done <<<"$_cone_src"
+        done
+        fi
+        depth="${ENACT_FETCH_DEPTH:-1}"
+        fetch_args=(--no-tags --no-recurse-submodules)
+        if [ "$depth" != "0" ]; then
+        fetch_args+=("--depth=$depth")
+        fi
+        narrow_cone=0
+        if [ "${#cone[@]}" -gt 0 ] && [ "${#cone[@]}" -le 8 ]; then
+        narrow_cone=1
+        for entry in "${cone[@]}"; do
+        case "$entry" in
+        . | ./ | .. | ../*)
+        narrow_cone=0
+        break
+        ;;
+        .* | cue.mod | cue.mod/* | bin | bin/* | patches | patches/* | */* | enve.cue | enve.lock)
+        ;;
+        *)
+        narrow_cone=0
+        break
+        ;;
+        esac
+        done
+        fi
+        if [ "$narrow_cone" = 1 ]; then
+        fetch_args+=(--filter=blob:none)
+        fi
+        fetched=0
+        if is_sha1_hex "$pr_base_sha" && [ "$pr_base_sha" != "$target_sha" ]; then
+        if git fetch -q "${fetch_args[@]}" origin "$target_sha" "$pr_base_sha" 2>/dev/null; then
+        fetched=1
+        fi
+        fi
+        if [ "$fetched" -ne 1 ]; then
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git fetch -q "${fetch_args[@]}" origin "$target_sha"
+        else
+        git fetch -q "${fetch_args[@]}" origin "$target_sha" 2>/dev/null \
+        || git fetch -q "${fetch_args[@]}" origin "$GITHUB_REF"
+        fi
+        fi
+        if [ "${#cone[@]}" -gt 0 ]; then
+        normalized=()
+        for entry in "${cone[@]}"; do
+        case "$entry" in
+        */.enact-direct-files)
+        normalized+=("$entry")
+        ;;
+        *)
+        kind=$(git cat-file -t "$target_sha:$entry" 2>/dev/null || true)
+        if [ "$kind" = "blob" ]; then
+        case "$entry" in
+        */*) normalized+=("${entry%/*}/.enact-direct-files") ;;
+        esac
+        else
+        normalized+=("$entry")
+        fi
+        ;;
+        esac
+        done
+        if [ "${#normalized[@]}" -gt 0 ]; then
+        git sparse-checkout set --cone "${normalized[@]}"
+        fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git checkout -q --force --detach "$target_sha"
+        else
+        case "$GITHUB_REF" in
+        refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+        *) git checkout -q --force --detach "$target_sha" ;;
+        esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+        echo "::error::shallow sparse checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+        exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) (shallow sparse)"
+      env:
+        ENACT_FETCH_DEPTH: "1"
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_SPARSE_CONE: |-
+          .enact
+          cue.mod
+          .github
+          bin
+          enve
+          packages/agent
+          showcase/scripts
+          patches
+          services/agent-proxy
+          ee/hogai/sandbox
+          services/credentials-service
+          posthog/integrations
+          frontend
+          products
+          packages
+          common
+          docs/onboarding
+          .github/scripts/jest-retries.cjs
+          posthog/hogql_queries/utils/breakdowns.py
+          .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
+          playwright/playwright.quarantine.ts
+          common/hogvm/typescript
+          common/hogvm
+          services/mcp
+          packages/quill
+          packages/llm-normalizer
+          nodejs
+          rust
+          proto
+          .enact/env/nodejs-rust
+          posthog
+          ee
+          products/db_routing.yaml
+          packages/owners-yaml
+          packages/personhog-proto
+          tools/hogli-commands
+          tools/hogli
+          common/plugin_transpiler
+          common/replay-headless
+          common/replay-shared
+          frontend/src/products.json
+          frontend/public/services
+          frontend/jest.quarantine.ts
+          docker
+          infra
+          .enact/env/nodejs
+          products/mobile/src/features/replay/web/phonePlayer.generated.replay
+          .github/workflows/update-ai-costs.yml
+          tools/deploy-requirements
+          services/oauth-proxy
+          tools/openapi-codegen
+          .github/scripts
+          frontend/src/queries/schema.json
+          services/mcp/schema
+          conftest.py
+          manage.py
+          pyproject.toml
+          uv.lock
+          showcase/pytest_plugins
+          .enact/env/py
+          frontend/src/lib/scopes.tsx
+          frontend/src/lib/components/SignupReferralSource.tsx
+          frontend/src/lib/components/DomainConnect/templates
+          services/credentials-service/tests/fixtures
+          dagster_cloud.yaml
+          .dagster_home
+          frontend/src/scenes/settings/SettingsMap.tsx
+          services/stripe-mock
+          rust/persons_migrations
+          products/tasks/services/egress-proxy
+          .enact/comp_egress_proxy.cue
+          livestream
+          .enact/comp_livestream.cue
+          tools/phrocs
+          .enact/comp_phrocs.cue
+    - parallel:
+      - name: Probe Node dependency cache
+        id: node_l1_cache_lookup
+        if: ${{ steps.runner_caches.outputs.host == '' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+          lookup-only: "true"
+          path: |-
+            .enact/state/pnpm-store
+            .enact/state/pnpm-cache
+            node_modules/.cache
+      - name: Probe Python build & venv cache
+        id: python_l1_cache_lookup
+        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+          lookup-only: "true"
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
+      - name: Probe Go module seed cache
+        id: go_mod_l1_cache_lookup
+        if: hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+          lookup-only: "true"
+          path: /tmp/go/pkg/mod
+      - name: Probe Go build seed cache
+        id: go_l1_cache_lookup
+        if: hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == ''
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
+          lookup-only: "true"
+          path: /tmp/go-build
     - name: Fetch enact & enve
+      if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="db7b33093e2ff0680b3faccd354b67e4dcd73ce2625f852ab1fe23bc3637a0c4"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="61374eaced725092db6f5da37fc1a06e1ef2ae609cf22c6c55da244d05067671"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="25b4f0ea877d55aff51204951101018901181014f157f079223cfddba0190b43"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-61ecea84947caa98-cb-a5d71ffc7382"
+        tag="enact-bin-97e69de1ef62d1b3-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2428,6 +2624,7 @@ jobs:
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Install committed enact & enve builds
+      if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: |
         P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
         if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
@@ -2447,131 +2644,20 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
-    - name: Checkout Repository (sparse)
-      id: sparse_checkout
-      run: |
-        enact ci checkout --mode cold --cone-env ENACT_CONE_0 --cone-env ENACT_JOB_SPARSE_CONE
-      env:
-        ENACT_FETCH_DEPTH: "1"
-        ENACT_GIT_TOKEN: ${{ github.token }}
-        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-    - parallel:
-      - name: Probe R2 Node Cache Pack Freshness
-        id: node_l1_cache
-        if: steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        run: |
-          set -eu
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ -z "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          set -- ci cache-pack fresh \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST" \
-            --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --expected-workflow "$ENACT_WARM_WORKFLOW"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          out="$(GITHUB_OUTPUT= enact "$@" 2>&1 || true)"
-          is_fresh="$(printf '%s\n' "$out" | tail -n 1 | jq -r '.fresh // false' 2>/dev/null || echo false)"
-          if [ "$is_fresh" = "true" ]; then
-            echo "cache-hit=true" >> "$GITHUB_OUTPUT"
-            echo "fresh=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
-      - name: Probe R2 Python Venv Seed Pack Freshness
-        id: python_venv_seed
-        if: hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == ''
-        continue-on-error: true
-        run: |
-          set -eu
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ -z "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          set -- ci cache-pack fresh \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST" \
-            --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --expected-workflow "$ENACT_WARM_WORKFLOW"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          out="$(GITHUB_OUTPUT= enact "$@" 2>&1 || true)"
-          is_fresh="$(printf '%s\n' "$out" | tail -n 1 | jq -r '.fresh // false' 2>/dev/null || echo false)"
-          if [ "$is_fresh" = "true" ]; then
-            echo "cache-hit=true" >> "$GITHUB_OUTPUT"
-            echo "fresh=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "cache-hit=false" >> "$GITHUB_OUTPUT"
-            echo "fresh=false" >> "$GITHUB_OUTPUT"
-          fi
-        env:
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: python-venv-seed
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
-          ENACT_CACHE_PACK_VERSION: v1
-          ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_WARM_WORKFLOW: posthog-onboard - Warm Hosted Caches
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
-      if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+      if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
       run: enact ci deps pull --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"packages/agent\",\"packages/quill\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/openapi-codegen\"]"
+        ENACT_ENVIRONMENT_DIRS: "[\"common/hogvm/typescript\",\"common/replay-shared\",\"frontend\",\"livestream\",\"packages/agent\",\"packages/quill\",\"products/tasks/services/egress-proxy\",\"services/agent-proxy\",\"services/credentials-service\",\"services/mcp\",\"services/oauth-proxy\",\"services/stripe-mock\",\"tools/openapi-codegen\",\"tools/phrocs\"]"
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
         ENACT_JOB_SERVICES: clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\"enve.cue\"]"
@@ -2582,306 +2668,389 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
+    - parallel:
+      - name: Restore Node dependency cache
+        id: node_l1_cache
+        if: ${{ steps.runner_caches.outputs.host == '' && steps.node_l1_cache_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-node-v4-${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
+          path: |-
+            .enact/state/pnpm-store
+            .enact/state/pnpm-cache
+            node_modules/.cache
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-node-v4-
+      - name: Restore Python build & venv cache
+        id: python_l1_cache
+        if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
+      - name: Restore Go module seed cache
+        id: go_mod_l1_cache
+        if: ${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && (steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true') }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-${{ hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') }}
+          path: /tmp/go/pkg/mod
+          restore-keys: ${{ runner.os }}-${{ runner.arch }}-go-mod-seed-
+      - name: Restore Go build seed cache
+        id: go_l1_cache
+        if: ${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_l1_cache_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-${{ github.sha }}
+          path: /tmp/go-build
+          restore-keys: |-
+            ${{ runner.os }}-${{ runner.arch }}-go-seed-${{ hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') }}-
+            ${{ runner.os }}-${{ runner.arch }}-go-seed-
+    - name: Record Restored Package Caches
+      if: ${{ (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
+      continue-on-error: true
+      run: enact ci cache-delta record
+      env:
+        ENACT_CACHE_DELTA: |-
+          node_l1_cache .enact/state/pnpm-store
+          node_l1_cache .enact/state/pnpm-cache
+          node_l1_cache node_modules/.cache
+          python_l1_cache /tmp/.cache/uv
+          python_l1_cache /tmp/.cache/pip
+        ENACT_CACHE_HITS: |-
+          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
-      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache.outputs.cache-hit != 'true' || steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '') }}
+      if: ${{ steps.runner_caches.outputs.host != '' && (steps.node_l1_cache_lookup.outputs.cache-hit != 'true' || steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' || steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' || steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '') }}
       run: enact ci check-store
     - parallel:
       - name: Install Project Dependencies
-        if: ${{ steps.node_l1_cache.outputs.cache-hit != 'true' }}
-        run: |-
-          RUN_PREFIX=""
-          ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-          ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-          if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-            echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
-            exit 1
-          fi
-          if [ -f "$ENACT_ENV_FILE" ]; then
-            if ! command -v enve >/dev/null 2>&1; then
-              echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-              exit 1
-            fi
-            if [ ! -f "$ENACT_LOCK_FILE" ]; then
-              echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-              exit 1
-            fi
-            RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
-          fi
-          _pnpm_store="$npm_config_store_dir"
-          case "$_pnpm_store" in
-            '~/'*) _pnpm_store="$HOME/${_pnpm_store#'~/'}" ;;
-            '~') _pnpm_store="$HOME" ;;
-          esac
-          _pnpm_cache="${ENACT_PNPM_CACHE:-$PWD/.enact/state/pnpm-cache}"
-          rm -rf "$_pnpm_store"
-          mkdir -p "$_pnpm_store" "$_pnpm_cache"
-          export pnpm_config_cache_dir="$_pnpm_cache"
-          echo "📦 Populating fresh pnpm store..."
-          ENACT_INSTALL_INPUTS=$(mktemp "$RUNNER_TEMP/enact-install-inputs.XXXXXX")
-          sha256sum pnpm-lock.yaml > "$ENACT_INSTALL_INPUTS"
-          for input in package.json pnpm-workspace.yaml "$ENACT_ENV_FILE" "${ENACT_ENV_FILE%enve.cue}enve.lock"; do
-            if [ -f "$input" ]; then sha256sum "$input" >> "$ENACT_INSTALL_INPUTS"; fi
-          done
-          $RUN_PREFIX pnpm install --frozen-lockfile --ignore-scripts --store-dir "$_pnpm_store" --config.cache-dir="$_pnpm_cache" --config.audit=false --config.minimum-release-age=0 --config.package-import-method=copy --config.fetch-retries=2 --config.fetch-retry-maxtimeout=10000 --network-concurrency=16 || exit $?
-          sha256sum --check "$ENACT_INSTALL_INPUTS"
-          rm "$ENACT_INSTALL_INPUTS"
+        if: ${{ steps.node_l1_cache_lookup.outputs.cache-hit != 'true' }}
+        run: enact ci deps install node --manager pnpm
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
-          npm_config_store_dir: .enact/state/pnpm-store
       - name: Install Python Dependencies
         id: python_install
-        if: ${{ steps.python_venv_seed.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
+        if: ${{ steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
         run: enact ci deps install python --manager uv
         env:
           ENACT_ENVIRONMENT_FILE: enve.cue
           ENACT_PYTHON_INSTALL: bash showcase/scripts/setup.sh backend
-          ENACT_PYTHON_VENV_SEED_EXPORT: ${{ steps.python_venv_seed.outputs.cache-hit != 'true' && '~/.cache/enact/python-venv-seed' || '' }}
-          UV_COMPILE_BYTECODE: "0"
           UV_HTTP_RETRIES: "5"
           UV_HTTP_TIMEOUT: "120"
-    - name: Prune R2 Node Store
-      id: node_store_prune
-      if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
+    - name: Warm Go Module Cache
+      id: go_mod_l1_seed
+      if: ${{ steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      continue-on-error: true
       run: |-
-        RUN_PREFIX=""
-        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
-        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
-        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
-          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+        set -eu
+        run_go() {
+          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
+            enve run --locked -- sh -eu
+          else
+            sh -eu
+          fi
+        }
+        run_go <<'ENACT_GO_SEED_EOF'
+        echo ">>> Downloading Go modules..."
+        list_go_dirs() {
+          if [ -f go.work ]; then
+            if command -v jq >/dev/null 2>&1; then
+              work_json=$(go work edit -json)
+              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
+            else
+              raw_dirs=$(awk '
+                {
+                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                  if ($0 == "") next
+                  if (in_use) {
+                    if ($0 == ")") { in_use = 0; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
+                    entry = $0
+                  } else if ($0 ~ /^use[ \t]*\(/) {
+                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") { in_use = 1; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
+                    else { in_use = 1; entry = $0 }
+                  } else if ($0 ~ /^use[ \t]+/) {
+                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") next
+                    entry = $0
+                  } else { next }
+                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
+                  print entry
+                }
+                END { if (in_use) exit 2 }
+              ' go.work)
+            fi
+            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
+              {
+                sub(/\r$/, "")
+                if ($0 == "") next
+                while ($0 ~ /^\.\//) sub(/^\.\//, "")
+                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
+                if ($0 == "" || $0 == ".") $0 = "."
+                if (!seen[$0]++) print $0
+              }
+            ')
+            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
+              [ -n "$dir" ] || continue
+              if [ ! -f "$dir/go.mod" ]; then
+                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
+                exit 1
+              fi
+              printf '%s\n' "$dir"
+            done
+          elif [ -f go.mod ]; then
+            printf '.\n'
+          else
+            raw_mods=$(find . -maxdepth 8 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
+            [ -n "$raw_mods" ] || return 0
+            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
+              [ -n "$mod" ] || continue
+              dirname "$mod"
+            done
+          fi
+        }
+        dirs_file=$(mktemp)
+        trap 'rm -f "$dirs_file"' EXIT
+        list_go_dirs > "$dirs_file"
+        if [ ! -s "$dirs_file" ]; then
+          echo "::error::No Go modules found to warm." >&2
           exit 1
         fi
-        if [ -f "$ENACT_ENV_FILE" ]; then
-          if ! command -v enve >/dev/null 2>&1; then
-            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
-            exit 1
-          fi
-          if [ ! -f "$ENACT_LOCK_FILE" ]; then
-            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
-            exit 1
-          fi
-          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$dir" && go mod download)
+        done < "$dirs_file"
+        echo ">>> Go module cache warm complete."
+        ENACT_GO_SEED_EOF
+    - name: Trim Go module download zips
+      if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success'
+      continue-on-error: true
+      run: |-
+        if [ -n "${ENACT_GO_MOD_CACHE_HOME_REL:-}" ]; then
+          mod_cache="$HOME/$ENACT_GO_MOD_CACHE_HOME_REL"
+        elif [ -n "${ENACT_GO_MOD_CACHE:-}" ]; then
+          mod_cache="$ENACT_GO_MOD_CACHE"
+        else
+          mod_cache="${GOMODCACHE:-$HOME/go/pkg/mod}"
         fi
-        $RUN_PREFIX pnpm store prune
+        find "$mod_cache/cache/download" -type f -name '*.zip' -delete 2>/dev/null || true
       env:
-        ENACT_ENVIRONMENT_FILE: enve.cue
-        npm_config_store_dir: .enact/state/pnpm-store
+        ENACT_GO_MOD_CACHE: /tmp/go/pkg/mod
+    - name: Save Go module seed cache
+      id: go_mod_l1_save
+      if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum', 'go.work', 'go.work.sum') != '' && steps.runner_caches.outputs.host == '' && steps.go_mod_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_mod_l1_cache.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.go_mod_l1_cache.outputs.cache-primary-key }}
+        path: /tmp/go/pkg/mod
+    - name: Warm Go Build Cache
+      id: go_build_l1_seed
+      if: ${{ steps.go_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('**/go.mod', '**/go.sum') != '' && steps.go_mod_l1_seed.outcome != 'failure' }}
+      continue-on-error: true
+      run: |-
+        set -eu
+        run_go() {
+          if command -v enve >/dev/null 2>&1 && [ -f "enve.lock" ]; then
+            enve run --locked -- sh -eu
+          else
+            sh -eu
+          fi
+        }
+        run_go <<'ENACT_GO_SEED_EOF'
+        echo ">>> Pre-compiling Go packages and tests into GOCACHE (go test -vet=off -exec=true)..."
+        list_go_dirs() {
+          if [ -f go.work ]; then
+            if command -v jq >/dev/null 2>&1; then
+              work_json=$(go work edit -json)
+              raw_dirs=$(printf '%s\n' "$work_json" | jq -r '.Use[]?.DiskPath')
+            else
+              raw_dirs=$(awk '
+                {
+                  sub(/\r$/, ""); sub(/\/\/.*/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                  if ($0 == "") next
+                  if (in_use) {
+                    if ($0 == ")") { in_use = 0; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); in_use = 0; if ($0 == "") next }
+                    entry = $0
+                  } else if ($0 ~ /^use[ \t]*\(/) {
+                    sub(/^use[ \t]*\(/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") { in_use = 1; next }
+                    if (sub(/\)$/, "")) { gsub(/^[ \t]+|[ \t]+$/, ""); if ($0 == "") next; entry = $0 }
+                    else { in_use = 1; entry = $0 }
+                  } else if ($0 ~ /^use[ \t]+/) {
+                    sub(/^use[ \t]+/, ""); gsub(/^[ \t]+|[ \t]+$/, "")
+                    if ($0 == "") next
+                    entry = $0
+                  } else { next }
+                  if (entry ~ /^".*"$/ || entry ~ /^`.*`$/) entry = substr(entry, 2, length(entry) - 2)
+                  print entry
+                }
+                END { if (in_use) exit 2 }
+              ' go.work)
+            fi
+            norm_dirs=$(printf '%s\n' "$raw_dirs" | awk '
+              {
+                sub(/\r$/, "")
+                if ($0 == "") next
+                while ($0 ~ /^\.\//) sub(/^\.\//, "")
+                while (length($0) > 1 && $0 ~ /\/$/) sub(/\/$/, "")
+                if ($0 == "" || $0 == ".") $0 = "."
+                if (!seen[$0]++) print $0
+              }
+            ')
+            printf '%s\n' "$norm_dirs" | while IFS= read -r dir; do
+              [ -n "$dir" ] || continue
+              if [ ! -f "$dir/go.mod" ]; then
+                echo "::error::go.work declared member '$dir' is missing go.mod" >&2
+                exit 1
+              fi
+              printf '%s\n' "$dir"
+            done
+          elif [ -f go.mod ]; then
+            printf '.\n'
+          else
+            raw_mods=$(find . -maxdepth 8 -name go.mod -not -path '*/node_modules/*' -not -path '*/.git/*' -not -path '*/vendor/*' -not -path '*/testdata/*')
+            [ -n "$raw_mods" ] || return 0
+            printf '%s\n' "$raw_mods" | LC_ALL=C sort | while IFS= read -r mod; do
+              [ -n "$mod" ] || continue
+              dirname "$mod"
+            done
+          fi
+        }
+        dirs_file=$(mktemp)
+        trap 'rm -f "$dirs_file"' EXIT
+        list_go_dirs > "$dirs_file"
+        if [ ! -s "$dirs_file" ]; then
+          echo "::error::No Go modules found to warm." >&2
+          exit 1
+        fi
+        while IFS= read -r dir; do
+          [ -n "$dir" ] || continue
+          (cd "$dir" && go test -vet=off -exec=true ./...)
+        done < "$dirs_file"
+        echo ">>> Go build cache warm complete."
+        ENACT_GO_SEED_EOF
+    - name: Check Package Caches for New Entries
+      id: cache_delta
+      if: ${{ !cancelled() && (steps.runner_caches.outputs.host == '' && steps.node_l1_cache.outputs.cache-hit != 'true' || steps.runner_caches.outputs.host == '' && steps.python_l1_cache.outputs.cache-hit != 'true') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) }}
+      continue-on-error: true
+      run: enact ci cache-delta check
+      env:
+        ENACT_CACHE_DELTA: |-
+          node_l1_cache .enact/state/pnpm-store
+          node_l1_cache .enact/state/pnpm-cache
+          node_l1_cache node_modules/.cache
+          python_l1_cache /tmp/.cache/uv
+          python_l1_cache /tmp/.cache/pip
+        ENACT_CACHE_HITS: |-
+          node_l1_cache=${{ steps.node_l1_cache.outputs.cache-hit }}
+          python_l1_cache=${{ steps.python_l1_cache.outputs.cache-hit }}
+        ENACT_UV_PRUNE: ${{ steps.python_l1_cache.outputs.cache-hit != 'true' }}
     - parallel:
-      - name: Save R2 Python Venv Seed Pack
-        if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.python_install.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
-        run: |
-          set -eu
-          target="$ENACT_CACHE_PACK_TARGET"
-          case "$target" in
-            '~/'*) target="$HOME/${target#'~/'}" ;;
-            '~') target="$HOME" ;;
-          esac
-          if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
-            echo "::error::cache-pack source directory missing or empty: $target" >&2
-            exit 1
-          fi
-          if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
-            for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
-              if [ -L "$_link" ]; then
-                case "$(readlink "$_link")" in
-                  /*|..|../*) rm -f "$_link" ;;
-                esac
-              fi
-            done
-            find "$target" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
-            find "$target" -type f -name '*.pyc' -delete 2>/dev/null || true
-          fi
-          if [ "${ENACT_CACHE_PACK_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-          fi
-          if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-            _status_rc=0
-            _pnpm_ver="unknown"
-            if [ -n "${RUN_PREFIX:-}" ]; then
-              _pnpm_ver="$($RUN_PREFIX pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
-            elif command -v enve >/dev/null 2>&1; then
-              if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
-                _pnpm_ver="$(enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
-              else
-                _pnpm_ver="$(enve run --locked -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
-              fi
-            elif command -v pnpm >/dev/null 2>&1; then
-              _pnpm_ver="$(pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              pnpm store status --store-dir "$target" || _status_rc=$?
-            else
-              _status_rc=127
-            fi
-            if [ "$_status_rc" -eq 0 ]; then
-              echo "Verified pnpm store (pnpm $_pnpm_ver) in $target; stamping .enact-pnpm-store-verified" >&2
-              touch "$target/.enact-pnpm-store-verified"
-            elif [ "$_status_rc" -eq 127 ]; then
-              echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
-            else
-              echo "::warning::pnpm store status (pnpm $_pnpm_ver) exited $_status_rc for $target; omitting .enact-pnpm-store-verified and publishing unmarked pack (consumers keep verify-store-integrity=true)" >&2
-            fi
-          fi
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ "${ENACT_CACHE_PACK_RUST_MTIMES:-false}" = "true" ]; then
-            enact cache save-rust-mtimes --target-dir "$target"
-          fi
-          set -- ci cache-pack save \
-            --source "$target" \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inheritance-eligible \
-            --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
-          fi
-          if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
-            set -- "$@" --allow-hardlinks
-          fi
-          if [ "${ENACT_CACHE_PACK_PRESERVE_MTIMES:-false}" = "true" ]; then
-            set -- "$@" --mtime preserve
-          fi
-          enact "$@"
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock', 'showcase/scripts/setup.sh', 'showcase/scripts/backend_runtime.py') }}
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: python-venv-seed
-          ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS: "true"
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: ~/.cache/enact/python-venv-seed
-          ENACT_CACHE_PACK_VERSION: v1
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-      - name: Save R2 Node Cache Pack
-        if: (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true' && steps.node_store_prune.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch)
-        run: |
-          set -eu
-          target="$ENACT_CACHE_PACK_TARGET"
-          case "$target" in
-            '~/'*) target="$HOME/${target#'~/'}" ;;
-            '~') target="$HOME" ;;
-          esac
-          if [ ! -d "$target" ] || [ -z "$(ls -A "$target" 2>/dev/null)" ]; then
-            echo "::error::cache-pack source directory missing or empty: $target" >&2
-            exit 1
-          fi
-          if [ "${ENACT_CACHE_PACK_STRIP_EXTERNAL_SYMLINKS:-false}" = "true" ]; then
-            for _link in "$target"/venv/bin/python "$target"/venv/bin/python3 "$target"/venv/bin/python3.* "$target"/bin/python "$target"/bin/python3 "$target"/bin/python3.*; do
-              if [ -L "$_link" ]; then
-                case "$(readlink "$_link")" in
-                  /*|..|../*) rm -f "$_link" ;;
-                esac
-              fi
-            done
-            find "$target" -type d -name '__pycache__' -exec rm -rf {} + 2>/dev/null || true
-            find "$target" -type f -name '*.pyc' -delete 2>/dev/null || true
-          fi
-          if [ "${ENACT_CACHE_PACK_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-          fi
-          if [ "${ENACT_CACHE_PACK_VERIFY_PNPM_STORE:-false}" = "true" ]; then
-            rm -f "$target/.enact-pnpm-store-verified"
-            _status_rc=0
-            _pnpm_ver="unknown"
-            if [ -n "${RUN_PREFIX:-}" ]; then
-              _pnpm_ver="$($RUN_PREFIX pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              $RUN_PREFIX pnpm store status --store-dir "$target" || _status_rc=$?
-            elif command -v enve >/dev/null 2>&1; then
-              if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
-                _pnpm_ver="$(enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -f "$ENACT_ENVIRONMENT_FILE" -- pnpm store status --store-dir "$target" || _status_rc=$?
-              else
-                _pnpm_ver="$(enve run --locked -- pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-                enve run --locked -- pnpm store status --store-dir "$target" || _status_rc=$?
-              fi
-            elif command -v pnpm >/dev/null 2>&1; then
-              _pnpm_ver="$(pnpm --version 2>/dev/null | head -n 1 || echo unknown)"
-              pnpm store status --store-dir "$target" || _status_rc=$?
-            else
-              _status_rc=127
-            fi
-            if [ "$_status_rc" -eq 0 ]; then
-              echo "Verified pnpm store (pnpm $_pnpm_ver) in $target; stamping .enact-pnpm-store-verified" >&2
-              touch "$target/.enact-pnpm-store-verified"
-            elif [ "$_status_rc" -eq 127 ]; then
-              echo "::warning::pnpm unavailable for store verification in $target; omitting .enact-pnpm-store-verified so consumers keep verify-store-integrity=true" >&2
-            else
-              echo "::warning::pnpm store status (pnpm $_pnpm_ver) exited $_status_rc for $target; omitting .enact-pnpm-store-verified and publishing unmarked pack (consumers keep verify-store-integrity=true)" >&2
-            fi
-          fi
-          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
-          case "$(uname -m)" in
-            x86_64|amd64) arch="x64" ;;
-            aarch64|arm64) arch="arm64" ;;
-            *) arch="$(uname -m)" ;;
-          esac
-          if [ "${ENACT_CACHE_PACK_ARCH_INDEPENDENT:-false}" = "true" ]; then
-            os_arch="$os"
-          else
-            os_arch="${os}-${arch}"
-          fi
-          if [ "${ENACT_CACHE_PACK_RUST_MTIMES:-false}" = "true" ]; then
-            enact cache save-rust-mtimes --target-dir "$target"
-          fi
-          set -- ci cache-pack save \
-            --source "$target" \
-            --scope "$ENACT_CACHE_PACK_SCOPE" \
-            --os-arch "$os_arch" \
-            --pointer "${ENACT_CACHE_PACK_POINTER:-protected}" \
-            --inheritance-eligible \
-            --expected-protected-ref "refs/heads/${ENACT_DEFAULT_BRANCH}" \
-            --symlinks "$ENACT_CACHE_PACK_SYMLINKS"
-          if [ -n "${ENACT_CACHE_PACK_VERSION:-}" ]; then
-            set -- "$@" --version "$ENACT_CACHE_PACK_VERSION"
-          fi
-          if [ -n "${ENACT_CACHE_PACK_INPUTS_DIGEST:-}" ]; then
-            set -- "$@" --inputs-digest "$ENACT_CACHE_PACK_INPUTS_DIGEST"
-          fi
-          if [ "${ENACT_CACHE_PACK_ALLOW_HARDLINKS:-false}" = "true" ]; then
-            set -- "$@" --allow-hardlinks
-          fi
-          if [ "${ENACT_CACHE_PACK_PRESERVE_MTIMES:-false}" = "true" ]; then
-            set -- "$@" --mtime preserve
-          fi
-          enact "$@"
-        env:
-          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
-          AWS_REGION: auto
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY || env.R2_SECRET_ACCESS_KEY }}
-          ENACT_CACHE_PACK_ALLOW_HARDLINKS: "true"
-          ENACT_CACHE_PACK_ARCH_INDEPENDENT: "false"
-          ENACT_CACHE_PACK_INPUTS_DIGEST: ${{ hashFiles('package.json', 'pnpm-lock.yaml', 'enve.lock', 'pnpm-workspace.yaml') }}
-          ENACT_CACHE_PACK_PNPM_STORE: "true"
-          ENACT_CACHE_PACK_POINTER: protected-onboard
-          ENACT_CACHE_PACK_SCOPE: node-cache
-          ENACT_CACHE_PACK_SYMLINKS: relative-within-root
-          ENACT_CACHE_PACK_TARGET: .enact/state/pnpm-store
-          ENACT_CACHE_PACK_VERIFY_PNPM_STORE: "true"
-          ENACT_CACHE_PACK_VERSION: v4
-          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
-          ENACT_DEFAULT_BRANCH: onboard
-          ENACT_ENVIRONMENT_FILE: enve.cue
-          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+      - name: Save Python build & venv cache
+        if: (!cancelled() && (success() || steps.python_install.outcome == 'success') && ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.cache_delta.outputs.python_l1_cache == 'true')) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.python_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.python_l1_cache.outputs.cache-primary-key }}
+          path: |-
+            /tmp/.cache/uv
+            /tmp/.cache/pip
+      - name: Save Node dependency cache
+        if: ((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.cache_delta.outputs.node_l1_cache == 'true' && steps.runner_caches.outputs.host == '') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.node_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.node_l1_cache.outputs.cache-primary-key }}
+          path: |-
+            .enact/state/pnpm-store
+            .enact/state/pnpm-cache
+            node_modules/.cache
+      - name: Save Go build seed cache
+        id: go_l1_save
+        if: (((github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock') != '' && steps.runner_caches.outputs.host == '' && steps.go_build_l1_seed.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch || !startsWith(steps.go_l1_cache.outputs.cache-matched-key, format('{0}-{1}-go-seed-{2}-', runner.os, runner.arch, hashFiles('go.mod', 'go.sum', 'go.work', 'go.work.sum', 'enve.lock'))))) && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch) && steps.go_l1_cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v6
+        with:
+          key: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
+          path: /tmp/go-build
+    - name: Prune Superseded Go Seed Caches
+      id: go_l1_seed_prune
+      if: steps.go_l1_save.outcome == 'success'
+      continue-on-error: true
+      run: |-
+        set -eu
+        if ! command -v gh >/dev/null 2>&1; then
+          echo "::warning::gh CLI unavailable; skipping older Go seed cache pruning."
+          exit 0
+        fi
+        if [ -z "${GITHUB_REF:-}" ] || [ -z "${ENACT_GO_SEED_KEEP_KEY:-}" ]; then
+          echo "::warning::Missing GITHUB_REF or ENACT_GO_SEED_KEEP_KEY; skipping older Go seed cache pruning."
+          exit 0
+        fi
+        if ! confirmed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_KEEP_KEY}&per_page=100" \
+          --jq '[.actions_caches[] | select(.key == env.ENACT_GO_SEED_KEEP_KEY)] | length' 2>/dev/null); then
+          echo "::warning::Could not verify published Go seed cache via gh api; skipping older cache pruning."
+          exit 0
+        fi
+        if [ "${confirmed:-0}" -lt 1 ]; then
+          echo "::warning::New Go seed cache ${ENACT_GO_SEED_KEEP_KEY} not confirmed on ${GITHUB_REF}; skipping older cache pruning."
+          exit 0
+        fi
+        keep="${ENACT_GO_SEED_KEEP_COUNT:-2}"
+        keep_older=$((keep > 1 ? keep - 1 : 0))
+        ids=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?ref=${GITHUB_REF}&key=${ENACT_GO_SEED_PREFIX}&sort=created_at&direction=desc&per_page=100" \
+          --jq ".actions_caches | map(select(.key != env.ENACT_GO_SEED_KEEP_KEY)) | .[$keep_older:] | .[].id" 2>/dev/null || true)
+        if [ -z "$ids" ]; then
+          echo "No older ${ENACT_GO_SEED_PREFIX}* caches on ${GITHUB_REF} to prune."
+          exit 0
+        fi
+        for id in $ids; do
+          echo "Pruning superseded Go seed cache id=$id (ref=${GITHUB_REF}, prefix=${ENACT_GO_SEED_PREFIX})"
+          gh cache delete "$id" >/dev/null 2>&1 || gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/$id" >/dev/null 2>&1 || true
+        done
+      env:
+        ENACT_GO_SEED_KEEP_COUNT: "2"
+        ENACT_GO_SEED_KEEP_KEY: ${{ steps.go_l1_cache.outputs.cache-primary-key }}
+        ENACT_GO_SEED_PREFIX: ${{ runner.os }}-${{ runner.arch }}-go-seed-
+        GH_TOKEN: ${{ github.token }}
+    - name: Report Go Seed Cache Outcome
+      id: go_l1_seed_report
+      if: ${{ !cancelled() && hashFiles('**/go.mod', '**/go.sum') != '' }}
+      run: |-
+        set -eu
+        mod_ready=0
+        build_ready=0
+        if [ "${ENACT_GO_MOD_HIT:-}" = "true" ] || [ "${ENACT_GO_MOD_SAVE:-}" = "success" ]; then mod_ready=1; fi
+        if [ "${ENACT_GO_BUILD_HIT:-}" = "true" ] || [ "${ENACT_GO_BUILD_SAVE:-}" = "success" ]; then build_ready=1; fi
+        if [ "${ENACT_GO_MOD_SEED:-}" = "failure" ]; then
+          echo "::warning title=Go module seed failed::go_mod_l1_seed failed (hit=${ENACT_GO_MOD_HIT:-false}, save=${ENACT_GO_MOD_SAVE:-skipped})."
+        fi
+        if [ "${ENACT_GO_BUILD_SEED:-}" = "failure" ]; then
+          echo "::warning title=Go build seed failed::go_build_l1_seed failed (hit=${ENACT_GO_BUILD_HIT:-false}, save=${ENACT_GO_BUILD_SAVE:-skipped})."
+        fi
+        echo "Go L1 seed summary: mod_ready=$mod_ready (hit=${ENACT_GO_MOD_HIT:-false}, seed=${ENACT_GO_MOD_SEED:-skipped}, save=${ENACT_GO_MOD_SAVE:-skipped}), build_ready=$build_ready (hit=${ENACT_GO_BUILD_HIT:-false}, seed=${ENACT_GO_BUILD_SEED:-skipped}, save=${ENACT_GO_BUILD_SAVE:-skipped})"
+        if [ "${ENACT_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "$mod_ready" = "0" ] && [ "$build_ready" = "0" ]; then
+          echo "::error title=Go L1 seed produced no cache::Neither Go module nor Go build cache hit or saved during workflow_dispatch."
+          exit 1
+        fi
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_GO_BUILD_HIT: ${{ steps.go_l1_cache.outputs.cache-hit }}
+        ENACT_GO_BUILD_SAVE: ${{ steps.go_l1_save.outcome }}
+        ENACT_GO_BUILD_SEED: ${{ steps.go_build_l1_seed.outcome }}
+        ENACT_GO_MOD_HIT: ${{ steps.go_mod_l1_cache.outputs.cache-hit }}
+        ENACT_GO_MOD_SAVE: ${{ steps.go_mod_l1_save.outcome }}
+        ENACT_GO_MOD_SEED: ${{ steps.go_mod_l1_seed.outcome }}
