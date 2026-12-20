@@ -24,20 +24,11 @@ profiles: dev: schema.#Profile & {
 		tools.ClickHouse,
 		tools.Nisshi,
 		pkgs.redis,
-		// base:test runs `node` in test_site_functions.py / plugin_transpiler; products:test runs `npm ci` for canvas_builder.
-		// Azurite already brings a Node runtime, so Node + Pnpm add only ~16 store paths.
-		tools.Node,
-		tools.Pnpm,
-		// base:test runs `go build` in posthog/api/test/test_event_definition_golang.py.
-		pkgs.go & {version: "1.26"},
 		pkgs.git,
 		// libstdc++ for binary wheels (grpcio, numpy, pyarrow) and cc/ld for run_sharded_pytest.py's Linux tzdir-shim + cold sdists.
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "gcc", platforms: ["linux"]},
 		{pname: "binutils", platforms: ["linux"]},
-		{pname: "gnumake"},
-		{pname: "pkg-config"},
-		{pname: "openssl", attr: "openssl.dev"},
 		// libomp for xgboost's macOS wheel.
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
@@ -48,7 +39,6 @@ profiles: dev: schema.#Profile & {
 		// bin/download-mmdb uses curl + brotli.
 		{pname: "curl"},
 		{pname: "brotli"},
-		{pname: "azurite"},
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},
