@@ -60,10 +60,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b7ef68596be57100e981479b9ad1c6a75fe528278da178b36e500d0f9b17e3de"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="aff20cc93821cf8642e3a8a08f6abe20c034832b9fb01584faa6d0e1df818f1c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-2870d6858340d5a5-cb-a5d71ffc7382"
+        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -404,14 +404,21 @@ jobs:
           ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
           ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
           ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
-      - name: Restore indexed Python cache
+      - name: Restore indexed Python wheelhouse
         id: restore-indexed-python
         if: ${{ (contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         run: |-
-          if enact ci indexed-pack python-restore --scope "python-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${UV_CACHE_DIR:-/tmp/.cache/uv}"; then
-            echo "indexed-pack(python): hit"
+          LOCK_ARGS=""
+          for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
+          if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
+          done
+          if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
+          echo "indexed-pack(python): hit"
+          if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
+          enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+          fi
           else
-            echo "indexed-pack(python): miss/error (falling back to cold path)"
+          echo "indexed-pack(python): miss/error (falling back to cold path)"
           fi
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}

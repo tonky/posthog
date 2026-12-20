@@ -50,10 +50,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b7ef68596be57100e981479b9ad1c6a75fe528278da178b36e500d0f9b17e3de"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="aff20cc93821cf8642e3a8a08f6abe20c034832b9fb01584faa6d0e1df818f1c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-2870d6858340d5a5-cb-a5d71ffc7382"
+        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -152,10 +152,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b7ef68596be57100e981479b9ad1c6a75fe528278da178b36e500d0f9b17e3de"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="aff20cc93821cf8642e3a8a08f6abe20c034832b9fb01584faa6d0e1df818f1c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-2870d6858340d5a5-cb-a5d71ffc7382"
+        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -207,7 +207,7 @@ jobs:
       run: enact ci setup-runner
     - name: Populate pnpm store
       id: populate-indexed-pnpm
-      run: enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/nodejs-rust/enve.cue" -- pnpm fetch --frozen-lockfile --ignore-scripts --store-dir .enact/state/pnpm-store --config.minimum-release-age=0
+      run: enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/nodejs/enve.cue" -- pnpm install --frozen-lockfile --store-dir .enact/state/pnpm-store --config.side-effects-cache=true --config.minimum-release-age=0
     - name: Warm indexed pnpm store
       id: warm-indexed-pnpm
       run: enact ci indexed-pack pnpm-warm --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/pnpm-store"
@@ -218,7 +218,7 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-indexed-python:
-    name: Warm indexed Python cache
+    name: Warm indexed Python wheelhouse
     if: ${{ (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-indexed-python,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
@@ -230,10 +230,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b7ef68596be57100e981479b9ad1c6a75fe528278da178b36e500d0f9b17e3de"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="aff20cc93821cf8642e3a8a08f6abe20c034832b9fb01584faa6d0e1df818f1c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-2870d6858340d5a5-cb-a5d71ffc7382"
+        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -283,12 +283,14 @@ jobs:
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
-    - name: Populate Python cache
-      id: populate-indexed-python
-      run: UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/.cache/uv}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv sync --frozen --no-install-project && UV_CACHE_DIR="${UV_CACHE_DIR:-/tmp/.cache/uv}" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/py/enve.cue" -- uv cache prune --ci
-    - name: Warm indexed Python cache
+    - name: Warm indexed Python wheelhouse
       id: warm-indexed-python
-      run: enact ci indexed-pack python-warm --scope "python-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${UV_CACHE_DIR:-/tmp/.cache/uv}"
+      run: |-
+        LOCK_ARGS=""
+        for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
+        if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
+        done
+        enact ci indexed-pack python-warm --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/py-wheelhouse" $LOCK_ARGS
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -308,10 +310,10 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="b7ef68596be57100e981479b9ad1c6a75fe528278da178b36e500d0f9b17e3de"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
-          *) P=linux-x86_64; S_enact="aff20cc93821cf8642e3a8a08f6abe20c034832b9fb01584faa6d0e1df818f1c"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d181c7b829e657fb1a235a5ea9a397bd8ba68ea383e41a1c16e056c551fc4c10"; S_enve="931b0a50565ad53cea1918ae6c1a16ac8c183d9b5b58e49635de701958821507"; S_loader="354aa10b8117d94df31a68998dfb9a75bc3532680f5619907a761ee2fbfd9721" ;;
+          *) P=linux-x86_64; S_enact="bf9519a1e8ead105092d9594ebdf94915b066ace4503d4413803eaaf57fe8d88"; S_enve="2a194b1efc2ad3cf30ceca285bd9b40cfbdeb99308a7d835c643601c2571c5ee"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
-        tag="enact-bin-2870d6858340d5a5-cb-a5d71ffc7382"
+        tag="enact-bin-74fdb527d9ed7f2f-cb-a5d71ffc7382"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
