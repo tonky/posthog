@@ -534,7 +534,7 @@ jobs:
         id: restore-indexed-cargo-build-rust
         if: contains(steps.plan.outputs.technology, 'rust')
         run: |-
-          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-3072b075" --target "${CARGO_TARGET_DIR:-rust/target}"; then
+          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-8f9edbfb" --target "${CARGO_TARGET_DIR:-rust/target}"; then
             echo "indexed-pack(cargo-build-rust): hit"
           else
             echo "indexed-pack(cargo-build-rust): miss/error (falling back to cold path)"
