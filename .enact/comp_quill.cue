@@ -10,7 +10,15 @@ pipeline: components: quill: {
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", ".enact/comp_quill.cue"]
-	workspace_scope: include: ["packages/quill", "frontend", "products", ".github/scripts/jest-retries.cjs", "showcase/scripts", "patches", "bin"]
+	workspace_scope: include: [
+		"packages/quill",
+		"frontend",
+		"products/*/package.json",
+		".github/scripts/jest-retries.cjs",
+		"showcase/scripts",
+		"patches",
+		"bin",
+	]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	target_scope: {

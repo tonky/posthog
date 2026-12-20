@@ -29,14 +29,12 @@ pipeline: components: {
 			".enact/comp_nodejs_cdp.cue",
 		]
 		workspace_scope: include: [
-			"nodejs", "posthog", "ee", "products/db_routing.yaml", "products/*/backend", "products/*/package.json", "rust", "proto",
-			"packages/owners-yaml", "packages/personhog-proto",
-			"tools/hogli-commands", "tools/hogli",
+			"nodejs", "products/*/package.json", "proto",
 			"common/hogvm", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared",
 			"frontend/src/products.json", "frontend/public/services", "frontend/jest.quarantine.ts",
 			"products/mobile/src/features/replay/web/phonePlayer.generated.replay",
 			".github/scripts/jest-retries.cjs",
-			"docker", "infra", "showcase/scripts", "patches", "bin", ".enact/env/py",
+			"showcase/scripts", "patches", "bin", ".enact/env/py",
 			".enact/env/nodejs",
 		]
 		recorder:         "own_linux"
