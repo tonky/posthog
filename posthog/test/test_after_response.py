@@ -1,5 +1,7 @@
 from unittest import mock
 
+from django.core.signals import request_finished
+from django.db import close_old_connections
 from django.http import HttpRequest, HttpResponse
 from django.test import RequestFactory, SimpleTestCase
 
@@ -10,6 +12,11 @@ from posthog.after_response import AfterResponseMiddleware, run_after_response
 
 
 class TestRunAfterResponse(SimpleTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        if request_finished.disconnect(close_old_connections):
+            self.addCleanup(request_finished.connect, close_old_connections)
+
     @parameterized.expand([("django_request", lambda request: request), ("drf_request", Request)])
     def test_runs_after_the_response_is_closed(self, _name, wrap):
         calls: list[str] = []
