@@ -10,7 +10,7 @@ pipeline: components: {
 		root:             "."
 		cargo: {
 			workspace:    "rust"
-			warm_command: "bash -c 'source ../showcase/scripts/rust_ci_env.sh && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types'"
+			warm_command: "bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types'"
 		}
 		depends_on:       ["root"]
 		watch_paths: [
