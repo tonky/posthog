@@ -17,7 +17,7 @@ pipeline: components: {
 		title:            "PostHog Node.js ingestion framework & common steps"
 		kind:             "service"
 		technology:       "typescript"
-		environment_file: ".enact/env/nodejs/enve.cue"
+		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "."
 		depends_on:       ["nodejs_base", "test_db"]
 		watch_paths: [
