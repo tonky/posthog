@@ -14,6 +14,12 @@
 # Always `-count=1`: CI's runners start without Go's test cache, and a cached result reads
 # none of the test's files, so a traced run (`recorder: "trace"`) would hold none of them.
 set -euo pipefail
+if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/go/pkg/mod" ] && [ -d "$ENACT_WARM_BASE/go-build" ]; then
+    export GOPATH="$ENACT_WARM_BASE/go"
+    export GOMODCACHE="$ENACT_WARM_BASE/go/pkg/mod"
+    export GOCACHE="$ENACT_WARM_BASE/go-build"
+    echo "run_go_tests.sh: using Btrfs warm-base $(go env GOPATH GOMODCACHE GOCACHE | tr '\n' ' ')" >&2
+fi
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 bench=0 all=./... module=.
 while [ "$#" -gt 0 ]; do

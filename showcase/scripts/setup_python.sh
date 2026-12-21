@@ -274,6 +274,88 @@ sys.exit(rc)
                 echo "setup.sh: python venv seed rejected; falling back to uv sync" >&2
             fi
         fi
+        find_relocated_editables() {
+            local venv_dir="$1"
+            "$PY_BIN" - "$venv_dir" "$PWD" <<'PY' 2>/dev/null || true
+import glob, json, os, sys
+from urllib.parse import unquote, urlparse
+
+venv_dir, repo_root = sys.argv[1], os.path.realpath(sys.argv[2])
+seen = set()
+for p in sorted(glob.glob(os.path.join(venv_dir, "lib", "python*", "site-packages", "*.dist-info", "direct_url.json"))):
+    try:
+        data = json.load(open(p, encoding="utf-8"))
+    except Exception:
+        continue
+    if not (isinstance(data.get("dir_info"), dict) and data["dir_info"].get("editable") is True):
+        continue
+    url = data.get("url") or ""
+    parsed = urlparse(url)
+    if parsed.scheme != "file":
+        continue
+    target = os.path.realpath(unquote(parsed.path))
+    if target == repo_root or target.startswith(repo_root + os.sep):
+        continue
+    dist_info = os.path.dirname(p)
+    name = ""
+    meta = os.path.join(dist_info, "METADATA")
+    if os.path.isfile(meta):
+        with open(meta, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("Name:"):
+                    name = line.split(":", 1)[1].strip()
+                    break
+                if line.strip() == "":
+                    break
+    if not name:
+        stem = os.path.basename(dist_info)[:-len(".dist-info")]
+        name = stem.split("-", 1)[0]
+    if name and name not in seen:
+        seen.add(name)
+        print(name)
+PY
+        }
+        if [ "$RESTORED" -eq 0 ] && [ "$SETUP_MODE" = "backend" ] && [ ! -e .venv ] && [ ! -s "${PY_SKIP_DISTS_FILE:-}" ] && [ -n "${ENACT_WARM_BASE:-}" ] && [ -f "$ENACT_WARM_BASE/repo/.venv/pyvenv.cfg" ] && [ -f "$ENACT_WARM_BASE/base-manifest.json" ]; then
+            if "$PY_BIN" - "$ENACT_WARM_BASE/base-manifest.json" <<'PY' 2>/dev/null; then
+import hashlib, json, os, platform, sys
+manifest = json.load(open(sys.argv[1]))
+digests = manifest.get("digests") or {}
+for rel in ("uv.lock", "pyproject.toml", ".enact/env/py/enve.lock", "showcase/scripts/setup_python.sh", "showcase/scripts/backend_runtime.py"):
+    exp = digests.get(rel)
+    if not exp or not os.path.isfile(rel):
+        sys.exit(1)
+    h = hashlib.sha256()
+    with open(rel, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    if h.hexdigest() != exp:
+        sys.exit(1)
+py_meta = manifest.get("python") or {}
+if py_meta.get("os") != platform.system().lower() or py_meta.get("arch") != platform.machine() or py_meta.get("base_prefix") != sys.base_prefix:
+    sys.exit(1)
+PY
+                WORK_VENV="$(mktemp -d "${UV_WORK_BASE:-/tmp}/venv.XXXXXX")"
+                rm -rf "$WORK_VENV"
+                if cp -a --reflink=auto "$ENACT_WARM_BASE/repo/.venv" "$WORK_VENV" 2>/dev/null; then
+                    relink_venv_python "$WORK_VENV"
+                    write_venv_lease "$WORK_VENV"
+                    RELOC_ARGS=()
+                    while IFS= read -r _pkg; do
+                        [ -n "$_pkg" ] && RELOC_ARGS+=(--reinstall-package "$_pkg")
+                    done < <(find_relocated_editables "$WORK_VENV")
+                    rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
+                    ln -sfn "$WORK_VENV" .venv
+                    if uv sync "${UV_SYNC_WARM_FLAGS[@]}" "${RELOC_ARGS[@]}" --python "$PY_BIN" && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                        echo "setup.sh: seeded .venv from Btrfs warm-base $ENACT_WARM_BASE/repo/.venv" >&2
+                        RESTORED=1
+                    else
+                        rm -rf "$WORK_VENV" .venv
+                    fi
+                else
+                    rm -rf "$WORK_VENV"
+                fi
+            fi
+        fi
         if [ "$RESTORED" -eq 0 ] && [ -n "$VENV_CACHE" ] && [ ! -e .venv ]; then
             WORK_VENV="$(mktemp -d "$UV_WORK_BASE/venv.XXXXXX")"
             CLONE_OK=0
@@ -298,12 +380,15 @@ sys.exit(rc)
             if [ "$CLONE_OK" -eq 1 ]; then
                 relink_venv_python "$WORK_VENV"
                 write_venv_lease "$WORK_VENV"
-                find "$WORK_VENV" -name '*.pth' -type f -delete 2>/dev/null || true
+                RELOC_ARGS=()
+                while IFS= read -r _pkg; do
+                    [ -n "$_pkg" ] && RELOC_ARGS+=(--reinstall-package "$_pkg")
+                done < <(find_relocated_editables "$WORK_VENV")
                 # Rewrite cloned entrypoint shebangs on fresh inodes (`uv sync` skips rebuilding
                 # unchanged third-party scripts such as `bin/pytest`) so they invoke this checkout.
                 rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
                 ln -sfn "$WORK_VENV" .venv
-                if uv sync "${UV_SYNC_WARM_FLAGS[@]}" --python "$PY_BIN" && { [ "$SETUP_MODE" != "backend-e2e" ] || { _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1)"; [ -z "$_tm" ] || uv pip install --python "$PWD/.venv/bin/python3" "$_tm"; }; } && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                if uv sync "${UV_SYNC_WARM_FLAGS[@]}" "${RELOC_ARGS[@]}" --python "$PY_BIN" && { [ "$SETUP_MODE" != "backend-e2e" ] || { _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1)"; [ -z "$_tm" ] || uv pip install --python "$PWD/.venv/bin/python3" "$_tm"; }; } && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
                     RESTORED=1
                 else
                     # Recheck cache identity under the per-key lock before evicting so a fresh
