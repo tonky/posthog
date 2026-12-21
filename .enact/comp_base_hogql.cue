@@ -34,8 +34,8 @@ pipeline: components: {
 		recorder:         "own"
 		shards:           10
 		max_shards:       12
-		resources:        {cpus: 2.0, memory_mb: 8192}
-		record_resources: {cpus: 2.0, memory_mb: 8192}
+		resources:        {cpus: 2.0, memory_mb: 5120}
+		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
 			tests: [
 				"posthog/hogql/**/test_*.py",

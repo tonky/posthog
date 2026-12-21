@@ -38,7 +38,7 @@ pipeline: components: {
 			".enact/env/py", ".enact/env/py-temporal",
 		]
 		recorder:         "own"
-		shards:           6
+		shards:           8
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
