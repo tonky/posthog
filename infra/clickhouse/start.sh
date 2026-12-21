@@ -18,5 +18,9 @@ platform=$(uname -s | tr '[:upper:]' '[:lower:]')
 if [ -f "infra/clickhouse/users.d/$platform.xml" ]; then
     cp "infra/clickhouse/users.d/$platform.xml" "$data/users.d/"
 fi
+rm -rf "$data/udf"
+mkdir -p "$data/udf"
+cp "$root/docker/clickhouse/user_defined_function.xml" "$data/udf/user_defined_function.xml"
+cp "$root/posthog/user_scripts/latest_user_defined_function.xml" "$data/udf/latest_user_defined_function.xml"
 export MALLOC_CONF="${MALLOC_CONF:-dirty_decay_ms:1000,muzzy_decay_ms:1000}"
 exec clickhouse-server --config-file="$data/config.xml"
