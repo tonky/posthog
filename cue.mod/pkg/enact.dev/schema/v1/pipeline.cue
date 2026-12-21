@@ -122,6 +122,19 @@ package schema
 	// `rustfmt`) and enabled for all other jobs in a Rust component. Set `false` to opt a
 	// non-compiling wrapper script out, or `true` to force provisioning.
 	cargo_target_cache?: bool
+	// Python distributions this job's tests never use, keyed by distribution name, as
+	// `enact helper py-skip generate` writes them. An indexed Python restore leaves them (and the
+	// dependencies only they need) out of the install, and the `pytest_py_skip_guard`
+	// recorder fails a run that imports, probes or executes one.
+	python_skip?: [string]: #PythonSkip
+}
+
+// What a skipped Python distribution provides, so a run can recognize a use of it.
+#PythonSkip: {
+	// Top-level import names (`sklearn` for `scikit-learn`).
+	modules?: [...string]
+	// Console scripts it installs.
+	scripts?: [...string]
 }
 
 // Lightweight collection identity producer for a job's configured exclusion role.
@@ -478,6 +491,9 @@ package schema
 	// Python (uv/wheels/venv), and Rust (Cargo). Off by default; when true, replaces legacy
 	// bespoke cache restore/warm steps with unified indexed-pack steps.
 	indexed_packs?: bool
+	// Optional max in-flight range concurrency override for `restore-indexed-pnpm` on
+	// GitHub-hosted runners (`runner.environment == 'github-hosted'`).
+	pnpm_max_concurrency?: int & >0
 }
 
 // Dedicated ephemeral PR-only remote cache bucket configuration (`ci.remote_cache.pr`).
