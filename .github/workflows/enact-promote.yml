@@ -27,7 +27,7 @@ jobs:
     timeout-minutes: 15
     env:
       ENACT_BIN_TAG: v0.1.0-dev.1
-      ENACT_BIN_SHA256: 0cbe6a92f7d211ac0fcf711868280d7f7a8100be85880c2a3dd7ad5298854020
+      ENACT_BIN_SHA256: ad2acfd0d1c7d7f79eb0e4c5f5a1b5176ce393f55999f6b6d2605f4b35cf20f3
       TARGET_SHA: ${{ github.event.inputs.merge_sha || github.sha }}
       ENACT_WORKFLOW_SHA256: sha256:5993a73facd5651fb09486e2f2164f3b27a785b4e90dca9a840b87815a641615
     steps:
