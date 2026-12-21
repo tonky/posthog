@@ -220,6 +220,7 @@ pipeline: schema.#Pipeline & {
 		dynamodb:         name: "dynamodb"
 		maildev:          name: "maildev"
 		temporal:         name: "temporal"
+		azurite:          name: "azurite"
 	}
 
 	workflows: {
