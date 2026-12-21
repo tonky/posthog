@@ -763,7 +763,7 @@ jobs:
     - name: Expand repository checkout
       id: expand-checkout
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: git sparse-checkout set --cone '.enact' '.enact/env/rust' '.github/rust-images.yml' 'bin' 'common/hogvm' 'common/log-scrubbing' 'cue.mod' 'enve' 'enve.cue' 'enve.lock' 'posthog/security/crosslang/oob_domains.json' 'proto' 'rust' 'showcase/scripts'
+      run: git sparse-checkout set --cone '.enact' '.enact/env/rust' '.github' 'bin' 'common/hogvm' 'common/log-scrubbing' 'cue.mod' 'enve' 'enve.cue' 'enve.lock' 'posthog/security/crosslang' 'proto' 'rust' 'showcase/scripts'
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: steps.check-fresh.outputs.fresh != 'true'
