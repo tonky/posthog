@@ -1,10 +1,8 @@
 import { MakeLogicType, actions, kea, key, listeners, path, props, reducers, selectors } from 'kea'
 import { loaders } from 'kea-loaders'
 import { subscriptions } from 'kea-subscriptions'
-import posthog from 'posthog-js'
 
-import api, { ApiConfig } from 'lib/api'
-import { uuid } from 'lib/utils/dom'
+import api from 'lib/api'
 
 import { ActorsQuery, EventsQuery, NodeKind, ProductKey } from '~/queries/schema/schema-general'
 import { AnyPersonScopeFilter, AnyPropertyFilter, PropertyFilterType, PropertyOperator } from '~/types'
@@ -12,21 +10,11 @@ import { AnyPersonScopeFilter, AnyPropertyFilter, PropertyFilterType, PropertyOp
 import { EmailPreviewPerson } from './emailPreview'
 
 const PREVIEW_PERSON_LIMIT = 25
-
-function previewPersonSampleFilters(order: 'ASC' | 'DESC'): AnyPersonScopeFilter[] {
-    return [
-        {
-            key: 'email',
-            type: PropertyFilterType.Person,
-            operator: PropertyOperator.IsSet,
-            value: PropertyOperator.IsSet,
-        },
-        {
-            type: PropertyFilterType.HogQL,
-            // The person table is sorted by team and ID, so it can stop reading candidates before testing for email.
-            key: `id IN (SELECT id FROM raw_persons ORDER BY id ${order} LIMIT 10000)`,
-        },
-    ]
+const HAS_EMAIL: AnyPersonScopeFilter = {
+    key: 'email',
+    type: PropertyFilterType.Person,
+    operator: PropertyOperator.IsSet,
+    value: PropertyOperator.IsSet,
 }
 
 export interface PreviewPerson extends EmailPreviewPerson {
@@ -295,14 +283,13 @@ export const emailPreviewPersonLogic = kea<emailPreviewPersonLogicType>([
         ],
     }),
 
-    loaders(({ values, cache }) => ({
+    loaders(({ values }) => ({
         persons: [
             [] as PreviewPerson[],
             {
                 loadPersons: async (_: void, breakpoint) => {
                     // A host hands over its audience right after mounting, so only the last lookup runs.
                     await breakpoint(1)
-                    const { audience } = values
                     const query: ActorsQuery = {
                         kind: NodeKind.ActorsQuery,
                         // Attributes the query in the ClickHouse query log. Without it the backend
@@ -311,21 +298,13 @@ export const emailPreviewPersonLogic = kea<emailPreviewPersonLogicType>([
                         tags: { productKey: ProductKey.WORKFLOWS },
                         // Audiences only offer person-scoped filters, which is all an actors query accepts.
                         // Without one, someone with no email address makes a poor preview of an email.
-                        properties: audience ?? previewPersonSampleFilters('ASC'),
+                        properties: values.audience ?? [HAS_EMAIL],
                         select: ['id', 'person_display_name -- Person', 'properties'],
                         limit: PREVIEW_PERSON_LIMIT,
                     }
                     let response
                     try {
                         response = await api.query<ActorsQuery>(query)
-                        // Anonymous and historical rows can fill the first sample, so try the opposite end once.
-                        if (audience === null && !response.results?.length) {
-                            breakpoint()
-                            response = await api.query<ActorsQuery>({
-                                ...query,
-                                properties: previewPersonSampleFilters('DESC'),
-                            })
-                        }
                     } catch (error) {
                         // A failure from a lookup that a newer one replaced must not end the newer one's loading.
                         breakpoint()
@@ -375,43 +354,22 @@ export const emailPreviewPersonLogic = kea<emailPreviewPersonLogicType>([
             {
                 setSearch: async ({ search }, breakpoint) => {
                     await breakpoint(300)
-                    cache.disposables.dispose('previewPersonSearch')
                     if (!search.trim()) {
                         return []
                     }
-                    const teamId = ApiConfig.getCurrentTeamId()
-                    const clientQueryId = uuid()
-                    const controller = new AbortController()
-                    let finished = false
-                    cache.disposables.add(
-                        () => () => {
-                            if (!finished) {
-                                controller.abort()
-                                // The server keeps running after the HTTP request is aborted.
-                                void api.cancelQuery(clientQueryId, teamId).catch(() => {})
-                            }
-                        },
-                        'previewPersonSearch',
-                        { pauseOnPageHidden: false }
-                    )
                     let response
                     try {
-                        response = await api.query<ActorsQuery>(
-                            {
-                                kind: NodeKind.ActorsQuery,
-                                tags: { productKey: ProductKey.WORKFLOWS },
-                                search,
-                                select: ['id', 'person_display_name -- Person', 'properties'],
-                                limit: PREVIEW_PERSON_LIMIT,
-                            },
-                            { clientQueryId, teamId, requestOptions: { signal: controller.signal } }
-                        )
+                        response = await api.query<ActorsQuery>({
+                            kind: NodeKind.ActorsQuery,
+                            tags: { productKey: ProductKey.WORKFLOWS },
+                            search,
+                            select: ['id', 'person_display_name -- Person', 'properties'],
+                            limit: PREVIEW_PERSON_LIMIT,
+                        })
                     } catch (error) {
                         // As above, a search that a newer one replaced must not fail the newer one.
                         breakpoint()
                         throw error
-                    } finally {
-                        finished = true
                     }
                     breakpoint()
                     return (response.results ?? []).map(parsePerson)
@@ -421,21 +379,12 @@ export const emailPreviewPersonLogic = kea<emailPreviewPersonLogicType>([
     })),
 
     listeners(({ actions, values }) => ({
-        loadPersonsSuccess: ({ persons }) => {
-            if (persons.length === 0) {
-                posthog.capture('email preview person suggestions unavailable', { reason: 'empty' })
-            }
-        },
-        loadPersonsFailure: () => {
-            posthog.capture('email preview person suggestions unavailable', { reason: 'failed' })
-        },
         shufflePerson: () => {
             const others = values.persons.filter(
                 (person) => !!person.properties.email && person.id !== values.previewPerson?.id
             )
             if (others.length > 0) {
                 actions.selectPerson(others[Math.floor(Math.random() * others.length)].id)
-                posthog.capture('email preview person selected', { source: 'random' })
             }
         },
     })),
