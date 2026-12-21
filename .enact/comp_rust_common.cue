@@ -29,9 +29,6 @@ pipeline: components: {
 			technology:         "rust"
 			services:           false
 			pr_pass_reuse:      true
-			worker:             "ax102"
-			arch:               "x86_64"
-			arch_reason:        "Reuses ax102 host-owned RO Btrfs warm base (0 R2 target bytes)"
 			resources:          {cpus: 4, memory_mb: 8192}
 			tasks: [{
 				command: "bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types'"
