@@ -64,6 +64,16 @@ export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUSTFLAGS="--cfg tokio_unstable --
 export CARGO_TARGET_AARCH64_APPLE_DARWIN_RUSTFLAGS="--cfg tokio_unstable -C link-arg=-fuse-ld=lld"
 unset _linux_ld _linux_rpath
 
+# On macOS, openssl-sys probes /opt/homebrew/opt/openssl@4 before pkg-config, which breaks
+# rdkafka-sys (OpenSSL 4 removed ENGINE_*). Point openssl-sys at enve's OpenSSL 3.5.x via pkg-config.
+if [ "$(uname -s)" = "Darwin" ] && [ -z "${OPENSSL_LIB_DIR:-}" ] && command -v pkg-config >/dev/null 2>&1; then
+    _ossl_lib="$(pkg-config --variable=libdir openssl 2>/dev/null || true)"
+    _ossl_inc="$(pkg-config --variable=includedir openssl 2>/dev/null || true)"
+    [ -n "$_ossl_lib" ] && export OPENSSL_LIB_DIR="$_ossl_lib"
+    [ -n "$_ossl_inc" ] && export OPENSSL_INCLUDE_DIR="$_ossl_inc"
+    unset _ossl_lib _ossl_inc
+fi
+
 # On ax102 Btrfs CoW warm-base runners, gha-dispatch mounts a per-job writable CoW snapshot
 # of the host-owned RO warm base at $ENACT_WARM_BASE (/cache/warm-base). Point Cargo at its
 # pre-warmed target dir when present (0 R2 target pack bytes, 0 3p compiles).
