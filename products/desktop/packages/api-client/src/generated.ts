@@ -213,7 +213,6 @@ export namespace Schemas {
         ignoreUnreadColumnSkipIndexes: boolean | null;
         inCohortVia: InCohortVia | null;
         inlineCohortCalculation: InlineCohortCalculation | null;
-        keepBotClassificationOutOfPrewhere: boolean | null;
         materializationMode: MaterializationMode | null;
         materializeRepeatedCTEs: boolean | null;
         materializedColumnsOptimizationMode: MaterializedColumnsOptimizationMode | null;
