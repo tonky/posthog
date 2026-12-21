@@ -30,7 +30,6 @@ pipeline: schema.#Pipeline & {
 
 	env: {
 		ENACT_PR_PASS_REUSE:                "on"
-		ENACT_INDEXED_PACK_MAX_CONCURRENCY: "16"
 	}
 
 	toolchain: {
@@ -75,6 +74,7 @@ pipeline: schema.#Pipeline & {
 			repo:          "tonky/posthog"
 			branch:        "onboard"
 			indexed_packs: true
+			pnpm_max_concurrency: 16
 			pr: {
 				secrets: {
 					bucket:            "R2_PR_BUCKET"
