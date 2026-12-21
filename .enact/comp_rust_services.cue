@@ -16,7 +16,7 @@ pipeline: components: {
 			"rust/Cargo.toml",
 			"rust/Cargo.lock",
 			"rust/affected-services/**",
-			"rust/common/{cache,dns,ingestion-response,keyed-stash}/**",
+			"rust/common/{cache,dns,ingestion-response,keyed-stash,metrics,redis}/**",
 			"rust/replay-anonymizer/**",
 			".github/rust-images.yml",
 			"posthog/security/crosslang/oob_domains.json",

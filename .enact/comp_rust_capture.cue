@@ -18,7 +18,9 @@ pipeline: components: {
 			"rust/capture-apm-metrics/**",
 			"rust/capture-logs/**",
 			"rust/capture/**",
-			"rust/common/{hypercache,kafka,limiters,redis,s3}/**",
+			"rust/prometheus-rw-proto/**",
+			"rust/common/{alloc,compression,continuous_profiling,health,hypercache,ingestion_warnings}/**",
+			"rust/common/{kafka,lifecycle,limiters,liveness,metrics,redis,s3,types}/**",
 			".enact/env/rust/**",
 			".enact/comp_rust_capture.cue",
 		]

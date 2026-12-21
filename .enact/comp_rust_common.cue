@@ -16,7 +16,9 @@ pipeline: components: {
 		watch_paths: [
 			"rust/Cargo.toml",
 			"rust/Cargo.lock",
-			"rust/common/{alloc,compression,cookieless,health,hogvm,ingestion_warnings,lifecycle,liveness,log-redaction,metrics,symbol_data,types}/**",
+			"rust/common/{alloc,compression,cookieless,health,hogvm,ingestion_warnings,kafka,lifecycle,liveness,log-redaction,metrics,redis,symbol_data,types}/**",
+			"common/log-scrubbing/cases.json",
+			"common/log-scrubbing/credentials.txt",
 			".enact/env/rust/**",
 			".enact/comp_rust_common.cue",
 		]
