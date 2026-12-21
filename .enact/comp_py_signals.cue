@@ -16,6 +16,7 @@ pipeline: components: {
 		watch_paths: [
 			"products/signals/backend/**",
 			"packages/agent/packages/harness/src/extensions/local-tools/registry.ts",
+			"packages/agent/packages/harness/src/extensions/task-system-prompt/task-summary.ts",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
@@ -29,6 +30,7 @@ pipeline: components: {
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"services/mcp/schema",
 			"packages/agent/packages/harness/src/extensions/local-tools",
+			"packages/agent/packages/harness/src/extensions/task-system-prompt",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py", ".enact/env/py-temporal",
