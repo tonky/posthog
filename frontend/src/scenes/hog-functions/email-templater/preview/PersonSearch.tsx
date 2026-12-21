@@ -1,14 +1,14 @@
-import { useActions } from 'kea'
+import { useActions, useValues } from 'kea'
 import { useContext, useState } from 'react'
 
-import { LemonInput } from '@posthog/lemon-ui'
+import { LemonButton, LemonInput, Spinner } from '@posthog/lemon-ui'
 
 import { PreviewPerson, emailPreviewPersonLogic } from './emailPreviewPersonLogic'
 import { EmailPreviewScopeContext } from './EmailPreviewScopeContext'
-import { PersonSearchResults } from './PersonSearchResults'
 
 export function PersonSearch({ onPick }: { onPick: (person: PreviewPerson) => void }): JSX.Element {
     const scope = useContext(EmailPreviewScopeContext)
+    const { searchResults, searchResultsLoading, searchFailed } = useValues(emailPreviewPersonLogic({ scope }))
     const { setSearch } = useActions(emailPreviewPersonLogic({ scope }))
     const [search, setSearchValue] = useState('')
 
@@ -25,7 +25,19 @@ export function PersonSearch({ onPick }: { onPick: (person: PreviewPerson) => vo
                     setSearch(value)
                 }}
             />
-            <PersonSearchResults search={search} onPick={onPick} />
+            {searchResultsLoading ? (
+                <Spinner />
+            ) : search.trim() && searchFailed ? (
+                <span className="text-muted text-xs px-1">Couldn't search people. Try searching again.</span>
+            ) : search.trim() && searchResults.length === 0 ? (
+                <span className="text-muted text-xs px-1">No one matches this search.</span>
+            ) : (
+                searchResults.map((person) => (
+                    <LemonButton key={person.id} size="small" fullWidth onClick={() => onPick(person)}>
+                        {person.displayName}
+                    </LemonButton>
+                ))
+            )}
         </div>
     )
 }
