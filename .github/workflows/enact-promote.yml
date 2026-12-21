@@ -29,7 +29,7 @@ jobs:
       ENACT_BIN_TAG: v0.1.0-dev.1
       ENACT_BIN_SHA256: ad2acfd0d1c7d7f79eb0e4c5f5a1b5176ce393f55999f6b6d2605f4b35cf20f3
       TARGET_SHA: ${{ github.event.inputs.merge_sha || github.sha }}
-      ENACT_WORKFLOW_SHA256: sha256:cddcd044418b5ca53792df2cc436819fa19174ffb08aa5927e5fbe394a810226
+      ENACT_WORKFLOW_SHA256: sha256:1d813f227428a1209cbe8f4b94a0c7265a1501eb919715c57340f5720b6144c3
     steps:
       - name: Fetch and verify enact binary
         timeout-minutes: 5
