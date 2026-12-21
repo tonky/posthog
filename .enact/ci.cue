@@ -150,7 +150,7 @@ pipeline: schema.#Pipeline & {
 				timeout_minutes: 60
 				pool: {
 					cpus:      16
-					memory_mb: 13312
+					memory_mb: 12288
 					quantization: {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
@@ -171,8 +171,8 @@ pipeline: schema.#Pipeline & {
 				throughput:      2.0
 				timeout_minutes: 60
 				pool: {
-					cpus:      32
-					memory_mb: 122880
+					cpus:      28
+					memory_mb: 114688
 					quantization: {
 						label_prefix:       "tonky-ci"
 						cpu_step:           1
