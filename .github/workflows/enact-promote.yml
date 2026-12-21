@@ -87,13 +87,39 @@ jobs:
             exit 0
           fi
 
-          run_entry=""
+          # A telemetry-only PR run can succeed with its gate skipped.
+          # The publish step still requires the attested tree and parents to match the merge.
+          found_gate=false
           for attempt_i in $(seq 1 30); do
             runs_json=$(gh_api_retry "repos/${GITHUB_REPOSITORY}/actions/runs?head_sha=${pr_head_sha}&event=pull_request&per_page=100")
-            run_entry=$(printf '%s' "$runs_json" | jq -c '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success")] | sort_by(.run_number, .run_attempt) | last // empty')
-            if [ -n "$run_entry" ]; then
-              break
-            fi
+            candidates=$(printf '%s' "$runs_json" | jq -c '
+              [.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and .status == "completed" and .conclusion == "success")]
+              | sort_by(.run_number, .run_attempt) | reverse | .[]
+            ')
+            while IFS= read -r candidate; do
+              [ -n "$candidate" ] || continue
+              run_id=$(printf '%s' "$candidate" | jq -r '.id')
+              run_attempt=$(printf '%s' "$candidate" | jq -r '.run_attempt')
+              jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=30")
+              gate_conclusion=$(printf '%s' "$jobs_json" | jq -sr '
+                [.[].jobs[] | select(.name == "enact-gate")]
+                | if length == 1 then .[0].conclusion else "missing or ambiguous" end
+              ')
+              case "$gate_conclusion" in
+                success)
+                  found_gate=true
+                  break 2
+                  ;;
+                skipped)
+                  echo "enact-promote: ignoring run ${run_id} attempt ${run_attempt} because enact-gate was skipped"
+                  ;;
+                *)
+                  echo "::error::enact-promote: run ${run_id} attempt ${run_attempt} expected one green enact-gate job, got ${gate_conclusion}" >&2
+                  exit 1
+                  ;;
+              esac
+            done <<< "$candidates"
+
             in_flight=$(printf '%s' "$runs_json" | jq -r '[.workflow_runs[] | select(.path == ".github/workflows/ci.yml" and (.status == "in_progress" or .status == "queued"))] | length')
             if [ "${in_flight:-0}" -eq 0 ] || [ "$attempt_i" -eq 30 ]; then
               break
@@ -101,17 +127,8 @@ jobs:
             echo "enact-promote: waiting for in-progress .github/workflows/ci.yml run on ${pr_head_sha} (attempt ${attempt_i}/30)..."
             sleep 10
           done
-          if [ -z "$run_entry" ]; then
-            echo "::error::enact-promote: no green .github/workflows/ci.yml pull_request run found for PR head ${pr_head_sha}" >&2
-            exit 1
-          fi
-          run_id=$(printf '%s' "$run_entry" | jq -r '.id')
-          run_attempt=$(printf '%s' "$run_entry" | jq -r '.run_attempt')
-
-          jobs_json=$(gh_api_retry --paginate "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/attempts/${run_attempt}/jobs?per_page=30")
-          gate_ok=$(printf '%s' "$jobs_json" | jq -s '[.[].jobs[] | select(.name == "enact-gate" and .conclusion == "success")] | length')
-          if [ "${gate_ok:-0}" -ne 1 ]; then
-            echo "::error::enact-promote: run ${run_id} attempt ${run_attempt} expected 1 green enact-gate job, got ${gate_ok:-0}" >&2
+          if [ "$found_gate" != true ]; then
+            echo "::error::enact-promote: no green enact-gate found in a .github/workflows/ci.yml pull_request run for PR head ${pr_head_sha}" >&2
             exit 1
           fi
 
