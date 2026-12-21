@@ -124,24 +124,11 @@ describe('createSegments', () => {
         ...Array.from({ length: 19 }, (_, i) => frame(start + (i + 1) * 1000)),
     ]
 
-    const userActivityMarker = (timestamp: number): RecordingSnapshot =>
-        ({
-            windowId: 1,
-            timestamp,
-            type: 5,
-            data: { tag: '$user_activity', payload: { reason: 'voice_turn' } },
-        }) as unknown as RecordingSnapshot
-
-    it.each([
+    it('keeps a screenshot recording active through its screenshot mutations', () => {
         // Flutter and iOS screenshot recordings have no touch events, so the frames are the only activity
-        [
-            'screenshot mutations',
-            (timestamp: number) =>
-                mutation(timestamp, { src: 'data:image/webp;base64,frame', 'data-posthog-screenshot': 'true' }),
-        ],
-        ['$user_activity markers', userActivityMarker],
-    ])('keeps a recording active through its %s', (_, frame) => {
-        const snapshots = recordingWith(frame)
+        const snapshots = recordingWith((timestamp) =>
+            mutation(timestamp, { src: 'data:image/webp;base64,frame', 'data-posthog-screenshot': 'true' })
+        )
 
         const segments = createSegments(snapshots, start, start + 19000, null, mapSnapshotsToWindowId(snapshots))
 

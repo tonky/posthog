@@ -21,8 +21,6 @@ const activeSources = [
 
 const ACTIVITY_THRESHOLD_MS = 5000
 
-const USER_ACTIVITY_TAG = '$user_activity'
-
 export interface RRWebPartialData {
     href?: string
     source?: number
@@ -50,14 +48,11 @@ interface RecordingSegment {
  * Checks if an event is an active event (indicates user activity)
  */
 const isActiveEvent = (event: SnapshotEvent): boolean => {
-    const eventData = event as { type?: number; data?: { source?: number; tag?: string } } | undefined
+    const eventData = event as { type?: number; data?: { source?: number } } | undefined
     const type = eventData?.type
     const source = eventData?.data?.source
 
-    return (
-        (type === RRWebEventType.IncrementalSnapshot && activeSources.includes(source ?? -1)) ||
-        (type === RRWebEventType.Custom && eventData?.data?.tag === USER_ACTIVITY_TAG)
-    )
+    return type === RRWebEventType.IncrementalSnapshot && activeSources.includes(source ?? -1)
 }
 
 /**
