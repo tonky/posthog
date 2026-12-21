@@ -9,12 +9,14 @@ pipeline: components: {
 		environment_file: ".enact/env/rust/enve.cue"
 		root:             "."
 		cargo: {
-			workspace: "rust"
+			workspace:    "rust"
+			warm_command: "bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p affected-services -p common-dns -p keyed-stash -p common-cache -p common-ingestion-response -p posthog-replay-anonymizer'"
 		}
 		depends_on: ["root"]
 		watch_paths: [
 			"rust/Cargo.toml",
 			"rust/Cargo.lock",
+			"showcase/scripts/rust_ci_env.sh",
 			"rust/affected-services/**",
 			"rust/common/{cache,dns,ingestion-response,keyed-stash,metrics,redis}/**",
 			"rust/replay-anonymizer/**",

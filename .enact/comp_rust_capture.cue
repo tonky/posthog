@@ -9,12 +9,14 @@ pipeline: components: {
 		environment_file: ".enact/env/rust/enve.cue"
 		root:             "."
 		cargo: {
-			workspace: "rust"
+			workspace:    "rust"
+			warm_command: "bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked --lib -p capture-apm-metrics -p capture-logs -p limiters -p common-s3 -p common-hypercache -p common-kafka -p common-redis'"
 		}
 		depends_on: ["root"]
 		watch_paths: [
 			"rust/Cargo.toml",
 			"rust/Cargo.lock",
+			"showcase/scripts/rust_ci_env.sh",
 			"rust/capture-apm-metrics/**",
 			"rust/capture-logs/**",
 			"rust/capture/**",
