@@ -327,6 +327,7 @@ pipeline: {
 			"py_surveys:test",
 			"py_feature_flags:test",
 			"py_experiments:test",
+			"py_error_tracking:test",
 			"ee:test",
 			"dagster:test",
 			"base_hogql:test",
