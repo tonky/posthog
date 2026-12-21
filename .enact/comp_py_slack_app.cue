@@ -26,6 +26,7 @@ pipeline: components: {
 			"packages/owners-yaml", "packages/personhog-proto",
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
+			"services/mcp/schema",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py", ".enact/env/py-temporal",
