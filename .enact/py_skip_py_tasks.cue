@@ -123,7 +123,6 @@ pipeline: components: "py_tasks": jobs: "test": python_skip: {
 	"pixelhog": {modules: ["pixelhog"]}
 	"playwright": {modules: ["playwright"]}
 	"prance": {modules: ["prance"]}
-	"psutil": {modules: ["psutil"]}
 	"psycopg2-binary": {modules: ["psycopg2_binary"]}
 	"ptyprocess": {modules: ["ptyprocess"]}
 	"pure-eval": {modules: ["pure_eval"]}

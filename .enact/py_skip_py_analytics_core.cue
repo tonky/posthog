@@ -116,7 +116,6 @@ pipeline: components: "py_analytics_core": jobs: "test": python_skip: {
 	"polyleven": {modules: ["polyleven"]}
 	"posthog-hogland": {modules: ["posthog_hogland"]}
 	"prance": {modules: ["prance"]}
-	"psutil": {modules: ["psutil"]}
 	"psycopg2-binary": {modules: ["psycopg2_binary"]}
 	"pyarrow-stubs": {modules: ["pyarrow_stubs"]}
 	"pybreaker": {modules: ["pybreaker"]}

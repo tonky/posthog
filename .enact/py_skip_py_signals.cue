@@ -104,7 +104,6 @@ pipeline: components: "py_signals": jobs: "test": python_skip: {
 	"playwright": {modules: ["playwright"]}
 	"posthog-hogland": {modules: ["posthog_hogland"]}
 	"prance": {modules: ["prance"]}
-	"psutil": {modules: ["psutil"]}
 	"psycopg2-binary": {modules: ["psycopg2_binary"]}
 	"pyarrow-stubs": {modules: ["pyarrow_stubs"]}
 	"pybreaker": {modules: ["pybreaker"]}
