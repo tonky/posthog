@@ -36,6 +36,9 @@ pipeline: components: {
 				"products/experiments/backend/**/test_*.py",
 				"products/experiments/backend/**/*_test.py",
 			]
+			exclude: [
+				"products/experiments/backend/temporal/recalculation/test_helpers.py",
+			]
 			fallback: "none"
 		}
 		jobs: test: {

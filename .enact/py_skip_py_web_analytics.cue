@@ -21,8 +21,6 @@ pipeline: components: "py_web_analytics": jobs: "test": python_skip: {
 	"cachebox": {modules: ["cachebox"]}
 	"catalogue": {modules: ["catalogue"]}
 	"celery-redbeat": {modules: ["celery_redbeat"]}
-	"chdb": {modules: ["chdb"]}
-	"chdb-core": {modules: ["chdb_core"]}
 	"circular-dict": {modules: ["circular_dict"]}
 	"click-aliases": {modules: ["click_aliases"]}
 	"contourpy": {modules: ["contourpy"]}

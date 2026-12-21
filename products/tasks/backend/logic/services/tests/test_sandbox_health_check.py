@@ -174,9 +174,20 @@ def test_preflight_does_not_kill_its_own_shell_when_freeing_the_port(tmp_path: P
     kill = tmp_path / "kill"
     kill.write_text(f'#!/bin/bash\necho "$@" >> {tmp_path}/kill.log\n')
     kill.chmod(0o755)
+    # A real pgrep searches the whole host, so on a shared machine it also finds other jobs'
+    # agent-server processes. Stub pgrep to report the outer preflight shell's exact PID ($$).
+    pgrep = tmp_path / "pgrep"
+    pgrep.write_text('#!/bin/bash\necho "$PREFLIGHT_SHELL_PID"\n')
+    pgrep.chmod(0o755)
     script = build_agent_server_preflight_script(probe_health=True, executable_paths=())
 
-    completed = subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=60)
+    completed = subprocess.run(
+        ["bash", "-c", f"export PREFLIGHT_SHELL_PID=$$; {script}"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
 
     assert completed.returncode == 0, completed.stderr
     assert not (tmp_path / "kill.log").exists()

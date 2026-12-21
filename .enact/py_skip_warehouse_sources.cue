@@ -147,7 +147,6 @@ pipeline: components: "warehouse_sources": jobs: "test": python_skip: {
 	"polyleven": {modules: ["polyleven"]}
 	"posthog-hogland": {modules: ["posthog_hogland"]}
 	"prance": {modules: ["prance"]}
-	"psutil": {modules: ["psutil"]}
 	"psycopg2-binary": {modules: ["psycopg2_binary"]}
 	"ptyprocess": {modules: ["ptyprocess"]}
 	"pure-eval": {modules: ["pure_eval"]}

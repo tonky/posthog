@@ -49,8 +49,8 @@
          (compose mounts it); under CI (`is_ci()`) it calls the versioned ones (JSONDropKeys_v12), which upstream's
          CI copies in from posthog/user_scripts/latest_user_defined_function.xml. Both are loaded, so either mode
          runs. -->
-    <user_defined_executable_functions_config>@ROOT@/docker/clickhouse/user_defined_function.xml</user_defined_executable_functions_config>
-    <user_defined_executable_functions_config>@ROOT@/posthog/user_scripts/latest_user_defined_function.xml</user_defined_executable_functions_config>
+    <user_defined_executable_functions_config>@DATA_DIR@/udf/user_defined_function.xml</user_defined_executable_functions_config>
+    <user_defined_executable_functions_config>@DATA_DIR@/udf/latest_user_defined_function.xml</user_defined_executable_functions_config>
     <user_scripts_path>@ROOT@/posthog/user_scripts/</user_scripts_path>
 
     <!-- As docker/clickhouse/config.xml: a scheduler pool larger than the ~95 Kafka engine tables
