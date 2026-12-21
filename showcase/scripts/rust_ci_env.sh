@@ -74,12 +74,45 @@ if [ "$(uname -s)" = "Darwin" ] && [ -z "${OPENSSL_LIB_DIR:-}" ] && command -v p
     unset _ossl_lib _ossl_inc
 fi
 
+# Compare the mounted snapshot with the inputs this checkout passes to Cargo.
+_rust_report_warm_base() {
+    local manifest="$1" env_lock="${2%.cue}.lock"
+    env_lock="${env_lock#"$PWD/"}"
+    env_lock="${env_lock#./}"
+    local -a inputs=(rust/Cargo.lock "$env_lock" showcase/scripts/rust_ci_env.sh)
+    local metadata branch commit cargo_lock env_digest ci_script
+    if ! metadata="$(jq -er --arg env "$env_lock" '
+        [.branch, .commit_sha, .digests["rust/Cargo.lock"], .digests[$env],
+         .digests["showcase/scripts/rust_ci_env.sh"]]
+        | map(if type == "string" and length > 0 then . else "-" end)
+        | @tsv
+    ' "$manifest" 2>/dev/null)"; then
+        echo "rust_ci_env.sh: warm-base input comparison unavailable (manifest unreadable)" >&2
+        return 0
+    fi
+    IFS=$'\t' read -r branch commit cargo_lock env_digest ci_script <<< "$metadata"
+
+    local -a expected=("$cargo_lock" "$env_digest" "$ci_script") mismatched=() unknown=()
+    local i digest
+    for i in "${!inputs[@]}"; do
+        if [[ ! ${expected[i]} =~ ^[0-9a-f]{64}$ ]] ||
+            ! digest="$(sha256sum -- "${inputs[i]}" 2>/dev/null)"; then
+            unknown+=("${inputs[i]}")
+        elif [ "${digest%% *}" != "${expected[i]}" ]; then
+            mismatched+=("${inputs[i]}")
+        fi
+    done
+    printf 'rust_ci_env.sh: warm-base %s@%s mismatched inputs=[%s] unknown inputs=[%s]\n' \
+        "$branch" "${commit:0:12}" "${mismatched[*]:-none}" "${unknown[*]:-none}" >&2
+}
+
 # On ax102 Btrfs CoW warm-base runners, gha-dispatch mounts a per-job writable CoW snapshot
 # of the host-owned RO warm base at $ENACT_WARM_BASE (/cache/warm-base). Point Cargo at its
 # pre-warmed target dir when present (0 R2 target pack bytes, 0 3p compiles).
 if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/repo/rust/target" ] && [ -z "${CARGO_TARGET_DIR:-}" ]; then
     export CARGO_TARGET_DIR="$ENACT_WARM_BASE/repo/rust/target"
     echo "rust_ci_env.sh: using Btrfs warm-base CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >&2
+    _rust_report_warm_base "$ENACT_WARM_BASE/base-manifest.json" "$_rust_env_file"
 fi
 
 # Rust compilation caching uses ax102's host-owned RO Btrfs warm base (with
