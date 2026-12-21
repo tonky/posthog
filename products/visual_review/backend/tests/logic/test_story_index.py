@@ -172,6 +172,14 @@ class TestUploadedStoryIndex:
                 f"the story index {_MAP_HASH[:12]} could not be read",
             ),
         ],
+        ids=[
+            "valid_map",
+            "invalid_json",
+            "no_index_recorded",
+            "deep_path_dropped",
+            "huge_map_refused",
+            "storage_outage",
+        ],
     )
     def test_reads_the_map_the_newest_run_recorded(
         self, repo, metadata: dict, stored: bytes | Exception, expected
