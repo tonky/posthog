@@ -53,7 +53,6 @@ pipeline: components: "dagster": jobs: "test": python_skip: {
 	"dateparser": {modules: ["dateparser", "dateparser_cli", "dateparser_data", "dateparser_scripts"], scripts: ["dateparser-download"]}
 	"debugpy": {modules: ["debugpy"], scripts: ["debugpy", "debugpy-adapter"]}
 	"deepdiff": {modules: ["deepdiff"], scripts: ["deep"]}
-	"deltalake": {modules: ["deltalake"]}
 	"deltalite": {modules: ["deltalite"]}
 	"django-scim2": {modules: ["django_scim"]}
 	"django-stubs": {modules: ["django-stubs", "mypy_django_plugin"]}
