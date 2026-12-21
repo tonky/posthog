@@ -158,7 +158,6 @@ pipeline: {
 		"products/games/**",
 		"products/groups/**",
 		"products/growth/__init__.py",
-		"products/growth/backend/**",
 		"products/growth/frontend/**",
 		"products/growth/manifest.tsx",
 		"products/growth/package.json",
