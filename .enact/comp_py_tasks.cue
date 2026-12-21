@@ -51,7 +51,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template"]
-			pr_pass_reuse: true
+			pr_pass_reuse: false
 			tasks: [{
 				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/tasks/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
