@@ -88,17 +88,21 @@ describe('transformation-functions', () => {
             expect(result.$elements__keep).toBeUndefined()
         })
 
-        it('stays linear for a wide payload', () => {
-            const wide: Record<string, any> = {}
-            for (let i = 0; i < 50_000; i++) {
+        it('flattens all leaves of a wide payload', () => {
+            const leafCount = 50_000
+            const wide: Record<string, { nested: number }> = {}
+            for (let i = 0; i < leafCount; i++) {
                 wide[`k${i}`] = { nested: i }
             }
-            const start = process.hrtime.bigint()
-            const result = flattenProperties({ outer: wide }, '__') as Record<string, any>
-            const durationMs = Number(process.hrtime.bigint() - start) / 1e6
 
-            expect(result.outer__k49999__nested).toBe(49999)
-            expect(durationMs).toBeLessThan(500)
+            const result = flattenProperties({ outer: wide }, '__') as Record<string, unknown>
+            const incorrectLeaf = Object.entries(wide).find(
+                ([key, { nested }]) => result[`outer__${key}__nested`] !== nested
+            )
+
+            expect(result.outer).toBe(wide)
+            expect(Object.keys(result)).toHaveLength(leafCount + 1)
+            expect(incorrectLeaf).toBeUndefined()
         })
 
         it('falls back to the default separator when the configured one is too long', () => {

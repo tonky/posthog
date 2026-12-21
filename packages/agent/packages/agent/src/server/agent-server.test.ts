@@ -8,6 +8,7 @@ import {
   rm,
   writeFile,
 } from "node:fs/promises";
+import type { AddressInfo, Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type ContentBlock, RequestError } from "@agentclientprotocol/sdk";
@@ -325,12 +326,18 @@ interface NativeResumeTestServer {
   ): Promise<{ sessionId: string; warm: boolean } | null>;
 }
 
-let nextTestPort = 20000 + Math.floor(Math.random() * 20000);
-
-function getNextTestPort(): number {
-  const port = nextTestPort;
-  nextTestPort += 1;
-  return port;
+// Servers listen on port 0: the kernel hands each one a free port, so no two
+// listeners (in this file, another test file or another job on the host) can be
+// given the same one. A port picked in advance can already be taken: a random
+// 20000-40000 start overlaps Linux's ephemeral range, where every port-0 listener
+// lands (EADDRINUSE).
+function boundPort(server: AgentServer): number | undefined {
+  const address = (
+    server as unknown as {
+      server?: { address(): string | AddressInfo | null };
+    }
+  ).server?.address();
+  return address && typeof address === "object" ? address.port : undefined;
 }
 
 function circularData(): Record<string, unknown> {
@@ -475,7 +482,7 @@ it("links gateway requests to the run span exported after session shutdown", asy
   );
   const directory = await mkdtemp(join(tmpdir(), "agent-telemetry-"));
   const server = new AgentServer({
-    port: getNextTestPort(),
+    port: 0,
     jwtPublicKey: TEST_PUBLIC_KEY,
     repositoryPath: directory,
     apiUrl: "http://localhost:8000",
@@ -714,6 +721,30 @@ describe("AgentServer HTTP Mode", () => {
   let updateTaskRunCalls: unknown[];
   let port: number;
 
+  // Servers are created with port 0. Once one listens, `port` names the port it
+  // was bound to, so the tests reach it at http://localhost:${port}, even while
+  // start() is still preparing the session. `port` is only for client URLs.
+  const realStart = AgentServer.prototype.start;
+  beforeAll(() => {
+    AgentServer.prototype.start = function (this: AgentServer) {
+      let listener: Server | null = null;
+      Object.defineProperty(this, "server", {
+        configurable: true,
+        get: () => listener,
+        set: (value: Server | null) => {
+          listener = value;
+          value?.once("listening", () => {
+            port = boundPort(this) ?? port;
+          });
+        },
+      });
+      return realStart.call(this);
+    };
+  });
+  afterAll(() => {
+    AgentServer.prototype.start = realStart;
+  });
+
   // msw patches fetch process-wide. A second listen() on an already-patched
   // fetch throws, so patch once per file and reset the handlers per test.
   beforeAll(() => {
@@ -735,8 +766,7 @@ describe("AgentServer HTTP Mode", () => {
     repo = await createTestRepo("agent-server-http");
     appendLogCalls = [];
     updateTaskRunCalls = [];
-    // Use a unique high port per test to avoid reuse and browser-blocked ports.
-    port = getNextTestPort();
+    port = 0;
     // The worker routes every gateway-billed run to Go with a minted token.
     vi.stubEnv("AI_GATEWAY_URL", "http://localhost:8080");
     vi.stubEnv(
@@ -777,7 +807,7 @@ describe("AgentServer HTTP Mode", () => {
     overrides: Partial<ConstructorParameters<typeof AgentServer>[0]> = {},
   ) => {
     server = new AgentServer({
-      port,
+      port: 0,
       jwtPublicKey: TEST_PUBLIC_KEY,
       repositoryPath: repo.path,
       apiUrl: "http://localhost:8000",
@@ -1515,7 +1545,7 @@ describe("AgentServer HTTP Mode", () => {
       async (message, expected) => {
         const order: string[] = [];
         const testServer = new AgentServer({
-          port,
+          port: 0,
           jwtPublicKey: TEST_PUBLIC_KEY,
           repositoryPath: repo.path,
           apiUrl: "http://localhost:8000",
@@ -1609,7 +1639,7 @@ describe("AgentServer HTTP Mode", () => {
         order.push("flush");
       });
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -1675,7 +1705,7 @@ describe("AgentServer HTTP Mode", () => {
       const flush = vi.fn(async () => {});
       const shutdown = vi.fn(async () => {});
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -1829,7 +1859,7 @@ describe("AgentServer HTTP Mode", () => {
 
     it("still stops event ingest when terminal failure status update fails", async () => {
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -1887,7 +1917,7 @@ describe("AgentServer HTTP Mode", () => {
 
     it("leaves event ingest open for non-error stop reasons", async () => {
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -1947,7 +1977,7 @@ describe("AgentServer HTTP Mode", () => {
 
     function createUsageTestServer() {
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -2140,7 +2170,7 @@ describe("AgentServer HTTP Mode", () => {
       logWriter.register("run-1", { taskId: "task-1", runId: "run-1" });
 
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -2211,7 +2241,7 @@ describe("AgentServer HTTP Mode", () => {
       "finalizeRunTelemetry shuts down telemetry only for $mode runs",
       async ({ mode, shutdownCalls }) => {
         const testServer = new AgentServer({
-          port,
+          port: 0,
           jwtPublicKey: TEST_PUBLIC_KEY,
           repositoryPath: repo.path,
           apiUrl: "http://localhost:8000",
@@ -2246,7 +2276,7 @@ describe("AgentServer HTTP Mode", () => {
     function createFailureTestServer() {
       const appendRawLine = vi.fn();
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -3480,7 +3510,7 @@ describe("AgentServer HTTP Mode", () => {
     it("persists structured turn completion notifications", () => {
       const appendRawLine = vi.fn();
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -3516,7 +3546,7 @@ describe("AgentServer HTTP Mode", () => {
     it("skips one broadcast after the adapter emitted its own turn_complete", () => {
       const appendRawLine = vi.fn();
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -3547,7 +3577,7 @@ describe("AgentServer HTTP Mode", () => {
     it("stamps console and turn-failure fan-outs with the id persisted to the log", () => {
       const appendRawLine = vi.fn();
       const testServer = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -9048,7 +9078,7 @@ describe("AgentServer HTTP Mode", () => {
     it("includes --base flag when baseBranch is configured", async () => {
       process.env.POSTHOG_CODE_INTERACTION_ORIGIN = "slack";
       server = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -9084,7 +9114,7 @@ describe("AgentServer HTTP Mode", () => {
     it("disables auto-publish for Slack-origin runs when createPr is false", async () => {
       process.env.POSTHOG_CODE_INTERACTION_ORIGIN = "slack";
       server = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -9110,7 +9140,7 @@ describe("AgentServer HTTP Mode", () => {
       async (prUrl) => {
         process.env.POSTHOG_CODE_INTERACTION_ORIGIN = "slack";
         server = new AgentServer({
-          port,
+          port: 0,
           jwtPublicKey: TEST_PUBLIC_KEY,
           repositoryPath: repo.path,
           apiUrl: "http://localhost:8000",
@@ -9419,7 +9449,7 @@ describe("AgentServer HTTP Mode", () => {
     it("returns review-first PR context when createPr is false", async () => {
       process.env.POSTHOG_CODE_INTERACTION_ORIGIN = "slack";
       server = new AgentServer({
-        port,
+        port: 0,
         jwtPublicKey: TEST_PUBLIC_KEY,
         repositoryPath: repo.path,
         apiUrl: "http://localhost:8000",
@@ -9557,7 +9587,7 @@ describe("AgentServer pending user attachments", () => {
 
   const buildInternals = (): PendingPromptInternals => {
     server = new AgentServer({
-      port: getNextTestPort(),
+      port: 0,
       jwtPublicKey: TEST_PUBLIC_KEY,
       repositoryPath: tempDir,
       apiUrl: "http://localhost:8000",
