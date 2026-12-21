@@ -15,6 +15,8 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/tasks/backend/**",
+			"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
+			"packages/agent/packages/agent/src/utils/gateway-routing-cases.json",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
@@ -27,6 +29,8 @@ pipeline: components: {
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"services/mcp/schema",
+			"packages/agent/packages/agent/src/server/launch",
+			"packages/agent/packages/agent/src/utils",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py", ".enact/env/py-temporal",
