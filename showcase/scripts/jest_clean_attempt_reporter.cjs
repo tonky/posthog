@@ -5,6 +5,7 @@ const path = require('node:path');
 
 const SCHEMA_VERSION = 1;
 const CLEAN_MARKER = '__ENACT_CLEAN_FIRST_ATTEMPT__';
+const TARGET_MS_PREFIX = '__ENACT_TARGET_MS__';
 const SKIPPED_STATUSES = new Set(['pending', 'skipped', 'todo', 'disabled']);
 
 function isPositiveInteger(value) {
@@ -130,8 +131,37 @@ function summarizeResults(results) {
   };
 }
 
+function emitTargetTimings(results) {
+  const rawFiles = Array.isArray(results?.testResults) ? results.testResults : [];
+  const cwd = process.cwd();
+  for (const fileResult of rawFiles) {
+    if (!fileResult || fileResult.skipped || fileResult.testExecError != null) {
+      continue;
+    }
+    const testFilePath = typeof fileResult.testFilePath === 'string' ? fileResult.testFilePath : '';
+    if (!testFilePath) {
+      continue;
+    }
+    const perf = fileResult.perfStats;
+    let runtimeMs = perf && typeof perf.runtime === 'number' && Number.isFinite(perf.runtime)
+      ? perf.runtime
+      : perf && typeof perf.end === 'number' && typeof perf.start === 'number' && Number.isFinite(perf.end - perf.start)
+        ? perf.end - perf.start
+        : null;
+    if (runtimeMs == null || runtimeMs < 0) {
+      continue;
+    }
+    const ms = Math.max(1, Math.round(runtimeMs));
+    const relPath = path.relative(cwd, testFilePath).split(path.sep).join('/');
+    if (relPath && !relPath.startsWith('..')) {
+      process.stdout.write(`${TARGET_MS_PREFIX}\t${relPath}\t${ms}\n`);
+    }
+  }
+}
+
 class EnactJestCleanAttemptReporter {
   onRunComplete(_testContexts, results) {
+    emitTargetTimings(results);
     const outPath = process.env.ENACT_JEST_ATTEMPT_REPORT;
     if (!outPath) {
       return;
