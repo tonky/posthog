@@ -114,6 +114,10 @@ if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/repo/rust/target" ] &
     echo "rust_ci_env.sh: using Btrfs warm-base CARGO_TARGET_DIR=$CARGO_TARGET_DIR" >&2
     _rust_report_warm_base "$ENACT_WARM_BASE/base-manifest.json" "$_rust_env_file"
 fi
+if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/cargo/registry" ]; then
+    export CARGO_HOME="$ENACT_WARM_BASE/cargo"
+    echo "rust_ci_env.sh: using Btrfs warm-base CARGO_HOME=$CARGO_HOME" >&2
+fi
 
 # Rust compilation caching uses ax102's host-owned RO Btrfs warm base (with
 # `rust-workspace-cargo-registry` as HA fallback); sccache is retired.
