@@ -118,7 +118,7 @@ jobs:
           *) P=linux-x86_64; S_enact="b9fa55d03e517324289d3638e6736f1a36b4df81990bba440a70a9196dde6529"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="d36b6790667ddd1627d3ab768401bac8b6651daafa48181f7ee42b526bd12683" ;;
         esac
         C_enact="a5d71ffc7382"
-        tag="v0.1.0-dev.10"
+        tag="v0.1.0-dev.11"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

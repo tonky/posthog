@@ -502,6 +502,24 @@ elif [ "$#" -gt 0 ]; then
     fi
 fi
 
+# Reuse enact's already-booted service stack when available (always true on single-job CI
+# containers, and for the first concurrent Node shard locally). A non-blocking mkdir lock
+# ensures that if a second local Node shard runs concurrently in the same enact instance,
+# it falls back to its own isolated nested enve service instance instead of colliding on
+# posthog_test / test_cyclotron_node / Kafka group1.
+if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
+    primary_lock="$PWD/.enact/state/nodejs/${ENVE_INSTANCE}.primary.lock"
+    mkdir -p "$(dirname "$primary_lock")"
+    if mkdir "$primary_lock" 2>/dev/null; then
+        trap 'rmdir "$primary_lock" 2>/dev/null || true' EXIT
+        echo "[$shard] reusing enact service instance $ENVE_INSTANCE (0s nested service boot)" >&2
+        status=0
+        NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
+            bash showcase/scripts/run_nodejs_tests.sh "$@" || status=$?
+        exit "$status"
+    fi
+fi
+
 # The shard's instance: the run's (enact's enact-<n>, else enve's default) and the shard's
 # service slot, which no other running shard of the run holds.
 # Fresh, as a CI runner's services (enve starts from empty data unless --keep-data): a

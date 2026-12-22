@@ -6,7 +6,26 @@
 set -euo pipefail
 data=${DATA_DIR:?DATA_DIR is the instance data dir enve gives a service}
 root=$PWD
-sed -e "s|@DATA_DIR@|$data|g" -e "s|@ROOT@|$root|g" "$data/config.template.xml" > "$data/config.xml"
+if [ -n "${ENACT_CLICKHOUSE_MAX_MEMORY_BYTES:-}" ]; then
+    max_server_mem="$ENACT_CLICKHOUSE_MAX_MEMORY_BYTES"
+elif [ -n "${CI:-}" ]; then
+    max_server_mem=4294967296
+else
+    host_mem=0
+    if [ "$(uname -s)" = "Darwin" ]; then
+        host_mem=$(sysctl -n hw.memsize 2>/dev/null || echo 0)
+    elif [ -r /proc/meminfo ]; then
+        host_mem=$(awk '/^MemTotal:/ { printf "%.0f", $2 * 1024 }' /proc/meminfo 2>/dev/null || echo 0)
+    fi
+    # Local pooled ClickHouse serves many concurrent shards: 25% of host RAM, clamped to [4 GiB, 16 GiB].
+    max_server_mem=$(( host_mem / 4 ))
+    if [ "$max_server_mem" -lt 4294967296 ]; then
+        max_server_mem=4294967296
+    elif [ "$max_server_mem" -gt 17179869184 ]; then
+        max_server_mem=17179869184
+    fi
+fi
+sed -e "s|@DATA_DIR@|$data|g" -e "s|@ROOT@|$root|g" -e "s|@MAX_SERVER_MEMORY_USAGE@|$max_server_mem|g" "$data/config.template.xml" > "$data/config.xml"
 # Upstream's users and profiles (docker/clickhouse/users-dev.xml, which compose mounts as
 # users.xml), through a link in the data dir: ClickHouse merges the users.d/ beside a users
 # file over it, so overrides go to the data dir and the checkout stays upstream's.
