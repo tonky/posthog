@@ -202,11 +202,7 @@ export class SegmentDestinationExecutorService {
                 addLog('debug', 'config', config)
             }
 
-            const actionName = config.internal_partner_action
-            const action =
-                typeof actionName === 'string' && Object.hasOwn(segmentDestination.destination.actions, actionName)
-                    ? segmentDestination.destination.actions[actionName]
-                    : undefined
+            const action = segmentDestination.destination.actions[config.internal_partner_action]
 
             if (!action) {
                 throw new Error(`Action ${config.internal_partner_action} not found`)
