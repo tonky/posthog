@@ -145,19 +145,19 @@ func (v *GeoView) View() string {
 	sorted := v.aggregated()
 
 	separatorStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.AdaptiveColor{Light: "#CCCCCC", Dark: "#6E6E6E"})
+		Foreground(lipgloss.AdaptiveColor{Light: "#CCCCCC", Dark: "#444444"})
 	countStyle := lipgloss.NewStyle().
 		Foreground(lipgloss.AdaptiveColor{Light: "#555555", Dark: "#999999"})
 	emptyStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#A0A0A0"})
+		Foreground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#666666"})
 
 	barStyle := lipgloss.NewStyle().
 		Border(lipgloss.NormalBorder(), true, false, false, false).
-		BorderForeground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#6E6E6E"}).
+		BorderForeground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#444444"}).
 		Width(v.width)
 
 	labelStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#A0A0A0"})
+		Foreground(lipgloss.AdaptiveColor{Light: "#888888", Dark: "#666666"})
 
 	label := labelStyle.Render("Events by country/min: ")
 	labelWidth := lipgloss.Width(label)
