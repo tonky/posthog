@@ -30,6 +30,7 @@ pipeline: components: {
 		// STPyV8 (used by products/cdp/backend/templates/reddit/test_template_reddit_pixel.py)
 		// publishes no aarch64-linux wheel.
 		arch:             "x86_64"
+		arch_reason:      "STPyV8 (used by products/cdp/backend/templates/reddit/test_template_reddit_pixel.py) publishes no aarch64-linux wheel"
 		shards:           2
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
