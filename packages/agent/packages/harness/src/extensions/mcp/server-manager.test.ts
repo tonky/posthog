@@ -443,8 +443,10 @@ describe("ServerManager", () => {
         }
         expect(manager.getServer("demo")?.state).toBe("ready");
 
-        // Stop touching: server disconnects once the renewed 30ms deadline elapses.
-        await vi.advanceTimersByTimeAsync(35);
+        // Stop touching: ServerManager polls every 30ms (90ms sees 10ms idle; 120ms sees 40ms idle).
+        await vi.advanceTimersByTimeAsync(39);
+        expect(manager.getServer("demo")?.state).toBe("ready");
+        await vi.advanceTimersByTimeAsync(1);
         expect(manager.getServer("demo")?.state).toBe("stopped");
 
         // Idle disconnect must not schedule a reconnect.
