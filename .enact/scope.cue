@@ -1,10 +1,5 @@
 package replay
 
-_py_wrapper_rules: [
-	{match: ["showcase/scripts/run_sharded_pytest.sh", "showcase/scripts/run_sharded_pytest.py", "showcase/scripts/product_pytest.py"], action: "full_component"},
-	{match: ["**"], engine: "reach"},
-]
-
 pipeline: {
 	// Include `bin` in every sparse cone (repo toolchain directory) and ignore unonboarded paths.
 	workspace_scope: {

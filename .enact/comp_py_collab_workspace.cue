@@ -42,7 +42,6 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 6144}
 		record_resources: {cpus: 2, memory_mb: 6144}
 		target_scope: {
-			rules:          _py_wrapper_rules
 			default_target: "products/messaging/backend"
 			tests: [
 				"products/messaging/backend/**/test_*.py",

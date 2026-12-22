@@ -123,7 +123,7 @@ pipeline: schema.#Pipeline & {
 				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
 				host_id:         "ibp8"
 				tier:            "dedicated"
-				available:       1
+				available:       0
 				cost_per_min:    0.010
 				timeout_minutes: 60
 				pool: {
@@ -144,7 +144,7 @@ pipeline: schema.#Pipeline & {
 				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
 				host_id:         "l7"
 				tier:            "dedicated"
-				available:       1
+				available:       0
 				cost_per_min:    0.006
 				throughput:      1.35
 				timeout_minutes: 60

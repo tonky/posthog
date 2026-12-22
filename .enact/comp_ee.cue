@@ -33,7 +33,6 @@ pipeline: components: {
 		resources:        {cpus: 3.0, memory_mb: 5120}
 		record_resources: {cpus: 3.0, memory_mb: 5120}
 		target_scope: {
-			rules:          _py_wrapper_rules
 			tests: [
 				"ee/**/test_*.py",
 				"ee/**/*_test.py",

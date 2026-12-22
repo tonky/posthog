@@ -40,7 +40,6 @@ pipeline: components: {
 		resources:        {cpus: 3.0, memory_mb: 6144}
 		record_resources: {cpus: 3.0, memory_mb: 6144}
 		target_scope: {
-			rules:          _py_wrapper_rules
 			tests: [
 				"posthog/dags/**/test_*.py",
 				"posthog/dags/**/*_test.py",
