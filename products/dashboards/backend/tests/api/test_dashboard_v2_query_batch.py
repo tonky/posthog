@@ -702,7 +702,12 @@ class TestQueryBatchRuns(_QueryBatchMixin, NonAtomicAPIBaseTest):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_frames_format_draws_hogql_and_a_table_node_as_frames(self) -> None:
-        sql = "select toStartOfDay(now()) as day, 'web' as app, 2 as n union all select toStartOfDay(now()), 'api', 3"
+        sql = (
+            "select day, app, n from ("
+            "select toStartOfDay(now()) as day, 'web' as app, 2 as n "
+            "union all select toStartOfDay(now()) as day, 'api' as app, 3 as n"
+            ") order by n asc"
+        )
         queries = [
             {"target": {"refId": "sql", "language": "hogql", "query": sql, "legend": "{{app}}"}, "time": _LAST_7_DAYS},
             _insight("$pageview"),

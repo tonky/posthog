@@ -113,49 +113,68 @@ def test_cancelling_a_batch_export_run(client: HttpClient, temporal, organizatio
     """Test cancelling a BatchExportRun."""
     client.force_login(user)
 
+    import time
+
+    release_producer = asyncio.Event()
     with patch("products.batch_exports.backend.temporal.pipeline.producer.Producer.start") as mock_producer_start:
-        # Mock the producer to sleep so we can test cancellation
-        async def mock_sleep(*args, **kwargs):
-            await asyncio.sleep(30)
+        # Hold the producer open until cancelled or torn down (bounded safety timeout).
+        async def mock_hold(*args, **kwargs):
+            await asyncio.wait_for(release_producer.wait(), timeout=60)
             return None
 
-        mock_producer_start.side_effect = mock_sleep
+        mock_producer_start.side_effect = mock_hold
 
-        batch_export = create_batch_export_ok(
-            client,
-            team.pk,
-            s3_batch_export_data,
-        )
-        batch_export_id = batch_export["id"]
+        try:
+            batch_export = create_batch_export_ok(
+                client,
+                team.pk,
+                s3_batch_export_data,
+            )
+            batch_export_id = batch_export["id"]
 
-        # ensure there is data to backfill, otherwise validation will fail
-        _create_event(
-            team=team,
-            event="$pageview",
-            distinct_id="person_1",
-            timestamp=dt.datetime(2023, 10, 23, 0, 1, 0, tzinfo=dt.UTC),
-        )
-        flush_persons_and_events()
+            # ensure there is data to backfill, otherwise validation will fail
+            _create_event(
+                team=team,
+                event="$pageview",
+                distinct_id="person_1",
+                timestamp=dt.datetime(2023, 10, 23, 0, 1, 0, tzinfo=dt.UTC),
+            )
+            flush_persons_and_events()
 
-        start_at = "2023-10-23T00:00:00+00:00"
-        end_at = "2023-10-24T00:00:00+00:00"
-        backfill_batch_export_ok(client, team.pk, batch_export_id, start_at, end_at)
+            start_at = "2023-10-23T00:00:00+00:00"
+            end_at = "2023-10-24T00:00:00+00:00"
+            backfill_batch_export_ok(client, team.pk, batch_export_id, start_at, end_at)
 
-        # In order for a run to be cancelable we need a running workflow execution
-        _ = wait_for_workflow_executions(temporal, query=f'TemporalScheduledById="{batch_export_id}"')
+            # In order for a run to be cancelable we need a running workflow execution
+            _ = wait_for_workflow_executions(temporal, query=f'TemporalScheduledById="{batch_export_id}"')
 
-        data = get_batch_export_runs_ok(client, team.pk, batch_export_id)
-        assert len(data["results"]) == 1
-        run = data["results"][0]
-        assert run["status"] == "Running"
+            # Poll through empty results and "Starting" until exactly one row reaches "Running".
+            terminal_statuses = {"Completed", "Failed", "FailedRetryable", "Cancelled", "TimedOut", "ContinuedAsNew"}
+            deadline = time.monotonic() + 30.0
+            last_results: list[dict] = []
+            run = None
+            while time.monotonic() < deadline:
+                data = get_batch_export_runs_ok(client, team.pk, batch_export_id)
+                last_results = data["results"]
+                if len(last_results) == 1:
+                    st = last_results[0]["status"]
+                    if st == "Running":
+                        run = last_results[0]
+                        break
+                    if st in terminal_statuses:
+                        raise AssertionError(f"BatchExportRun reached terminal status {st!r} before Running: {last_results}")
+                time.sleep(0.05)
+            assert run is not None, f"Timed out waiting for BatchExportRun to reach Running; last observed: {last_results}"
 
-        data = cancel_batch_export_run_ok(client, team.pk, batch_export_id, run["id"])
-        assert data["cancelled"] is True
+            data = cancel_batch_export_run_ok(client, team.pk, batch_export_id, run["id"])
+            assert data["cancelled"] is True
 
-        data = get_batch_export_runs_ok(client, team.pk, batch_export_id)
-        assert len(data["results"]) == 1
-        run = data["results"][0]
-        assert run["status"] == "Cancelled"
+            data = get_batch_export_runs_ok(client, team.pk, batch_export_id)
+            assert len(data["results"]) == 1
+            run = data["results"][0]
+            assert run["status"] == "Cancelled"
+        finally:
+            release_producer.set()
 
 
 @pytest.mark.parametrize("ordering", [None, "-data_interval_start"])

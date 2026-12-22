@@ -419,33 +419,41 @@ describe("ServerManager", () => {
     });
 
     it("touch() resets the idle countdown", async () => {
+      vi.useFakeTimers();
       const mock = createMockMcpServer([ECHO_TOOL]);
-      const manager = new ServerManager(
-        makeConfig({
-          mcpServers: {
-            demo: {
-              command: "unused",
-              lifecycle: "lazy",
-              idleTimeoutMs: 30,
+      try {
+        const manager = new ServerManager(
+          makeConfig({
+            mcpServers: {
+              demo: {
+                command: "unused",
+                lifecycle: "lazy",
+                idleTimeoutMs: 30,
+              },
             },
-          },
-        }),
-        { transportFactory: mock.transportFactory },
-      );
+          }),
+          { transportFactory: mock.transportFactory },
+        );
 
-      await manager.startServer("demo", "/workspace");
-      const touchInterval = setInterval(() => manager.touch("demo"), 10);
-      await sleep(80);
-      clearInterval(touchInterval);
-      expect(manager.getServer("demo")?.state).toBe("ready");
+        await manager.startServer("demo", "/workspace");
+        // Advance past the original 30ms deadline while touching every 10ms.
+        for (let i = 0; i < 8; i++) {
+          await vi.advanceTimersByTimeAsync(10);
+          manager.touch("demo");
+        }
+        expect(manager.getServer("demo")?.state).toBe("ready");
 
-      await vi.waitFor(
-        () => {
-          expect(manager.getServer("demo")?.state).toBe("stopped");
-        },
-        { timeout: 2_000 },
-      );
-      await mock.close();
+        // Stop touching: server disconnects once the renewed 30ms deadline elapses.
+        await vi.advanceTimersByTimeAsync(35);
+        expect(manager.getServer("demo")?.state).toBe("stopped");
+
+        // Idle disconnect must not schedule a reconnect.
+        await vi.advanceTimersByTimeAsync(50);
+        expect(mock.connectionCount()).toBe(1);
+      } finally {
+        vi.useRealTimers();
+        await mock.close();
+      }
     });
 
     it("never applies to eager servers", async () => {
