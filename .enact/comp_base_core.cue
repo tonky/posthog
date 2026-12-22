@@ -79,7 +79,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE PYTEST_ADDOPTS=\"-k 'not test_events_json_table_uses_dedicated_kafka_consumer_group'\" ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "seaweedfs", "kafka"]
