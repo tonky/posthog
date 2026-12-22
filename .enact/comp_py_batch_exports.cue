@@ -41,6 +41,10 @@ pipeline: components: {
 			exclude: [
 				// Heavy Temporal destination workflow integration tests (25+ min); onboarded separately.
 				"products/batch_exports/backend/tests/temporal/**",
+				// Vendor-credential-only destination tests (skip all items without live cloud creds).
+				"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",
+				"products/batch_exports/backend/tests/destination_tests/test_databricks_destination_tests.py",
+				"products/batch_exports/backend/tests/destination_tests/test_snowflake_destination_tests.py",
 			]
 			fallback: "none"
 		}
