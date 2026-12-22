@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+# canary: narrow mixed-arch gate 85 commit 1
+# canary: narrow mixed-arch gate 85 commit 2
 SCRIPT = Path(__file__).with_name("check_sdk_majors.py")
 spec = importlib.util.spec_from_file_location("check_sdk_majors", SCRIPT)
 guard = importlib.util.module_from_spec(spec)
