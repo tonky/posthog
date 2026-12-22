@@ -33,6 +33,7 @@ profiles: dev: schema.#Profile & {
 		{pname: "gitMinimal"},
 		{pname: "gcc-unwrapped", attr: "gcc-unwrapped.lib"},
 		{pname: "rdkafka", libraries: true},
+		tools.RdkafkaHeaders,
 		{pname: "openmp", attr: "llvmPackages.openmp", libraries: true, platforms: ["aarch64-darwin"]},
 		{pname: "jq"},
 		// rust/bin/migrate-entry and test_databases.sh invoke sqlx.
