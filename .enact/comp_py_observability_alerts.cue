@@ -50,6 +50,15 @@ pipeline: components: {
 				"products/apm/backend/**/test_*.py",
 				"products/apm/backend/**/*_test.py",
 			]
+			exclude: [
+				// 0-byte empty placeholder files upstream (collect 0 pytest items).
+				"products/metrics/backend/tests/test_logic.py",
+				"products/metrics/backend/tests/test_models.py",
+				"products/metrics/backend/tests/test_presentation.py",
+				"products/metrics/backend/tests/test_tasks.py",
+				"products/tracing/backend/tests/test_presentation.py",
+				"products/tracing/backend/tests/test_tasks.py",
+			]
 			fallback: "none"
 		}
 		jobs: test: {

@@ -310,3 +310,33 @@ TzdirShim: schema.#GenericBuildSpec & {
 		gcc -shared -fPIC -O2 -fno-stack-protector "$src/tzdir_shim.c" -o "$out/lib/tzdir-shim-v2.so"
 		"""
 }
+
+// Exposes rdkafka.dev/include/librdkafka/*.h at $out/include/*.h so node-rdkafka
+// (BUILD_LIBRDKAFKA=0) finds bare `#include "rdkafkacpp.h"` on CPATH.
+RdkafkaHeaders: schema.#GenericBuildSpec & {
+	pname:   "rdkafka-headers"
+	version: "2.15.0"
+	src:     "../../../enve/rdkafka-headers"
+	buildInputs: [
+		{pname: "rdkafka", attr: "rdkafka.dev"},
+		{pname: "coreutils"},
+	]
+	buildScript: """
+		set -eu
+		mkdir -p "$out/include"
+		IFS=':'
+		found=0
+		for dir in ${CPATH:-}; do
+			if [ -d "$dir/librdkafka" ]; then
+				cp -a "$dir/librdkafka"/. "$out/include/"
+				found=1
+				break
+			fi
+		done
+		if [ "$found" -ne 1 ]; then
+			echo "ERROR: librdkafka headers not found in CPATH=${CPATH:-}" >&2
+			exit 1
+		fi
+		test -f "$out/include/rdkafkacpp.h"
+		"""
+}

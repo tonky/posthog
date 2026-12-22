@@ -999,12 +999,15 @@ def extract_clean_target_ms(
 ) -> list[tuple[str, int]]:
     """Extract `(repo_relative_file, total_ms)` for strictly clean-passing files from `timings-*.json`.
 
-    Follows enact's clean-only contract (`050-sol`, `053-sol`, `217-sol`):
+    Follows enact's clean-only contract (`050-sol`, `053-sol`, `217-sol`, `069`):
     - Requires `schema == 1`, `exit_code == 0`, matching `run_id` (when `expected_run_id` is set),
       and a mapping of `tests`.
     - Aggregates `setup + call + teardown` seconds per repo-relative file.
+    - Requires at least 1 clean-passing node (`call.outcome == "passed"`, `attempts == 1`, no
+      `wasxfail`) and allows ordinary `skipped` nodes alongside passing nodes (still excluding
+      all-skipped files).
     - Excludes any file containing a failed, errored, rerun, retried (`attempts != 1`),
-      skipped, xfailed, `wasxfail` (including non-strict XPASS), or call-less node.
+      xfailed, or `wasxfail` (including non-strict XPASS) node.
     - Never modifies `report` or synthesizes verdicts for missing/non-passing files.
     """
     if report.get("schema") != 1 or report.get("exit_code") != 0:
@@ -1016,6 +1019,7 @@ def extract_clean_target_ms(
         return []
 
     file_seconds: dict[str, float] = {}
+    clean_passed_nodes: dict[str, int] = {}
     dirty_files: set[str] = set()
 
     for nodeid, phases in tests.items():
@@ -1029,26 +1033,30 @@ def extract_clean_target_ms(
             dirty_files.add(repo_file)
             continue
 
-        call_phase = phases.get("call")
-        if not isinstance(call_phase, Mapping) or call_phase.get("outcome") != "passed":
-            dirty_files.add(repo_file)
-            continue
-
         node_sec = 0.0
         node_clean = True
+        has_skipped_phase = False
         for phase_data in phases.values():
-            if not isinstance(phase_data, Mapping) or phase_data.get("outcome") != "passed":
+            if not isinstance(phase_data, Mapping):
                 node_clean = False
                 break
+            outcome = phase_data.get("outcome")
+            if outcome not in ("passed", "skipped"):
+                node_clean = False
+                break
+            if outcome == "skipped":
+                has_skipped_phase = True
             if (
                 phase_data.get("had_rerun")
-                or phase_data.get("had_non_passing")
                 or phase_data.get("had_wasxfail")
                 or phase_data.get("wasxfail") is not None
             ):
                 node_clean = False
                 break
-            if "final_outcome" in phase_data and phase_data.get("final_outcome") != "passed":
+            if outcome == "passed" and phase_data.get("had_non_passing"):
+                node_clean = False
+                break
+            if "final_outcome" in phase_data and phase_data.get("final_outcome") != outcome:
                 node_clean = False
                 break
             attempts = phase_data.get("attempts", 1)
@@ -1064,11 +1072,25 @@ def extract_clean_target_ms(
         if not node_clean:
             dirty_files.add(repo_file)
             continue
+
+        call_phase = phases.get("call")
+        is_clean_pass = (
+            not has_skipped_phase
+            and isinstance(call_phase, Mapping)
+            and call_phase.get("outcome") == "passed"
+        )
+        if not is_clean_pass and not has_skipped_phase:
+            # Call-less node that wasn't skipped.
+            dirty_files.add(repo_file)
+            continue
+
+        if is_clean_pass:
+            clean_passed_nodes[repo_file] = clean_passed_nodes.get(repo_file, 0) + 1
         file_seconds[repo_file] = file_seconds.get(repo_file, 0.0) + node_sec
 
     out: list[tuple[str, int]] = []
     for repo_file in sorted(file_seconds):
-        if repo_file in dirty_files:
+        if repo_file in dirty_files or clean_passed_nodes.get(repo_file, 0) < 1:
             continue
         total_sec = file_seconds[repo_file]
         if total_sec <= 0.0:

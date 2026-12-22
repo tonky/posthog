@@ -16,7 +16,7 @@
          index_mark_cache_size / primary_index_cache_size to 5 GiB each, and memory_worker_use_cgroup
          to 1 (which mistakes sibling Postgres/Kafka/Temporal/pytest cgroup memory.current for
          ClickHouse's own RSS and rejects queries at 1.2 GiB actual ClickHouse usage). -->
-    <max_server_memory_usage>4294967296</max_server_memory_usage>
+    <max_server_memory_usage>@MAX_SERVER_MEMORY_USAGE@</max_server_memory_usage>
     <max_server_memory_usage_to_ram_ratio>0.75</max_server_memory_usage_to_ram_ratio>
     <memory_worker_use_cgroup>0</memory_worker_use_cgroup>
     <memory_worker_dynamic_hard_limit>0</memory_worker_dynamic_hard_limit>

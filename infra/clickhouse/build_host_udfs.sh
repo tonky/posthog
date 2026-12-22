@@ -35,8 +35,9 @@ for name in "${go_udfs[@]}"; do
         -o "$root/$out/.${name}_darwin_$arch.tmp" "./cmd/$name")
 done
 # Its own target dir, whatever CARGO_TARGET_DIR the caller's environment holds.
-cargo build --release --locked --manifest-path funnel-udf/Cargo.toml --target-dir funnel-udf/target
-cp funnel-udf/target/release/funnels "$out/.aggregate_funnel_darwin_$arch.tmp"
+udf_target_dir="$out/funnel-udf-target"
+cargo build --release --locked --manifest-path funnel-udf/Cargo.toml --target-dir "$udf_target_dir"
+cp "$udf_target_dir/release/funnels" "$out/.aggregate_funnel_darwin_$arch.tmp"
 # Renamed into place only now: a pooled UDF process copies its binary on start (run_udf.sh), and a
 # half-built set never takes the stamp.
 for name in "${go_udfs[@]}" aggregate_funnel; do

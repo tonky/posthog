@@ -18,6 +18,8 @@ profiles: dev: schema.#Profile & {
 		{pname: "ripgrep"},
 		{pname: "bash"},
 		{pname: "coreutils"},
+		// flock for frontend/src/scenes/terminal tests on macOS and Linux.
+		{pname: "util-linux"},
 	]
 
 	environment: {

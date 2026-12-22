@@ -53,6 +53,15 @@ pipeline: components: {
 				"products/platform_features/backend/**/test_*.py",
 				"products/platform_features/backend/**/*_test.py",
 			]
+			exclude: [
+				// 0-byte empty placeholder files upstream (collect 0 pytest items).
+				"products/access_control/backend/tests/test_logic.py",
+				"products/access_control/backend/tests/test_presentation.py",
+				"products/access_control/backend/tests/test_tasks.py",
+				"products/legal_documents/backend/tests/test_models.py",
+				"products/legal_documents/backend/tests/test_presentation.py",
+				"products/legal_documents/backend/tests/test_tasks.py",
+			]
 			fallback: "none"
 		}
 		jobs: test: {
