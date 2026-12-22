@@ -18,6 +18,7 @@ class TestTemplateRedditAds(BaseSiteDestinationFunctionTest):
     }
     track_fn = "rdt"
 
+    # canary: PR #119 pass-reuse leaf 1
     def test_pageview(self):
         event_id, calls = self._process_event("$pageview", {}, {"email": TEST_EMAIL})
 
