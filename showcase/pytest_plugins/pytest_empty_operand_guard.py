@@ -354,8 +354,10 @@ def _install_vendor_gate_attestation(config) -> None:
 def pytest_configure(config) -> None:
     config._enact_empty_operand_seen = set()
     config._enact_deselected_reasons = {}
-    config._enact_attested_deselections = {}
-    config._enact_active_collection_policies = {}
+    if not isinstance(getattr(config, "_enact_attested_deselections", None), dict):
+        config._enact_attested_deselections = {}
+    if not isinstance(getattr(config, "_enact_active_collection_policies", None), dict):
+        config._enact_active_collection_policies = {}
 
 
 @_tryfirst

@@ -3,6 +3,8 @@
 Replaces raw `--deselect` and `PYTEST_ADDOPTS=-k` flags with an explicit,
 digest-attested collection policy so enact can prove exact coverage without
 marking quarantined files as partial/unverified.
+
+See `targets/posthog-onboard/LEARNINGS.md` for per-case quarantine reasons.
 """
 
 from __future__ import annotations
@@ -26,23 +28,23 @@ POLICY_DIGEST = hashlib.sha256(
     json.dumps(sorted(EXACT_EXCLUDED_NODEIDS)).encode("utf-8")
 ).hexdigest()
 
+_MISSING = object()
 
-def pytest_configure(config) -> None:
+
+def _ensure_policy_registered(config) -> None:
     policies = getattr(config, "_enact_active_collection_policies", None)
-    if policies is None:
+    if not isinstance(policies, dict):
         policies = {}
         config._enact_active_collection_policies = policies
     policies[POLICY_ID] = POLICY_DIGEST
 
-    deselections = getattr(config, "_enact_attested_deselections", None)
-    if deselections is None:
-        deselections = {}
-        config._enact_attested_deselections = deselections
-    for nid in EXACT_EXCLUDED_NODEIDS:
-        deselections[nid] = (POLICY_ID, POLICY_DIGEST)
+
+def pytest_configure(config) -> None:
+    _ensure_policy_registered(config)
 
 
 def pytest_collection_modifyitems(config, items) -> None:
+    _ensure_policy_registered(config)
     kept = []
     deselected = []
     for item in items:
@@ -52,4 +54,18 @@ def pytest_collection_modifyitems(config, items) -> None:
             kept.append(item)
     if deselected:
         items[:] = kept
-        config.hook.pytest_deselected(items=deselected)
+        attested = getattr(config, "_enact_attested_deselections", None)
+        if not isinstance(attested, dict):
+            attested = {}
+            config._enact_attested_deselections = attested
+        prior = {item.nodeid: attested.get(item.nodeid, _MISSING) for item in deselected}
+        for item in deselected:
+            attested[item.nodeid] = (POLICY_ID, POLICY_DIGEST)
+        try:
+            config.hook.pytest_deselected(items=deselected)
+        finally:
+            for nodeid, prev in prior.items():
+                if prev is _MISSING:
+                    attested.pop(nodeid, None)
+                else:
+                    attested[nodeid] = prev

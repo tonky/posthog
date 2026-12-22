@@ -31,6 +31,7 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
+			rules:          _py_wrapper_rules
 			default_target: "products/visual_review/backend"
 			tests: [
 				"products/visual_review/backend/**/test_*.py",

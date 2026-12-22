@@ -38,6 +38,7 @@ pipeline: components: {
 		resources:        {cpus: 2.0, memory_mb: 5120}
 		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
+			rules:          _py_wrapper_rules
 			tests: [
 				"posthog/temporal/**/test_*.py",
 				"posthog/temporal/**/*_test.py",
