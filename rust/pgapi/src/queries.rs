@@ -1,6 +1,7 @@
 //! The data layer: every question the REST API and the MCP tools can answer, as
 //! functions over the stats DB returning JSON. Keep SQL here so both surfaces stay
 //! in lock-step and the API layer is thin.
+//! Canary comment: verify warm-sccache and consumer_scope narrowing on pgapi.
 
 use crate::db::Db;
 use anyhow::{anyhow, Result};
