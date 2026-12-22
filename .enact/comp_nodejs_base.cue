@@ -102,7 +102,6 @@ pipeline: components: {
 			"showcase/scripts/build_hogvm.sh",
 			"showcase/scripts/exclusive.sh",
 			"showcase/scripts/native_addon_cache.py",
-			"showcase/scripts/rust_ci_env.sh",
 			"common/plugin_transpiler/**",
 			"common/replay-headless/**",
 			"proto/**",
