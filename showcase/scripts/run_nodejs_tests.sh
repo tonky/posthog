@@ -203,6 +203,7 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
     done
     if [ -n "$_ch_schema" ]; then
+        clickhouse-client --port "$CLICKHOUSE_TCP_PORT" -q "DROP DATABASE IF EXISTS posthog_test SYNC"
         sed "s|__ENACT_KAFKA_HOSTS__|${KAFKA_HOSTS}|g" "$_ch_schema" \
             | clickhouse-client --port "$CLICKHOUSE_TCP_PORT" --multiquery
     else
