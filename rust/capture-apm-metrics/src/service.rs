@@ -17,9 +17,7 @@ use bytes::Bytes;
 use capture_logs::authorizer::{Authorizer, Signal};
 use capture_logs::kafka::KafkaSink;
 use capture_logs::metric_record::{flatten_metric, sum_kafka_metric_row_bytes, KafkaMetricRow};
-use capture_logs::service::{
-    check_metrics_expansion, export_success_response, parse_otel_metrics_message,
-};
+use capture_logs::service::{export_success_response, parse_otel_metrics_message};
 use common_compression::{decompress_gzip_capped, has_gzip_magic_header, CompressionError};
 use opentelemetry_proto::tonic::collector::metrics::v1::ExportMetricsServiceRequest;
 use prost::Message;
@@ -36,7 +34,6 @@ pub struct MetricsService {
     pub(crate) sink: KafkaSink,
     pub(crate) authorizer: Authorizer,
     pub(crate) max_request_body_size_bytes: usize,
-    pub(crate) max_expanded_request_bytes: usize,
     pub(crate) remote_write_max_expanded_bytes: u64,
     pub(crate) series_label_gate: Arc<SeriesLabelGate>,
     pub(crate) label_cardinality: Arc<LabelCardinality>,
@@ -55,7 +52,6 @@ impl MetricsService {
         kafka_sink: KafkaSink,
         authorizer: Authorizer,
         max_request_body_size_bytes: usize,
-        max_expanded_request_bytes: usize,
         remote_write_max_expanded_bytes: u64,
         series_label_gate: Arc<SeriesLabelGate>,
         label_cardinality: Arc<LabelCardinality>,
@@ -66,7 +62,6 @@ impl MetricsService {
             sink: kafka_sink,
             authorizer,
             max_request_body_size_bytes,
-            max_expanded_request_bytes,
             remote_write_max_expanded_bytes,
             series_label_gate,
             label_cardinality,
@@ -158,8 +153,6 @@ pub async fn export_metrics_http(
             }
         },
     };
-
-    check_metrics_expansion(&export_request, service.max_expanded_request_bytes)?;
 
     let mut rows: Vec<KafkaMetricRow> = Vec::new();
     let mut timestamps_overridden: u64 = 0;
