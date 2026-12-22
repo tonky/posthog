@@ -37,29 +37,6 @@ MACOS_CHDB_EXCLUDED: tuple[str, ...] = (
     "products/web_analytics/dags/tests/test_web_preaggregated_asset_checks.py",
 )
 
-# Exact per-case quarantine matching `base:test` `target_scope.not_run` in `.enact/components.cue`.
-# Keeps the other 37 passing node IDs in `test_markdown_safety.py` active while leaving its 1.0s ReDoS timeout untouched.
-CORE_CASE_DESELECTS: tuple[tuple[str, str], ...] = (
-    (
-        "posthog/helpers/test_markdown_safety.py",
-        "posthog/helpers/test_markdown_safety.py::TestStripExternalLinks::test_non_posthog_urls_defanged_9_leading_bracket_run",
-    ),
-    (
-        "posthog/clickhouse/test/test_cluster.py",
-        "posthog/clickhouse/test/test_cluster.py::test_exception_summary",
-    ),
-    # Upstream 90-day ClickHouse TTL date-bomb: test hardcodes BEFORE=2026-09-17 against
-    # LOG_ENTRIES_TTL_DAYS=90, so the kept row expires on 2026-12-16 during lightweight DELETE.
-    (
-        "products/cdp/backend/test/test_destination_debug_logs.py",
-        "products/cdp/backend/test/test_destination_debug_logs.py::TestDestinationDebugLogs::test_deletes_from_aux_data_table_on_the_local_node_when_topology_collapses",
-    ),
-    (
-        "posthog/clickhouse/test/test_cluster.py",
-        "posthog/clickhouse/test/test_cluster.py::test_lightweight_delete",
-    ),
-)
-
 SIGNALS_PRELOAD_SNIPPET = (
     'import sys, pytest; '
     'P=type("P",(),{"pytest_collection":lambda self: '
@@ -407,6 +384,8 @@ def build_plugins(env: Mapping[str, str]) -> list[str]:
         "pytest_unmarked_db_setup",
         "-p",
         "pytest_query_tags",
+        "-p",
+        "pytest_attested_exclusions",
     ]
     if env.get("ENACT_FOOTPRINT_DIR"):
         plugins.extend(["-p", "pytest_footprint"])
@@ -1146,12 +1125,7 @@ def build_pytest_command(
     xdist_args = ["-n", str(xdist_workers), "--dist=load"] if xdist_workers > 1 and run.group != "signals" else []
     tail = [*plugins, *left_out, "-o", "pythonhashseed=0", *reuse_db_arg, *xdist_args, *run.args]
     if run.directory == ".":
-        deselects = [
-            f"--deselect={node_id}"
-            for file_path, node_id in CORE_CASE_DESELECTS
-            if _args_may_collect(run.args, file_path)
-        ]
-        return [venv_python, "-m", "pytest", *deselects, *tail]
+        return [venv_python, "-m", "pytest", *tail]
     if run.group == "signals":
         return [venv_python, "-c", SIGNALS_PRELOAD_SNIPPET, *tail]
     return [venv_python, "-m", "pytest", *tail]
