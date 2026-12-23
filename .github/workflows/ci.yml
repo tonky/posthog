@@ -157,6 +157,10 @@ jobs:
         bin/download-mmdb
         cue.mod
         enve
+        posthog/cloud_utils.py
+        posthog/conftest.py
+        showcase/pytest_plugins/pytest_attested_exclusions.py
+        showcase/scripts/collection_identity.py
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
