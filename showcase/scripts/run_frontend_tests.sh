@@ -219,7 +219,7 @@ if [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "${ENACT_FRONTEND_FORCE_TRACE:-$(uname
     if [ "$#" -eq 0 ]; then
         listed=$(cd "$frontend_dir" && PATH="$jest_path" CI=true "${jest_cmd[@]}" "${jest_ignore[@]}" --listTests) || exit 1
         while IFS= read -r target; do
-            [[ "$target" != *.test.* ]] || set -- "$@" "$target"
+            [[ "$target" != *.test.* && "$target" != *.spec.* ]] || set -- "$@" "$target"
         done <<< "$listed"
     fi
     reporter="${ENACT_RECORDERS_DIR:?ENACT_RECORDERS_DIR must be set}/js/jest-attribution.cjs"

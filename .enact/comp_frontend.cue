@@ -5,7 +5,7 @@ package replay
 pipeline: components: frontend: {
 	name:        "frontend"
 	kind:        "service"
-	root:        "frontend"
+	root:        "."
 	depends_on:  ["js-root", "quill", "replay_shared", "hogvm"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
@@ -24,6 +24,8 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"services/mcp/src/tools/generated/logs.ts",
+		"services/mcp/schema/generated-tool-definitions.json",
 		"showcase/scripts/run_frontend_tests.sh",
 		".enact/comp_frontend.cue",
 	]
@@ -37,18 +39,34 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"services/mcp/src/tools/generated/logs.ts",
+		"services/mcp/schema/generated-tool-definitions.json",
 		"patches",
 		"showcase/scripts",
 		"bin",
 	]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
-	target_scope: tests: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
-	shards: 8
+	target_scope: tests: [
+		"frontend/src/**/*.test.ts",
+		"frontend/src/**/*.test.tsx",
+		"frontend/src/**/*.spec.ts",
+		"frontend/src/**/*.spec.tsx",
+		"frontend/bin/**/*.test.ts",
+		"frontend/bin/**/*.test.tsx",
+		"frontend/plugins/**/*.test.ts",
+		"frontend/plugins/**/*.test.tsx",
+		"products/*/frontend/**/*.test.ts",
+		"products/*/frontend/**/*.test.tsx",
+		"products/*/*.test.ts",
+		"products/*/*.test.tsx",
+		"products/product_analytics/frontend/insights/insightScene/InsightPageHeader.spec.tsx",
+	]
+	shards: 16
 	record_resources: resources
 	resources: {cpus: 3, memory_mb: 4608}
 	jobs: test: {
 		pr_pass_reuse: true
-		tasks: [{command: "bash -c '../showcase/scripts/exclusive.sh frontend-build-products pnpm build:products && ENACT_JEST_BATCHED_MARKER=1 exec ../showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
+		tasks: [{command: "bash -c 'showcase/scripts/exclusive.sh frontend-build-products pnpm --dir frontend build:products && ENACT_JEST_BATCHED_MARKER=1 exec showcase/scripts/run_frontend_tests.sh @{targets_file}'"}]
 	}
 }
