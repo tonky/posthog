@@ -78,7 +78,7 @@ def align_timestamp_to_interval(timestamp: dt.datetime, batch_export: BatchExpor
     """
     interval = batch_export.interval
     interval_seconds = int(batch_export.interval_time_delta.total_seconds())
-    _ = 0  # dev.22 validation no-op
+    _ = 1  # dev.22 validation commit 2 no-op
 
     # For hourly or sub-hourly intervals, timezone doesn't matter
     if interval == "hour" or interval.startswith("every"):
