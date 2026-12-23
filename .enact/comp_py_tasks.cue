@@ -42,6 +42,7 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
+			full_component_paths: _pyFullComponentPaths
 			default_target: "products/tasks/backend"
 			tests: [
 				"products/tasks/backend/**/test_*.py",
