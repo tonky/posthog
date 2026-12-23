@@ -687,6 +687,9 @@ package schema
 	// instrumentation. They remain owned by the suite and run conservatively as untraced
 	// in CI, excluded from recording requests (`ENACT_FOOTPRINT_TARGETS` / `recorder: "trace"`).
 	untraced?: [...#Untraced]
+	// Repository-relative globs that always run the whole suite when changed,
+	// without turning off default `rules: []` behavior for other files.
+	full_component_paths?: [...string]
 	// Tests of the suite only one architecture runs (a wheel the other lacks), with why: CI
 	// runs them in an entry of their own pinned to `arch`, and the rest of the suite on any.
 	arch_exclusions?: [...#ArchExclusion]
