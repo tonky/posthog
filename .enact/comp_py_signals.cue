@@ -41,6 +41,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/signals/backend"
 			tests: [
 				"products/signals/backend/**/test_*.py",

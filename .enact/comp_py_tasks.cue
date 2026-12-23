@@ -18,6 +18,8 @@ pipeline: components: {
 			"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
 			"packages/agent/packages/agent/src/utils/gateway-routing-cases.json",
 			"packages/agent/agent-shadow/**",
+			"products/tasks/evals/**",
+			"products/desktop/scripts/wait-cloud-task-bootstrap.sh",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
@@ -43,6 +45,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/tasks/backend"
 			tests: [
 				"products/tasks/backend/**/test_*.py",

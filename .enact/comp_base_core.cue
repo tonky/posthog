@@ -21,6 +21,7 @@ pipeline: components: {
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",
+			"products/desktop/packages/shared/src/feature-flag-keys.json",
 			".enact/comp_base_core.cue",
 		]
 		workspace_scope: include: [

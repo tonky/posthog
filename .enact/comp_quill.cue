@@ -23,7 +23,7 @@ pipeline: components: quill: {
 	recorded_by: ["enact-node"]
 	target_scope: {
 		tests:            ["packages/quill/packages/*/src/**/*.test.ts", "packages/quill/packages/*/src/**/*.test.tsx"]
-		incidental_reads: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
+		incidental_reads: ["products/desktop/**", "products/mobile/**", "products/canvas/packages/canvas_builder/package.json", "frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	}
 	record_resources: {cpus: 2, memory_mb: 4096}
 	resources: {cpus: 2, memory_mb: 2560}

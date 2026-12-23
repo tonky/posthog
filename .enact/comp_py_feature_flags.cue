@@ -11,6 +11,12 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/feature_flags/backend/**",
+			"rust/feature-flags/tests/fixtures/flags_cache_config_formats.json",
+			"rust/feature-flags/tests/fixtures/flags_cache_invalidation_v1.json",
+			"rust/feature-flags/tests/fixtures/flags_cache_invalidation_v1_cohort.json",
+			"rust/feature-flags/tests/fixtures/flags_cache_invalidation_v1_refresh.json",
+			"rust/feature-flags/tests/fixtures/flags_cache_invalidation_v1_shadow.json",
+			"rust/feature-flags/tests/fixtures/hypercache_contract.json",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
