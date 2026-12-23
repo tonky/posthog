@@ -197,20 +197,63 @@ pipeline: schema.#Pipeline & {
 		"geolite2-mmdb": {
 			name:             "GeoLite2 City MMDB database"
 			paths:            ["share/GeoLite2-City.mmdb", "share/GeoLite2-City.json"]
-			version:          "2"
+			// Bump version for every intentional DB refresh; restore prefix matches same version.
+			version:          "3"
 			scope:            "shared"
 			arch_independent: true
 			optional:         true
-			refresh:          "rolling"
 			key:              ["bin/download-mmdb"]
-			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded once on `onboard`.
+			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded manually on `onboard`.
 			seed: {
 				worker:  "github"
-				command: "bash bin/download-mmdb"
+				command: "bash bin/download-mmdb && sha256sum share/GeoLite2-City.mmdb"
 			}
 			used_by: {
-				components: ["rust_common", "base_hogql", "ee", "dagster", "warehouse_sources", "py_surveys"]
-				jobs:       [J.test]
+				components: [
+					"base_api",
+					"base_core",
+					"base_hogql",
+					"base_models",
+					"base_temporal",
+					"dagster",
+					"ee",
+					"py_ai_observability",
+					"py_analytics_core",
+					"py_batch_exports",
+					"py_cdp",
+					"py_collab_workspace",
+					"py_conversations",
+					"py_customer_analytics",
+					"py_data_warehouse",
+					"py_engineering_analytics",
+					"py_error_tracking",
+					"py_experiments",
+					"py_exports",
+					"py_feature_flags",
+					"py_governance_security",
+					"py_growth",
+					"py_logs",
+					"py_marketing_analytics",
+					"py_mcp_and_ai",
+					"py_observability_alerts",
+					"py_posthog_ai",
+					"py_product_analytics",
+					"py_replay_vision",
+					"py_revenue_endpoints",
+					"py_review_hog",
+					"py_signals",
+					"py_slack_app",
+					"py_surveys",
+					"py_tasks",
+					"py_visual_review",
+					"py_warehouse_data",
+					"py_web_analytics",
+					"py_wizard",
+					"py_workflows",
+					"rust_common",
+					"warehouse_sources",
+				]
+				jobs: [J.test]
 			}
 		}
 	}
