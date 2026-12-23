@@ -1,6 +1,6 @@
 import uuid
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -56,6 +56,17 @@ if TYPE_CHECKING:
 
 TASK_QUEUE = "test-buffer-queue"
 BUFFER_MODULE = "products.signals.backend.temporal.buffer"
+
+
+@pytest.fixture(autouse=True)
+def _bundled_safety_prompt() -> Iterator[None]:
+    # current_prompt refreshes in a background thread. A refresh that one test starts can fail during the
+    # next one and call the capture_exception that test asserts on.
+    with patch(
+        "products.signals.backend.temporal.safety_filter.current_prompt",
+        side_effect=lambda fallback, **_kwargs: fallback,
+    ):
+        yield
 
 
 def _signal(team_id: int) -> EmitSignalInputs:

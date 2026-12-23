@@ -64,7 +64,7 @@ mkdir -p "$run"
 end_live_log() { [ -z "\${FAKE_LIVE:-}" ] || printf '%s\\n%s\\n' '${TICK.slice(14)}' '${END}' >>"$run/live.jsonl"; }
 [ -z "\${FAKE_SLOW_STOP:-}" ] || trap 'sleep "$FAKE_SLOW_STOP"; end_live_log; exit 0' TERM
 [ -z "\${FAKE_STUCK_STOP:-}" ] || trap 'end_live_log; sleep 1000' TERM
-[ -z "\${FAKE_LIVE:-}" ] || printf '%s\\n%s' '${START}' '${TICK.slice(0, 14)}' >>"$run/live.jsonl"
+[ -z "\${FAKE_LIVE:-}" ] || [ -s "$run/live.jsonl" ] || printf '%s\\n%s' '${START}' '${TICK.slice(0, 14)}' >>"$run/live.jsonl"
 [ -z "\${FAKE_CARD_SECONDS:-}" ] || sleep "$FAKE_CARD_SECONDS"
 if [ -n "\${FAKE_HOLD:-}" ]; then
     while [ ! -e "$FAKE_RELEASE" ]; do sleep 0.02; done
@@ -135,12 +135,21 @@ describe('host-live-copy.sh, run by host-run-card.sh', () => {
         } catch {}
     }
 
-    async function until(check: () => boolean, what: string): Promise<void> {
+    async function until(check: () => boolean, what: string, run?: Run): Promise<void> {
         for (const deadline = Date.now() + 10_000; !check(); ) {
-            if (Date.now() > deadline) {
-                throw new Error(`Still waiting for ${what}`)
+            if (run && (run.wrapper.exitCode !== null || run.wrapper.signalCode !== null)) {
+                throw new Error(
+                    `Wrapper exited (code=${run.wrapper.exitCode}, signal=${run.wrapper.signalCode}) while waiting for ${what} (held=${held(run).length}, live=${existsSync(liveLogIn(run.dir, RUN_ID))})`
+                )
             }
-            await new Promise((resolve) => setTimeout(resolve, 20))
+            if (Date.now() > deadline) {
+                const extra = run
+                    ? ` (exitCode=${run.wrapper.exitCode}, signalCode=${run.wrapper.signalCode}, held=${held(run).length}, live=${existsSync(liveLogIn(run.dir, RUN_ID))})`
+                    : ''
+                throw new Error(`Still waiting for ${what}${extra}`)
+            }
+            const timer = new Promise<void>((resolve) => setTimeout(resolve, 20))
+            await (run ? Promise.race([timer, run.exited]) : timer)
         }
     }
 
@@ -276,15 +285,19 @@ describe('host-live-copy.sh, run by host-run-card.sh', () => {
         ],
         ['bounds a final copy that hangs', 'every', '1', [`${START}\n`, `${START}\n${TICK}\n${END}\n`], undefined],
     ])('%s when the card ends', async (_, hangs, limit, heldUploads, finalCopy) => {
-        const run = start('run', {
-            FAKE_LIVE: '1',
-            FAKE_HOLD: '1',
-            FAKE_LIVE_HANGS: hangs,
-            SCENARIO_LIVE_COPY_SECONDS: '600',
-            SCENARIO_LIVE_COPY_LIMIT_SECONDS: limit,
-        })
+        const run = start(
+            'run',
+            {
+                FAKE_LIVE: '1',
+                FAKE_HOLD: '1',
+                FAKE_LIVE_HANGS: hangs,
+                SCENARIO_LIVE_COPY_SECONDS: '600',
+                SCENARIO_LIVE_COPY_LIMIT_SECONDS: limit,
+            },
+            { runId: RUN_ID, content: `${START}\n${TICK.slice(0, 14)}` }
+        )
 
-        await until(() => held(run).length > 0, 'a hanging copy')
+        await until(() => held(run).length > 0, 'a hanging copy', run)
         release(run)
         const ended = await Promise.race([
             run.exited.then(() => true),
@@ -298,19 +311,23 @@ describe('host-live-copy.sh, run by host-run-card.sh', () => {
     })
 
     it('marks the run done while a final copy hangs, and waits for that copy before it exits', async () => {
-        const run = start('run', {
-            FAKE_LIVE: '1',
-            FAKE_HOLD: '1',
-            FAKE_CARD_EXIT: '1',
-            FAKE_LIVE_HANGS: 'every',
-            SCENARIO_LIVE_COPY_SECONDS: '600',
-            SCENARIO_LIVE_COPY_LIMIT_SECONDS: '60',
-        })
-        await until(() => held(run).length > 0, 'a hanging copy')
+        const run = start(
+            'run',
+            {
+                FAKE_LIVE: '1',
+                FAKE_HOLD: '1',
+                FAKE_CARD_EXIT: '1',
+                FAKE_LIVE_HANGS: 'every',
+                SCENARIO_LIVE_COPY_SECONDS: '600',
+                SCENARIO_LIVE_COPY_LIMIT_SECONDS: '60',
+            },
+            { runId: RUN_ID, content: `${START}\n${TICK.slice(0, 14)}` }
+        )
+        await until(() => held(run).length > 0, 'a hanging copy', run)
 
         release(run)
-        await until(() => held(run).includes(`${START}\n${TICK}\n${END}\n`), 'the final copy to hang')
-        await until(() => existsSync(object(run, 'host/done')), 'the run to be marked done')
+        await until(() => held(run).includes(`${START}\n${TICK}\n${END}\n`), 'the final copy to hang', run)
+        await until(() => existsSync(object(run, 'host/done')), 'the run to be marked done', run)
 
         expect(parseJSON(readFileSync(object(run, 'host/done'), 'utf8'))).toMatchObject({ exitCode: 1, uploaded: true })
         expect(run.wrapper.exitCode).toBeNull()

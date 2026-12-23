@@ -23,11 +23,12 @@ use usage_ingestion_proto::usage_ingestion::v1::usage_ingestion_server::UsageIng
 use uuid::Uuid;
 
 /// A Django test environment suffixes both the database and the topic, so CI overrides both.
+pub fn clickhouse_database() -> String {
+    env_or("USAGE_INGESTION_E2E_CLICKHOUSE_DATABASE", "posthog")
+}
+
 pub fn table() -> String {
-    format!(
-        "{}.sharded_billing_usage_records",
-        env_or("USAGE_INGESTION_E2E_CLICKHOUSE_DATABASE", "posthog")
-    )
+    format!("{}.sharded_billing_usage_records", clickhouse_database())
 }
 
 pub fn topic() -> String {
@@ -108,6 +109,15 @@ impl Service {
         organization_id: Uuid,
         counters: Option<Arc<CounterAccumulator>>,
     ) -> Self {
+        Self::start_with_topic(max_batch_size, organization_id, counters, topic()).await
+    }
+
+    pub async fn start_with_topic(
+        max_batch_size: usize,
+        organization_id: Uuid,
+        counters: Option<Arc<CounterAccumulator>>,
+        topic: String,
+    ) -> Self {
         let producer = create_kafka_producer(
             &KafkaConfig {
                 kafka_hosts: kafka_hosts(),
@@ -123,7 +133,7 @@ impl Service {
             producer,
             Arc::new(FixedResolver(organization_id)),
             max_batch_size,
-            topic(),
+            topic,
             counters,
         );
 

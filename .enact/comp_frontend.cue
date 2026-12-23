@@ -32,6 +32,7 @@ pipeline: components: frontend: {
 		"playwright/playwright.quarantine.ts",
 		"services/mcp/src/tools/generated/logs.ts",
 		"services/mcp/schema/generated-tool-definitions.json",
+		"bin/lint-complexity.mjs",
 		"showcase/scripts/run_frontend_tests.sh",
 		".enact/comp_frontend.cue",
 	]
@@ -53,29 +54,41 @@ pipeline: components: frontend: {
 	]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
-	target_scope: tests: [
-		"frontend/src/**/*.test.ts",
-		"frontend/src/**/*.test.tsx",
-		"frontend/src/**/*.spec.ts",
-		"frontend/src/**/*.spec.tsx",
-		"frontend/bin/**/*.test.ts",
-		"frontend/bin/**/*.test.tsx",
-		"frontend/plugins/**/*.test.ts",
-		"frontend/plugins/**/*.test.tsx",
-		"products/*/frontend/**/*.test.ts",
-		"products/*/frontend/**/*.test.tsx",
-		"products/*/*.test.ts",
-		"products/*/*.test.tsx",
-		"products/product_analytics/frontend/insights/insightScene/InsightPageHeader.spec.tsx",
-		"packages/llm-normalizer/src/**/*.test.ts",
-		"packages/llm-normalizer/src/**/*.test.tsx",
-		"products/*/mcp/**/*.test.ts",
-		"products/*/mcp/**/*.test.tsx",
-		"common/esbuilder/**/*.test.ts",
-		"common/esbuilder/**/*.test.tsx",
-		"common/storybook/**/*.test.ts",
-		"common/storybook/**/*.test.tsx",
-	]
+	target_scope: {
+		tests: [
+			"frontend/src/**/*.test.ts",
+			"frontend/src/**/*.test.tsx",
+			"frontend/src/**/*.spec.ts",
+			"frontend/src/**/*.spec.tsx",
+			"frontend/bin/**/*.test.ts",
+			"frontend/bin/**/*.test.tsx",
+			"frontend/plugins/**/*.test.ts",
+			"frontend/plugins/**/*.test.tsx",
+			"products/*/frontend/**/*.test.ts",
+			"products/*/frontend/**/*.test.tsx",
+			"products/*/*.test.ts",
+			"products/*/*.test.tsx",
+			"products/product_analytics/frontend/insights/insightScene/InsightPageHeader.spec.tsx",
+			"packages/llm-normalizer/src/**/*.test.ts",
+			"packages/llm-normalizer/src/**/*.test.tsx",
+			"products/*/mcp/**/*.test.ts",
+			"products/*/mcp/**/*.test.tsx",
+			"common/esbuilder/**/*.test.ts",
+			"common/esbuilder/**/*.test.tsx",
+			"common/storybook/**/*.test.ts",
+			"common/storybook/**/*.test.tsx",
+		]
+		incidental_reads: [
+			".gitignore",
+			"**/.gitignore",
+			"products/desktop/**",
+			"products/mobile/**",
+			"products/visual_review/cli/**",
+			"products/canvas/packages/canvas_builder/package.json",
+			"playwright/package.json",
+			"playwright/playwright.quarantine.reporter.ts",
+		]
+	}
 	shards: 16
 	record_resources: resources
 	resources: {cpus: 3, memory_mb: 4608}

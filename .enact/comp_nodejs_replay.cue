@@ -54,6 +54,7 @@ pipeline: components: {
 				"nodejs/tests/session-replay/**/*.test.ts",
 				"nodejs/tests/ingestion/pipelines/sessionreplay/**/*.test.ts",
 			]
+			incidental_reads: ["rust/ai-research/replay-core-v4-node/package.json", "rust/replay-anonymizer-node/package.json"]
 			not_run: [
 				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ai-research/image-fetch-v4/v4-lane.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
 				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/**"], reason: "Separate package excluded by modulePathIgnorePatterns in jest.config.shared.js"},

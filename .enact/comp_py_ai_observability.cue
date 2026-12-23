@@ -15,6 +15,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/ai_observability/backend/**",
+			"products/ai_observability/fixtures/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",

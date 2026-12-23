@@ -18,7 +18,7 @@ use std::time::Duration;
 use feature_flags::api::types::{FlagDetails, FlagsResponse};
 use feature_flags::config::{Config, FlexBool, DEFAULT_TEST_CONFIG};
 use feature_flags::utils::test_utils::{
-    insert_flags_for_team_in_redis, insert_new_team_in_redis, setup_redis_client, TestContext,
+    insert_flags_for_team_in_redis, setup_redis_client, update_team_in_hypercache, TestContext,
 };
 use metrics_util::debugging::{DebugValue, DebuggingRecorder, Snapshotter};
 use reqwest::{header::CONTENT_TYPE, StatusCode};
@@ -416,9 +416,11 @@ impl Scenario {
 /// Returns the team token.
 async fn seed() -> String {
     let redis = setup_redis_client(Some(DEFAULT_TEST_CONFIG.redis_url.clone())).await;
-    let team = insert_new_team_in_redis(redis.clone()).await.unwrap();
     let context = TestContext::new(None).await;
-    context.insert_new_team(Some(team.id)).await.unwrap();
+    let team = context.insert_new_team(None).await.unwrap();
+    update_team_in_hypercache(redis.clone(), &team)
+        .await
+        .unwrap();
     context
         .insert_person(
             team.id,

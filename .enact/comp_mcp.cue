@@ -22,7 +22,10 @@ pipeline: components: mcp: {
 	]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
-	target_scope: tests: ["services/mcp/tests/unit/**/*.test.ts"]
+	target_scope: {
+		tests: ["services/mcp/tests/unit/**/*.test.ts"]
+		incidental_reads: ["products/*/skills/**"]
+	}
 	shards: 4
 	record_resources: {cpus: 4, memory_mb: 8192}
 	resources: {cpus: 4, memory_mb: 6144}

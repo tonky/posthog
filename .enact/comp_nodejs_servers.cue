@@ -31,6 +31,8 @@ pipeline: components: {
 			"nodejs/tests/*.serial.test.ts",
 			"nodejs/tests/scenarios/**",
 			"tools/deploy-requirements/**",
+			"rust/behavioral_cohorts_migrations/**",
+			"rust/cyclotron-node-migrations/**",
 			".enact/comp_nodejs_servers.cue",
 		]
 		workspace_scope: include: [
@@ -57,6 +59,7 @@ pipeline: components: {
 				"nodejs/tests/*.serial.test.ts",
 				"nodejs/tests/scenarios/**/*.test.ts",
 			]
+			incidental_reads: ["rust/replay-anonymizer-node/package.json"]
 			not_run: [
 				{
 					tests:  ["nodejs/tests/scenarios/**"]

@@ -24,6 +24,7 @@ pipeline: components: {
 			"products/ai_training/backend/**",
 			"products/ai_gateway/backend/**",
 			"services/mcp/src/generated/served-skills.json",
+			"products/aeo/evals/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
@@ -46,6 +47,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 6144}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/autoresearch/backend"
 			tests: [
 				"products/autoresearch/backend/**/test_*.py",

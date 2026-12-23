@@ -275,35 +275,33 @@ describe('RawImageStore', () => {
                 expect(open(pack.subarray(byteStart, byteEnd + 1)).body).toEqual(bytes)
                 expect(stored!.pack).toMatchObject({ mime: 'image/png', byteSize: bytes.length, storedAtMs: NOON_MS })
             }
-            expect(
+            expect(rows).toHaveLength(2)
+            const rowsByRef = new Map(
                 rows.map(({ topic, key, headers, value }) => [
-                    topic,
                     (key as Buffer).toString(),
-                    headers,
-                    parseJSON(value!.toString()),
+                    [topic, (key as Buffer).toString(), headers, parseJSON(value!.toString())],
                 ])
-            ).toEqual([
-                [
-                    'ai_research_v4_index',
-                    REF,
-                    { 'ml-index': 'images', 'ml-write-day': '2026-10-14' },
-                    {
-                        team_id: 7,
-                        key_month: '2026-10',
-                        image_ref: REF,
-                        pack_s3_key: puts()[0],
-                        byte_start: first!.pack!.byteStart,
-                        byte_end: first!.pack!.byteEnd,
-                        mime: 'image/png',
-                        byte_size: PNG.length,
-                    },
-                ],
-                [
-                    'ai_research_v4_index',
-                    REF_2,
-                    { 'ml-index': 'images', 'ml-write-day': '2026-10-14' },
-                    expect.objectContaining({ image_ref: REF_2, byte_start: second!.pack!.byteStart }),
-                ],
+            )
+            expect(rowsByRef.get(REF)).toEqual([
+                'ai_research_v4_index',
+                REF,
+                { 'ml-index': 'images', 'ml-write-day': '2026-10-14' },
+                {
+                    team_id: 7,
+                    key_month: '2026-10',
+                    image_ref: REF,
+                    pack_s3_key: puts()[0],
+                    byte_start: first!.pack!.byteStart,
+                    byte_end: first!.pack!.byteEnd,
+                    mime: 'image/png',
+                    byte_size: PNG.length,
+                },
+            ])
+            expect(rowsByRef.get(REF_2)).toEqual([
+                'ai_research_v4_index',
+                REF_2,
+                { 'ml-index': 'images', 'ml-write-day': '2026-10-14' },
+                expect.objectContaining({ image_ref: REF_2, byte_start: second!.pack!.byteStart }),
             ])
         })
 

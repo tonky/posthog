@@ -11,6 +11,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/experiments/backend/**",
+			"products/experiments/skills/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",

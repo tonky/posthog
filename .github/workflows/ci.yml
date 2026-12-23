@@ -2644,6 +2644,7 @@ jobs:
           .enact/env/py-uv
           rust/persons_migrations
           products/warehouse_sources
+          pytest_boot_gc.py
           showcase/scripts/setup_python.sh
           products/tasks/services/egress-proxy
           .enact/env/go

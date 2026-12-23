@@ -5,7 +5,7 @@ import { internalFetch } from '~/common/utils/request'
 import { createCounterProbe } from './counter-probe'
 
 const CLICKHOUSE = {
-    url: `http://${process.env.CLICKHOUSE_HOST ?? 'localhost'}:8123`,
+    url: `http://${process.env.CLICKHOUSE_HOST ?? 'localhost'}:${process.env.CLICKHOUSE_HTTP_PORT ?? '8123'}`,
     database: process.env.CLICKHOUSE_DATABASE ?? 'posthog_test',
 }
 
