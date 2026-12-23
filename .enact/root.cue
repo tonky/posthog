@@ -5,7 +5,7 @@ pipeline: components: {
 		name:        "root"
 		kind:        "toolchain"
 		root:        "."
-		watch_paths: ["bin/**"]
+		watch_paths: ["bin/**", ".test_quarantine.json"]
 		workspace_scope: include: ["bin", "enve"]
 	}
 	"ci-infra": {
@@ -21,7 +21,7 @@ pipeline: components: {
 		root:             "."
 		environment_file: ".enact/env/node/enve.cue"
 		depends_on:  ["root"]
-		watch_paths: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json", "patches/**", ".test_quarantine.json"]
+		watch_paths: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json", "patches/**"]
 		workspace_scope: include: ["bin"]
 	}
 	"py-root": {

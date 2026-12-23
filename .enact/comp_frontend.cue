@@ -79,6 +79,8 @@ pipeline: components: frontend: {
 			"common/storybook/**/*.test.tsx",
 		]
 		incidental_reads: [
+			".gitignore",
+			"**/.gitignore",
 			"products/desktop/**",
 			"products/mobile/**",
 			"products/visual_review/cli/**",

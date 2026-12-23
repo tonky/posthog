@@ -15,6 +15,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/review_hog/backend/**",
+			"products/review_hog/skills/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
@@ -37,7 +38,6 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
-			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/review_hog/backend"
 			tests: [
 				"products/review_hog/backend/**/test_*.py",

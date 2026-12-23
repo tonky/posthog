@@ -15,6 +15,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/signals/backend/**",
+			"products/signals/skills/**",
 			"packages/agent/packages/harness/src/extensions/local-tools/registry.ts",
 			"packages/agent/packages/harness/src/extensions/task-system-prompt/task-summary.ts",
 			"showcase/scripts/run_sharded_pytest.sh",

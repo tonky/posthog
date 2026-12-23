@@ -13,6 +13,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/tracing/backend/**",
+			"products/tracing/skills/**",
 			"products/alerts_platform/backend/**",
 			"products/metrics/backend/**",
 			"products/alerts/backend/**",
@@ -38,7 +39,6 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
-			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/alerts/backend"
 			tests: [
 				"products/tracing/backend/**/test_*.py",
