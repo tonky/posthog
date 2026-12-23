@@ -67,3 +67,5 @@ def test_transpile_reports_signal_terminated_subprocess(tmp_path: Path, monkeypa
 
     with pytest.raises(TranspilerError, match="out of memory or was killed"):
         transpile("export const x = 1;")
+
+# dev.16 S66/E130 canary

@@ -372,3 +372,5 @@ class TestCDPIconsService(SimpleTestCase):
         # consume raises for a domain with no registered policy — this catches the registration
         # side effect being lost (e.g. an import shuffle dropping the register_policy call).
         assert get_outbound_rate_limiter().consume_sync(f"cdp_icons:team:{self.team_id}", source="test") is True
+
+# dev.16 S66/E130 canary

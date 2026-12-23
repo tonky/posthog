@@ -1353,3 +1353,5 @@ class TestCohortInlining(ClickhouseTestMixin, APIBaseTest, QueryMatchingTest):
             "or replace the cohort with inline person property filters. "
             "Update your filters at: SETTINGS_URL#internal-user-filtering"
         )
+
+# dev.16 S66/E130 canary
