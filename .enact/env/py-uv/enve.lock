@@ -2,12 +2,20 @@
   "platforms": {
     "aarch64-darwin": {
       "binding": {
-        "environment_sha256": "261cc102b9719c253efd97c26f1acd227345bdc901465a96d4c4e8b6c918f4b4",
-        "inventory_sha256": "4c90dd2934725c3373f55318562c7a42d4d4cb34963439dbce1d3754ab297737",
+        "environment_sha256": "14d503bbf56fec75b97daf061192868dacb2180e067b26b70b9927fd9462b8e4",
+        "inventory_sha256": "0858d4891a50f2fd391e711ad167a9f30d1ad577436b5c815c6a15097070cad2",
         "profile": null,
         "version": 2
       },
       "closures": [
+        {
+          "hash_name": "4izbml5ns54nsp3mqp40q2nf8l97bna8-brotli-1.2.0",
+          "nar_hash": "sha256:1jgsj5zzkrhvbhrgawr0r9ipy81s36n5hv87zgwgj8aihrqbld03",
+          "nar_size": 69304,
+          "references": [
+            "5hblqnsn8g7bx80bmfvsma04hxxmxc4k-brotli-1.2.0-lib"
+          ]
+        },
         {
           "hash_name": "5hblqnsn8g7bx80bmfvsma04hxxmxc4k-brotli-1.2.0-lib",
           "nar_hash": "sha256:1839dbnr9njdfqz7kcgsmmaqgz2yrdxzq9rn9habpd1a0k3nvhj7",
@@ -166,6 +174,26 @@
           "nar_size": 6490952,
           "references": [
             "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8"
+          ]
+        },
+        {
+          "hash_name": "mqqmx9iq09rpfc2nyjr7n7ny5abfw01c-curl-8.22.0-bin",
+          "nar_hash": "sha256:0kd2s08dcfmavy67r2gz98ab8hcb5271ryhiyskj22dk9amsc2zp",
+          "nar_size": 252816,
+          "references": [
+            "5hblqnsn8g7bx80bmfvsma04hxxmxc4k-brotli-1.2.0-lib",
+            "8kn5h4pkns2wf662nvifg08vvz41c0dl-zstd-1.5.7",
+            "9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0",
+            "9jawhkzfs1djkynjj95xxr6r0vd3nxya-nghttp3-1.17.0",
+            "f0b9dbw2gl596cm03pvdsss72381qhlp-bash-5.3p15",
+            "imwjr83lb0xlhz4ssq96kj8qbqk6qivs-nghttp2-1.70.0-lib",
+            "kawmsbnpigc0isqi3s9awidwy9ixw0gi-libresolv-96",
+            "m1kwp7bxnlri7nm9x9x8br0d4zlr95f9-openssl-3.5.8",
+            "sfv6yncmh9clhalv77h7xvgxczzhvfl9-ngtcp2-1.23.0",
+            "sz9c089fl9pdj8jv350czzycnani9c08-libpsl-0.21.5",
+            "vkgkwwvyaqmwy2qxzfwlvrrx9p5b098g-libssh2-1.11.1",
+            "wg3yvh21vv809iid97fb4h296vf9ajyq-libidn2-2.3.8",
+            "zaz7zxvpir7lpd0hpidzqpgbzgmyy0zi-krb5-1.22.2-lib"
           ]
         },
         {
@@ -436,6 +464,36 @@
             },
             {
               "constraint": {
+                "attr": "brotli",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-darwin",
+                "version": null
+              },
+              "package": {
+                "attr_path": "brotli",
+                "name": "brotli",
+                "origin": {
+                  "Channel": {
+                    "build": 347089911,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/8z16xg89irmqawdpl7h5p45sbm8akj2y-brotli-1.2.0-dev",
+                  "lib": "/nix/store/5hblqnsn8g7bx80bmfvsma04hxxmxc4k-brotli-1.2.0-lib",
+                  "out": "/nix/store/4izbml5ns54nsp3mqp40q2nf8l97bna8-brotli-1.2.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/4izbml5ns54nsp3mqp40q2nf8l97bna8-brotli-1.2.0"
+                ],
+                "version": "1.2.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "coreutils",
                 "context": "profiles.dev",
                 "output": null,
@@ -461,6 +519,38 @@
                   "/nix/store/82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11"
                 ],
                 "version": "9.11"
+              }
+            },
+            {
+              "constraint": {
+                "attr": "curl",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-darwin",
+                "version": null
+              },
+              "package": {
+                "attr_path": "curl",
+                "name": "curl",
+                "origin": {
+                  "Channel": {
+                    "build": 347097886,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "bin": "/nix/store/mqqmx9iq09rpfc2nyjr7n7ny5abfw01c-curl-8.22.0-bin",
+                  "dev": "/nix/store/qdhck8lm021frd70ixahv7r9gsl2vwl9-curl-8.22.0-dev",
+                  "devdoc": "/nix/store/vy8kmv4d4al53k2qkvllms7ly01l5cj8-curl-8.22.0-devdoc",
+                  "man": "/nix/store/9c3c2d8m8pk4dqiasg0kah4pidra4may-curl-8.22.0-man",
+                  "out": "/nix/store/9cig144c2aidkgdn93zagrlz7im1i8j6-curl-8.22.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/mqqmx9iq09rpfc2nyjr7n7ny5abfw01c-curl-8.22.0-bin"
+                ],
+                "version": "8.22.0"
               }
             },
             {
@@ -561,7 +651,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "4d643dbb4a99f0b84dc21be255685250bed21e6ab8c39a25c88732e72f50682b"
+        "projectSha256": "6b1f42a65eb728218188bc5ce913298684be29b189b093361f4cff170274bb74"
       },
       "environment": {
         "NO_PROXY": "127.0.0.1,localhost,::1",
@@ -584,6 +674,21 @@
           },
           "version": "5.3p15"
         },
+        "brotli": {
+          "closure": "4izbml5ns54nsp3mqp40q2nf8l97bna8-brotli-1.2.0",
+          "outputs": [
+            "4izbml5ns54nsp3mqp40q2nf8l97bna8-brotli-1.2.0"
+          ],
+          "source": {
+            "attr": "brotli",
+            "build": 347089911,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.2.0"
+        },
         "coreutils": {
           "closure": "82fb09q2gbhbhpc8ykkqwkcdj6h9c7f1-coreutils-9.11",
           "outputs": [
@@ -598,6 +703,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "9.11"
+        },
+        "curl": {
+          "closure": "mqqmx9iq09rpfc2nyjr7n7ny5abfw01c-curl-8.22.0-bin",
+          "outputs": [
+            "mqqmx9iq09rpfc2nyjr7n7ny5abfw01c-curl-8.22.0-bin"
+          ],
+          "source": {
+            "attr": "curl",
+            "build": 347097886,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "8.22.0"
         },
         "gcc-unwrapped": {
           "closure": "fm398nrbz7l334x6l7wwz9c4gxxf7kna-gcc-16.2.0-lib",
@@ -720,12 +840,21 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "261cc102b9719c253efd97c26f1acd227345bdc901465a96d4c4e8b6c918f4b4",
-        "inventory_sha256": "187d03394a45ed08346770af2ea8903b96c29d9855f2cbd374792bd1a36e5e93",
+        "environment_sha256": "14d503bbf56fec75b97daf061192868dacb2180e067b26b70b9927fd9462b8e4",
+        "inventory_sha256": "2d32ba39bded76f2842a07f30ccbaf1e29cbc1717c650fc7146a086484e848b9",
         "profile": null,
         "version": 2
       },
       "closures": [
+        {
+          "hash_name": "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0",
+          "nar_hash": "sha256:0kq4nwazqgwix1pv0p874kmm4hrb1gi8k6k27yinpr6j27wg0s3k",
+          "nar_size": 89080,
+          "references": [
+            "gg00qwxck8ddxr98x2yizdsw8m540p42-brotli-1.2.0-lib",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
         {
           "hash_name": "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
           "nar_hash": "sha256:01vcs6vlbcl7ji216araw6yf6rswpfazx1bvhzr2jmwhqjxf0c67",
@@ -854,6 +983,26 @@
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15",
             "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
+          ]
+        },
+        {
+          "hash_name": "8kdawibp3831l16sx890nmxjyxii2a8i-curl-8.22.0-bin",
+          "nar_hash": "sha256:0xz6118y1zaph7a0l9mlpcsw3f927g651ln0avc7c1b0vqd58ls6",
+          "nar_size": 377344,
+          "references": [
+            "2yvsxc147p0zgmb0fz701svp4ss7m3am-nghttp3-1.17.0",
+            "37pj113a0sm14a3c8mymvfrm6msfcy82-zstd-1.5.7",
+            "6pv315yv0ccxd5h26zhj0i6mgn7q3brj-nghttp2-1.70.0-lib",
+            "cj6f94005924dcq8says7xgrmydfwzif-ngtcp2-1.23.0",
+            "d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0",
+            "d5ysi0fjqfajxn4frhsrhannm5p93kjj-libssh2-1.11.1",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "gg00qwxck8ddxr98x2yizdsw8m540p42-brotli-1.2.0-lib",
+            "gxljc46qyjqzvhrnf5wk5ypyg73qv84n-libidn2-2.3.8",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "ibj9znh6k4nz4641yrfcgz9h1b27i7xr-libpsl-0.21.5",
+            "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib",
+            "mwhkh9l5j5z6mkk83k22rjhx6lxgqh85-bash-5.3p15"
           ]
         },
         {
@@ -1193,6 +1342,36 @@
             },
             {
               "constraint": {
+                "attr": "brotli",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "brotli",
+                "name": "brotli",
+                "origin": {
+                  "Channel": {
+                    "build": 347089912,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/rlfnslpl503gsd57gma8k0w4ym468dx6-brotli-1.2.0-dev",
+                  "lib": "/nix/store/gg00qwxck8ddxr98x2yizdsw8m540p42-brotli-1.2.0-lib",
+                  "out": "/nix/store/0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0"
+                ],
+                "version": "1.2.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "coreutils",
                 "context": "profiles.dev",
                 "output": null,
@@ -1219,6 +1398,39 @@
                   "/nix/store/dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11"
                 ],
                 "version": "9.11"
+              }
+            },
+            {
+              "constraint": {
+                "attr": "curl",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "curl",
+                "name": "curl",
+                "origin": {
+                  "Channel": {
+                    "build": 347097888,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "bin": "/nix/store/8kdawibp3831l16sx890nmxjyxii2a8i-curl-8.22.0-bin",
+                  "debug": "/nix/store/4kiq70ca99bwbjm4ibva16w074nhkh96-curl-8.22.0-debug",
+                  "dev": "/nix/store/l54xxyh3havpk0qwr0pdz4cdn0vrhjv3-curl-8.22.0-dev",
+                  "devdoc": "/nix/store/jz9zr90sg577pq1mqk2spw55xig2v47z-curl-8.22.0-devdoc",
+                  "man": "/nix/store/pkx6g62xshir1v7hqzns0x2ygzx1w60n-curl-8.22.0-man",
+                  "out": "/nix/store/d05khq8gbpqw7ykgnjg8qixqyfa1idj5-curl-8.22.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/8kdawibp3831l16sx890nmxjyxii2a8i-curl-8.22.0-bin"
+                ],
+                "version": "8.22.0"
               }
             },
             {
@@ -1322,7 +1534,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "4d643dbb4a99f0b84dc21be255685250bed21e6ab8c39a25c88732e72f50682b"
+        "projectSha256": "6b1f42a65eb728218188bc5ce913298684be29b189b093361f4cff170274bb74"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib",
@@ -1346,6 +1558,21 @@
           },
           "version": "5.3p15"
         },
+        "brotli": {
+          "closure": "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0",
+          "outputs": [
+            "0ck2q3xzrl0f00ri3gfaqnxgq51pq72f-brotli-1.2.0"
+          ],
+          "source": {
+            "attr": "brotli",
+            "build": 347089912,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.2.0"
+        },
         "coreutils": {
           "closure": "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
           "outputs": [
@@ -1360,6 +1587,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "9.11"
+        },
+        "curl": {
+          "closure": "8kdawibp3831l16sx890nmxjyxii2a8i-curl-8.22.0-bin",
+          "outputs": [
+            "8kdawibp3831l16sx890nmxjyxii2a8i-curl-8.22.0-bin"
+          ],
+          "source": {
+            "attr": "curl",
+            "build": 347097888,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "8.22.0"
         },
         "gcc-unwrapped": {
           "closure": "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib",
@@ -1482,8 +1724,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "261cc102b9719c253efd97c26f1acd227345bdc901465a96d4c4e8b6c918f4b4",
-        "inventory_sha256": "1634274d0a5e25c41edb14bdf6c4e2ab30e26aaa5afbc6682074bff59dd86648",
+        "environment_sha256": "14d503bbf56fec75b97daf061192868dacb2180e067b26b70b9927fd9462b8e4",
+        "inventory_sha256": "8169b29208a45c4e4ea2e0a13633be3f6c627cc3b06a57ecc79156e1a467c50d",
         "profile": null,
         "version": 2
       },
@@ -1552,6 +1794,26 @@
           "nar_hash": "sha256:04hgvlymsrypzqn8d6xazyh5gqjdpxbjiiz3c8ck0v682yxhavya",
           "nar_size": 1323264,
           "references": [
+            "36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0",
+            "6vqggv3cdqkh098nm8brbs2mwhn6bciy-libssh2-1.11.1",
+            "7fjvn38n3dnv092jbmb4m87ik5qvmj7g-brotli-1.2.0-lib",
+            "80z9njiswl9xm6qk93zsjr5bj8v0z2lm-krb5-1.22.2-lib",
+            "8vq8ivlhfqkbhs7r9mmirsdp8gh8hmrm-ngtcp2-1.23.0",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "lhk23vackrdgmxya733h3wp01xz622gn-libpsl-0.21.5",
+            "ph4ib8mxy5yrw40k7a1l03bfd58hq6wj-zstd-1.5.7",
+            "q0lbdx5yv93a3md74kjhm0v2kljjii89-libidn2-2.3.8",
+            "r9n1wja9zhj3w4r71pggxal3c6xqak2a-nghttp3-1.17.0",
+            "sky8mslz50n51np0z4vhdq61jba12fh2-nghttp2-1.70.0-lib"
+          ]
+        },
+        {
+          "hash_name": "5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin",
+          "nar_hash": "sha256:1q5i7538v8qww7dy2hlzn6k2yfhbz4j4x8zqs8x7lpkh5ailns02",
+          "nar_size": 387528,
+          "references": [
+            "10dxp0qxqxxsyiljrh2kp0xqhz6arhcx-bash-5.3p15",
             "36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0",
             "6vqggv3cdqkh098nm8brbs2mwhn6bciy-libssh2-1.11.1",
             "7fjvn38n3dnv092jbmb4m87ik5qvmj7g-brotli-1.2.0-lib",
@@ -1709,6 +1971,15 @@
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6"
+          ]
+        },
+        {
+          "hash_name": "img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0",
+          "nar_hash": "sha256:1q0p6cl3ps7bd1lv2rm1hbgymcjykxq6qjbfjqjcg99qd47y8s36",
+          "nar_size": 54984,
+          "references": [
+            "7fjvn38n3dnv092jbmb4m87ik5qvmj7g-brotli-1.2.0-lib",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
           ]
         },
         {
@@ -1955,6 +2226,36 @@
             },
             {
               "constraint": {
+                "attr": "brotli",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "brotli",
+                "name": "brotli",
+                "origin": {
+                  "Channel": {
+                    "build": 347089913,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/9cs885sjc6cp8qd7q2pmq20kg1s6bck8-brotli-1.2.0-dev",
+                  "lib": "/nix/store/7fjvn38n3dnv092jbmb4m87ik5qvmj7g-brotli-1.2.0-lib",
+                  "out": "/nix/store/img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0"
+                ],
+                "version": "1.2.0"
+              }
+            },
+            {
+              "constraint": {
                 "attr": "coreutils",
                 "context": "profiles.dev",
                 "output": null,
@@ -1981,6 +2282,39 @@
                   "/nix/store/2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11"
                 ],
                 "version": "9.11"
+              }
+            },
+            {
+              "constraint": {
+                "attr": "curl",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "curl",
+                "name": "curl",
+                "origin": {
+                  "Channel": {
+                    "build": 347097887,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "bin": "/nix/store/5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin",
+                  "debug": "/nix/store/5fmy1m4y9msw4gmx54w79f3w897lg037-curl-8.22.0-debug",
+                  "dev": "/nix/store/aph5dkajglxjn9642bp0h3x7cwzijr52-curl-8.22.0-dev",
+                  "devdoc": "/nix/store/bj2l8zd2pc6zaa5npkwnc31afbpvy6cz-curl-8.22.0-devdoc",
+                  "man": "/nix/store/q2yp5skwnsky7fxszdlz5kmy02ym20dy-curl-8.22.0-man",
+                  "out": "/nix/store/36alc2mwna4nzf6djdj2hvh4w4r3cai5-curl-8.22.0"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin"
+                ],
+                "version": "8.22.0"
               }
             },
             {
@@ -2084,10 +2418,10 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "4d643dbb4a99f0b84dc21be255685250bed21e6ab8c39a25c88732e72f50682b"
+        "projectSha256": "6b1f42a65eb728218188bc5ce913298684be29b189b093361f4cff170274bb74"
       },
       "environment": {
-        "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib",
+        "LD_RUN_PATH": "$PWD/enve-store/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "TZ": "UTC"
       },
@@ -2108,6 +2442,21 @@
           },
           "version": "5.3p15"
         },
+        "brotli": {
+          "closure": "img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0",
+          "outputs": [
+            "img7s7q1qp0c122cgygl2q9gdgjzvk1d-brotli-1.2.0"
+          ],
+          "source": {
+            "attr": "brotli",
+            "build": 347089913,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "1.2.0"
+        },
         "coreutils": {
           "closure": "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
           "outputs": [
@@ -2122,6 +2471,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "9.11"
+        },
+        "curl": {
+          "closure": "5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin",
+          "outputs": [
+            "5g20bqhw379iw2vp2jxwzzsf5n1gmh4h-curl-8.22.0-bin"
+          ],
+          "source": {
+            "attr": "curl",
+            "build": 347097887,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "8.22.0"
         },
         "gcc-unwrapped": {
           "closure": "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
