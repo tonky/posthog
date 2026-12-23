@@ -8,6 +8,10 @@ pipeline: components: frontend: {
 	root:        "."
 	depends_on:  ["js-root", "quill", "replay_shared", "hogvm"]
 	technology:       "typescript"
+	toolchain: node: {
+		package_manager: "pnpm"
+		workspaces: ["frontend", "common/storybook"]
+	}
 	environment_file: ".enact/env/node/enve.cue"
 	watch_paths: [
 		"frontend/**",
@@ -15,8 +19,10 @@ pipeline: components: frontend: {
 		"products/*/*.{ts,tsx,json}",
 		"docs/onboarding/**",
 		"common/esbuilder/**",
+		"common/storybook/**",
 		"common/tailwind/**",
 		"packages/llm-normalizer/**",
+		"products/*/mcp/**",
 		".kearc",
 		"posthog.json",
 		"postcss.config.js",
@@ -61,6 +67,14 @@ pipeline: components: frontend: {
 		"products/*/*.test.ts",
 		"products/*/*.test.tsx",
 		"products/product_analytics/frontend/insights/insightScene/InsightPageHeader.spec.tsx",
+		"packages/llm-normalizer/src/**/*.test.ts",
+		"packages/llm-normalizer/src/**/*.test.tsx",
+		"products/*/mcp/**/*.test.ts",
+		"products/*/mcp/**/*.test.tsx",
+		"common/esbuilder/**/*.test.ts",
+		"common/esbuilder/**/*.test.tsx",
+		"common/storybook/**/*.test.ts",
+		"common/storybook/**/*.test.tsx",
 	]
 	shards: 16
 	record_resources: resources
