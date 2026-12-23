@@ -27,6 +27,60 @@ _pyFullComponentPaths: [
 	"showcase/scripts/product_pytest.py",
 ]
 
+_pyShardedComponents: [
+	"base_api",
+	"base_core",
+	"base_hogql",
+	"base_models",
+	"base_temporal",
+	"dagster",
+	"ee",
+	"py_ai_observability",
+	"py_analytics_core",
+	"py_batch_exports",
+	"py_cdp",
+	"py_collab_workspace",
+	"py_conversations",
+	"py_customer_analytics",
+	"py_data_warehouse",
+	"py_engineering_analytics",
+	"py_error_tracking",
+	"py_experiments",
+	"py_exports",
+	"py_feature_flags",
+	"py_governance_security",
+	"py_growth",
+	"py_logs",
+	"py_marketing_analytics",
+	"py_mcp_and_ai",
+	"py_observability_alerts",
+	"py_posthog_ai",
+	"py_product_analytics",
+	"py_replay_vision",
+	"py_revenue_endpoints",
+	"py_review_hog",
+	"py_signals",
+	"py_slack_app",
+	"py_surveys",
+	"py_tasks",
+	"py_visual_review",
+	"py_warehouse_data",
+	"py_web_analytics",
+	"py_wizard",
+	"py_workflows",
+	"warehouse_sources",
+]
+
+_pyCollectionIdentity: {
+	command: "python3 showcase/scripts/collection_identity.py"
+	inputs: [
+		"posthog/conftest.py",
+		"posthog/cloud_utils.py",
+		"showcase/scripts/collection_identity.py",
+		"showcase/pytest_plugins/pytest_attested_exclusions.py",
+	]
+}
+
 pipeline: schema.#Pipeline & {
 	name: "posthog-onboard"
 
@@ -256,6 +310,12 @@ pipeline: schema.#Pipeline & {
 				]
 				jobs: [J.test]
 			}
+		}
+	}
+
+	components: {
+		for _name in _pyShardedComponents {
+			(_name): jobs: test: collection_identity: _pyCollectionIdentity
 		}
 	}
 
