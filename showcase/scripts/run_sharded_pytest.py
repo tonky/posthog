@@ -17,6 +17,7 @@ import concurrent.futures
 import dataclasses
 import fcntl
 import glob
+import hashlib
 import json
 import os
 import platform
@@ -478,6 +479,17 @@ def maybe_build_tz_shim(root: Path, env: Mapping[str, str], os_name: str) -> str
     return str(tz_so) if (tz_so.is_file() and tz_so.stat().st_size > 0) else ""
 
 
+PINNED_GEOIP_SHA256 = "818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa"
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
     dist_dir = root / "frontend" / "dist"
     dist_dir.mkdir(parents=True, exist_ok=True)
@@ -487,8 +499,17 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
             stub.touch()
 
     mmdb = root / "share" / "GeoLite2-City.mmdb"
+    mmdb_meta = root / "share" / "GeoLite2-City.json"
+    expected_sha = (env.get("ENACT_GEOIP_SHA256") or PINNED_GEOIP_SHA256).strip().lower()
     host_cache = env.get("ENACT_HOST_CACHE", "")
-    cached = Path(host_cache) / "shared" / "GeoLite2-City.mmdb" if host_cache else None
+    cached = (
+        Path(host_cache) / "shared" / f"GeoLite2-City-{expected_sha[:16]}.mmdb"
+        if host_cache
+        else None
+    )
+
+    def _matches_pin(path: Path) -> bool:
+        return path.is_file() and path.stat().st_size > 0 and _file_sha256(path) == expected_sha
 
     def _atomic_copy(src: Path, dst: Path) -> None:
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -506,11 +527,16 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with open(lock_path, "a+") as lock_fd:
         fcntl.flock(lock_fd.fileno(), fcntl.LOCK_EX)
-        if mmdb.is_file() and mmdb.stat().st_size > 0:
-            return
-        if cached is not None and cached.is_file() and cached.stat().st_size > 0:
-            _atomic_copy(cached, mmdb)
-            return
+        if mmdb.is_file():
+            if _matches_pin(mmdb):
+                return
+            mmdb.unlink(missing_ok=True)
+            mmdb_meta.unlink(missing_ok=True)
+        if cached is not None and cached.is_file():
+            if _matches_pin(cached):
+                _atomic_copy(cached, mmdb)
+                return
+            cached.unlink(missing_ok=True)
         try:
             subprocess.run(
                 ["./bin/download-mmdb"],
@@ -522,7 +548,18 @@ def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
         except BaseException:
             mmdb.unlink(missing_ok=True)
             raise
-        if cached is not None and mmdb.is_file() and mmdb.stat().st_size > 0:
+        if not _matches_pin(mmdb):
+            actual_sha = (
+                _file_sha256(mmdb)
+                if (mmdb.is_file() and mmdb.stat().st_size > 0)
+                else "<missing-or-empty>"
+            )
+            mmdb.unlink(missing_ok=True)
+            mmdb_meta.unlink(missing_ok=True)
+            raise RuntimeError(
+                f"Downloaded GeoLite2-City.mmdb failed pin verification: got {actual_sha}, expected {expected_sha}"
+            )
+        if cached is not None:
             _atomic_copy(mmdb, cached)
 
 
