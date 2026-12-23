@@ -109,7 +109,7 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.010
-				throughput:      1.6
+				throughput:      1.0
 				timeout_minutes: 60
 				pool: {
 					cpus:      16
@@ -174,7 +174,7 @@ pipeline: schema.#Pipeline & {
 				tier:            "dedicated"
 				available:       1
 				cost_per_min:    0.008
-				throughput:      2.0
+				throughput:      1.3
 				timeout_minutes: 60
 				pool: {
 					cpus:      28
