@@ -33,6 +33,7 @@ pipeline: components: {
 		resources:        {cpus: 3.0, memory_mb: 5120}
 		record_resources: {cpus: 3.0, memory_mb: 5120}
 		target_scope: {
+			full_component_paths: _pyFullComponentPaths
 			tests: [
 				"ee/**/test_*.py",
 				"ee/**/*_test.py",

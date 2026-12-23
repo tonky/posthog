@@ -21,6 +21,12 @@ _testStage: {
 	services:  "on_demand"
 }
 
+_pyFullComponentPaths: [
+	"showcase/scripts/run_sharded_pytest.sh",
+	"showcase/scripts/run_sharded_pytest.py",
+	"showcase/scripts/product_pytest.py",
+]
+
 pipeline: schema.#Pipeline & {
 	name: "posthog-onboard"
 

@@ -38,6 +38,7 @@ pipeline: components: {
 		resources:        {cpus: 2.0, memory_mb: 5120}
 		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
+			full_component_paths: _pyFullComponentPaths
 			tests: [
 				"posthog/temporal/**/test_*.py",
 				"posthog/temporal/**/*_test.py",
