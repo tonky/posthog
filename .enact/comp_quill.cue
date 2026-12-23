@@ -26,8 +26,7 @@ pipeline: components: quill: {
 		incidental_reads: ["frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	}
 	record_resources: {cpus: 2, memory_mb: 4096}
-	// Interim: match record_resources until dev.18 RecordingPlan honors force_warm_suites
-	resources: {cpus: 2, memory_mb: 4096}
+	resources: {cpus: 2, memory_mb: 2560}
 	build: "pnpm --filter @posthog/quill-workspace build"
 	jobs: test: {
 		pr_pass_reuse: true
