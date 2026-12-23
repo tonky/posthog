@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom'
 
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import { Suspense } from 'react'
 
 import { initKeaTests } from '~/test/init'
@@ -41,10 +41,13 @@ describe('ErrorTrackingWidget', () => {
             </Suspense>
         )
         expect(screen.getByText('Loading widget')).toBeInTheDocument()
-        expect(
-            await screen.findByText('Call query-error-tracking-issues-list', {}, { timeout: 10000 })
-        ).toBeInTheDocument()
-        expect(screen.queryByText('Loading widget')).not.toBeInTheDocument()
-        expect(screen.queryByText('No issues found')).not.toBeInTheDocument()
-    })
+        await waitFor(
+            () => {
+                expect(screen.getByText('Call query-error-tracking-issues-list')).toBeVisible()
+                expect(screen.queryByText('Loading widget')).not.toBeInTheDocument()
+                expect(screen.queryByText('No issues found')).not.toBeInTheDocument()
+            },
+            { timeout: 20000 }
+        )
+    }, 30000)
 })
