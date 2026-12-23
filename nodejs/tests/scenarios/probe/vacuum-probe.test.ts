@@ -9,6 +9,7 @@ import { createVacuumProbe } from './vacuum-probe'
 const SERVER_URL = defaultConfig.CYCLOTRON_NODE_DATABASE_URL!
 const DATABASE = `scenario_vacuum_${randomUUID().replaceAll('-', '')}`
 const PROBE_URL = Object.assign(new URL(SERVER_URL), { pathname: `/${DATABASE}` }).toString()
+const ADMIN_DB_TIMEOUT_MS = 30_000
 let created = false
 
 const run = (sql: string): Promise<unknown> =>
@@ -34,7 +35,7 @@ const sizesOfTable = (): Promise<{ heap: number; toast: number }> =>
 
 describe('vacuum probe', () => {
     beforeAll(async () => {
-        await withPostgres((client) => client.query(`CREATE DATABASE ${DATABASE}`), SERVER_URL)
+        await withPostgres((client) => client.query(`CREATE DATABASE ${DATABASE}`), SERVER_URL, ADMIN_DB_TIMEOUT_MS)
         created = true
         await run(
             `CREATE TABLE cyclotron_jobs (
@@ -47,7 +48,11 @@ describe('vacuum probe', () => {
 
     afterAll(async () => {
         if (created) {
-            await withPostgres((client) => client.query(`DROP DATABASE ${DATABASE} WITH (FORCE)`), SERVER_URL)
+            await withPostgres(
+                (client) => client.query(`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`),
+                SERVER_URL,
+                ADMIN_DB_TIMEOUT_MS
+            )
         }
     })
 

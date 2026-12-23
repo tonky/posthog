@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from posthog.test.base import APIBaseTest, BaseTest, ClickhouseTestMixin, _create_event
+from posthog.test.base import APIBaseTest, BaseTest, ClickhouseTestMixin
 from unittest.mock import MagicMock, patch
 
 from django.utils import timezone
@@ -20,6 +20,7 @@ from parameterized import parameterized
 
 from posthog.hogql_queries.ai.utils import HEAVY_PROPERTY_NAMES
 from posthog.models.ai_events.test_util import bulk_create_ai_events
+from posthog.models.event.util import bulk_create_events
 from posthog.models.team import Team
 
 from products.ai_observability.backend.logic.eval_suggestions import call_review, pipeline, runs
@@ -61,7 +62,18 @@ def _event(team: Team, event: str, at: datetime, properties: dict[str, Any]) -> 
     """Heavy properties go to `ai_events` only, as ingestion does."""
     event_uuid = str(uuid.uuid4())
     light = {key: value for key, value in properties.items() if key not in HEAVY_PROPERTY_NAMES}
-    _create_event(team=team, event=event, distinct_id="user-1", timestamp=at, properties=light, event_uuid=event_uuid)
+    bulk_create_events(
+        [
+            {
+                "event": event,
+                "event_uuid": event_uuid,
+                "distinct_id": "user-1",
+                "team": team,
+                "timestamp": at,
+                "properties": light,
+            }
+        ]
+    )
     bulk_create_ai_events(
         [
             {
