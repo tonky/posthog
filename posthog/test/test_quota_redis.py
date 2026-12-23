@@ -6,6 +6,7 @@ import signal
 import socket
 import tempfile
 import threading
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -32,6 +33,25 @@ from redis.exceptions import (
 )
 
 from posthog import quota_redis
+
+
+def _reap_child(child_pid: int, *, wait: bool) -> None:
+    if wait:
+        deadline = time.monotonic() + 1.0
+        while True:
+            pid, _ = os.waitpid(child_pid, os.WNOHANG)
+            if pid != 0:
+                return
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(0.01)
+    elif os.waitpid(child_pid, os.WNOHANG)[0] != 0:
+        return
+    try:
+        os.kill(child_pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    os.waitpid(child_pid, 0)
 
 
 class TestRowsSyncedQuotaRedis(SimpleTestCase):
@@ -386,17 +406,18 @@ class TestQuotaRedis(SimpleTestCase):
             os.write(write_fd, b"ok")
             os._exit(0)
         os.close(write_fd)
+        got_reply = False
         try:
             readable, _, _ = select.select([read_fd], [], [], 30)
             self.assertTrue(readable, "Inherited Redis locks blocked child garbage collection")
-            self.assertEqual(os.read(read_fd, 2), b"ok")
+            reply = os.read(read_fd, 2)
+            got_reply = bool(reply)
+            self.assertEqual(reply, b"ok")
         finally:
             for lock in locks:
                 lock.release()
             os.close(read_fd)
-            if os.waitpid(child_pid, os.WNOHANG)[0] == 0:
-                os.kill(child_pid, signal.SIGKILL)
-                os.waitpid(child_pid, 0)
+            _reap_child(child_pid, wait=got_reply)
 
     def test_forked_child_does_not_reuse_parent_cached_client(self) -> None:
         client = quota_redis.get_secondary_quota_redis_client()
@@ -412,13 +433,14 @@ class TestQuotaRedis(SimpleTestCase):
             finally:
                 os._exit(0)
         os.close(write_fd)
+        got_reply = False
         try:
             readable, _, _ = select.select([read_fd], [], [], 30)
             self.assertTrue(readable, "Forked child did not report within 30 seconds")
-            self.assertEqual(os.read(read_fd, 4), b"new", "Forked child must build its own quota Redis client")
+            reply = os.read(read_fd, 4)
+            got_reply = bool(reply)
+            self.assertEqual(reply, b"new", "Forked child must build its own quota Redis client")
             self.assertIs(quota_redis.get_secondary_quota_redis_client(), client)
         finally:
             os.close(read_fd)
-            if os.waitpid(child_pid, os.WNOHANG)[0] == 0:
-                os.kill(child_pid, signal.SIGKILL)
-                os.waitpid(child_pid, 0)
+            _reap_child(child_pid, wait=got_reply)
