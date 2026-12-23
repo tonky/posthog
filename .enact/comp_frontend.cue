@@ -24,6 +24,8 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"services/mcp/src/tools/generated/logs.ts",
+		"services/mcp/schema/generated-tool-definitions.json",
 		"showcase/scripts/run_frontend_tests.sh",
 		".enact/comp_frontend.cue",
 	]
@@ -37,6 +39,8 @@ pipeline: components: frontend: {
 		"posthog/hogql_queries/utils/breakdowns.py",
 		".agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md",
 		"playwright/playwright.quarantine.ts",
+		"services/mcp/src/tools/generated/logs.ts",
+		"services/mcp/schema/generated-tool-definitions.json",
 		"patches",
 		"showcase/scripts",
 		"bin",
