@@ -91,11 +91,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -178,6 +178,286 @@ jobs:
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_PIPELINE_CUE: .enact
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+  validate-warm-target:
+    name: Validate Warm Target
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.target != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - name: Validate requested warm target(s)
+      run: |
+        set -eu
+        IFS=',' read -r -a requested <<< "$ENACT_WARM_TARGET"
+        unknown=()
+        for raw in "${requested[@]}"; do
+          tok="$(printf '%s' "$raw" | xargs)"
+          [ -z "$tok" ] && continue
+          case "$ENACT_WARM_VALID_TARGETS" in
+            *",$tok,"*) ;;
+            *) unknown+=("$tok") ;;
+          esac
+        done
+        if [ "${#unknown[@]}" -gt 0 ]; then
+          echo "::error::Unknown warm target(s): ${unknown[*]}. Valid targets: ${ENACT_WARM_VALID_TARGETS#,}" >&2
+          exit 1
+        fi
+      env:
+        ENACT_WARM_TARGET: ${{ inputs.target }}
+        ENACT_WARM_VALID_TARGETS: ",geolite2-mmdb,probe-missing-outputs,warm-cache-geolite2-mmdb,warm-indexed-git-blobs,warm-indexed-go,warm-indexed-node,warm-indexed-python,warm-indexed-rust,warm-missing-outputs,"
+  warm-cache-geolite2-mmdb:
+    name: Warm Cache [GeoLite2 City MMDB database]
+    env:
+      ENACT_CACHE_PUBLIC_URL: https://posthog-cache.tonky.dev
+    permissions:
+      actions: write
+      contents: read
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    concurrency:
+      group: warm-cache-geolite2-mmdb
+      cancel-in-progress: false
+    steps:
+    - name: Select Warm Target
+      id: warm_select
+      run: |-
+        set -eu
+        zero_sha="0000000000000000000000000000000000000000"
+        full_warm=0
+        if [ "${ENACT_EVENT_NAME:-}" != "push" ]; then
+          full_warm=1
+        elif [ -z "${ENACT_PUSH_BEFORE:-}" ] || [ "${ENACT_PUSH_BEFORE:-}" = "$zero_sha" ] || [ -z "${ENACT_PUSH_SHA:-}" ]; then
+          full_warm=1
+        fi
+        files_tmp=$(mktemp)
+        trap 'rm -f "$files_tmp"' EXIT
+        if [ "$full_warm" = "0" ]; then
+          if [ -n "${ENACT_CHANGED_FILES_FILE:-}" ] && [ -f "$ENACT_CHANGED_FILES_FILE" ]; then
+            cat "$ENACT_CHANGED_FILES_FILE" > "$files_tmp"
+          elif command -v gh >/dev/null 2>&1 && [ -n "${GITHUB_REPOSITORY:-}" ]; then
+            if raw_json=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${ENACT_PUSH_BEFORE}...${ENACT_PUSH_SHA}" 2>/dev/null); then
+              count=$(printf '%s' "$raw_json" | jq -r '.files | length' 2>/dev/null || echo 300)
+              if [ "${count:-300}" -ge 300 ]; then
+                full_warm=1
+              else
+                printf '%s' "$raw_json" | jq -r '.files[] | .filename, (.previous_filename // empty)' > "$files_tmp" 2>/dev/null || full_warm=1
+              fi
+            else
+              full_warm=1
+            fi
+          else
+            full_warm=1
+          fi
+        fi
+        needed=false
+        if [ "$full_warm" = "1" ] || [ -z "${ENACT_WARM_RULES:-}" ]; then
+          needed=true
+        else
+          needed=$(awk '
+            BEGIN {
+              n = split(ENVIRON["ENACT_WARM_RULES"], raw, "\n")
+              for (i = 1; i <= n; i++) {
+                if (raw[i] == "") continue
+                kind[i] = substr(raw[i], 1, 1)
+                re[i] = substr(raw[i], 2)
+              }
+              hit = 0
+            }
+            {
+              if ($0 == "") next
+              matched = 0
+              for (i = 1; i <= n; i++) {
+                if (kind[i] == "") continue
+                if ($0 ~ re[i]) {
+                  matched = (kind[i] == "+") ? 1 : 0
+                }
+              }
+              if (matched) {
+                hit = 1
+                exit 0
+              }
+            }
+            END { print hit ? "true" : "false" }
+          ' "$files_tmp")
+        fi
+        echo "needed=$needed" >> "$GITHUB_OUTPUT"
+        echo "Custom warm selection (event=${ENACT_EVENT_NAME:-}, full=$full_warm): needed=$needed"
+      env:
+        ENACT_EVENT_NAME: ${{ github.event_name }}
+        ENACT_PUSH_BEFORE: ${{ github.event.before }}
+        ENACT_PUSH_SHA: ${{ github.sha }}
+        ENACT_WARM_RULES: +^bin/download-mmdb$
+        GH_TOKEN: ${{ github.token }}
+    - name: Probe Runner Caches
+      id: runner_caches
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      run: |
+        set -euo pipefail
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -n "$host" ] && ! { [ -d "$host/repo" ] && [ -w "$host/repo" ]; }; then
+        echo "::warning::ENACT_HOST_CACHE=$host has no writable repo/ directory; using GitHub's cache"
+        host=""
+        fi
+        if [ -n "$host" ]; then
+        mkdir -p "$host/repo/git" "$host/repo/outputs"
+        echo "ENACT_GIT_MIRROR=$host/repo/git/${GITHUB_REPOSITORY##*/}.git" >> "$GITHUB_ENV"
+        echo "ENACT_OUTPUTS_CACHE=$host/repo/outputs" >> "$GITHUB_ENV"
+        fi
+        echo "ENACT_HOST_CACHE=$host" >> "$GITHUB_ENV"
+        if [ -z "${ENVE_STATE_DIR:-}" ] && [ -n "${RUNNER_TEMP:-}" ]; then
+        echo "ENVE_STATE_DIR=$RUNNER_TEMP/enve-state" >> "$GITHUB_ENV"
+        fi
+        printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
+        printf 'Host cache: %s\n' "${host:-none}"
+    - name: Checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        show-progress: "false"
+        submodules: "false"
+    - name: Probe Cache [GeoLite2 City MMDB database]
+      id: cache_geolite2_mmdb_lookup
+      if: ${{ steps.warm_select.outputs.needed == 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: geolite2-mmdb-3-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}
+        lookup-only: "true"
+        path: |-
+          share/GeoLite2-City.mmdb
+          share/GeoLite2-City.json
+    - name: Fetch enact & enve
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      timeout-minutes: 5
+      run: |
+        set -euo pipefail
+        case "$(uname -m)" in
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+        esac
+        C_enact="d7f880599f82"
+        tag="v0.1.0-dev.21"
+        base="https://github.com/tonky/posthog/releases/download/$tag"
+        dest="${ENACT_BINARIES_DIR:?}/$P"
+        mkdir -p "$dest"
+        bins=(enact enve enact-ebpf-loader)
+        verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
+          cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
+          mkdir -p "$cdir"
+          ( flock -x 9
+            trap 'rm -f "$cdir"/*.tmp.$$' EXIT
+            if [ ! -f "$cdir/.complete" ] || ! verify_bins "$cdir"; then
+              rm -f "$cdir/.complete"
+              dl "$cdir" ".tmp.$$"
+              verify_bins "$cdir" ".tmp.$$"
+              for b in "${bins[@]}"; do chmod +x "$cdir/$b.tmp.$$" && mv -f "$cdir/$b.tmp.$$" "$cdir/$b"; done
+              touch "$cdir/.complete"
+            fi
+            cp -p "$cdir/enact" "$cdir/enve" "$cdir/enact-ebpf-loader" "$dest/"
+          ) 9>"$cdir/.lock"
+        else
+          dl "$dest" "" && chmod +x "$dest/enact" "$dest/enve" "$dest/enact-ebpf-loader"
+        fi
+        verify_bins "$dest"
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Install committed enact & enve builds
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: |
+        P="$(uname -s | tr '[:upper:]' '[:lower:]' | sed 's/^darwin$/macos/')-$(uname -m | sed 's/^arm64$/aarch64/')"
+        if [ -n "${ENACT_BINARIES_DIR:-}" ]; then
+        E="$ENACT_BINARIES_DIR/$P/enact"
+        [ -f "$E" ] || E="$ENACT_BINARIES_DIR/enact"
+        [ -f "$E" ] || { echo "::error title=No fetched enact for $P::expected enact in $ENACT_BINARIES_DIR/$P/enact or $ENACT_BINARIES_DIR/enact"; exit 1; }
+        chmod +x "$E" 2>/dev/null || true
+        "$E" --version >/dev/null 2>&1 || { echo "::error title=No fetched enact for $P::$E does not run on this $P runner"; exit 1; }
+        "$E" ci install-binaries --dir "$ENACT_BINARIES_DIR"
+        else
+        E="${GITHUB_WORKSPACE:-$PWD}/bin/$P/enact"
+        [ -f "$E" ] || E="${GITHUB_WORKSPACE:-$PWD}/bin/enact"
+        [ -f "$E" ] || E="$(command -v enact || echo "$HOME/.cargo/bin/enact")"
+        chmod +x "$E" 2>/dev/null || true
+        "$E" --version >/dev/null 2>&1 || { echo "::error title=No enact for $P::$E does not run on this $P runner; commit its build as bin/$P/enact"; exit 1; }
+        "$E" ci install-binaries
+        fi
+      env:
+        ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Ensure enve & enact CLI on PATH
+      id: setup-runner
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: enact ci setup-runner
+    - name: Pull Dependencies via enve
+      id: enve_pull
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: enact ci deps pull --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_ENVIRONMENT_DIRS: "[]"
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/node/enve.cue\",\".enact/env/nodejs-dynamodb/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-full/enve.cue\",\".enact/env/py-go/enve.cue\",\".enact/env/py-node/enve.cue\",\".enact/env/py-temporal/enve.cue\",\".enact/env/py-uv/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
+        ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\"]"
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+      background: true
+    - name: Restore Cache [GeoLite2 City MMDB database]
+      id: cache_geolite2_mmdb
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: geolite2-mmdb-3-${{ runner.os }}-${{ hashFiles('bin/download-mmdb') }}
+        path: |-
+          share/GeoLite2-City.mmdb
+          share/GeoLite2-City.json
+        restore-keys: geolite2-mmdb-3-${{ runner.os }}-
+    - wait: enve_pull
+    - name: Check enve Stores into the Host Cache
+      if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: enact ci check-store
+    - name: Seed Cache [GeoLite2 City MMDB database]
+      id: seed_cache_geolite2_mmdb
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: |-
+        RUN_PREFIX=""
+        ENACT_ENV_FILE=${ENACT_ENVIRONMENT_FILE:-enve.cue}
+        ENACT_LOCK_FILE="${ENACT_ENV_FILE%enve.cue}enve.lock"
+        if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ] && [ ! -f "$ENACT_ENV_FILE" ]; then
+          echo "::error::Declared ENACT_ENVIRONMENT_FILE '$ENACT_ENV_FILE' not found" >&2
+          exit 1
+        fi
+        if [ -f "$ENACT_ENV_FILE" ]; then
+          if ! command -v enve >/dev/null 2>&1; then
+            echo "::error::enve binary not found on PATH for $ENACT_ENV_FILE" >&2
+            exit 1
+          fi
+          if [ ! -f "$ENACT_LOCK_FILE" ]; then
+            echo "::error::Missing $ENACT_LOCK_FILE for $ENACT_ENV_FILE; run 'enve lock' before CI" >&2
+            exit 1
+          fi
+          RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
+        fi
+        $RUN_PREFIX bash bin/download-mmdb && sha256sum share/GeoLite2-City.mmdb
+    - name: Save Cache [GeoLite2 City MMDB database]
+      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
+      continue-on-error: true
+      uses: actions/cache/save@v6
+      with:
+        key: ${{ steps.cache_geolite2_mmdb.outputs.cache-primary-key }}
+        path: |-
+          share/GeoLite2-City.mmdb
+          share/GeoLite2-City.json
   warm-indexed-git-blobs:
     name: Warm indexed base git blobs
     if: ${{ (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-indexed-git-blobs,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
@@ -199,11 +479,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -300,11 +580,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -472,11 +752,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -596,11 +876,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -718,11 +998,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -906,11 +1186,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="c4c4949c02acc74a217a3470a5136d3ab43ea48466523e3f17eaf5ff4b4ce636"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
-          *) P=linux-x86_64; S_enact="f01f7d263b844e66a95284201da3fa97f1b37ba5891ab51a6a589af704df7661"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="9f8fe1c8e91325c7385b68a5747e579d23e34495a0120393b77c7af056629485"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="f8fc52921df1e01fc662ea76fb962c57220793129292d019f00281caade90c06" ;;
+          *) P=linux-x86_64; S_enact="c88e7b64d5055629a34c84bfc3df5357e8fe2e88701c10e2e527c35e576f53b8"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="c9b96c1fd47e12b2767ecf75960ff6633047fbdce08b998070c0369105c53984" ;;
         esac
         C_enact="d7f880599f82"
-        tag="v0.1.0-dev.19"
+        tag="v0.1.0-dev.21"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
