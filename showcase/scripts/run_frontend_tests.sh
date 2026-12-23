@@ -151,36 +151,61 @@ if (missing.length > 0) {
   throw new Error(`ENACT_JEST_TARGETS_FILE contains missing target(s): ${missing.join(', ')}`);
 }
 module.exports = async (testPaths) => {
+  const allLabels = new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)]);
   const matchedLabels = new Set();
-  const filtered = testPaths
-    .filter((p) => {
-      let isMatch = false;
+  const matchedPaths = new Set();
+  if (wantedDirs.length > 0) {
+    // Canonicalize every candidate when any directory target is requested so symlinked
+    // siblings and mixed file+directory labels are all evaluated accurately.
+    for (const p of testPaths) {
       let real = p;
       try { real = fs.realpathSync(p); } catch {}
       if (wantedFiles.has(p)) {
         matchedLabels.add(wantedFiles.get(p));
-        isMatch = true;
+        matchedPaths.add(p);
       }
       if (wantedFiles.has(real)) {
         matchedLabels.add(wantedFiles.get(real));
-        isMatch = true;
+        matchedPaths.add(p);
       }
       for (const dir of wantedDirs) {
         if (dir.prefixes.some((d) => p.startsWith(d) || real.startsWith(d))) {
           matchedLabels.add(dir.label);
-          isMatch = true;
+          matchedPaths.add(p);
         }
       }
-      return isMatch;
-    })
-    .map((test) => ({ test }));
+    }
+  } else {
+    // Pass 1 (file-only fast path): match plain strings without calling fs.realpathSync
+    // so recording a test does not open/stat every unrelated test discovered by Jest.
+    for (const p of testPaths) {
+      if (wantedFiles.has(p)) {
+        matchedLabels.add(wantedFiles.get(p));
+        matchedPaths.add(p);
+      }
+    }
+    // Pass 2: fall back to fs.realpathSync only if a wanted target is still unmatched.
+    if (matchedLabels.size < allLabels.size) {
+      for (const p of testPaths) {
+        let real = p;
+        try { real = fs.realpathSync(p); } catch {}
+        if (wantedFiles.has(real)) {
+          matchedLabels.add(wantedFiles.get(real));
+          matchedPaths.add(p);
+        }
+      }
+    }
+  }
   const unmatched = [];
-  for (const label of new Set([...wantedFiles.values(), ...wantedDirs.map((d) => d.label)])) {
+  for (const label of allLabels) {
     if (!matchedLabels.has(label)) unmatched.push(label);
   }
   if (unmatched.length > 0) {
     throw new Error(`ENACT_JEST_TARGETS_FILE target(s) matched no Jest test suite: ${unmatched.join(', ')}`);
   }
+  const filtered = testPaths
+    .filter((p) => matchedPaths.has(p))
+    .map((test) => ({ test }));
   return { filtered };
 };
 EOF
@@ -205,7 +230,7 @@ EOF
 # - evaluationBackfillsLogic: subtracts 7 days across US fall-back DST transition.
 # - broadcastNotSent: hardcodes runCreatedAt='2026-11-12T15:49:00Z' vs 30-day SEND_RETENTION_DAYS (expired 2026-12-12).
 pattern='^(?!(evaluationBackfillsLogic anchors a relative preset on the project timezone$|broadcastNotSent (opens a run that missed |opens a reader who picked |keeps the first view )))'
-ignore_dirs='/products/([^/]+/(backend|dags|eval|evals|eval_harness|mcp|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)'
+ignore_dirs='/products/([^/]+/(backend|dags|eval|evals|eval_harness|skills|opensearch|scout|stats|fixtures|management|observability|plan|adr|agent|scripts)|desktop|visual_review/cli)(/|$)'
 ignore_cache='/([.]turbo|__pycache__)(/|$)'
 jest_ignore=(
     "--modulePathIgnorePatterns=$ignore_dirs"
