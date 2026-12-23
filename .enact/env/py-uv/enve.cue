@@ -16,6 +16,9 @@ profiles: dev: schema.#Profile & {
 		{pname: "gitMinimal"},
 		{pname: "bash"},
 		{pname: "coreutils"},
+		// bin/download-mmdb uses curl + brotli.
+		{pname: "curl"},
+		{pname: "brotli"},
 	]
 
 	environment: {

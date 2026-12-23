@@ -141,6 +141,10 @@ import "time"
 	restore_keys?: [...string]
 	// bump to drop every existing entry
 	version?: string
+	// Optional expected lowercase hex SHA-256 digests keyed by relative file path.
+	// Pinned caches include the pin digest in the key, use exact-key-only restore,
+	// verify digests before accepting restored/host copies, and restore in Detect.
+	pin_sha256?: [string]: string
 	// `task`: each CI task (matrix entry or stage) keeps its own entry.
 	scope:     *"shared" | "task"
 	tier:      *#CacheTier.Tiered | #CacheStorageTierMode
