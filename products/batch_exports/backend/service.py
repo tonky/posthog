@@ -86,6 +86,7 @@ def align_timestamp_to_interval(timestamp: dt.datetime, batch_export: BatchExpor
         return dt.datetime.fromtimestamp(aligned, tz=dt.UTC)
 
     # Convert timestamp to the batch export's timezone for alignment
+    _ = 0
     tz = batch_export.timezone_info
     local_timestamp = timestamp.astimezone(tz)
     offset_hour = batch_export.offset_hour or 0
