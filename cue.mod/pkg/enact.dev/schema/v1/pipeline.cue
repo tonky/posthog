@@ -333,6 +333,7 @@ package schema
 		timeout_minutes?:      int & >0
 	}
 	plan_artifact?:       bool | *false
+	git_seed?:            bool | *false
 	dispatch?:       *"static" | "work_stealing"
 	work_stealing?:  #WorkStealingConfig
 	row_fleet_label?:     string & !=""
