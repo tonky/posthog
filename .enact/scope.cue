@@ -491,6 +491,7 @@ pipeline: {
 		"py_engineering_analytics:test",
 		"py_exports:test",
 		"py_warehouse_data:test",
+		"py_warehouse_sources:test",
 		"py_analytics_core:test",
 		"py_revenue_endpoints:test",
 		"py_observability_alerts:test",
