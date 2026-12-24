@@ -158,13 +158,14 @@ pipeline: schema.#Pipeline & {
 				timeout_minutes:    60
 			}
 			mac1: {
-				labels:          ["self-hosted", "Linux", "ARM64", "tonky-ci"]
-				host_id:         "mac1"
-				tier:            "dedicated"
-				available:       1
-				cost_per_min:    0.010
-				throughput:      1.0
-				timeout_minutes: 60
+				labels:             ["self-hosted", "Linux", "ARM64", "tonky-ci"]
+				host_id:            "mac1"
+				tier:               "dedicated"
+				available:          1
+				cost_per_min:       0.010
+				setup_overhead_sec: 74
+				throughput:         1.0
+				timeout_minutes:    60
 				pool: {
 					cpus:      16
 					memory_mb: 36864
@@ -223,13 +224,14 @@ pipeline: schema.#Pipeline & {
 				}
 			}
 			ax102: {
-				labels:          ["self-hosted", "Linux", "X64", "tonky-ci"]
-				host_id:         "ax102"
-				tier:            "dedicated"
-				available:       1
-				cost_per_min:    0.008
-				throughput:      1.3
-				timeout_minutes: 60
+				labels:             ["self-hosted", "Linux", "X64", "tonky-ci"]
+				host_id:            "ax102"
+				tier:               "dedicated"
+				available:          1
+				cost_per_min:       0.008
+				setup_overhead_sec: 74
+				throughput:         1.3
+				timeout_minutes:    60
 				pool: {
 					cpus:      28
 					memory_mb: 114688
