@@ -106,7 +106,7 @@ jobs:
         mkdir -p "$dest"
         bins=(enact enve enact-ebpf-loader)
         verify_bins() { local s="${2:-}"; printf '%s  %s\n%s  %s\n%s  %s\n' "$S_enact" "$1/enact$s" "$S_enve" "$1/enve$s" "$S_loader" "$1/enact-ebpf-loader$s" | sha256sum -c --quiet -; }
-        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 4 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2"; done; }
+        dl() { for b in "${bins[@]}"; do curl -fsSL --retry 6 --retry-all-errors --retry-max-time 90 --connect-timeout 20 --max-time 120 "$base/$b-$P" -o "$1/$b$2" || return 1; done; }
         if [ -n "${ENACT_HOST_CACHE:-}" ] && [ -d "$ENACT_HOST_CACHE" ]; then
           cdir="$ENACT_HOST_CACHE/shared/enact-bin/$tag/$P"
           mkdir -p "$cdir"

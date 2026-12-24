@@ -44,7 +44,7 @@ pipeline: components: {
 				"products/warehouse_sources/backend/**/*_test.py",
 			]
 			exclude: [
-				// Deferred to the dedicated py_warehouse_sources_catalog suite (PR 2, disjoint).
+				// Owned by the dedicated py_warehouse_sources_catalog suite (disjoint scopes; both watch backend/**).
 				"products/warehouse_sources/backend/temporal/data_imports/sources/tests/**",
 				"products/warehouse_sources/backend/temporal/data_imports/tests/e2e/**",
 				"products/warehouse_sources/backend/migration/catalog/tests/test_catalog.py",
