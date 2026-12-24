@@ -161,7 +161,7 @@ pipeline: schema.#Pipeline & {
 				labels:             ["self-hosted", "Linux", "ARM64", "tonky-ci"]
 				host_id:            "mac1"
 				tier:               "dedicated"
-				available:          1
+				available:          0
 				cost_per_min:       0.010
 				setup_overhead_sec: 74
 				throughput:         1.0
