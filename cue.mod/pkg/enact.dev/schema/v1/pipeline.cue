@@ -48,6 +48,11 @@ package schema
 	// enact-go, enact-node; or an `analysis.recorders` name). A footprint naming none of
 	// one is stale and records again, as at its version bump.
 	recorded_by?: [...string]
+	// The literal skip decorators (`@pytest.mark.skip`, `@unittest.skip`) of the job's tests
+	// skip on every platform: the repository has no plugin, hook or subclass lifting one on
+	// some platform. A test file those alone skipped where CI recorded it is then selected as
+	// any other on another platform, not run there on every change. Default: false.
+	literal_skips_everywhere?: bool
 	resources?:         #ResourceSpec
 	resource_forecast?: #ResourceForecastPolicy
 	// What one shard takes while it records footprints (a coverage build, its linked
