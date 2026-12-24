@@ -160,6 +160,44 @@ def test_s3_endpoint_url_self_hosted_uses_configured_endpoint_not_localhost() ->
         assert _get_s3_endpoint_url() == OBJECT_STORAGE_ENDPOINT
 
 
+@pytest.mark.parametrize("is_debug,is_test", [(True, False), (False, True)])
+@pytest.mark.parametrize("endpoint", [OBJECT_STORAGE_ENDPOINT, ""])
+def test_s3_endpoint_url_local_dev_or_test_falls_back_to_localhost(
+    is_debug: bool, is_test: bool, endpoint: str
+) -> None:
+    with override_settings(
+        CLOUD_DEPLOYMENT=None,
+        DEBUG=is_debug,
+        TEST=is_test,
+        BATCH_EXPORT_OBJECT_STORAGE_ENDPOINT=endpoint,
+        BATCH_EXPORT_INTERNAL_STAGING_BUCKET=OBJECT_STORAGE_BUCKET,
+    ):
+        assert _get_s3_endpoint_url() == "http://localhost:19000"
+        assert (
+            _get_test_s3_staging_folder_url()
+            == f"{endpoint}/{OBJECT_STORAGE_BUCKET}/{EXPECTED_STAGE_FOLDER}"
+        )
+
+
+@pytest.mark.parametrize("is_debug,is_test", [(True, False), (False, True)])
+@pytest.mark.parametrize("endpoint", ["http://127.0.0.1:32302", "http://localhost:19001"])
+def test_s3_endpoint_url_local_dev_or_test_uses_explicit_loopback_endpoint(
+    is_debug: bool, is_test: bool, endpoint: str
+) -> None:
+    with override_settings(
+        CLOUD_DEPLOYMENT=None,
+        DEBUG=is_debug,
+        TEST=is_test,
+        BATCH_EXPORT_OBJECT_STORAGE_ENDPOINT=endpoint,
+        BATCH_EXPORT_INTERNAL_STAGING_BUCKET=OBJECT_STORAGE_BUCKET,
+    ):
+        assert _get_s3_endpoint_url() == endpoint
+        assert (
+            _get_test_s3_staging_folder_url()
+            == f"{endpoint}/{OBJECT_STORAGE_BUCKET}/{EXPECTED_STAGE_FOLDER}"
+        )
+
+
 @pytest.mark.asyncio
 async def test_s3_client_ignores_proxy_environment(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in ("http_proxy", "https_proxy", "no_proxy", "NO_PROXY"):
