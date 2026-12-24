@@ -4,83 +4,79 @@ package replay
 
 pipeline: components: "py_observability_alerts": jobs: "test": python_skip: {
 	"aioresponses": {modules: ["aioresponses"]}
-	"alembic": {modules: ["alembic"]}
-	"antlr4-python3-runtime": {modules: ["antlr4_python3_runtime"]}
+	"alembic": {modules: ["alembic"], scripts: ["alembic"]}
+	"antlr4-python3-runtime": {modules: ["antlr4"], scripts: ["pygrun"]}
 	"ast-serialize": {modules: ["ast_serialize"]}
 	"asyncstdlib": {modules: ["asyncstdlib"]}
 	"autoevals": {modules: ["autoevals"]}
 	"backoff": {modules: ["backoff"]}
 	"bingads": {modules: ["bingads"]}
-	"black": {modules: ["black"]}
+	"black": {modules: ["30fcd23745efe32ce681__mypyc", "_black_version", "black", "blackd", "blib2to3"], scripts: ["black", "blackd"]}
 	"blake3": {modules: ["blake3"]}
 	"boltons": {modules: ["boltons"]}
-	"boto3-stubs": {modules: ["boto3_stubs"]}
-	"botocore-stubs": {modules: ["botocore_stubs"]}
-	"braintrust": {modules: ["braintrust"]}
+	"boto3-stubs": {modules: ["boto3-stubs"]}
+	"botocore-stubs": {modules: ["botocore-stubs"]}
+	"braintrust": {modules: ["braintrust"], scripts: ["braintrust"]}
 	"braintrust-core": {modules: ["braintrust_core"]}
-	"braintrust-langchain": {modules: ["braintrust_langchain"]}
-	"browser-cookie3": {modules: ["browser_cookie3"]}
+	"braintrust-langchain": {modules: ["braintrust_langchain", "tests"]}
+	"browser-cookie3": {modules: ["browser_cookie3"], scripts: ["browser-cookie"]}
 	"cachebox": {modules: ["cachebox"]}
 	"catalogue": {modules: ["catalogue"]}
-	"celery-redbeat": {modules: ["celery_redbeat"]}
-	"chdb": {modules: ["chdb"]}
-	"chdb-core": {modules: ["chdb_core"]}
-	"chevron": {modules: ["chevron"]}
+	"celery-redbeat": {modules: ["redbeat"]}
+	"chdb": {modules: ["adbc_driver_chdb", "chdb", "datastore"]}
+	"chdb-core": {modules: ["_chdb", "chdb"]}
+	"chevron": {modules: ["chevron"], scripts: ["chevron"]}
 	"circular-dict": {modules: ["circular_dict"]}
 	"click-aliases": {modules: ["click_aliases"]}
-	"coloredlogs": {modules: ["coloredlogs"]}
-	"courlan": {modules: ["courlan"]}
-	"dagster": {modules: ["dagster"]}
+	"courlan": {modules: ["courlan"], scripts: ["courlan"]}
+	"dagster": {modules: ["dagster"], scripts: ["dagster", "dagster-daemon"]}
 	"dagster-aws": {modules: ["dagster_aws"]}
-	"dagster-celery": {modules: ["dagster_celery"]}
+	"dagster-celery": {modules: ["dagster_celery"], scripts: ["dagster-celery"]}
 	"dagster-cloud": {modules: ["dagster_cloud"]}
-	"dagster-cloud-cli": {modules: ["dagster_cloud_cli"]}
-	"dagster-dg-cli": {modules: ["dagster_dg_cli"]}
+	"dagster-cloud-cli": {modules: ["dagster_cloud_cli"], scripts: ["dagster-cloud", "dagster-plus"]}
+	"dagster-dg-cli": {modules: ["dagster_dg_cli"], scripts: ["dg"]}
 	"dagster-dg-core": {modules: ["dagster_dg_core"]}
 	"dagster-docker": {modules: ["dagster_docker"]}
-	"dagster-graphql": {modules: ["dagster_graphql"]}
+	"dagster-graphql": {modules: ["dagster_graphql"], scripts: ["dagster-graphql"]}
 	"dagster-k8s": {modules: ["dagster_k8s"]}
 	"dagster-pipes": {modules: ["dagster_pipes"]}
 	"dagster-postgres": {modules: ["dagster_postgres"]}
 	"dagster-shared": {modules: ["dagster_shared"]}
 	"dagster-slack": {modules: ["dagster_slack"]}
-	"dagster-webserver": {modules: ["dagster_webserver"]}
+	"dagster-webserver": {modules: ["dagster_webserver"], scripts: ["dagster-webserver", "dagster-webserver-debug"]}
 	"dataclasses-json": {modules: ["dataclasses_json"]}
-	"datamodel-code-generator": {modules: ["datamodel_code_generator"]}
-	"dateparser": {modules: ["dateparser"]}
-	"debugpy": {modules: ["debugpy"]}
-	"deepdiff": {modules: ["deepdiff"]}
+	"datamodel-code-generator": {modules: ["datamodel_code_generator"], scripts: ["datamodel-codegen"]}
+	"dateparser": {modules: ["dateparser", "dateparser_cli", "dateparser_data", "dateparser_scripts"], scripts: ["dateparser-download"]}
+	"debugpy": {modules: ["debugpy"], scripts: ["debugpy", "debugpy-adapter"]}
+	"deepdiff": {modules: ["deepdiff"], scripts: ["deep"]}
 	"deltalite": {modules: ["deltalite"]}
-	"django-stubs": {modules: ["django_stubs"]}
+	"django-stubs": {modules: ["django-stubs", "mypy_django_plugin"]}
 	"django-stubs-ext": {modules: ["django_stubs_ext"]}
-	"djangorestframework-stubs": {modules: ["djangorestframework_stubs"]}
+	"djangorestframework-stubs": {modules: ["mypy_drf_plugin", "rest_framework-stubs"]}
 	"docker": {modules: ["docker"]}
-	"docker-image-py": {modules: ["docker_image_py"]}
-	"duckdb": {modules: ["duckdb"]}
+	"docker-image-py": {modules: ["docker_image"]}
+	"duckdb": {modules: ["_duckdb", "_duckdb-stubs", "adbc_driver_duckdb", "duckdb"]}
 	"durationpy": {modules: ["durationpy"]}
 	"elevenlabs": {modules: ["elevenlabs"]}
 	"eval-type-backport": {modules: ["eval_type_backport"]}
 	"exceptiongroup": {modules: ["exceptiongroup"]}
 	"face": {modules: ["face"]}
-	"faker": {modules: ["faker"]}
 	"flameprof": {modules: ["flameprof"]}
 	"flatbuffers": {modules: ["flatbuffers"]}
-	"genson": {modules: ["genson"]}
-	"github3-py": {modules: ["github3_py"]}
-	"glom": {modules: ["glom"]}
-	"gql": {modules: ["gql"]}
-	"granian": {modules: ["granian"]}
+	"genson": {modules: ["genson"], scripts: ["genson"]}
+	"github3-py": {modules: ["github3"]}
+	"glom": {modules: ["glom"], scripts: ["glom"]}
+	"gql": {modules: ["gql"], scripts: ["gql-cli"]}
+	"granian": {modules: ["granian"], scripts: ["granian"]}
 	"graphene": {modules: ["graphene"]}
-	"graphql-core": {modules: ["graphql_core"]}
+	"graphql-core": {modules: ["graphql"]}
 	"graphql-relay": {modules: ["graphql_relay"]}
 	"grimp": {modules: ["grimp"]}
 	"gspread": {modules: ["gspread"]}
-	"hoglint": {modules: ["hoglint"]}
-	"htmldate": {modules: ["htmldate"]}
-	"humanfriendly": {modules: ["humanfriendly"]}
+	"hoglint": {modules: ["hoglint", "hoglint_native"], scripts: ["hoglint"]}
+	"htmldate": {modules: ["htmldate"], scripts: ["htmldate"]}
 	"inflect": {modules: ["inflect"]}
-	"isort": {modules: ["isort"]}
-	"jeepney": {modules: ["jeepney"]}
+	"isort": {modules: ["isort"], scripts: ["isort", "isort-identify-imports"]}
 	"jsonschema-path": {modules: ["jsonschema_path"]}
 	"justext": {modules: ["justext"]}
 	"kubernetes": {modules: ["kubernetes"]}
@@ -88,69 +84,65 @@ pipeline: components: "py_observability_alerts": jobs: "test": python_skip: {
 	"lazy-object-proxy": {modules: ["lazy_object_proxy"]}
 	"libcst": {modules: ["libcst"]}
 	"librt": {modules: ["librt"]}
-	"linkedin-api-client": {modules: ["linkedin_api_client"]}
-	"mako": {modules: ["mako"]}
+	"linkedin-api-client": {modules: ["linkedin_api"]}
+	"mako": {modules: ["mako"], scripts: ["mako-render"]}
 	"marshmallow": {modules: ["marshmallow"]}
-	"mistralai": {modules: ["mistralai"]}
-	"mypy": {modules: ["mypy"]}
+	"mistralai": {modules: ["mistralai", "mistralai_azure", "mistralai_gcp"]}
+	"mypy": {modules: ["6ec57f84c680d3a3778b__mypyc", "mypy", "mypyc"], scripts: ["dmypy", "mypy", "mypyc", "stubgen", "stubtest"]}
 	"mypy-boto3-s3": {modules: ["mypy_boto3_s3"]}
-	"nltk": {modules: ["nltk"]}
-	"onnxruntime": {modules: ["onnxruntime"]}
+	"nltk": {modules: ["nltk"], scripts: ["nltk"]}
+	"onnxruntime": {modules: ["onnxruntime"], scripts: ["onnxruntime_test"]}
 	"openapi-schema-validator": {modules: ["openapi_schema_validator"]}
-	"openapi-spec-validator": {modules: ["openapi_spec_validator"]}
+	"openapi-spec-validator": {modules: ["openapi_spec_validator"], scripts: ["openapi-spec-validator"]}
 	"orderly-set": {modules: ["orderly_set"]}
 	"pathable": {modules: ["pathable"]}
 	"pathspec": {modules: ["pathspec"]}
-	"pex": {modules: ["pex"]}
+	"pex": {modules: ["pex"], scripts: ["pex", "pex-tools", "pex3"]}
 	"phonenumbers": {modules: ["phonenumbers"]}
 	"pixelhog": {modules: ["pixelhog"]}
-	"playwright": {modules: ["playwright"]}
-	"polyleven": {modules: ["polyleven"]}
-	"posthog-hogland": {modules: ["posthog_hogland"]}
-	"prance": {modules: ["prance"]}
-	"psycopg2-binary": {modules: ["psycopg2_binary"]}
-	"pyarrow-stubs": {modules: ["pyarrow_stubs"]}
-	"pycryptodomex": {modules: ["pycryptodomex"]}
-	"pydantic-avro": {modules: ["pydantic_avro"]}
+	"playwright": {modules: ["playwright"], scripts: ["playwright"]}
+	"polyleven": {modules: ["polyleven", "wheelhouse"]}
+	"posthog-hogland": {modules: ["hogland"]}
+	"prance": {modules: ["docs", "prance", "scripts", "tests"], scripts: ["prance"]}
+	"psycopg2-binary": {modules: ["psycopg2"]}
+	"pyarrow-stubs": {modules: ["pyarrow-stubs"]}
+	"pycryptodomex": {modules: ["Cryptodome"]}
+	"pydantic-avro": {modules: ["pydantic_avro"], scripts: ["pydantic-avro"]}
 	"pyee": {modules: ["pyee"]}
-	"pyinstrument": {modules: ["pyinstrument"]}
+	"pyinstrument": {modules: ["pyinstrument"], scripts: ["pyinstrument"]}
 	"pymediainfo": {modules: ["pymediainfo"]}
-	"pymongo": {modules: ["pymongo"]}
+	"pymongo": {modules: ["bson", "gridfs", "pymongo"]}
 	"pynndescent": {modules: ["pynndescent"]}
-	"pyreadline3": {modules: ["pyreadline3"]}
-	"pyroscope-io": {modules: ["pyroscope_io"]}
-	"python-slugify": {modules: ["python_slugify"]}
-	"python-stdnum": {modules: ["python_stdnum"]}
-	"python-tds": {modules: ["python_tds"]}
-	"pytokens": {modules: ["pytokens"]}
+	"pyroscope-io": {modules: ["pyroscope", "pyroscope_io"]}
+	"python-slugify": {modules: ["slugify"], scripts: ["slugify"]}
+	"python-stdnum": {modules: ["stdnum"]}
+	"python-tds": {modules: ["pytds"]}
+	"pytokens": {modules: ["fd7dcdb10166ebd4db98__mypyc", "pytokens"]}
 	"questionary": {modules: ["questionary"]}
 	"responses": {modules: ["responses"]}
 	"ruff": {modules: ["ruff"]}
 	"scrubadub": {modules: ["scrubadub"]}
-	"shadowcopy": {modules: ["shadowcopy"]}
 	"shellingham": {modules: ["shellingham"]}
-	"sseclient-py": {modules: ["sseclient_py"]}
-	"stpyv8": {modules: ["stpyv8"]}
+	"sseclient-py": {modules: ["sseclient"]}
+	"stpyv8": {modules: ["STPyV8", "_STPyV8"]}
 	"stripe": {modules: ["stripe"]}
-	"suds-community": {modules: ["suds_community"]}
-	"tabulate": {modules: ["tabulate"]}
-	"tbb": {modules: ["tbb"]}
-	"tcmlib": {modules: ["tcmlib"]}
+	"suds-community": {modules: ["suds"]}
+	"tabulate": {modules: ["tabulate"], scripts: ["tabulate"]}
 	"termcolor": {modules: ["termcolor"]}
 	"testcontainers": {modules: ["testcontainers"]}
 	"text-unidecode": {modules: ["text_unidecode"]}
 	"textblob": {modules: ["textblob"]}
-	"tld": {modules: ["tld"]}
-	"tomli": {modules: ["tomli"]}
+	"tld": {modules: ["tld"], scripts: ["update-tld-names"]}
+	"tomli": {modules: ["ddc459050edb75a05942__mypyc", "tomli"]}
 	"toposort": {modules: ["toposort"]}
-	"trafilatura": {modules: ["trafilatura"]}
+	"trafilatura": {modules: ["trafilatura"], scripts: ["trafilatura"]}
 	"ty": {modules: ["ty"]}
-	"typer": {modules: ["typer"]}
-	"types-aioboto3": {modules: ["types_aioboto3"]}
-	"types-aiobotocore": {modules: ["types_aiobotocore"]}
+	"typer": {modules: ["typer"], scripts: ["typer"]}
+	"types-aioboto3": {modules: ["aioboto3-stubs"]}
+	"types-aiobotocore": {modules: ["aiobotocore-stubs"]}
 	"types-aiobotocore-s3": {modules: ["types_aiobotocore_s3"]}
-	"types-awscrt": {modules: ["types_awscrt"]}
-	"types-boto3": {modules: ["types_boto3"]}
+	"types-awscrt": {modules: ["awscrt-stubs", "build", "dist", "scripts"]}
+	"types-boto3": {modules: ["boto3-stubs"]}
 	"types-boto3-cloudformation": {modules: ["types_boto3_cloudformation"]}
 	"types-boto3-dynamodb": {modules: ["types_boto3_dynamodb"]}
 	"types-boto3-ec2": {modules: ["types_boto3_ec2"]}
@@ -160,29 +152,28 @@ pipeline: components: "py_observability_alerts": jobs: "test": python_skip: {
 	"types-boto3-ses": {modules: ["types_boto3_ses"]}
 	"types-boto3-sesv2": {modules: ["types_boto3_sesv2"]}
 	"types-boto3-sqs": {modules: ["types_boto3_sqs"]}
-	"types-cachetools": {modules: ["types_cachetools"]}
-	"types-cffi": {modules: ["types_cffi"]}
-	"types-croniter": {modules: ["types_croniter"]}
-	"types-markdown": {modules: ["types_markdown"]}
-	"types-paramiko": {modules: ["types_paramiko"]}
-	"types-pymysql": {modules: ["types_pymysql"]}
-	"types-pyopenssl": {modules: ["types_pyopenssl"]}
-	"types-python-dateutil": {modules: ["types_python_dateutil"]}
-	"types-pytz": {modules: ["types_pytz"]}
-	"types-pyyaml": {modules: ["types_pyyaml"]}
-	"types-redis": {modules: ["types_redis"]}
-	"types-requests": {modules: ["types_requests"]}
-	"types-retry": {modules: ["types_retry"]}
-	"types-s3transfer": {modules: ["types_s3transfer"]}
-	"types-setuptools": {modules: ["types_setuptools"]}
-	"types-tzlocal": {modules: ["types_tzlocal"]}
+	"types-cachetools": {modules: ["cachetools-stubs"]}
+	"types-cffi": {modules: ["_cffi_backend-stubs", "cffi-stubs"]}
+	"types-croniter": {modules: ["croniter-stubs"]}
+	"types-markdown": {modules: ["markdown-stubs"]}
+	"types-paramiko": {modules: ["paramiko-stubs"]}
+	"types-pymysql": {modules: ["pymysql-stubs"]}
+	"types-pyopenssl": {modules: ["OpenSSL-stubs"]}
+	"types-python-dateutil": {modules: ["dateutil-stubs"]}
+	"types-pytz": {modules: ["pytz-stubs"]}
+	"types-pyyaml": {modules: ["yaml-stubs"]}
+	"types-redis": {modules: ["redis-stubs"]}
+	"types-requests": {modules: ["requests-stubs"]}
+	"types-retry": {modules: ["retry-stubs"]}
+	"types-s3transfer": {modules: ["s3transfer-stubs"]}
+	"types-setuptools": {modules: ["distutils-stubs", "setuptools-stubs"]}
+	"types-tzlocal": {modules: ["tzlocal-stubs"]}
 	"typing-inspect": {modules: ["typing_inspect"]}
-	"umap-learn": {modules: ["umap_learn"]}
-	"universal-pathlib": {modules: ["universal_pathlib"]}
+	"umap-learn": {modules: ["umap"]}
+	"universal-pathlib": {modules: ["upath"]}
 	"validators": {modules: ["validators"]}
-	"watchdog": {modules: ["watchdog"]}
-	"websocket-client": {modules: ["websocket_client"]}
-	"wmi": {modules: ["wmi"]}
+	"watchdog": {modules: ["_watchdog_fsevents", "watchdog"], scripts: ["watchmedo"]}
+	"websocket-client": {modules: ["websocket"], scripts: ["wsdump"]}
 	"xgboost": {modules: ["xgboost"]}
 	"yaspin": {modules: ["yaspin"]}
 }
