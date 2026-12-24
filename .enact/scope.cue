@@ -481,6 +481,7 @@ pipeline: {
 		"py_replay_vision:test",
 		"py_posthog_ai:test",
 		"py_review_hog:test",
+		"py_session_replay:test",
 		"py_marketing_analytics:test",
 		"py_logs:test",
 		"py_data_warehouse:test",
