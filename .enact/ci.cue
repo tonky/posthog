@@ -117,6 +117,7 @@ pipeline: schema.#Pipeline & {
 		gate:                true
 		dev_mode:            true
 		plan_artifact:       true
+		git_seed:            true
 		base_branch:         "onboard"
 		publish_environment: "enact-publisher"
 		detect:              {cpus: 4, memory_mb: 6144, prefer: "ax102"}
