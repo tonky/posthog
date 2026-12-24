@@ -665,6 +665,13 @@ def pytest_collection_modifyitems(config, items):
         if is_darwin and item.name == "test_exception_summary" and "test_cluster.py" in item.nodeid:
             item.add_marker(pytest.mark.skip(reason="ClickHouse stack frames are Linux build's"))
         elif (
+            is_darwin
+            and "test_modal_launch_preparation.py" in item.nodeid
+            and getattr(item, "originalname", item.name)
+            == "test_preparation_installs_complete_files_and_can_be_reapplied"
+        ):
+            item.add_marker(pytest.mark.skip(reason="sandbox.py hardcodes /usr/bin/rm (Linux-only)"))
+        elif (
             is_multicall_coreutils
             and item.name == "test_executable_overrides_binary"
             and "test_command_exec_audit.py" in item.nodeid
