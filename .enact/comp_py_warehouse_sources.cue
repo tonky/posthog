@@ -18,6 +18,8 @@ pipeline: components: {
 			"showcase/scripts/product_pytest.py",
 			"showcase/scripts/pytest_warehouse_s3_endpoint.py",
 			"showcase/pytest_plugins/**",
+			// test_stripe_source.py compares the source's permissions with this manifest.
+			"services/stripe-app/stripe-app.json",
 			".enact/comp_py_warehouse_sources.cue",
 		]
 		workspace_scope: include: [
@@ -26,6 +28,7 @@ pipeline: components: {
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
+			"services/stripe-app/stripe-app.json",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py", ".enact/env/py-temporal",
 		]
