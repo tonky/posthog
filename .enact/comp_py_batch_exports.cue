@@ -40,7 +40,7 @@ pipeline: components: {
 				"products/batch_exports/backend/**/*_test.py",
 			]
 			exclude: [
-				// Heavy Temporal destination workflow integration tests (25+ min); onboarded separately.
+				// Owned by the dedicated py_batch_exports_temporal suite (disjoint scopes; both watch backend/**).
 				"products/batch_exports/backend/tests/temporal/**",
 				// Vendor-credential-only destination tests (skip all items without live cloud creds).
 				"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",

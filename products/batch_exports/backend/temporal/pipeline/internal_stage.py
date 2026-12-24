@@ -7,6 +7,7 @@ import asyncio
 import datetime as dt
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 from django.conf import settings
 
@@ -203,6 +204,9 @@ def _get_s3_endpoint_url() -> str:
     localhost URL rather than the hostname of the container.
     """
     if _is_local_dev_or_test():
+        endpoint = settings.BATCH_EXPORT_OBJECT_STORAGE_ENDPOINT
+        if endpoint and urlparse(endpoint).hostname in ("localhost", "127.0.0.1", "::1"):
+            return endpoint
         return "http://localhost:19000"
     return settings.BATCH_EXPORT_OBJECT_STORAGE_ENDPOINT
 

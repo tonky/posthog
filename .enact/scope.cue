@@ -500,6 +500,7 @@ pipeline: {
 		"py_governance_security:test",
 		"py_collab_workspace:test",
 		"py_batch_exports:test",
+		"py_batch_exports_temporal:test",
 		"ee:test",
 		"dagster:test",
 		"base_hogql:test",
