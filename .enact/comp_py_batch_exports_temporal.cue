@@ -66,7 +66,9 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'export BATCH_EXPORTS_TASK_QUEUE=\"batch-exports-temporal-shard-${ENACT_SHARD_INDEX:-1}\"; if [ -n \"${ENVE_SERVICE_AZURITE_PORT:-}\" ]; then export AZURITE_URL=\"http://127.0.0.1:${ENVE_SERVICE_AZURITE_PORT}\" AZURITE_PORT=\"${ENVE_SERVICE_AZURITE_PORT}\"; fi; exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"' _ @{targets_file}"
+				// Every export starts new worker processes. Without compiled files, which a fresh
+				// checkout lacks, each compiles thousands of modules again (~14 s on a CI runner).
+				command:          "bash -c 'export BATCH_EXPORTS_TASK_QUEUE=\"batch-exports-temporal-shard-${ENACT_SHARD_INDEX:-1}\"; if [ -n \"${ENVE_SERVICE_AZURITE_PORT:-}\" ]; then export AZURITE_URL=\"http://127.0.0.1:${ENVE_SERVICE_AZURITE_PORT}\" AZURITE_PORT=\"${ENVE_SERVICE_AZURITE_PORT}\"; fi; export PYTHONDONTWRITEBYTECODE=; exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal", "azurite"]
