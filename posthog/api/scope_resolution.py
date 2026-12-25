@@ -161,6 +161,8 @@ STATE_DEPENDENT_VIEWS = frozenset(
 
 def view_name(callback: Any) -> str:
     """The dotted path STATE_DEPENDENT_VIEWS lists a URL pattern's view under."""
+    if hasattr(callback, "materialize") and callable(callback.materialize):
+        callback = callback.materialize()
     view = getattr(callback, "cls", None) or getattr(callback, "view_class", None) or callback
     return f"{view.__module__}.{view.__name__}"
 

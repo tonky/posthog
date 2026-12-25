@@ -9,57 +9,67 @@ browser-facing and keep CSRF protection.
 from django.urls import path, re_path
 from django.views.decorators.csrf import csrf_exempt
 
-from ee.api.agentic_provisioning import views
+from posthog.api.routing import lazy_view
+
+_VIEWS = "ee.api.agentic_provisioning.views"
 
 urlpatterns = [
     path(
         "api/agentic/provisioning/client_registration",
-        csrf_exempt(views.ClientRegistrationView.as_view()),
+        lazy_view(f"{_VIEWS}:ClientRegistrationView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_client_registration",
     ),
     path(
         "api/agentic/provisioning/account_requests",
-        csrf_exempt(views.AccountRequestsView.as_view()),
+        lazy_view(f"{_VIEWS}:AccountRequestsView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_account_requests",
     ),
     path(
         "api/agentic/oauth/token",
-        csrf_exempt(views.OAuthTokenView.as_view()),
+        lazy_view(f"{_VIEWS}:OAuthTokenView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_oauth_token",
     ),
     path(
         "api/agentic/provisioning/resources",
-        csrf_exempt(views.ResourcesCreateView.as_view()),
+        lazy_view(f"{_VIEWS}:ResourcesCreateView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_resources_create",
     ),
     path(
         "api/agentic/provisioning/resources/<str:resource_id>/rotate_credentials",
-        csrf_exempt(views.RotateCredentialsView.as_view()),
+        lazy_view(f"{_VIEWS}:RotateCredentialsView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_rotate_credentials",
     ),
     path(
         "api/agentic/provisioning/resources/<str:resource_id>/remove",
-        csrf_exempt(views.ResourceRemoveView.as_view()),
+        lazy_view(f"{_VIEWS}:ResourceRemoveView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_resource_remove",
     ),
     path(
         "api/agentic/provisioning/resources/<str:resource_id>",
-        csrf_exempt(views.ResourceDetailView.as_view()),
+        lazy_view(f"{_VIEWS}:ResourceDetailView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_resource_detail",
     ),
     path(
         "api/agentic/provisioning/limits",
-        csrf_exempt(views.LimitsView.as_view()),
+        lazy_view(f"{_VIEWS}:LimitsView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_limits",
     ),
     path(
         "api/agentic/provisioning/deep_links",
-        csrf_exempt(views.DeepLinksView.as_view()),
+        lazy_view(f"{_VIEWS}:DeepLinksView", as_view=True, decorators=(csrf_exempt,)),
         name="agentic_provisioning_deep_links",
     ),
-    path("api/agentic/authorize", views.agentic_authorize, name="agentic_authorize"),
-    path("api/agentic/authorize/pending/", views.AuthorizePendingView.as_view(), name="agentic_authorize_pending"),
-    path("api/agentic/authorize/confirm/", views.AuthorizeConfirmView.as_view(), name="agentic_authorize_confirm"),
+    path("api/agentic/authorize", lazy_view(f"{_VIEWS}:agentic_authorize"), name="agentic_authorize"),
+    path(
+        "api/agentic/authorize/pending/",
+        lazy_view(f"{_VIEWS}:AuthorizePendingView", as_view=True),
+        name="agentic_authorize_pending",
+    ),
+    path(
+        "api/agentic/authorize/confirm/",
+        lazy_view(f"{_VIEWS}:AuthorizeConfirmView", as_view=True),
+        name="agentic_authorize_confirm",
+    ),
     # APPEND_SLASH is off, so a link that gains a trailing slash would otherwise render the app with the token unspent.
-    re_path(r"^agentic/+login/*$", views.agentic_login, name="agentic_login"),
+    re_path(r"^agentic/+login/*$", lazy_view(f"{_VIEWS}:agentic_login"), name="agentic_login"),
 ]

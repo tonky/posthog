@@ -3,133 +3,143 @@ from django.urls import include, path, re_path
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic.base import RedirectView
 
-from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerSplitView
-
-from posthog.api import (
-    api_not_found,
-    authentication,
-    github,
-    leaked_key,
-    playwright_setup,
-    report,
-    router,
-    sharing,
-    signup,
-    site_app,
-    two_factor_reset,
-    unsubscribe,
-    uploaded_media,
-    user,
-)
-from posthog.api.cli_catalog import cli_catalog
-from posthog.api.github_callback.views import github_oauth_callback, github_setup_callback
-from posthog.api.integration_connect import integration_connect_redirect
-from posthog.api.livestream import LivestreamAuthorizationView
-from posthog.api.oauth.connected_apps import ConnectedAppsViewSet
-from posthog.api.oauth.toolbar_views import authorize_and_redirect, toolbar_oauth_error
-from posthog.api.product_tours import product_tours
-from posthog.api.routing import lazy_view
-from posthog.api.scim import views as scim_views
-from posthog.api.sdk_health import sdk_health
-from posthog.api.two_factor_qrcode import CacheAwareQRGeneratorView
+from posthog.api import api_not_found, router
+from posthog.api.routing import lazy_factory, lazy_include, lazy_view
 from posthog.ee_urls import ee_urlpatterns
-from posthog.frontend_views import app_context, device_approval_page, home, home_with_region_redirect
-from posthog.ingress.github.provider import build_github_provider
-from posthog.ingress.linear.provider import build_linear_provider
-from posthog.ingress.slack.provider import PROVISIONING_REVIEW_INTERACTIVITY_APP, build_slack_interactivity_provider
-from posthog.ingress.views import build_webhook_view
-from posthog.mobile_app_links import android_asset_links, apple_app_site_association
 from posthog.oauth2_urls import urlpatterns as oauth2_urls
 from posthog.product_urls import ProductRootRoutes
-from posthog.temporal.codec_server import decode_payloads
-from posthog.web_bot_auth import http_message_signatures_directory
 
-from products.ai_observability.backend.api.personal_spend import PersonalSpendEUProxyViewSet
-from products.canvas.backend.presentation.views import canvas_artifact, canvas_sandbox_document
-from products.cdp.backend.api import hog_function_template
-from products.conversations.backend.api.internal import InternalTicketView as ConversationsInternalTicketView
-from products.customer_analytics.backend.presentation.views.internal import (
-    InternalAccountCustomPropertiesView as CustomerAnalyticsInternalAccountCustomPropertiesView,
-    InternalAccountView as CustomerAnalyticsInternalAccountView,
-)
-from products.early_access_features.backend.api import early_access_features
-from products.experiments.backend.routes import web_experiments
-from products.messaging.backend.presentation.views.customerio_webhook import CustomerIOWebhookView
-from products.messaging.backend.presentation.views.recipient_preferences import preferences_page, update_preferences
-from products.notebooks.backend.facade.sql_v2 import (
-    notebook_sql_v2_callback,
-    notebook_sql_v2_data_plane,
-    notebook_sql_v2_data_plane_status,
-)
-from products.security.backend.presentation.hub_api import urlpatterns as security_hub_urlpatterns
 from products.signals.backend.facade.urls import (
     internal_urlpatterns as signals_internal_urlpatterns,
     user_urlpatterns as signals_user_urlpatterns,
 )
-from products.slack_app.backend.api import (
-    posthog_code_event_handler,
-    posthog_code_interactivity_handler,
-    slack_workspace_claims_view,
-)
-from products.slack_app.backend.views import (
-    slack_app_command_handler,
-    slack_tool_connect,
-    slack_tool_connected,
-    slack_user_link_authorize,
-    slack_user_link_callback,
-)
-from products.streamlit_apps.backend.presentation.bridge_views import StreamlitBridgeView
-from products.tasks.backend.facade.agent_proxy import agent_proxy_callback
-from products.tasks.backend.presentation.views.agent_egress import AgentEgressRegistrationView
-from products.tasks.backend.presentation.views.artifact_preview import task_artifact_preview
-from products.tasks.backend.presentation.views.gateway_generation_requests import gateway_generation_request
-from products.warehouse_sources.backend.presentation.views.public_source_configs import PublicSourceConfigViewSet
-from products.workflows.backend.presentation.views import hog_flow
 
 from .utils import opt_slash_path
-from .views import (
-    handler500 as handler500,
-    health,
-    llms_txt,
-    login_required,
-    metrics_view,
-    not_found,
-    preflight_check,
-    render_query,
-    replay_player_frame,
-    robots_txt,
-    stats,
-)
+
+
+def _login_required_decorator(view_func):
+    from .views import login_required  # noqa: PLC0415
+
+    return login_required(view_func)
+
+
+def _build_github_app_webhook():
+    from posthog.ingress.github.provider import build_github_provider  # noqa: PLC0415
+    from posthog.ingress.views import build_webhook_view  # noqa: PLC0415
+
+    return build_webhook_view(build_github_provider("posthog"))
+
+
+def _build_linear_webhook():
+    from posthog.ingress.linear.provider import build_linear_provider  # noqa: PLC0415
+    from posthog.ingress.views import build_webhook_view  # noqa: PLC0415
+
+    return build_webhook_view(build_linear_provider("posthog"))
+
+
+def _build_provisioning_slack_webhook():
+    from posthog.ingress.slack.provider import (  # noqa: PLC0415
+        PROVISIONING_REVIEW_INTERACTIVITY_APP,
+        build_slack_interactivity_provider,
+    )
+    from posthog.ingress.views import build_webhook_view  # noqa: PLC0415
+
+    return build_webhook_view(
+        build_slack_interactivity_provider(
+            secret_getter=lambda: settings.PROVISIONING_REVIEW_SLACK_SIGNING_SECRET,
+            app=PROVISIONING_REVIEW_INTERACTIVITY_APP,
+        )
+    )
+
+
+def __getattr__(name: str):
+    if name == "handler500":
+        from .views import handler500 as _handler500  # noqa: PLC0415
+
+        return _handler500
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 # One view for both paths, so the provider is built once per process rather than once per route.
-github_app_webhook = build_webhook_view(build_github_provider("posthog"))
+github_app_webhook = lazy_factory(_build_github_app_webhook, name="github_app_webhook")
+
+_CONVERSATIONS_VIEW_NAMES = (
+    "widget-message-v1",
+    "widget-messages-v1",
+    "widget-mark-read-v1",
+    "widget-attachments-v1",
+    "widget-tickets-v1",
+    "widget-restore-request-v1",
+    "widget-restore-v1",
+    "supporthog-slack-events",
+    "supporthog-slack-interactivity",
+    "supporthog-slack-authorize",
+    "supporthog-slack-callback",
+    "supporthog-slack-disconnect",
+    "slack-channels",
+    "supporthog-teams-events",
+    "supporthog-teams-authorize",
+    "supporthog-teams-callback",
+    "supporthog-teams-disconnect",
+    "teams-teams",
+    "teams-channels",
+    "teams-install",
+    "teams-select-channel",
+    "email-capture",
+    "email-inbound",
+    "email-outbound",
+    "email-sender-status",
+    "github-status",
+    "github-connect",
+    "github-disconnect",
+    "github-repos",
+    "github-select-repos",
+    "github-create-issue",
+    "external-ticket",
+)
+
+_HOME = lazy_view("posthog.frontend_views:home")
 
 urlpatterns = [
-    path("api/livestream/authorize/", LivestreamAuthorizationView.as_view(), name="livestream-authorize"),
+    path(
+        "api/livestream/authorize/",
+        lazy_view("posthog.api.livestream:LivestreamAuthorizationView", as_view=True),
+        name="livestream-authorize",
+    ),
     # EU spend must precede both the API router and the API fallback.
     *(
         [
             path(
                 "api/llm_analytics/@me/spend/",
-                PersonalSpendEUProxyViewSet.as_view({"get": "list"}),
+                lazy_view(
+                    "products.ai_observability.backend.api.personal_spend:PersonalSpendEUProxyViewSet",
+                    as_view_actions={"get": "list"},
+                ),
                 name="personal_spend_eu",
             )
         ]
         if settings.CLOUD_DEPLOYMENT == "EU"
         else []
     ),
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(
+        "api/schema/",
+        lazy_view("drf_spectacular.views:SpectacularAPIView", as_view=True),
+        name="schema",
+    ),
     # Optional UI:
     path(
         "api/schema/swagger-ui/",
         # The split view serves its init script from this URL with ?script. The plain view inlines
         # that script without a nonce, and the app policy refuses it.
-        SpectacularSwaggerSplitView.as_view(url_name="schema"),
+        lazy_view(
+            "drf_spectacular.views:SpectacularSwaggerSplitView",
+            as_view_kwargs={"url_name": "schema"},
+        ),
         name="swagger-ui",
     ),
     path(
         "api/schema/redoc/",
-        SpectacularRedocView.as_view(url_name="schema"),
+        lazy_view("drf_spectacular.views:SpectacularRedocView", as_view=True),
         name="redoc",
     ),
     # Health check probe endpoints for K8s
@@ -140,333 +150,552 @@ urlpatterns = [
     # shared recordings render the player too; it carries no data of its own. The path ends in
     # index.html so Storybook's static server, which does no directory-index resolution, serves the
     # same file at the same URL.
-    path("replay_player_frame/index.html", replay_player_frame),
-    opt_slash_path("_health", health),
-    opt_slash_path("_stats", stats),
-    opt_slash_path("_preflight", preflight_check),
-    opt_slash_path(r"(?:project/\d+/)?_app_context", app_context),
+    path("replay_player_frame/index.html", lazy_view("posthog.views:replay_player_frame")),
+    opt_slash_path("_health", lazy_view("posthog.views:health")),
+    opt_slash_path("_stats", lazy_view("posthog.views:stats")),
+    opt_slash_path("_preflight", lazy_view("posthog.views:preflight_check")),
+    opt_slash_path(r"(?:project/\d+/)?_app_context", lazy_view("posthog.frontend_views:app_context")),
     # ee
     *ee_urlpatterns,
-    path("scim/v2/<str:scim_slug>/Users", csrf_exempt(scim_views.SCIMUsersView.as_view()), name="scim_users"),
+    path(
+        "scim/v2/<str:scim_slug>/Users",
+        lazy_view("posthog.api.scim.views:SCIMUsersView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_users",
+    ),
     path(
         "scim/v2/<str:scim_slug>/Users/<int:user_id>",
-        csrf_exempt(scim_views.SCIMUserDetailView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMUserDetailView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_user_detail",
     ),
-    path("scim/v2/<str:scim_slug>/Groups", csrf_exempt(scim_views.SCIMGroupsView.as_view()), name="scim_groups"),
+    path(
+        "scim/v2/<str:scim_slug>/Groups",
+        lazy_view("posthog.api.scim.views:SCIMGroupsView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_groups",
+    ),
     path(
         "scim/v2/<str:scim_slug>/Groups/<uuid:group_id>",
-        csrf_exempt(scim_views.SCIMGroupDetailView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMGroupDetailView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_group_detail",
     ),
     path(
         "scim/v2/<str:scim_slug>/ServiceProviderConfig",
-        csrf_exempt(scim_views.SCIMServiceProviderConfigView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMServiceProviderConfigView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_service_provider_config",
     ),
     path(
         "scim/v2/<str:scim_slug>/ResourceTypes",
-        csrf_exempt(scim_views.SCIMResourceTypesView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMResourceTypesView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_resource_types",
     ),
-    path("scim/v2/<str:scim_slug>/Schemas", csrf_exempt(scim_views.SCIMSchemasView.as_view()), name="scim_schemas"),
+    path(
+        "scim/v2/<str:scim_slug>/Schemas",
+        lazy_view("posthog.api.scim.views:SCIMSchemasView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_schemas",
+    ),
     # Same SCIM resources without the tenant slug in the path: the bearer token alone identifies the
     # IdP config. Both shapes are supported permanently; the slugged URLs stay the canonical ones.
-    path("scim/v2/Users", csrf_exempt(scim_views.SCIMUsersView.as_view()), name="scim_users_token"),
+    path(
+        "scim/v2/Users",
+        lazy_view("posthog.api.scim.views:SCIMUsersView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_users_token",
+    ),
     path(
         "scim/v2/Users/<int:user_id>",
-        csrf_exempt(scim_views.SCIMUserDetailView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMUserDetailView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_user_detail_token",
     ),
-    path("scim/v2/Groups", csrf_exempt(scim_views.SCIMGroupsView.as_view()), name="scim_groups_token"),
+    path(
+        "scim/v2/Groups",
+        lazy_view("posthog.api.scim.views:SCIMGroupsView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_groups_token",
+    ),
     path(
         "scim/v2/Groups/<uuid:group_id>",
-        csrf_exempt(scim_views.SCIMGroupDetailView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMGroupDetailView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_group_detail_token",
     ),
     path(
         "scim/v2/ServiceProviderConfig",
-        csrf_exempt(scim_views.SCIMServiceProviderConfigView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMServiceProviderConfigView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_service_provider_config_token",
     ),
     path(
         "scim/v2/ResourceTypes",
-        csrf_exempt(scim_views.SCIMResourceTypesView.as_view()),
+        lazy_view("posthog.api.scim.views:SCIMResourceTypesView", as_view=True, decorators=(csrf_exempt,)),
         name="scim_resource_types_token",
     ),
-    path("scim/v2/Schemas", csrf_exempt(scim_views.SCIMSchemasView.as_view()), name="scim_schemas_token"),
+    path(
+        "scim/v2/Schemas",
+        lazy_view("posthog.api.scim.views:SCIMSchemasView", as_view=True, decorators=(csrf_exempt,)),
+        name="scim_schemas_token",
+    ),
     # api
-    path("api/unsubscribe", unsubscribe.unsubscribe),
-    path("api/alerts/github", github.SecretAlert.as_view()),
-    opt_slash_path("api/revoke_leaked_key", leaked_key.PublicLeakedKeyReport.as_view()),
+    path("api/unsubscribe", lazy_view("posthog.api.unsubscribe:unsubscribe")),
+    path("api/alerts/github", lazy_view("posthog.api.github:SecretAlert", as_view=True)),
+    opt_slash_path("api/revoke_leaked_key", lazy_view("posthog.api.leaked_key:PublicLeakedKeyReport", as_view=True)),
     *signals_user_urlpatterns,
-    path("api/projects/<int:team_id>/messaging/customerio/webhook/", csrf_exempt(CustomerIOWebhookView.as_view())),
-    path("api/sdk_health/", sdk_health),
-    path("api/cli/catalog.json", cli_catalog),
+    path(
+        "api/projects/<int:team_id>/messaging/customerio/webhook/",
+        lazy_view(
+            "products.messaging.backend.presentation.views.customerio_webhook:CustomerIOWebhookView",
+            as_view=True,
+            decorators=(csrf_exempt,),
+        ),
+    ),
+    path("api/sdk_health/", lazy_view("posthog.api.sdk_health:sdk_health")),
+    path("api/cli/catalog.json", lazy_view("posthog.api.cli_catalog:cli_catalog")),
     # Conversations serves its widget and channel API from backend/api/, which its routes module
     # may not import (Hoglint rule `presentation-uses-facade`), so the mount
     # stays here until those views move into presentation/.
-    path("api/conversations/", include("products.conversations.backend.api.urls")),
-    # Routes the security hub calls from outside the cluster (auth: scoped service JWT)
-    path("api/security/", include(security_hub_urlpatterns)),
-    path(
-        "api/projects/<int:parent_lookup_team_id>/mcp_analytics/",
-        include("products.mcp_analytics.backend.presentation.urls"),
+    lazy_include(
+        "api/conversations/",
+        "products.conversations.backend.api.urls",
+        view_names=_CONVERSATIONS_VIEW_NAMES,
     ),
-    path(
+    # Routes the security hub calls from outside the cluster (auth: scoped service JWT)
+    lazy_include(
+        "api/security/",
+        "products.security.backend.presentation.hub_api:urlpatterns",
+        view_names=(),
+    ),
+    lazy_include(
+        "api/projects/<int:parent_lookup_team_id>/mcp_analytics/",
+        "products.mcp_analytics.backend.presentation.urls",
+        view_name_prefixes=("mcp-analytics-",),
+    ),
+    lazy_include(
         "api/projects/<int:parent_lookup_team_id>/property_access_controls/",
-        include("products.access_control.backend.presentation.urls"),
+        "products.access_control.backend.presentation.urls",
+        view_name_prefixes=("property-access-controls-",),
     ),
     path(
         "api/streamlit_bridge/query/",
-        csrf_exempt(StreamlitBridgeView.as_view()),
+        lazy_view(
+            "products.streamlit_apps.backend.presentation.bridge_views:StreamlitBridgeView",
+            as_view=True,
+            decorators=(csrf_exempt,),
+        ),
         name="streamlit_bridge_query",
     ),
     path("api/", include(router.urls)),
     # Cache-aware 2FA setup QR code view (handles session race conditions)
-    path("account/two_factor/qrcode/", CacheAwareQRGeneratorView.as_view()),
-    opt_slash_path("api/user/prepare_toolbar_preloaded_flags", user.prepare_toolbar_preloaded_flags),
-    opt_slash_path("api/user/get_toolbar_preloaded_flags", user.get_toolbar_preloaded_flags),
-    opt_slash_path("api/user/toolbar_entitlements", user.get_toolbar_entitlements),
-    opt_slash_path("api/user/toolbar_oauth_refresh", user.toolbar_oauth_refresh),
-    path("toolbar_oauth/authorize/", login_required(user.toolbar_oauth_authorize)),
-    path("toolbar_oauth/callback", user.toolbar_oauth_callback),
-    path("toolbar_oauth/check", user.toolbar_oauth_check),
-    path("toolbar_oauth/error", login_required(toolbar_oauth_error)),
-    opt_slash_path("api/user/redirect_to_site", user.redirect_to_site),
-    opt_slash_path("api/user/redirect_to_website", user.redirect_to_website),
-    opt_slash_path("api/early_access_features", early_access_features),
-    opt_slash_path("api/web_experiments", web_experiments),
-    opt_slash_path("api/product_tours", product_tours),
+    path(
+        "account/two_factor/qrcode/",
+        lazy_view("posthog.api.two_factor_qrcode:CacheAwareQRGeneratorView", as_view=True),
+    ),
+    opt_slash_path(
+        "api/user/prepare_toolbar_preloaded_flags",
+        lazy_view("posthog.api.user:prepare_toolbar_preloaded_flags"),
+    ),
+    opt_slash_path(
+        "api/user/get_toolbar_preloaded_flags",
+        lazy_view("posthog.api.user:get_toolbar_preloaded_flags"),
+    ),
+    opt_slash_path(
+        "api/user/toolbar_entitlements",
+        lazy_view("posthog.api.user:get_toolbar_entitlements"),
+    ),
+    opt_slash_path(
+        "api/user/toolbar_oauth_refresh",
+        lazy_view("posthog.api.user:toolbar_oauth_refresh"),
+    ),
+    path(
+        "toolbar_oauth/authorize/",
+        lazy_view("posthog.api.user:toolbar_oauth_authorize", decorators=(_login_required_decorator,)),
+    ),
+    path("toolbar_oauth/callback", lazy_view("posthog.api.user:toolbar_oauth_callback")),
+    path("toolbar_oauth/check", lazy_view("posthog.api.user:toolbar_oauth_check")),
+    path(
+        "toolbar_oauth/error",
+        lazy_view("posthog.api.oauth.toolbar_views:toolbar_oauth_error", decorators=(_login_required_decorator,)),
+    ),
+    opt_slash_path("api/user/redirect_to_site", lazy_view("posthog.api.user:redirect_to_site")),
+    opt_slash_path("api/user/redirect_to_website", lazy_view("posthog.api.user:redirect_to_website")),
+    opt_slash_path(
+        "api/early_access_features",
+        lazy_view("products.early_access_features.backend.api:early_access_features"),
+    ),
+    opt_slash_path(
+        "api/web_experiments",
+        lazy_view("products.experiments.backend.presentation.web_experiments:web_experiments"),
+    ),
+    opt_slash_path("api/product_tours", lazy_view("posthog.api.product_tours:product_tours")),
     re_path(
         r"^external_surveys/(?P<survey_id>[^/]+)/?$",
         lazy_view("products.surveys.backend.api.survey:public_survey_page"),
     ),
-    opt_slash_path("api/signup/precheck", signup.SignupEmailPrecheckViewset.as_view()),
-    opt_slash_path("api/signup/resend-invite", signup.SignupResendInviteViewset.as_view()),
-    opt_slash_path("api/signup", signup.SignupViewset.as_view()),
-    opt_slash_path("api/social_signup", signup.SocialSignupViewset.as_view()),
-    path("api/signup/<str:invite_id>/", signup.InviteSignupViewset.as_view()),
+    opt_slash_path(
+        "api/signup/precheck",
+        lazy_view("posthog.api.signup:SignupEmailPrecheckViewset", as_view=True),
+    ),
+    opt_slash_path(
+        "api/signup/resend-invite",
+        lazy_view("posthog.api.signup:SignupResendInviteViewset", as_view=True),
+    ),
+    opt_slash_path("api/signup", lazy_view("posthog.api.signup:SignupViewset", as_view=True)),
+    opt_slash_path("api/social_signup", lazy_view("posthog.api.signup:SocialSignupViewset", as_view=True)),
+    path("api/signup/<str:invite_id>/", lazy_view("posthog.api.signup:InviteSignupViewset", as_view=True)),
     path(
         "api/reset/<str:user_uuid>/",
-        authentication.PasswordResetCompleteViewSet.as_view({"get": "retrieve", "post": "create"}),
+        lazy_view(
+            "posthog.api.authentication:PasswordResetCompleteViewSet",
+            as_view_actions={"get": "retrieve", "post": "create"},
+        ),
     ),
     path(
         "api/reset_2fa/<str:user_uuid>/",
-        two_factor_reset.TwoFactorResetViewSet.as_view({"get": "retrieve", "post": "create"}),
+        lazy_view(
+            "posthog.api.two_factor_reset:TwoFactorResetViewSet",
+            as_view_actions={"get": "retrieve", "post": "create"},
+        ),
     ),
     opt_slash_path(
         "api/public_hog_function_templates",
-        hog_function_template.PublicHogFunctionTemplateViewSet.as_view({"get": "list"}),
+        lazy_view(
+            "products.cdp.backend.api.hog_function_template:PublicHogFunctionTemplateViewSet",
+            as_view_actions={"get": "list"},
+        ),
     ),
     opt_slash_path(
         "api/public_source_configs",
-        PublicSourceConfigViewSet.as_view({"get": "list"}),
+        lazy_view(
+            "products.warehouse_sources.backend.presentation.views.public_source_configs:PublicSourceConfigViewSet",
+            as_view_actions={"get": "list"},
+        ),
     ),
     # Internal agent-proxy side-effect callback (auth: sandbox event ingest JWT)
     path(
         "internal/tasks/runs/<str:run_id>/agent-proxy-callback/",
-        csrf_exempt(agent_proxy_callback),
+        lazy_view("products.tasks.backend.facade.agent_proxy:agent_proxy_callback", decorators=(csrf_exempt,)),
     ),
     path(
         "internal/teams/<int:team_id>/task_runs/<str:run_id>/generation_requests/<str:request_id>/",
-        csrf_exempt(gateway_generation_request),
+        lazy_view(
+            "products.tasks.backend.presentation.views.gateway_generation_requests:gateway_generation_request",
+            decorators=(csrf_exempt,),
+        ),
     ),
     # Internal SQLV2 run result callback (auth: signed callback token)
     path(
         "internal/notebooks/runs/<str:run_id>/result/",
-        csrf_exempt(notebook_sql_v2_callback),
+        lazy_view("products.notebooks.backend.facade.sql_v2:notebook_sql_v2_callback", decorators=(csrf_exempt,)),
     ),
     # Internal SQLV2 data plane — the sandbox's HogQL read path (auth: signed data-plane token)
     path(
         "internal/notebooks/data_plane/query/",
-        csrf_exempt(notebook_sql_v2_data_plane),
+        lazy_view("products.notebooks.backend.facade.sql_v2:notebook_sql_v2_data_plane", decorators=(csrf_exempt,)),
     ),
     path(
         "internal/notebooks/data_plane/query/<str:query_id>/",
-        csrf_exempt(notebook_sql_v2_data_plane_status),
+        lazy_view(
+            "products.notebooks.backend.facade.sql_v2:notebook_sql_v2_data_plane_status",
+            decorators=(csrf_exempt,),
+        ),
     ),
     # Internal service-to-service endpoints (authenticated with POSTHOG_INTERNAL_SERVICE_TOKEN)
     path(
         "api/projects/<str:team_id>/internal/hog_flows/user_blast_radius",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"post": "internal_user_blast_radius"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"post": "internal_user_blast_radius"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/projects/<str:team_id>/internal/hog_flows/account_audience",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"post": "internal_account_audience"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"post": "internal_account_audience"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/internal/hog_flows/process_due_schedules",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"post": "internal_process_due_schedules"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"post": "internal_process_due_schedules"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/projects/<str:team_id>/internal/hog_flows/batch_jobs/<str:batch_job_id>/status",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"put": "internal_update_batch_job_status"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"put": "internal_update_batch_job_status"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/projects/<str:team_id>/internal/hog_flows/batch_jobs/<str:batch_job_id>/audience_snapshot",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"post": "internal_batch_job_audience_snapshot"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"post": "internal_batch_job_audience_snapshot"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/projects/<str:team_id>/internal/hog_flows/batch_jobs/<str:batch_job_id>/audience_page",
-        csrf_exempt(hog_flow.InternalHogFlowViewSet.as_view({"post": "internal_batch_job_audience_page"})),
+        lazy_view(
+            "products.workflows.backend.presentation.views.hog_flow:InternalHogFlowViewSet",
+            as_view_actions={"post": "internal_batch_job_audience_page"},
+            decorators=(csrf_exempt,),
+        ),
     ),
     *signals_internal_urlpatterns,
     path(
         "api/projects/<int:team_id>/internal/agent_egress/runs/<uuid:run_id>/executions/<uuid:execution_id>",
-        AgentEgressRegistrationView.as_view(),
+        lazy_view(
+            "products.tasks.backend.presentation.views.agent_egress:AgentEgressRegistrationView",
+            as_view=True,
+        ),
         name="agent-egress-registration",
     ),
     # Ticket route for the CDP worker's workflow actions (auth: scoped service JWT)
     path(
         "api/projects/<str:team_id>/internal/conversations/tickets/<uuid:ticket_id>",
-        csrf_exempt(ConversationsInternalTicketView.as_view()),
+        lazy_view(
+            "products.conversations.backend.api.internal:InternalTicketView",
+            as_view=True,
+            decorators=(csrf_exempt,),
+        ),
     ),
     # Account routes for the CDP worker's workflow actions (auth: scoped service JWT)
     path(
         "api/projects/<str:team_id>/internal/customer_analytics/account",
-        csrf_exempt(CustomerAnalyticsInternalAccountView.as_view()),
+        lazy_view(
+            "products.customer_analytics.backend.presentation.views.internal:InternalAccountView",
+            as_view=True,
+            decorators=(csrf_exempt,),
+        ),
     ),
     path(
         "api/projects/<str:team_id>/internal/customer_analytics/account/custom_property_values",
-        csrf_exempt(CustomerAnalyticsInternalAccountCustomPropertiesView.as_view()),
+        lazy_view(
+            "products.customer_analytics.backend.presentation.views.internal:InternalAccountCustomPropertiesView",
+            as_view=True,
+            decorators=(csrf_exempt,),
+        ),
     ),
     # Test setup endpoint (only available in TEST mode)
-    path("api/setup_test/<str:test_name>/", csrf_exempt(playwright_setup.setup_test)),
+    path(
+        "api/setup_test/<str:test_name>/",
+        lazy_view("posthog.api.playwright_setup:setup_test", decorators=(csrf_exempt,)),
+    ),
     opt_slash_path(
         "api/oauth/connected-apps",
-        ConnectedAppsViewSet.as_view({"get": "list"}),
+        lazy_view("posthog.api.oauth.connected_apps:ConnectedAppsViewSet", as_view_actions={"get": "list"}),
     ),
     path(
         "api/oauth/connected-apps/<uuid:pk>/revoke/",
-        ConnectedAppsViewSet.as_view({"post": "revoke"}),
+        lazy_view("posthog.api.oauth.connected_apps:ConnectedAppsViewSet", as_view_actions={"post": "revoke"}),
     ),
     # The one slot for root routes products declare themselves, after every core api/ route and
     # before the API fallback and the frontend catch-all. See docs/internal/url-routing.md.
     *ProductRootRoutes.collect(),
     re_path(r"^api.+", api_not_found),
-    path("authorize_and_redirect/", login_required(authorize_and_redirect)),
-    path("integrations/connect/<str:kind>/", login_required(integration_connect_redirect)),
+    path(
+        "authorize_and_redirect/",
+        lazy_view("posthog.api.oauth.toolbar_views:authorize_and_redirect", decorators=(_login_required_decorator,)),
+    ),
+    path(
+        "integrations/connect/<str:kind>/",
+        lazy_view(
+            "posthog.api.integration_connect:integration_connect_redirect",
+            decorators=(_login_required_decorator,),
+        ),
+    ),
     path(
         "shared_dashboard/<str:access_token>",
-        sharing.SharingViewerPageViewSet.as_view({"get": "retrieve", "post": "retrieve"}),
+        lazy_view(
+            "posthog.api.sharing:SharingViewerPageViewSet", as_view_actions={"get": "retrieve", "post": "retrieve"}
+        ),
     ),
     path(
         "shared/<str:access_token>",
-        sharing.SharingViewerPageViewSet.as_view({"get": "retrieve", "post": "retrieve"}),
+        lazy_view(
+            "posthog.api.sharing:SharingViewerPageViewSet", as_view_actions={"get": "retrieve", "post": "retrieve"}
+        ),
     ),
     path(
         "embedded/<str:access_token>",
-        sharing.SharingViewerPageViewSet.as_view({"get": "retrieve", "post": "retrieve"}),
+        lazy_view(
+            "posthog.api.sharing:SharingViewerPageViewSet", as_view_actions={"get": "retrieve", "post": "retrieve"}
+        ),
     ),
-    path("render_query", render_query, name="render_query"),
-    path("exporter", sharing.SharingViewerPageViewSet.as_view({"get": "retrieve"})),
+    path("render_query", lazy_view("posthog.views:render_query"), name="render_query"),
+    path(
+        "exporter",
+        lazy_view("posthog.api.sharing:SharingViewerPageViewSet", as_view_actions={"get": "retrieve"}),
+    ),
     path(
         "exporter/<str:access_token>",
-        sharing.SharingViewerPageViewSet.as_view({"get": "retrieve"}),
+        lazy_view("posthog.api.sharing:SharingViewerPageViewSet", as_view_actions={"get": "retrieve"}),
     ),
-    path("site_app/<int:id>/<str:token>/<str:hash>/", site_app.get_site_app),
+    path("site_app/<int:id>/<str:token>/<str:hash>/", lazy_view("posthog.api.site_app:get_site_app")),
     path("", include((oauth2_urls, "oauth2_provider"), namespace="oauth2_provider")),
     # ingestion
     # NOTE: When adding paths here that should be public make sure to update ALWAYS_ALLOWED_ENDPOINTS in middleware.py
-    opt_slash_path("report", report.get_csp_event),  # CSP violation reports
-    opt_slash_path("robots.txt", robots_txt),
-    opt_slash_path("llms.txt", llms_txt),
+    opt_slash_path("report", lazy_view("posthog.api.report:get_csp_event")),  # CSP violation reports
+    opt_slash_path("robots.txt", lazy_view("posthog.views:robots_txt")),
+    opt_slash_path("llms.txt", lazy_view("posthog.views:llms_txt")),
     # Without these, the catch-all route answers with the app's HTML page, which agents read as a broken catalog
-    opt_slash_path("ai-catalog.json", not_found),
-    opt_slash_path(".well-known/ai-catalog.json", not_found),
+    opt_slash_path("ai-catalog.json", lazy_view("posthog.views:not_found")),
+    opt_slash_path(".well-known/ai-catalog.json", lazy_view("posthog.views:not_found")),
     # posthog.com keeps the one maintained copy, so the contact and expiry date cannot go stale here.
     opt_slash_path(
         ".well-known/security.txt",
         RedirectView.as_view(url="https://posthog.com/.well-known/security.txt", permanent=True),
     ),
-    opt_slash_path(".well-known/http-message-signatures-directory", http_message_signatures_directory),
-    opt_slash_path(".well-known/apple-app-site-association", apple_app_site_association),
-    opt_slash_path(".well-known/assetlinks.json", android_asset_links),
+    opt_slash_path(
+        ".well-known/http-message-signatures-directory",
+        lazy_view("posthog.web_bot_auth:http_message_signatures_directory"),
+    ),
+    opt_slash_path(
+        ".well-known/apple-app-site-association",
+        lazy_view("posthog.mobile_app_links:apple_app_site_association"),
+    ),
+    opt_slash_path(
+        ".well-known/assetlinks.json",
+        lazy_view("posthog.mobile_app_links:android_asset_links"),
+    ),
     # auth
-    opt_slash_path("logout", authentication.logout, name="logout"),
-    opt_slash_path("reauth/complete", authentication.sso_reauth_complete, name="sso_reauth_complete"),
+    opt_slash_path("logout", lazy_view("posthog.api.authentication:logout"), name="logout"),
+    opt_slash_path(
+        "reauth/complete",
+        lazy_view("posthog.api.authentication:sso_reauth_complete"),
+        name="sso_reauth_complete",
+    ),
     path(
-        "login/<str:backend>/", authentication.sso_login, name="social_begin"
+        "login/<str:backend>/",
+        lazy_view("posthog.api.authentication:sso_login"),
+        name="social_begin",
     ),  # overrides from `social_django.urls` to validate proper license
     # GitHub account linking (identity-only, separate from the login pipeline).
     # Must precede `social_django.urls` so the latter's `complete/<str:backend>/` doesn't swallow it.
-    path("complete/github-link/", github_oauth_callback, name="github_link_complete"),
+    path(
+        "complete/github-link/",
+        lazy_view("posthog.api.github_callback.views:github_oauth_callback"),
+        name="github_link_complete",
+    ),
     opt_slash_path(
-        "integrations/github/callback", github_setup_callback, name="github_team_integration_setup_callback"
+        "integrations/github/callback",
+        lazy_view("posthog.api.github_callback.views:github_setup_callback"),
+        name="github_team_integration_setup_callback",
     ),
     # Slack user-identity linking — mirrors the GitHub per-user pattern above,
     # and likewise must precede `social_django.urls` for the same reason.
-    path("complete/slack-link/start/", slack_user_link_authorize, name="slack_link_start"),
-    path("complete/slack-link/", slack_user_link_callback, name="slack_link_complete"),
-    path("complete/slack-tool-connect/", slack_tool_connect, name="slack_tool_connect"),
-    path("complete/slack-tool-connected/", slack_tool_connected, name="slack_tool_connected"),
+    path(
+        "complete/slack-link/start/",
+        lazy_view("products.slack_app.backend.views:slack_user_link_authorize"),
+        name="slack_link_start",
+    ),
+    path(
+        "complete/slack-link/",
+        lazy_view("products.slack_app.backend.views:slack_user_link_callback"),
+        name="slack_link_complete",
+    ),
+    path(
+        "complete/slack-tool-connect/",
+        lazy_view("products.slack_app.backend.views:slack_tool_connect"),
+        name="slack_tool_connect",
+    ),
+    path(
+        "complete/slack-tool-connected/",
+        lazy_view("products.slack_app.backend.views:slack_tool_connected"),
+        name="slack_tool_connected",
+    ),
     path("", include("social_django.urls", namespace="social")),
-    path("uploaded_media/<str:image_uuid>", uploaded_media.download),
-    opt_slash_path("slack/interactivity-callback", posthog_code_interactivity_handler),
-    opt_slash_path("slack/event-callback", posthog_code_event_handler),
-    opt_slash_path("slack/command-callback", slack_app_command_handler),
-    opt_slash_path("slack/workspace/claims", slack_workspace_claims_view),
+    path("uploaded_media/<str:image_uuid>", lazy_view("posthog.api.uploaded_media:download")),
+    opt_slash_path(
+        "slack/interactivity-callback",
+        lazy_view("products.slack_app.backend.api:posthog_code_interactivity_handler"),
+    ),
+    opt_slash_path(
+        "slack/event-callback",
+        lazy_view("products.slack_app.backend.api:posthog_code_event_handler"),
+    ),
+    opt_slash_path(
+        "slack/command-callback",
+        lazy_view("products.slack_app.backend.views:slack_app_command_handler"),
+    ),
+    opt_slash_path(
+        "slack/workspace/claims",
+        lazy_view("products.slack_app.backend.api:slack_workspace_claims_view"),
+    ),
     # GitHub App webhook — ingress fans it out to the registered product consumers.
     # It stays in core because the App is shared: no single product owns its registration.
     opt_slash_path("webhooks/github/pr", github_app_webhook),
     opt_slash_path("webhooks/github", github_app_webhook),
     # Linear App webhook. It stays in core for the same reason: the Linear integration is shared.
-    opt_slash_path("webhooks/linear", build_webhook_view(build_linear_provider("posthog"))),
+    opt_slash_path("webhooks/linear", lazy_factory(_build_linear_webhook, name="linear_webhook")),
     opt_slash_path(
         "webhooks/provisioning-reviews/slack/interactivity",
-        build_webhook_view(
-            build_slack_interactivity_provider(
-                secret_getter=lambda: settings.PROVISIONING_REVIEW_SLACK_SIGNING_SECRET,
-                app=PROVISIONING_REVIEW_INTERACTIVITY_APP,
-            )
-        ),
+        lazy_factory(_build_provisioning_slack_webhook, name="provisioning_reviews_slack_webhook"),
     ),
     # Message preferences
-    path("messaging-preferences/<str:token>/", preferences_page, name="message_preferences"),
-    opt_slash_path("messaging-preferences/update", update_preferences, name="message_preferences_update"),
+    path(
+        "messaging-preferences/<str:token>/",
+        lazy_view("products.messaging.backend.presentation.views.recipient_preferences:preferences_page"),
+        name="message_preferences",
+    ),
+    opt_slash_path(
+        "messaging-preferences/update",
+        lazy_view("products.messaging.backend.presentation.views.recipient_preferences:update_preferences"),
+        name="message_preferences_update",
+    ),
     # In production metrics use a separate port (8001), so external clients cannot
     # see them. See bin/granian_metrics.py for the production metrics setup.
     *(
-        [path("_metrics", metrics_view), path("decode", decode_payloads, name="temporal_decode")]
+        [
+            path("_metrics", lazy_view("posthog.views:metrics_view")),
+            path("decode", lazy_view("posthog.temporal.codec_server:decode_payloads"), name="temporal_decode"),
+        ]
         if settings.DEBUG
         else []
     ),
     # Used in posthog-js e2e tests.
-    *([path("delete_events/", playwright_setup.delete_events)] if settings.TEST else []),
+    *([path("delete_events/", lazy_view("posthog.api.playwright_setup:delete_events"))] if settings.TEST else []),
     # Temporal UI decryption is needed in tests even when DEBUG is off.
-    *([path("decode", decode_payloads, name="temporal_decode")] if settings.TEST and not settings.DEBUG else []),
+    *(
+        [path("decode", lazy_view("posthog.temporal.codec_server:decode_payloads"), name="temporal_decode")]
+        if settings.TEST and not settings.DEBUG
+        else []
+    ),
     # Precedes the artifact route, which would otherwise read "sandbox" as a token.
     re_path(
         r"^canvas-artifacts/sandbox/(?P<content_hash>[0-9a-f]{64})/index\.html$",
-        canvas_sandbox_document,
+        lazy_view("products.canvas.backend.presentation.views:canvas_sandbox_document"),
         name="canvas-sandbox-document",
     ),
     re_path(
         r"^canvas-artifacts/task-preview/(?P<token>[A-Za-z0-9_-]+)/index\.html$",
-        task_artifact_preview,
+        lazy_view("products.tasks.backend.presentation.views.artifact_preview:task_artifact_preview"),
         name="task-artifact-preview",
     ),
-    re_path(r"^canvas-artifacts/(?P<token>[^/]+)/(?P<artifact_path>.+)$", canvas_artifact, name="canvas-artifact"),
+    re_path(
+        r"^canvas-artifacts/(?P<token>[^/]+)/(?P<artifact_path>.+)$",
+        lazy_view("products.canvas.backend.presentation.views:canvas_artifact"),
+        name="canvas-artifact",
+    ),
     # Preserve the host and query when redirecting the legacy signup URL.
     opt_slash_path("sign-up", RedirectView.as_view(url="/signup", permanent=True, query_string=True)),
     # Public frontend routes must precede the authenticated catch-all.
-    re_path("preflight", home),
-    re_path("signup", home),
-    re_path(r"signup\/[A-Za-z0-9\-]*", home),
-    re_path("reset", home),
-    re_path("organization/billing/subscribed", home),
-    re_path("organization/confirm-creation", home),
-    re_path("login", home),
-    re_path("unsubscribe", home),
+    re_path("preflight", _HOME),
+    re_path("signup", _HOME),
+    re_path(r"signup\/[A-Za-z0-9\-]*", _HOME),
+    re_path("reset", _HOME),
+    re_path("organization/billing/subscribed", _HOME),
+    re_path("organization/confirm-creation", _HOME),
+    re_path("login", _HOME),
+    re_path("unsubscribe", _HOME),
     # Public bridges for desktop-app share links — deep-link into PostHog Desktop.
-    re_path(r"code/canvas/[^/]+/[^/]+", home),
-    re_path(r"code/task/[^/]+", home),
-    re_path("verify_email", home),
-    re_path(r"agentic/account-mismatch", home),
+    re_path(r"code/canvas/[^/]+/[^/]+", _HOME),
+    re_path(r"code/task/[^/]+", _HOME),
+    re_path("verify_email", _HOME),
+    re_path(r"agentic/account-mismatch", _HOME),
     # OAuth redirect target when logging the local frontend into a remote cloud region;
     # the SPA handles the code→token exchange client-side, so it must load without auth.
-    re_path(r"^oauth/callback", home),
-    opt_slash_path("device", device_approval_page),
-    re_path(r"^.*", home_with_region_redirect),
+    re_path(r"^oauth/callback", _HOME),
+    opt_slash_path("device", lazy_view("posthog.frontend_views:device_approval_page")),
+    re_path(r"^.*", lazy_view("posthog.frontend_views:home_with_region_redirect")),
 ]

@@ -30,7 +30,6 @@ from products.subscriptions.backend.facade.contracts import (
 )
 from products.subscriptions.backend.models.subscription import Subscription, SubscriptionDelivery
 from products.subscriptions.backend.models.subscription_context import SubscriptionContext
-from products.subscriptions.backend.temporal.ai_subscription.spec_generator import get_ai_query_plan_status
 
 from .visibility import viewable_deliveries, viewable_subscriptions
 
@@ -106,6 +105,14 @@ def _creator(user: User | None) -> SubscriptionCreator | None:
     )
 
 
+def _ai_query_plan_status(ai_query_plan: object) -> str:
+    from products.subscriptions.backend.temporal.ai_subscription.spec_generator import (  # noqa: PLC0415
+        get_ai_query_plan_status,
+    )
+
+    return get_ai_query_plan_status(ai_query_plan).value
+
+
 def subscription_record(obj: Subscription) -> SubscriptionRecord:
     resource_info = obj.resource_info
     resource_type = obj.resource_type
@@ -122,9 +129,7 @@ def subscription_record(obj: Subscription) -> SubscriptionRecord:
         ai_prompt_config=obj.ai_prompt_config,
         contexts=_context_records(obj),
         ai_query_plan_status=(
-            get_ai_query_plan_status(obj.ai_query_plan).value
-            if resource_type == Subscription.ResourceType.AI_PROMPT
-            else None
+            _ai_query_plan_status(obj.ai_query_plan) if resource_type == Subscription.ResourceType.AI_PROMPT else None
         ),
         target_type=obj.target_type,
         target_value=obj.target_value,

@@ -1130,12 +1130,13 @@ class TestLazyDRFRouting(SimpleTestCase):
                     reverse("does_not_exist-list")
                 assert imported == ["_test_lazy_alpha_mod:AlphaViewSet", "_test_lazy_beta_mod:BetaChildViewSet"]
 
-                # 6. lazy_view forwards middleware attributes (csrf_exempt, ip_restrictions_exempt) on access.
-                plain_match = resolve("/plain/")
+                # 6. lazy_view stays unimported across unrelated reverse/resolve and materializes
+                # on matching resolve(), preserving exact view identity and middleware attributes.
                 assert "_test_lazy_plain_mod:plain_view" not in imported
+                plain_match = resolve("/plain/")
+                assert "_test_lazy_plain_mod:plain_view" in imported
                 assert getattr(plain_match.func, "csrf_exempt", False) is True
                 assert getattr(plain_match.func, "ip_restrictions_exempt", False) is True
-                assert "_test_lazy_plain_mod:plain_view" in imported
         finally:
             sys.modules.pop("_test_lazy_urlconf", None)
             clear_url_caches()
@@ -1214,3 +1215,114 @@ class TestLazyDRFRouting(SimpleTestCase):
             assert router.check_no_eager_lazy_name_collisions() == ["shared_basename-list"]
             with pytest.raises(ImproperlyConfigured, match="shared_basename-list"):
                 router.materialize_all()
+
+    def test_parent_child_segment_guard_skips_parent_materialization(self) -> None:
+        from django.urls import include, path
+
+        class ParentVS(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        class ChildVS(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        router = DefaultRouterPlusPlus()
+        parent = router.register(r"parents", "_fake:ParentVS", "parents")
+        parent.register(r"children", "_fake:ChildVS", "parent_children", ["parent_id"])
+
+        mod = types.ModuleType("_test_lazy_parent_child")
+        mod.urlpatterns = [path("api/", include(router.urls))]  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_parent_child"] = mod
+        clear_url_caches()
+        try:
+            targets = {"_fake:ParentVS": ParentVS, "_fake:ChildVS": ChildVS}
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr("posthog.api.routing._import_lazy_target", targets.__getitem__)
+                match = resolve("/api/parents/42/children/", urlconf="_test_lazy_parent_child")
+                assert match.url_name == "parent_children-list"
+                parent_res, child_res = router._lazy_resolvers
+                assert not parent_res.is_materialized
+                assert child_res.is_materialized
+        finally:
+            sys.modules.pop("_test_lazy_parent_child", None)
+            clear_url_caches()
+
+    def test_lazy_include_and_lazy_factory_defer_imports_and_preserve_converters(self) -> None:
+        from django.http import HttpResponse
+        from django.urls import path, reverse
+        from django.views.decorators.csrf import csrf_exempt
+
+        from posthog.api.routing import lazy_factory, lazy_include, lazy_view
+
+        sub_mod = types.ModuleType("_test_lazy_inc_sub")
+        sub_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("items/<int:item_id>/", lambda _req, **_kw: HttpResponse("ok"), name="sub-item-detail")
+        ]
+
+        factory_calls = 0
+
+        def _make_view():
+            nonlocal factory_calls
+            factory_calls += 1
+            return csrf_exempt(lambda _req: HttpResponse("hook"))
+
+        inc = lazy_include(
+            "api/projects/<int:team_id>/sub/",
+            "_test_lazy_inc_sub:urlpatterns",
+            view_name_prefixes=("sub-",),
+        )
+        hook_cb = lazy_factory(_make_view, name="test_hook")
+        plain_cb = lazy_view("_test_lazy_plain:DummyCBV", as_view=True, decorators=(csrf_exempt,))
+
+        plain_mod = types.ModuleType("_test_lazy_plain")
+
+        class DummyCBV:
+            @classmethod
+            def as_view(cls, **_kw: Any):
+                return lambda _req: HttpResponse("cbv")
+
+        plain_mod.DummyCBV = DummyCBV  # type: ignore[attr-defined]
+
+        root_mod = types.ModuleType("_test_lazy_inc_root")
+        root_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("ping/", lambda _req: HttpResponse("pong"), name="root-ping"),
+            path("hook/", hook_cb, name="root-hook"),
+            path("cbv/", plain_cb, name="root-cbv"),
+            inc,
+        ]
+        sys.modules["_test_lazy_inc_root"] = root_mod
+        sys.modules["_test_lazy_inc_sub"] = sub_mod
+        sys.modules["_test_lazy_plain"] = plain_mod
+        clear_url_caches()
+        try:
+            # Unrelated reverse must not materialize LazyIncludeResolver or call factory.
+            assert reverse("root-ping", urlconf="_test_lazy_inc_root") == "/ping/"
+            assert not inc.is_materialized
+            assert factory_calls == 0
+
+            # Reversing matching view name materializes LazyIncludeResolver and preserves <int:team_id>.
+            assert (
+                reverse("sub-item-detail", kwargs={"team_id": 7, "item_id": 9}, urlconf="_test_lazy_inc_root")
+                == "/api/projects/7/sub/items/9/"
+            )
+            assert inc.is_materialized
+
+            # Factory invoked at most once and preserves csrf_exempt.
+            assert getattr(hook_cb, "csrf_exempt", False) is True
+            assert hook_cb(None).content == b"hook"
+            assert factory_calls == 1
+            assert getattr(plain_cb, "csrf_exempt", False) is True
+        finally:
+            for name in ("_test_lazy_inc_root", "_test_lazy_inc_sub", "_test_lazy_plain"):
+                sys.modules.pop(name, None)
+            clear_url_caches()
+
+    def test_console_staff_groups_ast_matches_discover(self) -> None:
+        from posthog.admin.console.registry import ConsoleRegistry, console
+
+        ast_groups = ConsoleRegistry().staff_groups()
+        console.discover()
+        discovered_groups = console.staff_groups()
+        assert ast_groups == discovered_groups
+        assert len(ast_groups) > 0

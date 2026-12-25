@@ -111,9 +111,9 @@ class PostHogSchemaGenerator(SchemaGenerator):
 
     def _initialise_endpoints(self) -> None:
         if self.patterns is None and self.urlconf is None:
-            from posthog.api import router  # noqa: PLC0415
+            from posthog.api.routing import materialize_all_lazy_urls  # noqa: PLC0415
 
-            router.materialize_all()
+            materialize_all_lazy_urls()
         super()._initialise_endpoints()
 
 

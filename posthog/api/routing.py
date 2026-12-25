@@ -10,7 +10,7 @@ from uuid import UUID
 from django.core.exceptions import ImproperlyConfigured
 from django.db.models.query import QuerySet
 from django.urls import NoReverseMatch, Resolver404, URLPattern, URLResolver, path
-from django.urls.resolvers import RegexPattern
+from django.urls.resolvers import RegexPattern, RoutePattern
 from django.utils.datastructures import MultiValueDict
 from django.utils.regex_helper import normalize
 from django.utils.translation import get_language
@@ -129,33 +129,72 @@ def _import_lazy_target(dotted_path: str) -> Any:
     return getattr(module, attr_name)
 
 
-# Attributes inspected by Django URL population / DRF schema discovery on plain views
-# that must NOT trigger lazy view imports.
-_LAZY_VIEW_STATIC_ATTRS = frozenset({"view_class", "cls", "actions", "initkwargs", "__wrapped__"})
+# Attributes inspected by Django URL population / URLPattern.lookup_str that must NOT trigger
+# lazy view imports.
+_LAZY_VIEW_STATIC_ATTRS: frozenset[str] = frozenset({"view_class", "cls", "actions", "initkwargs", "__wrapped__"})
 
 
 class _LazyView:
-    """Defer importing a plain Django view callable until the route actually matches."""
+    """Defer importing a Django/DRF view callable or CBV until the route actually matches."""
 
-    def __init__(self, dotted_path: str) -> None:
-        module_path, sep, attr_name = dotted_path.partition(":")
-        if not sep or not module_path or not attr_name:
-            raise ValueError(f"Lazy view path must be 'module.path:view_name', got {dotted_path!r}")
-        self._dotted_path = dotted_path
-        self.__module__ = module_path
-        self.__name__ = attr_name
-        self.__qualname__ = attr_name
+    def __init__(
+        self,
+        dotted_path: str | None = None,
+        *,
+        as_view: bool = False,
+        as_view_actions: dict[str, str] | None = None,
+        as_view_kwargs: dict[str, Any] | None = None,
+        decorators: Sequence[Callable[..., Any]] = (),
+        factory: Callable[[], Callable[..., Any]] | None = None,
+        name: str | None = None,
+    ) -> None:
+        if factory is not None:
+            self._dotted_path = None
+            self._factory = factory
+            self.__module__ = getattr(factory, "__module__", __name__)
+            self.__name__ = name or getattr(factory, "__name__", "lazy_factory")
+            self.__qualname__ = self.__name__
+        else:
+            if dotted_path is None:
+                raise ValueError("Either dotted_path or factory must be provided")
+            module_path, sep, attr_name = dotted_path.partition(":")
+            if not sep or not module_path or not attr_name:
+                raise ValueError(f"Lazy view path must be 'module.path:view_name', got {dotted_path!r}")
+            self._dotted_path = dotted_path
+            self._factory = None
+            self.__module__ = module_path
+            self.__name__ = name or attr_name
+            self.__qualname__ = self.__name__
+        self._as_view = as_view or as_view_actions is not None or as_view_kwargs is not None
+        self._as_view_actions = as_view_actions
+        self._as_view_kwargs = as_view_kwargs or {}
+        self._decorators = tuple(decorators)
         self._lock = threading.Lock()
         self._view: Callable[..., Any] | None = None
+        _install_lazy_reverse_hook()
 
     def materialize(self) -> Callable[..., Any]:
         if self._view is not None:
             return self._view
-        # Import outside self._lock to avoid AB-BA deadlock with Python's import lock
+        # Import/build outside self._lock to avoid AB-BA deadlock with Python's import lock
         # and self-deadlock on re-entrant view resolution.
-        view = _import_lazy_target(self._dotted_path)
+        if self._factory is not None:
+            view = self._factory()
+        else:
+            assert self._dotted_path is not None
+            target = _import_lazy_target(self._dotted_path)
+            if self._as_view:
+                if self._as_view_actions is not None:
+                    view = target.as_view(self._as_view_actions, **self._as_view_kwargs)
+                else:
+                    view = target.as_view(**self._as_view_kwargs)
+            else:
+                view = target
+        for decorator in reversed(self._decorators):
+            view = decorator(view)
         if not callable(view):
-            raise TypeError(f"Lazy view {self._dotted_path!r} resolved to non-callable {view!r}")
+            label = self._dotted_path or self.__name__
+            raise TypeError(f"Lazy view {label!r} resolved to non-callable {view!r}")
         with self._lock:
             if self._view is None:
                 self._view = view
@@ -171,12 +210,183 @@ class _LazyView:
 
     def __repr__(self) -> str:
         state = "materialized" if self._view is not None else "lazy"
-        return f"<_LazyView {self._dotted_path!r} ({state})>"
+        label = self._dotted_path or self.__name__
+        return f"<_LazyView {label!r} ({state})>"
 
 
-def lazy_view(dotted_path: str) -> Callable[..., Any]:
-    """Return a lazy view wrapper for plain ``path(...)`` / ``re_path(...)`` entries."""
-    return _LazyView(dotted_path)
+def lazy_view(
+    dotted_path: str,
+    *,
+    as_view: bool = False,
+    as_view_actions: dict[str, str] | None = None,
+    as_view_kwargs: dict[str, Any] | None = None,
+    decorators: Sequence[Callable[..., Any]] = (),
+) -> Callable[..., Any]:
+    """Return a lazy view wrapper for plain ``path(...)`` / ``re_path(...)`` / ``opt_slash_path(...)`` entries."""
+    return _LazyView(
+        dotted_path,
+        as_view=as_view,
+        as_view_actions=as_view_actions,
+        as_view_kwargs=as_view_kwargs,
+        decorators=decorators,
+    )
+
+
+def lazy_factory(
+    factory: Callable[[], Callable[..., Any]],
+    *,
+    name: str | None = None,
+    decorators: Sequence[Callable[..., Any]] = (),
+) -> Callable[..., Any]:
+    """Return a lazy view wrapper backed by a zero-arg factory callable invoked at most once."""
+    return _LazyView(factory=factory, name=name, decorators=decorators)
+
+
+class LazyIncludeResolver(URLResolver):
+    """URLResolver that defers importing an included urlconf module/attribute until its route prefix matches."""
+
+    def __init__(
+        self,
+        route: str,
+        target_dotted_path: str,
+        *,
+        is_regex: bool = False,
+        default_kwargs: dict[str, Any] | None = None,
+        app_name: str | None = None,
+        namespace: str | None = None,
+        view_names: Sequence[str] | None = None,
+        view_name_prefixes: Sequence[str] = (),
+        prefix_guard: str | None = None,
+    ) -> None:
+        pattern = RegexPattern(route, is_endpoint=False) if is_regex else RoutePattern(route, is_endpoint=False)
+        super().__init__(
+            pattern, urlconf_name=[], default_kwargs=default_kwargs, app_name=app_name, namespace=namespace
+        )
+        self._target_dotted_path = target_dotted_path
+        self._view_names = frozenset(view_names) if view_names is not None else None
+        self._view_name_prefixes = tuple(view_name_prefixes)
+        self._prefix_guard = prefix_guard
+        self._lock = threading.Lock()
+        self._materialized = False
+        self._skipped_populate = False
+        self._materialized_patterns: list[URLPattern | URLResolver] | None = None
+        _install_lazy_reverse_hook()
+
+    @property
+    def is_materialized(self) -> bool:
+        return self._materialized
+
+    def matches_viewname(self, lookup_view: Any) -> bool:
+        if self._view_names is not None or self._view_name_prefixes:
+            if not isinstance(lookup_view, str):
+                return False
+            if self._view_names is not None and lookup_view in self._view_names:
+                return True
+            if self._view_name_prefixes and any(lookup_view.startswith(p) for p in self._view_name_prefixes):
+                return True
+            return False
+        # If view names weren't pre-declared, allow fallback materialization on reverse miss.
+        return True
+
+    def materialize(self) -> list[URLPattern | URLResolver]:
+        if self._materialized:
+            return self._materialized_patterns  # type: ignore[return-value]
+        # Import outside self._lock to avoid import-lock AB-BA / self-deadlock.
+        if ":" in self._target_dotted_path:
+            raw = _import_lazy_target(self._target_dotted_path)
+            patterns = list(raw() if callable(raw) else raw)
+        else:
+            mod = importlib.import_module(self._target_dotted_path)
+            patterns = list(mod.urlpatterns)
+        with self._lock:
+            if self._materialized:
+                return self._materialized_patterns  # type: ignore[return-value]
+            self._materialized_patterns = patterns
+            self.urlconf_name = patterns
+            self._reverse_dict.clear()
+            self._namespace_dict.clear()
+            self._app_dict.clear()
+            self._callback_strs.clear()
+            self._populated = False
+            self._materialized = True
+            return patterns
+
+    @property
+    def url_patterns(self) -> list[URLPattern | URLResolver]:  # type: ignore[override]
+        return self.materialize()
+
+    def _populate(self) -> None:
+        if not self._materialized:
+            self._skipped_populate = True
+            language_code = get_language()
+            self._namespace_dict[language_code] = {}
+            self._app_dict[language_code] = {}
+            self._reverse_dict[language_code] = MultiValueDict()
+            self._populated = True
+            return
+        super()._populate()
+
+    def resolve(self, path_str: str):
+        s = str(path_str)
+        if not self._materialized:
+            if self._prefix_guard is not None and not s.startswith(self._prefix_guard):
+                raise Resolver404({"path": s})
+            if self.pattern.match(s) is None:
+                raise Resolver404({"path": s})
+        self.materialize()
+        return super().resolve(s)
+
+    def __repr__(self) -> str:
+        state = "materialized" if self._materialized else "lazy"
+        return f"<LazyIncludeResolver {self._target_dotted_path!r} ({state}) pattern={self.pattern!r}>"
+
+
+def lazy_include(
+    route: str,
+    target_dotted_path: str,
+    *,
+    is_regex: bool = False,
+    kwargs: dict[str, Any] | None = None,
+    app_name: str | None = None,
+    namespace: str | None = None,
+    view_names: Sequence[str] | None = None,
+    view_name_prefixes: Sequence[str] = (),
+    prefix_guard: str | None = None,
+) -> LazyIncludeResolver:
+    """Mount a module's ``urlpatterns`` (or ``module.path:attr_name``) lazily behind ``route``."""
+    return LazyIncludeResolver(
+        route,
+        target_dotted_path,
+        is_regex=is_regex,
+        default_kwargs=kwargs,
+        app_name=app_name,
+        namespace=namespace,
+        view_names=view_names,
+        view_name_prefixes=view_name_prefixes,
+        prefix_guard=prefix_guard,
+    )
+
+
+def materialize_all_lazy_urls(resolver: URLResolver | None = None) -> None:
+    """Materialize every LazyPrefixResolver, LazyIncludeResolver, and _LazyView in the URLconf."""
+    from django.urls import get_resolver  # noqa: PLC0415
+
+    if resolver is None:
+        from posthog.api import router  # noqa: PLC0415
+
+        router.materialize_all()
+        resolver = get_resolver()
+
+    def _walk(res: URLResolver) -> None:
+        if isinstance(res, (LazyPrefixResolver, LazyIncludeResolver)):
+            res.materialize()
+        for pat in res.url_patterns:
+            if isinstance(pat, URLResolver):
+                _walk(pat)
+            elif isinstance(pat, URLPattern) and isinstance(pat.callback, _LazyView):
+                pat.callback = pat.callback.materialize()
+
+    _walk(resolver)
 
 
 _REVERSE_MERGE_LOCK = threading.Lock()
@@ -198,9 +408,17 @@ def _iter_pending_lazy_resolvers(
     next_ancestors = (*ancestors, (resolver, prefix, cur_converters, cur_defaults))
     root_merged = next_ancestors[0][0].__dict__.get("_posthog_merged_lazy", {}).get(language_code, ())
     for pattern in resolver.url_patterns:
-        if isinstance(pattern, LazyPrefixResolver):
+        if isinstance(pattern, (LazyPrefixResolver, LazyIncludeResolver)):
             if (not pattern._materialized or pattern._skipped_populate) and pattern not in root_merged:
-                yield (pattern, prefix, cur_converters, cur_defaults, next_ancestors)
+                if isinstance(pattern, LazyIncludeResolver):
+                    p_pat = pattern.pattern.regex.pattern.removeprefix("^")
+                    p_converters = {**cur_converters, **pattern.pattern.converters}
+                    p_defaults = {**cur_defaults, **pattern.default_kwargs}
+                else:
+                    p_pat = ""
+                    p_converters = cur_converters
+                    p_defaults = cur_defaults
+                yield (pattern, prefix + p_pat, p_converters, p_defaults, next_ancestors)
         elif isinstance(pattern, URLResolver):
             if pattern.app_name:
                 # Namespaced sub-resolvers are dispatched through namespace_dict by reverse().
@@ -250,17 +468,36 @@ def _merge_lazy_into_ancestor(
 
 
 def _materialize_matching_lazy_resolvers(resolver: URLResolver, lookup_view: Any) -> bool:
+    # Handle reverse() dispatched directly onto a namespaced LazyIncludeResolver (e.g. reverse("admin:index")).
+    if isinstance(resolver, LazyIncludeResolver) and not resolver._materialized:
+        resolver.materialize()
+        with _REVERSE_MERGE_LOCK:
+            resolver._populate()
+        return True
     language_code = get_language()
-    matches = [
+    pending = list(_iter_pending_lazy_resolvers(resolver, language_code))
+    # Prefer exact basename-matched LazyPrefixResolvers first so an unrelated reverse() never
+    # materializes LazyIncludeResolvers unless no prefix resolver matched.
+    prefix_matches = [
         entry
-        for entry in _iter_pending_lazy_resolvers(resolver, language_code)
-        if entry[0].matches_viewname(lookup_view)
+        for entry in pending
+        if isinstance(entry[0], LazyPrefixResolver) and entry[0].matches_viewname(lookup_view)
     ]
+    if prefix_matches:
+        matches = prefix_matches
+    else:
+        matches = [
+            entry
+            for entry in pending
+            if isinstance(entry[0], LazyIncludeResolver) and entry[0].matches_viewname(lookup_view)
+        ]
     if not matches:
         return False
+    # Materialize outside _REVERSE_MERGE_LOCK to avoid import-lock AB-BA deadlock.
+    for lazy, *_rest in reversed(matches):
+        lazy.materialize()
     with _REVERSE_MERGE_LOCK:
         for lazy, full_prefix, full_converters, full_defaults, ancestors in reversed(matches):
-            lazy.materialize()
             lazy._populate()
             for ancestor, anc_prefix, _anc_converters, _anc_defaults in ancestors:
                 rel_prefix = full_prefix[len(anc_prefix) :]
@@ -298,6 +535,23 @@ def _install_lazy_reverse_hook() -> None:
     _lazy_reverse_with_prefix._posthog_lazy_hook = True  # type: ignore[attr-defined]
     URLResolver._reverse_with_prefix = _lazy_reverse_with_prefix  # type: ignore[method-assign]
 
+    if not getattr(URLPattern.resolve, "_posthog_lazy_hook", False):
+        orig_pattern_resolve = URLPattern.resolve
+
+        def _lazy_pattern_resolve(self: URLPattern, path: str):
+            match = orig_pattern_resolve(self, path)
+            if match is not None and isinstance(self.callback, _LazyView):
+                real_cb = self.callback.materialize()
+                self.callback = real_cb
+                match.func = real_cb
+            return match
+
+        _lazy_pattern_resolve._posthog_lazy_hook = True  # type: ignore[attr-defined]
+        URLPattern.resolve = _lazy_pattern_resolve  # type: ignore[method-assign]
+
+
+_NESTED_CHILD_PREFIX_RE = re.compile(r"^(.+?)/\(\?P<parent_lookup_[^>]+>[^)]+\)/([A-Za-z0-9_@.-]+)(?:$|/)")
+
 
 class LazyPrefixResolver(URLResolver):
     """URLResolver proxy for a single lazy DRF ViewSet registration.
@@ -313,6 +567,8 @@ class LazyPrefixResolver(URLResolver):
         prefix: str,
         viewset_path: str,
         basename: str,
+        *,
+        child_segments: frozenset[str] = frozenset(),
     ) -> None:
         super().__init__(RegexPattern(r""), urlconf_name=[])
         self._router = router
@@ -320,6 +576,8 @@ class LazyPrefixResolver(URLResolver):
         self._viewset_path = viewset_path
         self._basename = basename
         self._prefix_re = re.compile(rf"^{prefix}(?=$|/|\.)") if prefix else None
+        self._child_segments = child_segments
+        self._child_seg_re = re.compile(rf"^{prefix}/[^/]+/(?P<seg>[^/]+)") if (prefix and child_segments) else None
         self._lock = threading.Lock()
         self._materialized = False
         self._skipped_populate = False
@@ -380,8 +638,13 @@ class LazyPrefixResolver(URLResolver):
 
     def resolve(self, path: str):
         path_str = str(path)
-        if not self._materialized and self._prefix_re is not None and not self._prefix_re.match(path_str):
-            raise Resolver404({"path": path_str})
+        if not self._materialized:
+            if self._prefix_re is not None and not self._prefix_re.match(path_str):
+                raise Resolver404({"path": path_str})
+            if self._child_seg_re is not None:
+                seg_match = self._child_seg_re.match(path_str)
+                if seg_match is not None and seg_match.group("seg") in self._child_segments:
+                    raise Resolver404({"path": path_str})
         self.materialize()
         return super().resolve(path_str)
 
@@ -525,9 +788,21 @@ class DefaultRouterPlusPlus(DefaultRouter):
         ret: list[URLPattern | URLResolver] = []
         self._lazy_resolvers = []
 
+        child_segments_by_parent: dict[str, set[str]] = {}
+        for prefix, _viewset, _basename in self.registry:
+            m = _NESTED_CHILD_PREFIX_RE.match(prefix)
+            if m:
+                child_segments_by_parent.setdefault(m.group(1), set()).add(m.group(2))
+
         for prefix, viewset, basename in self.registry:
             if isinstance(viewset, str):
-                resolver = LazyPrefixResolver(self, prefix, viewset, basename)
+                resolver = LazyPrefixResolver(
+                    self,
+                    prefix,
+                    viewset,
+                    basename,
+                    child_segments=frozenset(child_segments_by_parent.get(prefix, ())),
+                )
                 self._lazy_resolvers.append(resolver)
                 ret.append(resolver)
             else:
@@ -565,12 +840,18 @@ class DefaultRouterPlusPlus(DefaultRouter):
         flat: list[URLPattern] = []
         eager_names: set[str] = set()
         lazy_names: set[str] = set()
+        child_segment_collisions: list[str] = []
         for item in self.urls:
             if isinstance(item, LazyPrefixResolver):
                 patterns = item.materialize()
                 for pat in patterns:
                     if pat.name:
                         lazy_names.add(pat.name)
+                    if item._child_segments:
+                        regex_s = pat.pattern.regex.pattern
+                        for seg in item._child_segments:
+                            if re.search(rf"^{item._prefix}/\([^)]+\)/{re.escape(seg)}(?:$|/|\?)", regex_s):
+                                child_segment_collisions.append(f"{item._basename}:{seg}")
                 flat.extend(patterns)
             else:
                 if item.name:
@@ -580,6 +861,11 @@ class DefaultRouterPlusPlus(DefaultRouter):
         if collisions:
             raise ImproperlyConfigured(
                 f"Eager and lazy DRF routes share duplicate route name(s): {', '.join(collisions)}"
+            )
+        if child_segment_collisions:
+            raise ImproperlyConfigured(
+                "Parent LazyPrefixResolver action collides with nested child segment(s): "
+                + ", ".join(sorted(set(child_segment_collisions)))
             )
         return flat
 

@@ -42,10 +42,10 @@ try:
     # (celery, temporal, migrate, shell) never load this module and keep the lazy win.
     from django.urls import get_resolver
 
-    from posthog.api import router
+    from posthog.api.routing import materialize_all_lazy_urls
 
     _ = get_resolver().url_patterns  # property access triggers the build
-    router.materialize_all()  # pre-warm lazy DRF prefixes inside the frozen-GC boot window
+    materialize_all_lazy_urls()  # pre-warm all lazy DRF prefixes, includes, and views inside the frozen-GC boot window
 
     # Load the warehouse source catalog before this worker serves, so its first warehouse
     # query skips the multi-second import. No-op unless PREWARM_WAREHOUSE_SOURCE_REGISTRY
