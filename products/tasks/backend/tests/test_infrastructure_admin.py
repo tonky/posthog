@@ -7,6 +7,7 @@ import time_machine
 from posthog.test.base import BaseTest
 from unittest.mock import Mock, patch
 
+from django.conf import settings
 from django.contrib.sessions.backends.signed_cookies import SessionStore
 from django.core.exceptions import PermissionDenied
 from django.db import OperationalError
@@ -52,7 +53,7 @@ class TestInfrastructureAdminPermissions(SimpleTestCase):
     TASKS_REDIS_URL="",
     GITHUB_APP_CLIENT_ID="",
     GITHUB_APP_PRIVATE_KEY="",
-    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+    CACHES={**settings.CACHES, "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
 )
 class TestInfrastructureSourceCache(SimpleTestCase):
     def setUp(self) -> None:
@@ -376,7 +377,10 @@ class TestInfrastructureSourceCache(SimpleTestCase):
         self.assertNotIn("example-app-jwt", str(result))
 
 
-@override_settings(TASKS_REDIS_URL="", CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+@override_settings(
+    TASKS_REDIS_URL="",
+    CACHES={**settings.CACHES, "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
 class TestInfrastructureInventory(BaseTest):
     def test_non_staff_are_sent_to_the_admin_login(self) -> None:
         self.client.force_login(self.user)
