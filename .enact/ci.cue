@@ -151,6 +151,12 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		budget: {enforce: false, untraced_tests: 10, wall_minutes: 10}
+		// Two suites on one hosted machine while jobs wait for machines. Alone: suites whose
+		// databases, ports or groups have fixed names, or that need most of a machine.
+		side_by_side: {
+			slowdown: 1.25
+			alone: ["dagster", "e2e*", "nodejs*", "mcp", "base_temporal*", "py_batch_exports*"]
+		}
 		workers: {
 			github: {
 				preset:             "github-public"
