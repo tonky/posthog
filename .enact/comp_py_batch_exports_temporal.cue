@@ -39,6 +39,27 @@ pipeline: components: {
 				"products/batch_exports/backend/tests/temporal/**/test_*.py",
 				"products/batch_exports/backend/tests/temporal/**/*_test.py",
 			]
+			// Every test in these is marked `requires_vendor_credentials`, which `posthog/conftest.py`
+			// deselects in CI: they never report a result, so nothing can prove the shard ran whole.
+			// Upstream runs the Snowflake ones in ci-warehouse-destinations.yml, with credentials.
+			not_run: [{
+				tests: [
+					"products/batch_exports/backend/tests/temporal/destinations/azure_blob/test_workflow_with_azure_account.py",
+					"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_activity.py",
+					"products/batch_exports/backend/tests/temporal/destinations/bigquery/test_workflow.py",
+					"products/batch_exports/backend/tests/temporal/destinations/databricks/test_workflow.py",
+					"products/batch_exports/backend/tests/temporal/destinations/file_download/test_file_download_activity.py",
+					"products/batch_exports/backend/tests/temporal/destinations/redshift/test_copy_activity.py",
+					"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_gcs_bucket.py",
+					"products/batch_exports/backend/tests/temporal/destinations/s3/test_activity_with_role_assumption.py",
+					"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_gcs_bucket.py",
+					"products/batch_exports/backend/tests/temporal/destinations/s3/test_workflow_with_s3_bucket.py",
+					"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_activity_e2e.py",
+					"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_client.py",
+					"products/batch_exports/backend/tests/temporal/destinations/snowflake/test_workflow_e2e.py",
+				]
+				reason: "Need live cloud credentials this CI doesn't have; posthog/conftest.py deselects every test in them"
+			}]
 			fallback: "none"
 		}
 		jobs: test: {

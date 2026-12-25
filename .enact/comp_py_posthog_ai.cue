@@ -5,6 +5,8 @@ import (
 )
 
 pipeline: components: {
+	// The recordings of .enact/env/py-temporal's services are renewed only when py_exports,
+	// py_growth, py_posthog_ai and py_wizard all run whole in one merged PR.
 	"py_posthog_ai": {
 		name:             "py_posthog_ai"
 		title:            "PostHog AI backend (Django/pytest)"

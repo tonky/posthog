@@ -3,6 +3,8 @@ package replay
 import "enact.dev/schema"
 
 pipeline: components: {
+	// The recordings of .enact/env/py-temporal's services are renewed only when py_exports,
+	// py_growth, py_posthog_ai and py_wizard all run whole in one merged PR.
 	"py_exports": {
 		name:             "py_exports"
 		title:            "PostHog Exports backend (Django/pytest)"
