@@ -17,7 +17,7 @@ export function PersonSearch({ onPick }: { onPick: (person: PreviewPerson) => vo
             <LemonInput
                 type="search"
                 size="small"
-                placeholder="Search for a person"
+                placeholder="Search people"
                 autoFocus
                 value={search}
                 onChange={(value) => {
