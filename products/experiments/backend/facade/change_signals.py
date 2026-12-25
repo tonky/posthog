@@ -46,11 +46,12 @@ def _change(experiment: Experiment, *, created: bool, deleted: bool) -> Experime
 # error in a receiver of the model signal does.
 def _notify_experiment_saved(sender: Any, instance: Experiment, created: bool, **kwargs: Any) -> None:
     change = _change(instance, created=created, deleted=instance.deleted)
-    experiment_changed.send(sender=ExperimentChanged, change=change)
+    experiment_changed.send(sender=type(change), change=change)
 
 
 def _notify_experiment_deleted(sender: Any, instance: Experiment, **kwargs: Any) -> None:
-    experiment_changed.send(sender=ExperimentChanged, change=_change(instance, created=False, deleted=True))
+    change = _change(instance, created=False, deleted=True)
+    experiment_changed.send(sender=type(change), change=change)
 
 
 post_save.connect(_notify_experiment_saved, sender=Experiment, dispatch_uid="experiments.experiment_changed.save")

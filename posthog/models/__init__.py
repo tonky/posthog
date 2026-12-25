@@ -34,6 +34,8 @@ from .id_jag_identity import IdJagIdentity  # noqa: F401
 from .linked_identity_provider_config import LinkedIdentityProviderConfig  # noqa: F401
 from .instance_setting import InstanceSetting
 from .integration import Integration
+# Keep .oauth immediately after .integration (before .integration_repository_cache and .organization_domain)
+# so Organization/User._meta.get_fields() reverse-relation order stays identical for ModelActivityMixin snapshots.
 from .oauth import (
     CIMDVerificationToken,
     OAuthAccessToken,
