@@ -46,6 +46,9 @@ if TYPE_CHECKING:
 # the model) would be a circular import.
 _LAZY_NAMES = {
     "IntegrationKind": "posthog.integrations.kinds_generated",
+    "register_source_kinds": "posthog.integrations.source_kinds",
+    "UsageProvider": "posthog.integrations.usages",
+    "register_usage_provider": "posthog.integrations.usages",
     **dict.fromkeys(
         (
             "AuthAccessor",
@@ -53,9 +56,6 @@ _LAZY_NAMES = {
             "IntegrationReader",
             "OAuthAccessor",
             "SourceKindAccessor",
-            "UsageProvider",
-            "register_source_kinds",
-            "register_usage_provider",
         ),
         "posthog.integrations.manager",
     ),

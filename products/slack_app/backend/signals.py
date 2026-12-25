@@ -1,19 +1,17 @@
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from posthog.integrations import IntegrationRecord
 from posthog.integrations.lifecycle import sdk_runs_hooks
 from posthog.models.user import User
-from posthog.models.user_integration import UserIntegration
+from posthog.models.user_integration_models import UserIntegration
 
-from products.slack_app.backend.services.workspace_integrations import (
-    WorkspaceIntegration,
-    with_teams,
-    workspace_integrations,
-)
+if TYPE_CHECKING:
+    from posthog.integrations import IntegrationRecord
+
+    from products.slack_app.backend.services.workspace_integrations import WorkspaceIntegration
 
 
 @receiver(post_save, sender=UserIntegration)
@@ -30,7 +28,7 @@ def invalidate_repo_list_on_user_github_change(sender: Any, instance: UserIntegr
 
 
 @receiver(post_save, sender="posthog.Integration")
-def onboard_slack_inbox_on_install(sender: Any, instance: WorkspaceIntegration, created: bool, **kwargs) -> None:
+def onboard_slack_inbox_on_install(sender: Any, instance: "WorkspaceIntegration", created: bool, **kwargs) -> None:
     """Fresh Slack install -> capture ``slack app installed`` and enqueue the #posthog-inbox onboarding
     Temporal workflow on commit (the enqueue runs inline; the workflow itself runs on a Temporal
     worker), which also starts the installer's onboarding thread. An install without
@@ -43,14 +41,16 @@ def onboard_slack_inbox_on_install(sender: Any, instance: WorkspaceIntegration, 
     _onboard_slack_inbox(instance, created=created)
 
 
-def onboard_slack_inbox_on_saved(row: IntegrationRecord, *, created: bool, config_changed: bool) -> None:
+def onboard_slack_inbox_on_saved(row: "IntegrationRecord", *, created: bool, config_changed: bool) -> None:
     # A write that leaves the config alone, such as an `errors` update, is not an install or a re-auth.
     if row.kind != "slack" or not (created or config_changed):
         return
+    from products.slack_app.backend.services.workspace_integrations import with_teams  # noqa: PLC0415
+
     _onboard_slack_inbox(with_teams([row])[0], created=created)
 
 
-def _onboard_slack_inbox(instance: WorkspaceIntegration, *, created: bool) -> None:
+def _onboard_slack_inbox(instance: "WorkspaceIntegration", *, created: bool) -> None:
     if created:
         # Deferred: keep the import lazy since this receiver is wired from AppConfig.ready().
         from products.slack_app.backend.inbox_channel import has_inbox_scopes  # noqa: PLC0415
@@ -66,7 +66,7 @@ def _onboard_slack_inbox(instance: WorkspaceIntegration, *, created: bool) -> No
     transaction.on_commit(lambda: _start_installer_onboarding(instance), robust=True)
 
 
-def _start_installer_onboarding(integration: WorkspaceIntegration) -> None:
+def _start_installer_onboarding(integration: "WorkspaceIntegration") -> None:
     from products.slack_app.backend.logic.onboarding.dispatch import request_onboarding  # noqa: PLC0415
     from products.slack_app.backend.onboarding import installer_slack_user_id  # noqa: PLC0415
 
@@ -75,9 +75,10 @@ def _start_installer_onboarding(integration: WorkspaceIntegration) -> None:
         request_onboarding(integration, installer, may_start=True)
 
 
-def _capture_install(integration: WorkspaceIntegration, *, has_inbox_scopes: bool) -> None:
+def _capture_install(integration: "WorkspaceIntegration", *, has_inbox_scopes: bool) -> None:
     from products.slack_app.backend.analytics import capture_slack_event  # noqa: PLC0415
     from products.slack_app.backend.onboarding import installer_slack_user_id  # noqa: PLC0415
+    from products.slack_app.backend.services.workspace_integrations import workspace_integrations  # noqa: PLC0415
 
     capture_slack_event(
         integration,

@@ -12,9 +12,7 @@ from celery import shared_task
 from posthog.comment.formatting import rich_content_to_markdown
 from posthog.egress.github.transport import GitHubRateLimitError
 from posthog.egress.limiter.policies import Priority
-from posthog.integrations import IntegrationManager, IntegrationNotFound
 from posthog.models.comment import Comment as CommentModel
-from posthog.models.github_integration_base import GitHubIntegrationError
 from posthog.models.team import Team
 from posthog.scoping_audit import skip_team_scope_audit
 
@@ -310,6 +308,7 @@ def post_reply_to_github(
     author_name: str,
 ) -> None:
     """Post a support agent's reply to the corresponding GitHub issue."""
+    from posthog.models.github_integration_base import GitHubIntegrationError
     from posthog.models.integration import GitHubIntegration
 
     try:
@@ -395,6 +394,8 @@ def create_github_issue(
     labels: list[str] | None = None,
 ) -> dict[str, Any] | None:
     """Create a GitHub issue and a linked Ticket."""
+    from posthog.integrations import IntegrationManager, IntegrationNotFound
+    from posthog.models.github_integration_base import GitHubIntegrationError
     from posthog.models.integration import GitHubIntegration
 
     try:

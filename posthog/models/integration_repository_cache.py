@@ -40,7 +40,7 @@ from posthog.helpers.async_concurrency import run_parallel_with_backoff
 from posthog.integrations import IntegrationRecord
 from posthog.integrations.lifecycle import register_delete_hook
 from posthog.models.integration import Integration
-from posthog.models.user_integration import UserIntegration
+from posthog.models.user_integration_models import UserIntegration
 from posthog.models.utils import UUIDModel
 from posthog.sync import database_sync_to_async
 

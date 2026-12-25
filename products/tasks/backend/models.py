@@ -30,10 +30,8 @@ import structlog
 import posthoganalytics
 
 from posthog.helpers.encrypted_fields import EncryptedJSONStringField
-from posthog.integrations import IntegrationManager
 from posthog.integrations.lifecycle import sdk_runs_hooks
 from posthog.models.activity_logging.model_activity import ModelActivityMixin
-from posthog.models.github_integration_base import INSTALLATION_UNAVAILABLE_SINCE_CONFIG_KEY
 from posthog.models.integration import ERROR_TOKEN_REFRESH_FAILED, Integration
 from posthog.models.scoping.manager import EnvironmentScopedManager
 from posthog.models.scoping.root_mixin import TeamScopedRootMixin
@@ -1686,6 +1684,9 @@ class Task(Taggable, DeletedMetaFields, models.Model):
         )
         github_integration = None
         if github_resolution_allowed:
+            from posthog.integrations import IntegrationManager
+            from posthog.models.github_integration_base import INSTALLATION_UNAVAILABLE_SINCE_CONFIG_KEY
+
             github_integration = next(
                 (
                     row

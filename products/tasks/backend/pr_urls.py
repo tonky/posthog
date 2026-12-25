@@ -1,7 +1,6 @@
-from posthog.models.github_integration_base import GitHubIntegrationBase
-
-
 def canonical_github_pull_request_url(url: str) -> str | None:
+    from posthog.models.github_integration_base import GitHubIntegrationBase
+
     parsed = GitHubIntegrationBase.parse_pull_request_url(url)
     return f"https://github.com/{parsed.repository.lower()}/pull/{parsed.number}" if parsed else None
 

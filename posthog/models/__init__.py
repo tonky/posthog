@@ -69,7 +69,7 @@ from .global_rate_limit_threshold_config import GlobalRateLimitThresholdConfig
 from .uploaded_media import UploadedMedia
 from .user import User, UserManager
 from .user_group import UserGroup, UserGroupMembership
-from .user_integration import GitHubInstallRequest, UserIntegration
+from .user_integration_models import GitHubInstallRequest, UserIntegration
 from .user_push_token import UserPushToken
 from .repo_routing_rule import RepoRoutingRule
 from .user_repo_preference import UserRepoPreference

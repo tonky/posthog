@@ -6,7 +6,7 @@ from django.db.models import Q
 
 from posthog.helpers.encrypted_fields import EncryptedJSONField
 from posthog.models.scoping.root_mixin import TeamScopedRootMixin
-from posthog.models.user_integration import UserIntegration, slack_link_fits
+from posthog.models.user_integration_models import UserIntegration
 from posthog.models.utils import CreatedMetaFields, UpdatedMetaFields, UUIDModel
 
 
@@ -254,6 +254,8 @@ class MCPServerInstallation(CreatedMetaFields, UpdatedMetaFields, UUIDModel):
             return None
         if link.user_id != self.user_id or link.kind != UserIntegration.IntegrationKind.SLACK:
             return None
+        from posthog.models.user_integration import slack_link_fits
+
         if not slack_link_fits(link, self.template.oauth_scope_allowlist or ()):
             return None
         return (link.sensitive_config or {}).get("user_access_token") or None

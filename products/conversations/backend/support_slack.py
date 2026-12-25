@@ -4,8 +4,6 @@ from typing import TYPE_CHECKING, cast
 from django.db import transaction
 
 from posthog.cache_utils import cache_for
-from posthog.credentials_service.callers import CredentialsCaller
-from posthog.credentials_service.instance_settings import get_many_or_instance_settings
 from posthog.models.activity_logging.activity_log import Change, Detail, log_activity
 from posthog.models.team.extensions import get_or_create_team_extension
 from posthog.models.utils import mask_key_value
@@ -40,6 +38,9 @@ def automated_update_channel_allowed(team: "Team", channel_id: str) -> bool:
 # once per request. A rotation reaches each process within five minutes.
 @cache_for(timedelta(minutes=5))
 def get_support_slack_settings() -> dict[str, str]:
+    from posthog.credentials_service.callers import CredentialsCaller
+    from posthog.credentials_service.instance_settings import get_many_or_instance_settings
+
     return get_many_or_instance_settings(
         [
             "SUPPORT_SLACK_SIGNING_SECRET",

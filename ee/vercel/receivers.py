@@ -5,7 +5,10 @@ django.setup() does not import that module (and everything it reaches) in every 
 to connect three receivers; the integration is imported when a receiver actually fires.
 """
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from products.experiments.backend.facade.contracts import ExperimentChanged
 
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
@@ -13,7 +16,6 @@ from django.dispatch import receiver
 from posthog.models.team import Team
 
 from products.experiments.backend.facade.change_signals import connect_experiment_changed
-from products.experiments.backend.facade.contracts import ExperimentChanged
 from products.feature_flags.backend.models.feature_flag import FeatureFlag
 
 
@@ -57,7 +59,7 @@ def delete_resource_experimentation_item(sender: Any, instance: FeatureFlag, **k
     )
 
 
-def sync_experiment_experimentation_item(sender: Any, change: ExperimentChanged, **kwargs: Any) -> None:
+def sync_experiment_experimentation_item(sender: Any, change: "ExperimentChanged", **kwargs: Any) -> None:
     from ee.vercel.integration import (  # noqa: PLC0415 — keeps the heavy dep off the import path
         VercelIntegration,
         _safe_vercel_sync,
