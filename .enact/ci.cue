@@ -152,10 +152,16 @@ pipeline: schema.#Pipeline & {
 		}
 		budget: {enforce: false, untraced_tests: 10, wall_minutes: 10}
 		// Two suites on one hosted machine while jobs wait for machines. Alone: suites whose
-		// databases, ports or groups have fixed names, or that need most of a machine.
+		// databases, ports or groups have fixed names, that need most of a machine, or whose
+		// tests act on or read the whole server: `base_core` and `ee` stop ClickHouse merges or
+		// empty its query log, and the xmin sync in `py_warehouse_sources_catalog` skips rows
+		// while any other database has a transaction open.
 		side_by_side: {
 			slowdown: 1.25
-			alone: ["dagster", "e2e*", "nodejs*", "mcp", "base_temporal*", "py_batch_exports*"]
+			alone: [
+				"dagster", "e2e*", "nodejs*", "mcp", "base_core", "base_temporal*", "ee",
+				"py_batch_exports*", "py_warehouse_sources_catalog",
+			]
 		}
 		workers: {
 			github: {
