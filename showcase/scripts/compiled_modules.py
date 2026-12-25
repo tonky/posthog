@@ -127,6 +127,7 @@ def main(argv: list[str]) -> int:
         return 2
     root = Path.cwd()
     sys.path.insert(0, str(root))
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "posthog.settings")
     importlib.import_module("django").setup()
     for name in ROOTS:
         importlib.import_module(name)
