@@ -11,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 import unittest
+import unittest.mock
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SCRIPTS))
@@ -82,13 +83,19 @@ class CompiledModulesTest(unittest.TestCase):
                 tar.addfile(info, io.BytesIO(b"x"))
         self.assertEqual(compiled_modules.unpack(self.archive, self.root), 0)
 
-    def test_no_archive_or_two_archives_do_nothing(self) -> None:
+    def test_the_newest_archive_is_used_and_none_is_fine(self) -> None:
         self.assertIsNone(compiled_modules.install(self.root))
+        older = self.archive.parent.with_name("older") / compiled_modules.ARCHIVE_NAME
+        older.parent.mkdir()
+        tarfile.open(older, "w:").close()
+        os.utime(older, ns=(1, 1))
         self.pack("app/thing.py")
-        other = self.archive.parent.with_name("other")
-        other.mkdir()
-        (other / compiled_modules.ARCHIVE_NAME).write_bytes(self.archive.read_bytes())
-        self.assertIsNone(compiled_modules.install(self.root))
+        self.assertEqual(compiled_modules.install(self.root), 1)
+
+    def test_the_cache_prefix_of_the_caller_does_not_matter(self) -> None:
+        with unittest.mock.patch.object(sys, "pycache_prefix", "/elsewhere"):
+            self.pack("app/thing.py")
+        self.assertEqual(compiled_modules.install(self.root), 1)
 
 
 if __name__ == "__main__":

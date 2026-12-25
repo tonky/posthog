@@ -19,7 +19,6 @@ import tarfile
 import tempfile
 import importlib
 import py_compile
-import importlib.util
 from collections.abc import Iterable, Iterator
 from pathlib import Path, PurePosixPath
 
@@ -46,6 +45,11 @@ def repo_sources(files: Iterable[str | None], root: Path) -> list[Path]:
     return sorted(found)
 
 
+def cached_name(source: Path) -> str:
+    """Where Python looks for `source`'s compiled file, whatever `PYTHONPYCACHEPREFIX` says."""
+    return str(source.parent / "__pycache__" / f"{source.stem}.{sys.implementation.cache_tag}.pyc")
+
+
 def pack(sources: Iterable[Path], root: Path, archive: Path) -> int:
     """Compile `sources` into `archive`; a file that doesn't compile is left out."""
     count = 0
@@ -64,7 +68,7 @@ def pack(sources: Iterable[Path], root: Path, archive: Path) -> int:
                     )
                 except (OSError, py_compile.PyCompileError):
                     continue
-                tar.add(compiled, arcname=importlib.util.cache_from_source(str(source)))
+                tar.add(compiled, arcname=cached_name(source))
                 count += 1
         partial.replace(archive)
     return count
@@ -100,13 +104,14 @@ def unpack(archive: Path, root: Path) -> int:
 
 def install(root: Path) -> int | None:
     """Unpack the template's archive once per checkout; `None` when there is nothing to do."""
-    archives = sorted((root / TEMPLATES).glob(f"*/{ARCHIVE_NAME}"))
-    if len(archives) != 1:
+    archives = list((root / TEMPLATES).glob(f"*/{ARCHIVE_NAME}"))
+    if not archives:
         return None
-    archive = archives[0]
+    archive = max(archives, key=lambda path: path.stat().st_mtime_ns)
     stat = archive.stat()
     stamp = f"{archive.parent.name} {stat.st_size} {stat.st_mtime_ns}"
     marker = root / ".enact" / "state" / "compiled-modules"
+    marker.parent.mkdir(parents=True, exist_ok=True)
     with open(marker.with_suffix(".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if marker.is_file() and marker.read_text() == stamp:
