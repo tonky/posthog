@@ -34,6 +34,15 @@ from .id_jag_identity import IdJagIdentity  # noqa: F401
 from .linked_identity_provider_config import LinkedIdentityProviderConfig  # noqa: F401
 from .instance_setting import InstanceSetting
 from .integration import Integration
+from .oauth import (
+    CIMDVerificationToken,
+    OAuthAccessToken,
+    OAuthApplication,
+    OAuthDeviceGrant,
+    OAuthGrant,
+    OAuthIDToken,
+    OAuthRefreshToken,
+)
 from .integration_repository_cache import IntegrationRepositoryCacheEntry
 from .materialized_column_slots import MaterializedColumnSlot, MaterializedColumnSlotState
 from .messaging import MessagingRecord
@@ -77,15 +86,6 @@ from .user_scene_personalisation import UserScenePersonalisation
 from .user_home_settings import UserHomeSettings
 from .user_facet_settings import UserFacetSettings
 from .webauthn_credential import WebauthnCredential
-from .oauth import (
-    CIMDVerificationToken,
-    OAuthAccessToken,
-    OAuthApplication,
-    OAuthDeviceGrant,
-    OAuthGrant,
-    OAuthIDToken,
-    OAuthRefreshToken,
-)
 from .oauth_provisioning_review import CIMDProvisioningReview
 
 __all__ = [
