@@ -11,9 +11,8 @@ class UserSocialAuthInline(admin.TabularInline):
 
     model = UserSocialAuth
     extra = 0
-    # `extra_data` is left out because it holds the provider's access token.
-    fields = ("provider", "uid", "created", "modified")
-    readonly_fields = ("provider", "uid", "created", "modified")
+    fields = ("provider", "uid", "extra_data", "created", "modified")
+    readonly_fields = ("provider", "uid", "extra_data", "created", "modified")
     can_delete = True
     show_change_link = False
     verbose_name = "Social auth connection"
