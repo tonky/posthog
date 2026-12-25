@@ -309,6 +309,14 @@ package schema
 		ranked_fallback?:               bool | *false
 		weight_by_planned_host?:        bool | *false
 	}
+	// Two suites at once on one capped hosted machine, half its cores each, when the matrix
+	// would queue for machines and ends sooner that way. `slowdown`: how much longer a suite
+	// takes beside another one (1.25: a quarter). `alone`: components that name a database,
+	// topic or port the same way in every run (a trailing `*` matches any ending).
+	side_by_side?: {
+		slowdown: number & >=1 & <=2 | *1.25
+		alone?: [...string & !=""]
+	}
 	history?: #CiHistory
 	// Available worker / runner types in the CI environment
 	workers?: [string]: #WorkerSpec
