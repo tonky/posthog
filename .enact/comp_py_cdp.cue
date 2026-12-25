@@ -1,6 +1,8 @@
 package replay
 
 pipeline: components: {
+	// The recordings of .enact/env/py-node's services are renewed only when this suite runs
+	// whole in a merged PR.
 	"py_cdp": {
 		name:             "py_cdp"
 		title:            "PostHog CDP backend (Django/pytest)"
