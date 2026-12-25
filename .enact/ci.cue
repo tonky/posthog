@@ -159,7 +159,8 @@ pipeline: schema.#Pipeline & {
 				tier:               "on_demand"
 				available:          20
 				cost_per_min:       0
-				setup_overhead_sec: 19
+				// With 32 s of startup, the 93 s a job takes besides its suites (median of 104).
+				setup_overhead_sec: 61
 				throughput:         1.0
 				timeout_minutes:    60
 			}
@@ -235,8 +236,9 @@ pipeline: schema.#Pipeline & {
 				tier:               "dedicated"
 				available:          1
 				cost_per_min:       0.008
-				setup_overhead_sec: 34
-				throughput:         1.3
+				// 70 s with the 2 s warm start, the median of its test jobs.
+				setup_overhead_sec: 68
+				throughput:         1.5
 				timeout_minutes:    60
 				pool: {
 					cpus:      28
