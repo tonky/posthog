@@ -258,10 +258,18 @@ class PostHogConfig(AppConfig):
             # any such entries and only adds lazy-load semantics on top.
             admin.site._registry = LazyAdminRegistry(admin.site._registry)
 
-        # Install the OAuth sidebar regrouping override eagerly. It must wrap
-        # `get_app_list` before the first admin request — if it were installed
-        # from inside `register_all_admin()` it would only land mid-call, after
-        # the original method had already started executing.
-        from posthog.admin import install_admin_app_list_overrides
+        # Install the OAuth sidebar regrouping override lazily on the first `get_app_list`
+        # call so importing `posthog.admin` stays off the `django.setup()` path while still
+        # ensuring the very first admin sidebar render goes through the patched method.
+        if not getattr(admin.site.get_app_list, "_posthog_lazy_oauth_override", False):
+            _orig_get_app_list = admin.site.get_app_list
 
-        install_admin_app_list_overrides()
+            def _lazy_get_app_list(request, app_label=None):
+                admin.site.get_app_list = _orig_get_app_list  # type: ignore[method-assign]
+                from posthog.admin import install_admin_app_list_overrides  # noqa: PLC0415
+
+                install_admin_app_list_overrides()
+                return admin.site.get_app_list(request, app_label=app_label)
+
+            _lazy_get_app_list._posthog_lazy_oauth_override = True  # type: ignore[attr-defined]
+            admin.site.get_app_list = _lazy_get_app_list  # type: ignore[method-assign]

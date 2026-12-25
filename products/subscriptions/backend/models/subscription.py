@@ -30,7 +30,6 @@ from dateutil.rrule import (
 )
 
 from posthog.constants import AvailableFeature
-from posthog.event_usage import report_user_action
 from posthog.exceptions_capture import capture_exception
 from posthog.jwt import PosthogJwtAudience, decode_jwt, encode_jwt
 from posthog.models.activity_logging.activity_log import Change, ChangeAction, Detail, changes_between, log_activity
@@ -602,6 +601,8 @@ def subscription_saved(
         analytics_props = subscription_request_analytics_props.get()
 
         def capture_subscription_event() -> None:
+            from posthog.event_usage import report_user_action  # noqa: PLC0415
+
             report_user_action(
                 user,
                 event_name,

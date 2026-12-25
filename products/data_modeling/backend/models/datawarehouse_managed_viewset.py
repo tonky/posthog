@@ -27,7 +27,6 @@ from posthog.models.utils import CreatedMetaFields, UpdatedMetaFields, UUIDTMode
 
 from products.data_modeling.backend.facade.managed_viewset_hooks import get_expected_views_provider
 from products.data_modeling.backend.facade.system_tables import DATA_MODELING_ALLOWED_SYSTEM_TABLES
-from products.data_modeling.backend.logic.incremental import clear_incremental_state, parse_incremental_config
 from products.data_modeling.backend.models.dag import DAG
 from products.data_modeling.backend.models.datawarehouse_saved_query import DataWarehouseSavedQuery
 from products.data_modeling.backend.models.edge import Edge
@@ -441,6 +440,8 @@ class DataWarehouseManagedViewSet(CreatedMetaFields, UpdatedMetaFields, UUIDTMod
         )
         for saved_query in downstream:
             if saved_query.incremental_state:
+                from products.data_modeling.backend.logic.incremental import clear_incremental_state  # noqa: PLC0415
+
                 clear_incremental_state(saved_query)
 
     def _eligible_incremental_config(self, view: ExpectedView, database: "Database") -> dict[str, Any] | None:
@@ -455,6 +456,8 @@ class DataWarehouseManagedViewSet(CreatedMetaFields, UpdatedMetaFields, UUIDTMod
 
         if view.incremental_config is None or not view.materialized:
             return None
+        from products.data_modeling.backend.logic.incremental import parse_incremental_config  # noqa: PLC0415
+
         config = parse_incremental_config(view.incremental_config)
         if config is None:
             logger.warning("managed_view_incremental_config_malformed", team_id=self.team_id, view_name=view.name)

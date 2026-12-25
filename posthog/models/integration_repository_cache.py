@@ -39,14 +39,13 @@ from posthog.egress.limiter.policies import Priority
 from posthog.helpers.async_concurrency import run_parallel_with_backoff
 from posthog.integrations import IntegrationRecord
 from posthog.integrations.lifecycle import register_delete_hook
-from posthog.models.github_integration_base import GitHubIntegrationBase
-from posthog.models.integration import GitHubIntegration, GitHubIntegrationError, Integration
-from posthog.models.user_integration import UserGitHubIntegration, UserIntegration
+from posthog.models.integration import Integration
+from posthog.models.user_integration import UserIntegration
 from posthog.models.utils import UUIDModel
 from posthog.sync import database_sync_to_async
 
 if TYPE_CHECKING:
-    pass
+    from posthog.models.github_integration_base import GitHubIntegrationBase
 
 logger = structlog.get_logger(__name__)
 
@@ -254,6 +253,8 @@ class GitHubRepositoryFullCache:
     """Owns the heavy per-repo cache (README + tree + metadata) for a GitHub integration."""
 
     def __init__(self, github: GitHubIntegrationBase, *, priority: Priority, team_id: int | None = None) -> None:
+        from posthog.models.integration import GitHubIntegration  # noqa: PLC0415
+
         self.github = github
         # The egress lane for every GitHub call the cache makes, whatever lane the client carries.
         self.priority = priority
@@ -333,6 +334,8 @@ class GitHubRepositoryFullCache:
         commit = branch_data.get("commit") or {}
         default_branch_sha = commit.get("sha")
         if not isinstance(default_branch_sha, str) or not default_branch_sha:
+            from posthog.models.integration import GitHubIntegrationError  # noqa: PLC0415
+
             raise GitHubIntegrationError(
                 f"GitHubRepositoryFullCache: branch {default_branch} missing commit sha for {full_name}"
             )
@@ -360,6 +363,8 @@ class GitHubRepositoryFullCache:
     def _fetch_heavy(self, owner: str, repo: str, default_branch_sha: str) -> tuple[str, str, bool]:
         """Pure-network: README + recursive tree pinned to ``default_branch_sha``."""
         # Best-effort README (404 is normal — repos without one stay with empty string).
+        from posthog.models.integration import GitHubIntegrationError  # noqa: PLC0415
+
         readme_text = ""
         try:
             # Pinned to default_branch_sha so README, tree_paths, and SHA all describe the same commit.
@@ -416,6 +421,8 @@ class GitHubRepositoryFullCache:
             **self._tree_summary_fields(summarize_tree(tree_paths)),
         }
         # UserIntegration spans teams — include team_id so one team's hydrate can't overwrite another's row.
+        from posthog.models.user_integration import UserGitHubIntegration  # noqa: PLC0415
+
         if isinstance(self.github, UserGitHubIntegration):
             entry, _ = IntegrationRepositoryCacheEntry.objects.update_or_create(
                 full_name=full_name,
@@ -581,6 +588,8 @@ class GitHubRepositoryFullCache:
 
     @database_sync_to_async
     def _evict_orphans(self, valid_full_names: set[str]) -> int:
+        from posthog.models.integration import GitHubIntegration  # noqa: PLC0415
+
         # Drop every row for this team that isn't one we just hydrated — covers own-source orphans and leftovers
         keep = (
             Q(integration_id=self.integration.id, full_name__in=valid_full_names)

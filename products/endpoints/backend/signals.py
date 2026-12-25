@@ -2,7 +2,6 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from products.data_modeling.backend.facade.api import endpoint_link
 from products.data_modeling.backend.facade.models import Node, NodeType
 from products.endpoints.backend.models import EndpointVersion
 
@@ -17,6 +16,8 @@ def _clear_endpoint_cache(team_id: int, name: str, version: int) -> None:
 @receiver(post_save, sender=Node)
 @receiver(post_delete, sender=Node)
 def invalidate_endpoint_node_cache(sender: type[Node], instance: Node, **kwargs: object) -> None:
+    from products.data_modeling.backend.facade.api import endpoint_link  # noqa: PLC0415
+
     link = endpoint_link(instance.properties)
     if link is not None:
         # robust: a Redis failure must not skip the schedule reconciliation callbacks registered after this one.

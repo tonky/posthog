@@ -7,8 +7,6 @@ from dateutil.rrule import rrulestr
 
 from posthog.models.utils import UUIDTModel
 
-from products.workflows.backend.facade.api import compute_next_occurrences, validate_rrule
-
 from .evaluation_configs import REPORTABLE_OUTPUT_TYPES_BY_TARGET
 
 
@@ -156,6 +154,8 @@ class EvaluationReport(UUIDTModel):
         # then convert back to UTC. `rrulestr(..., dtstart=starts_at).after(...)` on
         # its own ignores timezone_name and would drift after a DST transition.
         now = timezone.now() + timedelta(minutes=15)
+        from products.workflows.backend.facade.api import compute_next_occurrences  # noqa: PLC0415
+
         occurrences = compute_next_occurrences(
             self.rrule,
             self.starts_at,
@@ -203,6 +203,8 @@ class EvaluationReport(UUIDTModel):
 
 def validate_report_rrule(rrule_string: str) -> None:
     """Thin wrapper that re-exports workflows' validator so the API layer can import from this module."""
+    from products.workflows.backend.facade.api import validate_rrule  # noqa: PLC0415
+
     validate_rrule(rrule_string)
 
 

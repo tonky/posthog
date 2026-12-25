@@ -22,7 +22,6 @@ from posthog.models.tagged_items_relation import Taggable
 from posthog.models.utils import RootTeamManager, RootTeamMixin, RootTeamQuerySet
 
 from products.cohorts.backend.models.cohort import Cohort, CohortOrEmpty
-from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment
 from products.feature_flags.backend.facade.config import (
     ConfigFormatError,
     ConfigV1,
@@ -740,6 +739,8 @@ def get_feature_flags(
     )
 
     all_feature_flags = list(qs)
+    from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment  # noqa: PLC0415
+
     live_experiment_flag_ids = flag_ids_with_live_experiment([flag.pk for flag in all_feature_flags], using=qs.db)
 
     # Transfer the aggregated tag names to the _evaluation_tag_names attribute

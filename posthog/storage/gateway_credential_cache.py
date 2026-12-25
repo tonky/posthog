@@ -42,8 +42,6 @@ from posthog.models.utils import SHA256_HASH_PREFIX, hash_key_value
 from posthog.redis import get_client
 from posthog.storage.hypercache import HyperCache, HyperCacheStoreMissing, KeyType
 
-from products.access_control.backend.facade.user_access_control import UserAccessControl, ordered_access_levels
-
 logger = structlog.get_logger(__name__)
 
 GATEWAY_CREDENTIAL_REQUIRED_SCOPE = "llm_gateway:read"
@@ -51,10 +49,6 @@ GATEWAY_CREDENTIAL_REQUIRED_SCOPE = "llm_gateway:read"
 # billing_mode is provisional — the gateway treats it as opaque pass-through and
 # does not enforce it yet. Open: whether it is ever non-internal.
 GATEWAY_CREDENTIAL_BILLING_MODE = "internal"
-
-# Minimum project access level a user needs for the bound team. The project read
-# level is the second-highest in the member ladder (none < member < admin).
-_PROJECT_READ_ACCESS_LEVEL = ordered_access_levels("project")[-2]
 
 GATEWAY_CREDENTIAL_CACHE_TTL = int(os.environ.get("GATEWAY_CREDENTIAL_CACHE_TTL", str(60 * 60 * 24 * 7)))
 GATEWAY_CREDENTIAL_CACHE_MISS_TTL = int(os.environ.get("GATEWAY_CREDENTIAL_CACHE_MISS_TTL", str(60 * 60 * 24)))
@@ -267,8 +261,13 @@ def _oauth_authorization_ok(credential: OAuthAccessToken, team: Any, team_id: in
     # check_access_level_for_object default-allows admins/creators/no-AC-feature orgs,
     # so this only fails closed on an explicit revocation.
     def _load_access() -> bool:
+        from products.access_control.backend.facade.user_access_control import (  # noqa: PLC0415
+            UserAccessControl,
+            ordered_access_levels,
+        )
+
         return UserAccessControl(user=user, team=team).check_access_level_for_object(
-            team, required_level=_PROJECT_READ_ACCESS_LEVEL
+            team, required_level=ordered_access_levels("project")[-2]
         )
 
     return memo.access(team_id, user.id, _load_access) if memo else _load_access()

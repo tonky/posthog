@@ -21,7 +21,6 @@ from posthog.invite_analytics import invite_distinct_id
 from posthog.models import Organization, User
 from posthog.models.activity_logging.model_activity import is_impersonated_session
 from posthog.models.team import Team
-from posthog.oauth_provenance import get_oauth_client_id, is_first_party_oauth_client, is_interactive_desktop_grant
 from posthog.session.activity import client_attribution_properties
 from posthog.settings import SITE_URL
 from posthog.synthetic_user import SyntheticUser
@@ -526,6 +525,8 @@ def _resolve_mcp_surface(request) -> EventSource:
     with the same interactive token the app itself uses. Only a request that declares nothing is
     resolved from the grant.
     """
+    from posthog.oauth_provenance import is_first_party_oauth_client, is_interactive_desktop_grant  # noqa: PLC0415
+
     if not is_first_party_oauth_client(request):
         return EventSource.MCP
     consumer = request.headers.get("X-Posthog-Mcp-Consumer")
@@ -536,6 +537,8 @@ def _resolve_mcp_surface(request) -> EventSource:
 
 def get_event_source(request) -> EventSource:
     """Determine the source of an API request for analytics."""
+    from posthog.oauth_provenance import get_oauth_client_id  # noqa: PLC0415
+
     # A token minted against the PostHog AI OAuth app is authoritative — the auth
     # credential can't be spoofed the way UA tokens and X-PostHog-Client can, so it
     # wins over every header-based branch below.
