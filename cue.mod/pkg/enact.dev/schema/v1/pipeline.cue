@@ -117,6 +117,8 @@ package schema
 	collection_identity?: #CollectionIdentity
 	// Opt this job into PR-attempt incremental pass reuse (`pr_pass_reuse`).
 	pr_pass_reuse?: bool
+	// Opt this split job into pre-sharding per-file PR pass reuse (`pr_pass_reuse_files`).
+	pr_pass_reuse_files?: bool
 	// Opt this job into concurrent execution across `component.depends_on` edges inside a
 	// dedicated stage (`--stage`) when it neither mutates shared workspace trees nor relies
 	// on undeclared side-effects from upstream components' jobs in the same stage.
