@@ -159,7 +159,7 @@ pipeline: schema.#Pipeline & {
 				tier:               "on_demand"
 				available:          20
 				cost_per_min:       0
-				setup_overhead_sec: 80
+				setup_overhead_sec: 19
 				throughput:         1.0
 				timeout_minutes:    60
 			}
@@ -235,7 +235,7 @@ pipeline: schema.#Pipeline & {
 				tier:               "dedicated"
 				available:          1
 				cost_per_min:       0.008
-				setup_overhead_sec: 74
+				setup_overhead_sec: 34
 				throughput:         1.3
 				timeout_minutes:    60
 				pool: {
