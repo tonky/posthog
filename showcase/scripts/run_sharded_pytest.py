@@ -384,6 +384,8 @@ def build_plugins(env: Mapping[str, str]) -> list[str]:
         "-p",
         "pytest_unmarked_db_setup",
         "-p",
+        "pytest_console_staff_groups",
+        "-p",
         "pytest_query_tags",
         "-p",
         "pytest_attested_exclusions",
