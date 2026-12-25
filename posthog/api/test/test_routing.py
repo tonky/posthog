@@ -759,6 +759,69 @@ def test_lazy_router_materialize_all_resolves_every_registered_viewset():
     assert resources_with_object_access_controls() == _discover_resources_with_object_access_controls_from_routes()
 
 
+def test_import_posthog_urls_stays_under_file_budget():
+    """Guard against upstream syncs re-introducing eager product/view imports into posthog.urls."""
+    import json
+    import os
+    import subprocess
+
+    repo_root = str(pathlib.Path(__file__).resolve().parents[3])
+    probe = (
+        "import json, os, sys, django\n"
+        f"REPO = os.path.realpath({repo_root!r})\n"
+        "def repo_files():\n"
+        "    out = set()\n"
+        "    for mod in list(sys.modules.values()):\n"
+        "        fn = getattr(mod, '__file__', None)\n"
+        "        if not fn:\n"
+        "            continue\n"
+        "        real = os.path.realpath(fn)\n"
+        "        if real.startswith(REPO + '/') and real.endswith('.py'):\n"
+        "            out.add(real[len(REPO) + 1:])\n"
+        "    return out\n"
+        "django.setup()\n"
+        "s1 = repo_files()\n"
+        "import posthog.urls\n"
+        "from django.urls import get_resolver\n"
+        "_ = get_resolver().url_patterns\n"
+        "s2 = repo_files()\n"
+        "added = sorted(s2 - s1)\n"
+        "print(json.dumps({'setup': len(s1), 'urls_total': len(s2), 'added': len(added), 'sample_added': added[:25]}))\n"
+    )
+    env = os.environ.copy()
+    env.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "posthog.settings",
+            "DEBUG": "1",
+            "TEST": "1",
+            "SKIP_SERVICE_VERSION_REQUIREMENTS": "1",
+        }
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    json_lines = [line for line in proc.stdout.splitlines() if line.startswith("{")]
+    assert json_lines, f"expected JSON output from import-budget probe, got stderr:\n{proc.stderr}"
+    counts = json.loads(json_lines[-1])
+    max_total_files = 2100
+    max_added_by_urls = 200
+    assert counts["urls_total"] <= max_total_files, (
+        f"import posthog.urls loaded {counts['urls_total']} repo .py files "
+        f"(budget <= {max_total_files}; setup={counts['setup']}, added={counts['added']}, "
+        f"sample_added={counts['sample_added']})"
+    )
+    assert counts["added"] <= max_added_by_urls, (
+        f"import posthog.urls added {counts['added']} repo .py files beyond django.setup() "
+        f"(budget <= {max_added_by_urls}; sample_added={counts['sample_added']})"
+    )
+
+
 def test_product_route_discovery_is_order_independent():
     modules = _discover_product_route_modules()
     assert modules, "expected to discover product route modules"
