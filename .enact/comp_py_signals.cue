@@ -19,6 +19,7 @@ pipeline: components: {
 			"packages/agent/packages/harness/src/extensions/local-tools/registry.ts",
 			"packages/agent/packages/harness/src/extensions/task-system-prompt/task-summary.ts",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",

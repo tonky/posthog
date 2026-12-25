@@ -12,6 +12,7 @@ pipeline: components: {
 		watch_paths: [
 			"products/workflows/backend/**",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",

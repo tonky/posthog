@@ -103,4 +103,11 @@ if [ -n "${CLICKHOUSE_TCP_PORT:-}" ]; then
     echo "test_db:template exported ClickHouse DDL -> $out_dir/clickhouse-schema.sql ($(wc -l < "$out_dir/clickhouse-schema.sql") lines)" >&2
 fi
 
+# PostHog's modules, compiled once for all backend shards. They only save time, so a failure here
+# must not cost the template.
+if ! TEST=1 uv run --no-sync python showcase/scripts/compiled_modules.py pack "$out_dir/compiled-modules.tar"; then
+    echo "test_db:template: no compiled modules this time; each test process compiles its own" >&2
+    rm -f "$out_dir/compiled-modules.tar"
+fi
+
 echo "test_db:template published TEMPLATE_KEY=$TEMPLATE_KEY ($gen) -> $out_dir" >&2

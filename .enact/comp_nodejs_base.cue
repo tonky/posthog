@@ -32,6 +32,7 @@ pipeline: components: {
 			"showcase/scripts/template_publications.py",
 			"showcase/scripts/snapshot_root.sh",
 			"showcase/scripts/template_lock.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/build_test_db_template.sh",
 			"showcase/scripts/backend_runtime.py",
 			"showcase/scripts/create_test_kafka_topics.py",

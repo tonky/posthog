@@ -27,6 +27,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import time
 import uuid
@@ -1518,6 +1519,21 @@ def execute_planned_runs(
     return overall
 
 
+def _install_compiled_modules(root: Path) -> None:
+    # Tests load this file by its path, without its folder on `sys.path`.
+    import compiled_modules
+
+    started = time.monotonic()
+    try:
+        count = compiled_modules.install(root)
+    except (OSError, EOFError, tarfile.TarError) as exc:
+        print(f"run_sharded_pytest: compiled modules not used: {exc}", file=sys.stderr, flush=True)
+        return
+    if count is not None:
+        took = time.monotonic() - started
+        print(f"run_sharded_pytest: {count} compiled modules in {took:.1f}s", file=sys.stderr, flush=True)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     root = Path.cwd()
@@ -1605,6 +1621,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not targets:
         print(f"⊘ run_sharded_pytest.sh: shard {shard}'s every target is left out on macOS", file=sys.stderr)
         return 0
+
+    _install_compiled_modules(root)
 
     if env.get("ENACT_COLLECT_ONLY", "0") == "1":
         collect_env = dict(env)
