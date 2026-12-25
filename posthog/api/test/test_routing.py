@@ -743,12 +743,20 @@ def _iter_router_viewset_actions(router):
 
 
 def test_lazy_router_materialize_all_resolves_every_registered_viewset():
-    """Canary: materialize_all() imports every lazy 'module:Class' string and fails fast on typos."""
+    """Canary: materialize_all() imports every lazy 'module:Class' string, rejects name collisions,
+    and checks static object_names registry parity."""
     from posthog.api import router
+
+    from products.access_control.backend.facade.object_names import (
+        _discover_resources_with_object_access_controls_from_routes,
+        resources_with_object_access_controls,
+    )
 
     patterns = router.materialize_all()
     assert patterns, "expected materialized URL patterns from the main API router"
     assert all(resolver.is_materialized for resolver in router._lazy_resolvers)
+    assert router.check_no_eager_lazy_name_collisions() == []
+    assert resources_with_object_access_controls() == _discover_resources_with_object_access_controls_from_routes()
 
 
 def test_product_route_discovery_is_order_independent():
@@ -1132,27 +1140,30 @@ class TestLazyDRFRouting(SimpleTestCase):
             sys.modules.pop("_test_lazy_urlconf", None)
             clear_url_caches()
 
-    def test_lazy_prefix_materialization_is_thread_safe(self) -> None:
-        import_count = 0
+    def test_lazy_prefix_materialization_is_thread_safe_and_reentrant(self) -> None:
+        build_count = 0
         barrier = threading.Barrier(4)
 
         class ThreadSafeViewSet(viewsets.ViewSet):
             def list(self, request: Request, **kwargs: Any) -> Response:
                 return Response({})
 
-        def _slow_import(dotted_path: str) -> Any:
-            nonlocal import_count
-            import_count += 1
-            return ThreadSafeViewSet
-
         router = DefaultRouterPlusPlus()
         router.register(r"concurrent", "_fake:ThreadSafeViewSet", "concurrent")
         resolver = router._lazy_resolvers[0] if router._lazy_resolvers else router.urls[0]
         assert isinstance(resolver, LazyPrefixResolver)
 
+        orig_build = router._build_urls_for_entry
+
+        def _counting_build(*args: Any, **kwargs: Any) -> Any:
+            nonlocal build_count
+            build_count += 1
+            return orig_build(*args, **kwargs)
+
         results: list[list[Any]] = []
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr("posthog.api.routing._import_lazy_target", _slow_import)
+            mp.setattr("posthog.api.routing._import_lazy_target", lambda _p: ThreadSafeViewSet)
+            mp.setattr(router, "_build_urls_for_entry", _counting_build)
 
             def _worker() -> None:
                 barrier.wait()
@@ -1164,6 +1175,42 @@ class TestLazyDRFRouting(SimpleTestCase):
             for t in threads:
                 t.join()
 
-        assert import_count == 1
+        assert build_count == 1
         assert len(results) == 4
         assert all(r is results[0] for r in results)
+
+        # Re-entrant import (e.g. module body triggers resolve/materialize on the same resolver) must not deadlock.
+        reentrant_router = DefaultRouterPlusPlus()
+        reentrant_router.register(r"reentrant", "_fake:ReentrantViewSet", "reentrant")
+        reentrant_resolver = reentrant_router.urls[0]
+        assert isinstance(reentrant_resolver, LazyPrefixResolver)
+        reentered = False
+
+        def _reentrant_import(_path: str) -> Any:
+            nonlocal reentered
+            if not reentered:
+                reentered = True
+                # Re-entering materialize() while the outer import is unlocked must succeed cleanly.
+                reentrant_resolver.materialize()
+            return ThreadSafeViewSet
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", _reentrant_import)
+            pats = reentrant_resolver.materialize()
+        assert reentered is True
+        assert pats
+
+    def test_materialize_all_rejects_eager_lazy_route_name_collision(self) -> None:
+        class DummyViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        router = DefaultRouterPlusPlus()
+        router.register(r"eager_dup", DummyViewSet, "shared_basename")
+        router.register(r"lazy_dup", "_fake:DummyViewSet", "shared_basename")
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", lambda _p: DummyViewSet)
+            assert router.check_no_eager_lazy_name_collisions() == ["shared_basename-list"]
+            with pytest.raises(ImproperlyConfigured, match="shared_basename-list"):
+                router.materialize_all()

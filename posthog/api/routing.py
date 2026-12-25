@@ -151,14 +151,15 @@ class _LazyView:
     def materialize(self) -> Callable[..., Any]:
         if self._view is not None:
             return self._view
+        # Import outside self._lock to avoid AB-BA deadlock with Python's import lock
+        # and self-deadlock on re-entrant view resolution.
+        view = _import_lazy_target(self._dotted_path)
+        if not callable(view):
+            raise TypeError(f"Lazy view {self._dotted_path!r} resolved to non-callable {view!r}")
         with self._lock:
-            if self._view is not None:
-                return self._view
-            view = _import_lazy_target(self._dotted_path)
-            if not callable(view):
-                raise TypeError(f"Lazy view {self._dotted_path!r} resolved to non-callable {view!r}")
-            self._view = view
-            return view
+            if self._view is None:
+                self._view = view
+            return self._view
 
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
         return self.materialize()(*args, **kwargs)
@@ -344,10 +345,12 @@ class LazyPrefixResolver(URLResolver):
     def materialize(self) -> list[URLPattern]:
         if self._materialized:
             return self._materialized_patterns  # type: ignore[return-value]
+        # Import outside self._lock to avoid self-deadlock on re-entrant URL resolution
+        # and AB-BA deadlock with Python's global import lock.
+        viewset = _import_lazy_target(self._viewset_path)
         with self._lock:
             if self._materialized:
                 return self._materialized_patterns  # type: ignore[return-value]
-            viewset = _import_lazy_target(self._viewset_path)
             patterns = self._router._build_urls_for_entry(self._prefix, viewset, self._basename)
             self._materialized_patterns = patterns
             self.urlconf_name = patterns
@@ -540,14 +543,44 @@ class DefaultRouterPlusPlus(DefaultRouter):
 
         return ret
 
+    def check_no_eager_lazy_name_collisions(self) -> list[str]:
+        """Return any route names defined by both an eager registration and a lazy registration.
+
+        Because lazy reverse fallback only runs on NoReverseMatch, an eager route sharing a name
+        with a lazy route would silently shadow the lazy route regardless of registration order.
+        """
+        eager_names: set[str] = set()
+        lazy_names: set[str] = set()
+        for item in self.urls:
+            if isinstance(item, LazyPrefixResolver):
+                for pat in item.materialize():
+                    if pat.name:
+                        lazy_names.add(pat.name)
+            elif item.name:
+                eager_names.add(item.name)
+        return sorted(eager_names & lazy_names)
+
     def materialize_all(self) -> list[URLPattern]:
         """Import and expand every lazy registration on this router into flat URLPatterns."""
         flat: list[URLPattern] = []
+        eager_names: set[str] = set()
+        lazy_names: set[str] = set()
         for item in self.urls:
             if isinstance(item, LazyPrefixResolver):
-                flat.extend(item.materialize())
+                patterns = item.materialize()
+                for pat in patterns:
+                    if pat.name:
+                        lazy_names.add(pat.name)
+                flat.extend(patterns)
             else:
+                if item.name:
+                    eager_names.add(item.name)
                 flat.append(item)
+        collisions = sorted(eager_names & lazy_names)
+        if collisions:
+            raise ImproperlyConfigured(
+                f"Eager and lazy DRF routes share duplicate route name(s): {', '.join(collisions)}"
+            )
         return flat
 
 

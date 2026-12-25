@@ -96,16 +96,75 @@ class ResolvedObjectName:
     deleted: bool = False
 
 
+# Declarative registry of resources supporting object-level access controls and their backing
+# models (app_label, model_name). Kept static so writing an AccessControl row (e.g. via
+# handle_access_control_change) does NOT walk get_resolver().url_patterns and eagerly materialize
+# every lazy DRF ViewSet. Drift is guarded by test_resources_with_object_access_controls_matches_routes
+# against _discover_resources_with_object_access_controls_from_routes().
+_OBJECT_ACCESS_CONTROL_RESOURCES: dict[APIScopeObject, tuple[tuple[str, str], ...]] = {
+    "account": (),
+    "account_note": (),
+    "action": (),
+    "ai_observability_clusters": (("ai_observability", "clusteringjob"),),
+    "canvas": (),
+    "customer_analytics": (),
+    "customer_journey": (),
+    "dashboard": (("dashboards", "dashboard"),),
+    "dataset": (("ai_observability", "dataset"),),
+    "early_access_feature": (("early_access_features", "earlyaccessfeature"),),
+    "endpoint": (("endpoints", "endpoint"),),
+    "evaluation": (("ai_observability", "evaluation"), ("ai_observability", "evaluationdirectory")),
+    "experiment": (),
+    "experiment_saved_metric": (),
+    "export": (("exports", "exportedasset"),),
+    "external_data_source": (("warehouse_sources", "externaldatasource"),),
+    "feature_flag": (("feature_flags", "featureflag"),),
+    "feature_request": (),
+    "heatmap": (("web_analytics", "savedheatmap"),),
+    "hog_flow": (("workflows", "hogflow"),),
+    "insight": (("product_analytics", "insight"),),
+    "llm_analytics": (
+        ("ai_observability", "parserrecipe"),
+        ("ai_observability", "reviewqueue"),
+        ("ai_observability", "reviewqueueitem"),
+        ("ai_observability", "scoredefinition"),
+        ("ai_observability", "tracereview"),
+    ),
+    "llm_provider_key": (("ai_observability", "llmproviderkey"),),
+    "llm_skill": (("skills", "llmskill"),),
+    "notebook": (("notebooks", "notebook"),),
+    "replay_scanner": (("replay_vision", "replayscanner"),),
+    "session_recording": (),
+    "session_recording_playlist": (),
+    "sharing_configuration": (("posthog", "sharingconfiguration"),),
+    "survey": (("surveys", "survey"),),
+    "ticket": (("conversations", "ticket"),),
+    "warehouse_table": (("warehouse_sources", "datawarehousetable"),),
+    "warehouse_view": (
+        ("data_modeling", "datawarehousesavedquery"),
+        ("data_tools", "datawarehouseexpression"),
+        ("data_tools", "datawarehousejoin"),
+        ("data_tools", "datawarehousesavedqueryfolder"),
+    ),
+}
+
+
 @cache
 def resources_with_object_access_controls() -> dict[APIScopeObject, frozenset[type[Model]]]:
     """Resources that support object-level access controls, mapped to the models behind them.
 
-    A viewset opts in by mixing in AccessControlViewSetMixin, so the registered routes are the
-    source of truth and this cannot drift from the code; adding the mixin also puts the resource in
-    the settings picker. A scope served by several viewsets maps to several models. The snapshot
-    test in test_access_control.py records the resources; regenerate it with `pytest
-    --snapshot-update`.
+    Resolved from the static `_OBJECT_ACCESS_CONTROL_RESOURCES` map via Django's app registry
+    so access-control activity logging never triggers lazy DRF ViewSet imports. Parity with the
+    full materialized route table is verified by `_discover_resources_with_object_access_controls_from_routes()`.
     """
+    return {
+        scope: frozenset(apps.get_model(app_label, model_name) for app_label, model_name in model_refs)
+        for scope, model_refs in _OBJECT_ACCESS_CONTROL_RESOURCES.items()
+    }
+
+
+def _discover_resources_with_object_access_controls_from_routes() -> dict[APIScopeObject, frozenset[type[Model]]]:
+    """Walk the materialized URLconf to verify `_OBJECT_ACCESS_CONTROL_RESOURCES` has not drifted."""
     found: dict[APIScopeObject, set[type[Model]]] = {}
 
     def walk(resolver: URLResolver) -> None:
@@ -114,13 +173,9 @@ def resources_with_object_access_controls() -> dict[APIScopeObject, frozenset[ty
                 walk(pattern)
                 continue
             cls = getattr(pattern.callback, "cls", None)
-            # The marker AccessControlViewSetMixin stamps, so this facade module needs no
-            # import of the presentation class
             if cls is None or not getattr(cls, "object_access_controls", False):
                 continue
             scope = getattr(cls, "scope_object", None)
-            # Project-level access is its own control (the "Project access" dropdown), never an
-            # object rule; every rules endpoint filters resource="project" out as well
             if scope and scope != "INTERNAL" and scope != "project" and scope not in INTERNAL_API_SCOPE_OBJECTS:
                 queryset = getattr(cls, "queryset", None)
                 found.setdefault(scope, set())
