@@ -28,6 +28,7 @@ from posthog.api.livestream import LivestreamAuthorizationView
 from posthog.api.oauth.connected_apps import ConnectedAppsViewSet
 from posthog.api.oauth.toolbar_views import authorize_and_redirect, toolbar_oauth_error
 from posthog.api.product_tours import product_tours
+from posthog.api.routing import lazy_view
 from posthog.api.scim import views as scim_views
 from posthog.api.sdk_health import sdk_health
 from posthog.api.two_factor_qrcode import CacheAwareQRGeneratorView
@@ -78,7 +79,6 @@ from products.slack_app.backend.views import (
     slack_user_link_callback,
 )
 from products.streamlit_apps.backend.presentation.bridge_views import StreamlitBridgeView
-from products.surveys.backend.api.survey import public_survey_page
 from products.tasks.backend.facade.agent_proxy import agent_proxy_callback
 from products.tasks.backend.presentation.views.agent_egress import AgentEgressRegistrationView
 from products.tasks.backend.presentation.views.artifact_preview import task_artifact_preview
@@ -238,7 +238,10 @@ urlpatterns = [
     opt_slash_path("api/early_access_features", early_access_features),
     opt_slash_path("api/web_experiments", web_experiments),
     opt_slash_path("api/product_tours", product_tours),
-    re_path(r"^external_surveys/(?P<survey_id>[^/]+)/?$", public_survey_page),
+    re_path(
+        r"^external_surveys/(?P<survey_id>[^/]+)/?$",
+        lazy_view("products.surveys.backend.api.survey:public_survey_page"),
+    ),
     opt_slash_path("api/signup/precheck", signup.SignupEmailPrecheckViewset.as_view()),
     opt_slash_path("api/signup/resend-invite", signup.SignupResendInviteViewset.as_view()),
     opt_slash_path("api/signup", signup.SignupViewset.as_view()),

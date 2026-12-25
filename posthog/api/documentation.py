@@ -10,6 +10,7 @@ from django.db import models
 from drf_spectacular.contrib.rest_framework_dataclasses import OpenApiDataclassSerializerExtensions
 from drf_spectacular.drainage import warn as spectacular_warn
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
+from drf_spectacular.generators import SchemaGenerator
 from drf_spectacular.openapi import AutoSchema
 from drf_spectacular.plumbing import (
     ComponentRegistry,
@@ -103,6 +104,17 @@ class _FallbackSerializer(serializers.Serializer):
 
 def _include_internal_operations() -> bool:
     return os.environ.get("OPENAPI_INCLUDE_INTERNAL", "").lower() in ("1", "true")
+
+
+class PostHogSchemaGenerator(SchemaGenerator):
+    """SchemaGenerator that materializes lazy DRF router registrations before endpoint discovery."""
+
+    def _initialise_endpoints(self) -> None:
+        if self.patterns is None and self.urlconf is None:
+            from posthog.api import router  # noqa: PLC0415
+
+            router.materialize_all()
+        super()._initialise_endpoints()
 
 
 class PostHogAutoSchema(AutoSchema):

@@ -1,6 +1,9 @@
 import re
+import sys
+import types
 import random
 import pathlib
+import threading
 import importlib.util
 from datetime import timedelta
 from types import SimpleNamespace
@@ -16,7 +19,7 @@ from django.db.models import Count
 from django.db.models.functions import Lower
 from django.test import Client, RequestFactory, SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import URLResolver, get_resolver, include, path, resolve
+from django.urls import NoReverseMatch, URLResolver, clear_url_caches, get_resolver, include, path, resolve, reverse
 from django.utils import timezone
 
 import structlog
@@ -35,7 +38,14 @@ from posthog.api.current_alias_deprecation import (
     CURRENT_ALIAS_SUNSET,
 )
 from posthog.api.request_scope import ScopeLevel, resolve_request_scope
-from posthog.api.routing import DefaultRouterPlusPlus, PathParameter, RouterRegistry, TeamAndOrgViewSetMixin
+from posthog.api.routing import (
+    DefaultRouterPlusPlus,
+    LazyPrefixResolver,
+    PathParameter,
+    RouterRegistry,
+    TeamAndOrgViewSetMixin,
+    lazy_view,
+)
 from posthog.api.scope_resolution import STATE_DEPENDENT_VIEWS, reads_user_state, view_name
 from posthog.auth import ProjectSecretAPIKeyAuthentication
 from posthog.models.file_system.file_system import FileSystem
@@ -719,17 +729,26 @@ def _build_product_routes(modules):
 
 
 def _url_signature(router):
-    return sorted((str(pattern.pattern), pattern.name) for pattern in router.urls)
+    return sorted((str(pattern.pattern), pattern.name) for pattern in router.materialize_all())
 
 
 def _iter_router_viewset_actions(router):
-    for pattern in router.urls:
+    for pattern in router.materialize_all():
         callback = getattr(pattern, "callback", None)
         viewset_class = getattr(callback, "cls", None)
         actions = getattr(callback, "actions", None)
         if viewset_class is None or actions is None:
             continue
         yield pattern.name, viewset_class, set(actions.values())
+
+
+def test_lazy_router_materialize_all_resolves_every_registered_viewset():
+    """Canary: materialize_all() imports every lazy 'module:Class' string and fails fast on typos."""
+    from posthog.api import router
+
+    patterns = router.materialize_all()
+    assert patterns, "expected materialized URL patterns from the main API router"
+    assert all(resolver.is_materialized for resolver in router._lazy_resolvers)
 
 
 def test_product_route_discovery_is_order_independent():
@@ -996,3 +1015,155 @@ class TestResolveRequestScope(SimpleTestCase):
         )
 
         assert (None if resolved is None else (resolved.source.value, resolved.scope_id)) == expected
+
+
+class TestLazyDRFRouting(SimpleTestCase):
+    def test_lazy_prefix_resolve_reverse_and_isolation(self) -> None:
+        """Lazy ViewSet registrations materialize only the matching prefix on resolve() and reverse()."""
+        imported: list[str] = []
+
+        class AlphaViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "alpha"})
+
+            @action(detail=True, methods=["post"])
+            def duplicate_to_projects(self, request: Request, pk: str | None = None, **kwargs: Any) -> Response:
+                return Response({"pk": pk})
+
+        class BetaViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "beta"})
+
+        class BetaChildViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "beta-child"})
+
+        def _plain_view(request: Any) -> Any:
+            return Response({"plain": True})
+
+        _plain_view.csrf_exempt = True  # type: ignore[attr-defined]
+        _plain_view.ip_restrictions_exempt = True  # type: ignore[attr-defined]
+
+        fake_alpha_mod = types.ModuleType("_test_lazy_alpha_mod")
+        fake_alpha_mod.AlphaViewSet = AlphaViewSet  # type: ignore[attr-defined]
+        fake_beta_mod = types.ModuleType("_test_lazy_beta_mod")
+        fake_beta_mod.BetaViewSet = BetaViewSet  # type: ignore[attr-defined]
+        fake_beta_mod.BetaChildViewSet = BetaChildViewSet  # type: ignore[attr-defined]
+        fake_plain_mod = types.ModuleType("_test_lazy_plain_mod")
+        fake_plain_mod.plain_view = _plain_view  # type: ignore[attr-defined]
+
+        def _fake_import(dotted_path: str) -> Any:
+            imported.append(dotted_path)
+            mod_name, _, attr = dotted_path.partition(":")
+            mods = {
+                "_test_lazy_alpha_mod": fake_alpha_mod,
+                "_test_lazy_beta_mod": fake_beta_mod,
+                "_test_lazy_plain_mod": fake_plain_mod,
+            }
+            return getattr(mods[mod_name], attr)
+
+        lazy_router = DefaultRouterPlusPlus()
+        projects = lazy_router.register(r"projects", FooViewSet, "projects")
+        projects.register(r"alphas", "_test_lazy_alpha_mod:AlphaViewSet", "project_alphas", ["project_id"])
+        beta = projects.register(r"betas", "_test_lazy_beta_mod:BetaViewSet", "project_betas", ["team_id"])
+        beta.register(
+            r"sharing", "_test_lazy_beta_mod:BetaChildViewSet", "project_beta_sharing", ["team_id", "beta_id"]
+        )
+
+        urlconf_mod = types.ModuleType("_test_lazy_urlconf")
+        urlconf_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("health/", lambda req: None, name="unrelated_health"),
+            path("plain/", lazy_view("_test_lazy_plain_mod:plain_view"), name="lazy_plain"),
+            path("api/", include(lazy_router.urls)),
+        ]
+        sys.modules["_test_lazy_urlconf"] = urlconf_mod
+        clear_url_caches()
+        try:
+            with (
+                override_settings(ROOT_URLCONF="_test_lazy_urlconf"),
+                pytest.MonkeyPatch.context() as mp,
+            ):
+                mp.setattr("posthog.api.routing._import_lazy_target", _fake_import)
+
+                # 1. Building URL patterns imported nothing.
+                assert imported == []
+                assert all(
+                    isinstance(r, LazyPrefixResolver) and not r.is_materialized for r in lazy_router._lazy_resolvers
+                )
+
+                # 2. Unrelated reverse() must NOT materialize any lazy prefix or lazy_view.
+                assert reverse("unrelated_health") == "/health/"
+                assert reverse("lazy_plain") == "/plain/"
+                assert imported == []
+
+                # 3. Resolving & reversing alpha materializes ONLY alpha (not beta/sharing/plain).
+                match = resolve("/api/projects/7/alphas/99/duplicate_to_projects/")
+                assert match.url_name == "project_alphas-duplicate-to-projects"
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet"]
+
+                # Interleaved reverse -> resolve -> reverse must still work after root._populate() already ran.
+                assert (
+                    reverse("project_alphas-duplicate-to-projects", kwargs={"parent_lookup_project_id": 7, "pk": 99})
+                    == "/api/projects/7/alphas/99/duplicate_to_projects"
+                )
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet"]
+
+                # 4. Reversing a nested lazy route materializes ONLY that nested prefix.
+                assert (
+                    reverse(
+                        "project_beta_sharing-list", kwargs={"parent_lookup_team_id": 7, "parent_lookup_beta_id": 3}
+                    )
+                    == "/api/projects/7/betas/3/sharing"
+                )
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet", "_test_lazy_beta_mod:BetaChildViewSet"]
+
+                # 5. Unknown reverse raises NoReverseMatch without materializing remaining prefixes.
+                with pytest.raises(NoReverseMatch):
+                    reverse("does_not_exist-list")
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet", "_test_lazy_beta_mod:BetaChildViewSet"]
+
+                # 6. lazy_view forwards middleware attributes (csrf_exempt, ip_restrictions_exempt) on access.
+                plain_match = resolve("/plain/")
+                assert "_test_lazy_plain_mod:plain_view" not in imported
+                assert getattr(plain_match.func, "csrf_exempt", False) is True
+                assert getattr(plain_match.func, "ip_restrictions_exempt", False) is True
+                assert "_test_lazy_plain_mod:plain_view" in imported
+        finally:
+            sys.modules.pop("_test_lazy_urlconf", None)
+            clear_url_caches()
+
+    def test_lazy_prefix_materialization_is_thread_safe(self) -> None:
+        import_count = 0
+        barrier = threading.Barrier(4)
+
+        class ThreadSafeViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        def _slow_import(dotted_path: str) -> Any:
+            nonlocal import_count
+            import_count += 1
+            return ThreadSafeViewSet
+
+        router = DefaultRouterPlusPlus()
+        router.register(r"concurrent", "_fake:ThreadSafeViewSet", "concurrent")
+        resolver = router._lazy_resolvers[0] if router._lazy_resolvers else router.urls[0]
+        assert isinstance(resolver, LazyPrefixResolver)
+
+        results: list[list[Any]] = []
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", _slow_import)
+
+            def _worker() -> None:
+                barrier.wait()
+                results.append(resolver.materialize())
+
+            threads = [threading.Thread(target=_worker) for _ in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        assert import_count == 1
+        assert len(results) == 4
+        assert all(r is results[0] for r in results)

@@ -76,7 +76,6 @@ from products.cohorts.backend.models.cohort import Cohort
 from products.dashboards.backend.facade.access import dashboard_access_method, record_dashboard_view
 from products.dashboards.backend.facade.api import get_dashboard
 from products.dashboards.backend.facade.contracts import DashboardSummary
-from products.dashboards.backend.presentation.views.dashboard import DashboardSerializer
 from products.exports.backend.api.exports import ExportedAssetCreateSerializer
 from products.exports.backend.facade.api import export_limit_context, query_with_reference_lines
 from products.exports.backend.models.exported_asset import (
@@ -1232,6 +1231,10 @@ class SharingViewerPageViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
                 if is_export_render and isinstance(resource, ExportedAsset):
                     dashboard = copy(dashboard)
                     dashboard.filters = resource.get_dashboard_filters()
+                from products.dashboards.backend.presentation.views.dashboard import (
+                    DashboardSerializer,  # noqa: PLC0415
+                )
+
                 dashboard_data = DashboardSerializer(dashboard, context=dashboard_context).data
                 # We don't want the dashboard to be accidentally loaded via the shared endpoint
                 exported_data.update({"dashboard": dashboard_data})
