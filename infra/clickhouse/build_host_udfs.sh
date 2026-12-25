@@ -16,7 +16,15 @@ cd "$(dirname "$self")/../.."
 arch=$(uname -m)
 out=posthog/user_scripts
 go_udfs=(decompress_udf json_drop_keys_udf json_clean_posthog_event_properties_udf json_strip_empty_strings_and_nulls_udf)
-stamp=".enact/state/clickhouse/host-udfs-$arch.sha256"
+state=.enact/state/clickhouse
+stamp="$state/host-udfs-$arch.sha256"
+
+# This script used to build funnel-udf inside posthog/user_scripts, where planning then saw
+# thousands of untracked files. Moved aside, not deleted: only its name says it is ours.
+if [ -d "$out/funnel-udf-target" ]; then
+    mkdir -p "$state"
+    mv "$out/funnel-udf-target" "$(mktemp -d "$state/old-funnel-udf-target.XXXXXX")/"
+fi
 
 digest=$(find clickhouse-udfs/util funnel-udf "$self" -type f \
     -not -path 'funnel-udf/target/*' -not -path '*/testdata/*' -print0 \
@@ -35,7 +43,7 @@ for name in "${go_udfs[@]}"; do
         -o "$root/$out/.${name}_darwin_$arch.tmp" "./cmd/$name")
 done
 # Its own target dir, whatever CARGO_TARGET_DIR the caller's environment holds.
-udf_target_dir="$out/funnel-udf-target"
+udf_target_dir="$state/funnel-udf-target"
 cargo build --release --locked --manifest-path funnel-udf/Cargo.toml --target-dir "$udf_target_dir"
 cp "$udf_target_dir/release/funnels" "$out/.aggregate_funnel_darwin_$arch.tmp"
 # Renamed into place only now: a pooled UDF process copies its binary on start (run_udf.sh), and a
@@ -43,5 +51,5 @@ cp "$udf_target_dir/release/funnels" "$out/.aggregate_funnel_darwin_$arch.tmp"
 for name in "${go_udfs[@]}" aggregate_funnel; do
     mv -f "$out/.${name}_darwin_$arch.tmp" "$out/${name}_darwin_$arch"
 done
-mkdir -p "$(dirname "$stamp")"
+mkdir -p "$state"
 printf '%s\n' "$digest" >"$stamp"

@@ -73,6 +73,10 @@ def _recording_activities(
     def _team_activity(name: str):
         @activity.defn(name=name)
         async def _fn(inputs: TeamDataActivityInputs) -> None:
+            # The abandoned resweep outlives its parent. The time-skipping server can run it
+            # before the parent's test compares `calls`.
+            if calls and activity.info().workflow_type == "delete-task-storage-after-uploads-expire":
+                return
             calls.append(name)
 
         return _fn
