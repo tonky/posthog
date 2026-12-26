@@ -404,6 +404,15 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
+    - name: restore Host Cache [E2E scoped pnpm store]
+      id: host_cache_e2e_pnpm_store
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',e2e-pnpm-store,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache restore
+      env:
+        ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
+        ENACT_HOST_CACHE_KEY: e2e-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/e2e/enve.lock', '.enact/env/nodejs-rust/enve.lock', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'nodejs/package.json', 'playwright/package.json', '.enact/e2e-frontend-shims/package.json', '.enact/e2e-frontend-shims/pnpm-workspace.yaml', '.enact/e2e-frontend-shims/pnpm-lock.yaml', '.enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch', 'showcase/scripts/setup_e2e_runner.sh') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/e2e-pnpm-store
     - parallel:
       - name: Restore indexed pnpm store
         id: restore-indexed-pnpm
@@ -622,6 +631,14 @@ jobs:
         overwrite: "true"
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
+    - name: save Host Cache [E2E scoped pnpm store]
+      id: save_host_cache_e2e_pnpm_store
+      if: ${{ (steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',e2e-pnpm-store,')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+      continue-on-error: true
+      run: enact ci host-cache save
+      env:
+        ENACT_HOST_CACHE_KEY: e2e-pnpm-store-1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/e2e/enve.lock', '.enact/env/nodejs-rust/enve.lock', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'nodejs/package.json', 'playwright/package.json', '.enact/e2e-frontend-shims/package.json', '.enact/e2e-frontend-shims/pnpm-workspace.yaml', '.enact/e2e-frontend-shims/pnpm-lock.yaml', '.enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch', 'showcase/scripts/setup_e2e_runner.sh') }}
+        ENACT_HOST_CACHE_PATHS: .enact/state/e2e-pnpm-store
     - name: Save Built Outputs to the Host Cache
       id: outputs-host-save
       if: ${{ success() && steps.runner_caches.outputs.host != '' && !steps.skip.outputs.hit }}
@@ -729,7 +746,9 @@ jobs:
       run: enact ci advisory-steps
       env:
         ENACT_ADVISORY_JOB_ID: ${{ job.check_run_id }}
-        ENACT_ADVISORY_STEPS: outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
+        ENACT_ADVISORY_STEPS: |-
+          save_host_cache_e2e_pnpm_store|save Host Cache [E2E scoped pnpm store]|${{ steps.save_host_cache_e2e_pnpm_store.outcome }}||
+          outputs-host-save|Save Built Outputs to the Host Cache|${{ steps.outputs-host-save.outcome }}||
         ENACT_TASK_ID: ${{ matrix.task_id }}
     - name: Upload Advisory Step Ledger
       if: ${{ always() && vars.ENACT_DEBUG_TELEMETRY == 'true' }}

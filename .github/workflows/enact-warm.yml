@@ -174,7 +174,7 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
         ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && inputs.producers || '' }}
-        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"nodejs_addons\",\"job\":\"build\",\"slug\":\"nodejs_addons--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m5g\"],\"output_paths\":\"rust/common/hogvm/node/index.node\\nrust/replay-anonymizer-node/index.node\\nrust/replay-anonymizer-node/dist\\nrust/ai-research/replay-core-v4-node/index.node\\nrust/ai-research/replay-core-v4-node/dist\\n.enact/state/outputs/nodejs_addons--build.key\\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":5120,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
+        ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"e2e_build\",\"job\":\"build\",\"slug\":\"e2e_build--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c8m9g\"],\"output_paths\":\"nodejs/dist\\nnodejs/dist/.enact-build-key\\ncommon/replay-headless/dist\\n.enact/state/live-bin/e2e\\n.enact/state/outputs/e2e_build--build.key\\n.enact/state/outputs/e2e_build--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":8.0,\\\"memory_mb\\\":9216,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":true,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"frontend/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false},{\"component\":\"frontend\",\"job\":\"build_extras\",\"slug\":\"frontend--build_extras\",\"arch_independent\":true,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\".enact/state/frontend-dist-extras\\n.enact/state/outputs/frontend--build_extras.key\\n.enact/state/outputs/frontend--build_extras.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false},{\"component\":\"nodejs_addons\",\"job\":\"build\",\"slug\":\"nodejs_addons--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m5g\"],\"output_paths\":\"rust/common/hogvm/node/index.node\\nrust/replay-anonymizer-node/index.node\\nrust/replay-anonymizer-node/dist\\nrust/ai-research/replay-core-v4-node/index.node\\nrust/ai-research/replay-core-v4-node/dist\\n.enact/state/outputs/nodejs_addons--build.key\\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":5120,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"plugin_transpiler\",\"job\":\"build\",\"slug\":\"plugin_transpiler--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c1m2g\"],\"output_paths\":\"common/plugin_transpiler/dist\\ncommon/plugin_transpiler/dist/.enact-build-key\\n.enact/state/outputs/plugin_transpiler--build.key\\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":1.0,\\\"memory_mb\\\":2048,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"quill\",\"job\":\"build\",\"slug\":\"quill--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c2m5g\"],\"output_paths\":\"packages/quill/packages/quill/dist\\npackages/quill/packages/tokens/dist\\npackages/quill/packages/primitives/dist\\npackages/quill/packages/components/dist\\npackages/quill/packages/charts/dist\\npackages/quill/packages/blocks/dist\\npackages/quill/packages/quill/dist/.enact-build-key\\n.enact/state/outputs/quill--build.key\\n.enact/state/outputs/quill--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":2.0,\\\"memory_mb\\\":5120,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
         ENACT_PIPELINE_CUE: .enact
@@ -404,8 +404,8 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
-        ENACT_ENVIRONMENT_FILES: "[\".enact/env/go/enve.cue\",\".enact/env/node/enve.cue\",\".enact/env/nodejs-dynamodb/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-full/enve.cue\",\".enact/env/py-go/enve.cue\",\".enact/env/py-node/enve.cue\",\".enact/env/py-temporal/enve.cue\",\".enact/env/py-uv/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
+        ENACT_ENVIRONMENT_FILES: "[\".enact/env/e2e/enve.cue\",\".enact/env/go/enve.cue\",\".enact/env/node/enve.cue\",\".enact/env/nodejs-dynamodb/enve.cue\",\".enact/env/nodejs-rust/enve.cue\",\".enact/env/nodejs/enve.cue\",\".enact/env/py-full/enve.cue\",\".enact/env/py-go/enve.cue\",\".enact/env/py-node/enve.cue\",\".enact/env/py-temporal/enve.cue\",\".enact/env/py-uv/enve.cue\",\".enact/env/py/enve.cue\",\".enact/env/rust/enve.cue\"]"
+        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
@@ -951,7 +951,7 @@ jobs:
     - name: Expand repository checkout
       id: expand-checkout
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: git sparse-checkout set --no-cone '/*' '!/*/' '/.enact/**' '/bin/**' '/cue.mod/**' '/enve/**' '/patches/**' '**/package.json' '/.agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md/**' '/.enact/env/node/**' '/.enact/env/nodejs/**' '/.enact/env/nodejs-dynamodb/**' '/.enact/env/nodejs-rust/**' '/.enact/env/py/**' '/.github/scripts/**' '/.github/scripts/jest-retries.cjs/**' '/.github/workflows/update-ai-costs.yml/**' '/common/**' '/common/hogvm/**' '/common/hogvm/typescript/**' '/common/plugin_transpiler/**' '/common/replay-headless/**' '/common/replay-shared/**' '/conftest.py/**' '/docker/**' '/docs/onboarding/**' '/ee/**' '/ee/hogai/sandbox/**' '/frontend/**' '/frontend/jest.quarantine.ts/**' '/frontend/package.json/**' '/frontend/public/services/**' '/frontend/src/mocks/fixtures/api/projects/team_id/insights/**' '/frontend/src/products.json/**' '/infra/**' '/manage.py/**' '/nodejs/**' '/packages/**' '/packages/agent/**' '/packages/llm-normalizer/**' '/packages/owners-yaml/**' '/packages/personhog-proto/**' '/packages/quill/**' '/playwright/playwright.quarantine.ts/**' '/posthog/**' '/posthog/hogql_queries/utils/breakdowns.py/**' '/posthog/integrations/**' '/products/**' '/products/db_routing.yaml/**' '/products/mobile/src/features/replay/web/phonePlayer.generated.replay/**' '/products/product_analytics/frontend/insights/funnels/shared/**' '/proto/**' '/pyproject.toml/**' '/rust/**' '/rust/persons_migrations/**' '/services/agent-proxy/**' '/services/credentials-service/**' '/services/mcp/**' '/services/mcp/schema/generated-tool-definitions.json/**' '/services/mcp/src/tools/generated/logs.ts/**' '/services/oauth-proxy/**' '/showcase/scripts/**' '/tools/deploy-requirements/**' '/tools/hogli/**' '/tools/hogli-commands/**' '/tools/openapi-codegen/**' '/uv.lock/**'
+      run: git sparse-checkout set --no-cone '/*' '!/*/' '/.enact/**' '/bin/**' '/cue.mod/**' '/enve/**' '/patches/**' '**/package.json' '/.agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md/**' '/.enact/env/node/**' '/.enact/env/nodejs/**' '/.enact/env/nodejs-dynamodb/**' '/.enact/env/nodejs-rust/**' '/.enact/env/py/**' '/.github/scripts/**' '/.github/scripts/jest-retries.cjs/**' '/.github/workflows/update-ai-costs.yml/**' '/common/**' '/common/esbuilder/**' '/common/hogvm/**' '/common/hogvm/typescript/**' '/common/plugin_transpiler/**' '/common/replay-headless/**' '/common/replay-shared/**' '/conftest.py/**' '/docker/**' '/docs/onboarding/**' '/ee/**' '/ee/frontend/**' '/ee/hogai/sandbox/**' '/frontend/**' '/frontend/jest.quarantine.ts/**' '/frontend/package.json/**' '/frontend/public/services/**' '/frontend/src/mocks/fixtures/api/projects/team_id/insights/**' '/frontend/src/products.json/**' '/infra/**' '/manage.py/**' '/nodejs/**' '/packages/**' '/packages/agent/**' '/packages/llm-normalizer/**' '/packages/owners-yaml/**' '/packages/personhog-proto/**' '/packages/quill/**' '/playwright/playwright.quarantine.ts/**' '/playwright/utils/**' '/posthog/**' '/posthog/hogql_queries/utils/breakdowns.py/**' '/posthog/integrations/**' '/products/**' '/products/db_routing.yaml/**' '/products/mobile/src/features/replay/web/phonePlayer.generated.replay/**' '/products/product_analytics/frontend/insights/funnels/shared/**' '/proto/**' '/pyproject.toml/**' '/rust/**' '/rust/persons_migrations/**' '/services/agent-proxy/**' '/services/credentials-service/**' '/services/mcp/**' '/services/mcp/schema/generated-tool-definitions.json/**' '/services/mcp/src/tools/generated/logs.ts/**' '/services/mcp/src/ui-apps/**' '/services/mcp/tests/**' '/services/oauth-proxy/**' '/showcase/scripts/**' '/tools/deploy-requirements/**' '/tools/hogli/**' '/tools/hogli-commands/**' '/tools/openapi-codegen/**' '/uv.lock/**'
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       if: steps.check-fresh.outputs.fresh != 'true'
@@ -1441,12 +1441,52 @@ jobs:
         ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+    - name: Restore indexed Cargo sources
+      id: restore-indexed-cargo-sources
+      if: steps.runner_caches.outputs.host == ''
+      run: |-
+        if enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}"; then
+          echo "indexed-pack(cargo-sources): hit"
+        else
+          echo "indexed-pack(cargo-sources): miss/error (falling back to cold path)"
+        fi
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
+    - name: Restore indexed Cargo build cache (rust)
+      id: restore-indexed-cargo-build-rust
+      if: steps.runner_caches.outputs.host == ''
+      run: |-
+        if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --target "$PWD"/rust/target; then
+          echo "indexed-pack(cargo-build-rust): hit"
+        else
+          echo "indexed-pack(cargo-build-rust): miss/error (falling back to cold path)"
+        fi
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
     - name: Install Project Dependencies
-      if: ${{ matrix.slug == 'nodejs_addons--build' && hashFiles('package.json') != '' }}
+      if: ${{ (matrix.slug == 'e2e_build--build' || matrix.slug == 'frontend--build' || matrix.slug == 'frontend--build_extras' || matrix.slug == 'nodejs_addons--build' || matrix.slug == 'plugin_transpiler--build' || matrix.slug == 'quill--build') && hashFiles('package.json') != '' }}
       run: enact ci deps install node --manager pnpm
       env:
         ENACT_ENVIRONMENT_FILE: ${{ matrix.environment_file || '.enact/env/node/enve.cue' }}

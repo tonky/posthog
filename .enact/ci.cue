@@ -1,8 +1,20 @@
 package replay
 
 import (
+	"list"
 	"enact.dev/schema"
 )
+
+_pgMigrationKeyGlobs: [
+	"rust/persons_migrations/**",
+	"posthog/**/migrations/*.py",
+	"!posthog/clickhouse/migrations/**",
+	"!posthog/async_migrations/migrations/**",
+	"ee/**/migrations/*.py",
+	"!ee/clickhouse/migrations/**",
+	"products/**/migrations/*.py",
+	"!products/*/clickhouse/**",
+]
 
 let J = pipeline.#jobs
 
@@ -301,6 +313,7 @@ pipeline: schema.#Pipeline & {
 					"base_models",
 					"base_temporal",
 					"dagster",
+					"e2e",
 					"ee",
 					"py_ai_observability",
 					"py_analytics_core",
@@ -346,6 +359,103 @@ pipeline: schema.#Pipeline & {
 				jobs: [J.test]
 			}
 		}
+		"e2e-pnpm-store": {
+			name:                "E2E scoped pnpm store"
+			paths:               [".enact/state/e2e-pnpm-store"]
+			version:             "1"
+			scope:               "shared"
+			host:                true
+			cache_pack:          true
+			cache_pack_symlinks: "relative-within-root"
+			key: [
+				".enact/env/e2e/enve.lock",
+				".enact/env/nodejs-rust/enve.lock",
+				"package.json",
+				"pnpm-workspace.yaml",
+				"pnpm-lock.yaml",
+				"nodejs/package.json",
+				"playwright/package.json",
+				".enact/e2e-frontend-shims/package.json",
+				".enact/e2e-frontend-shims/pnpm-workspace.yaml",
+				".enact/e2e-frontend-shims/pnpm-lock.yaml",
+				".enact/e2e-frontend-shims/patches/dayjs@1.11.11.patch",
+				"showcase/scripts/setup_e2e_runner.sh",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/nodejs-rust/enve.cue"
+				command:          "bash showcase/scripts/setup_e2e_runner.sh --seed-store"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
+		"live-pg-migrations": {
+			name: "Live Postgres migration snapshots"
+			save: {
+				when:    "validated_failure"
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
+			}
+			paths:      ["~/.cache/enact/snapshots/live-v1"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
+			key: list.Concat([[
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"products/db_routing.yaml",
+				"posthog/product_db_config.py",
+				"posthog/product_db_router.py",
+				".enact/e2e/live_migrate_cache.py",
+				"showcase/scripts/test_databases.sh",
+				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/build_test_db_template.sh",
+				"posthog/management/commands/setup_test_environment.py",
+			], _pgMigrationKeyGlobs])
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only pg"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
+		"live-ch-migrations": {
+			name: "Live ClickHouse migration snapshots"
+			save: {
+				when:    "validated_failure"
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
+			}
+			paths:      ["~/.cache/enact/snapshots/ch-v1"]
+			version:    "1"
+			scope:      "shared"
+			cache_pack: true
+			key: [
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"infra/clickhouse/config.xml",
+				".enact/e2e/live_migrate_cache.py",
+				"posthog/clickhouse/migrations/*.py",
+				"ee/clickhouse/migrations/*.py",
+				"products/*/clickhouse/**/*.py",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only ch"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
 	}
 
 	components: {
@@ -365,6 +475,7 @@ pipeline: schema.#Pipeline & {
 		dynamodb:         name: "dynamodb"
 		maildev:          name: "maildev"
 		temporal:         name: "temporal"
+		etcd:             name: "etcd"
 		azurite:          name: "azurite"
 	}
 
