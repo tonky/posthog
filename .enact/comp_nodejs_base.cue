@@ -17,9 +17,53 @@ _nodejsBaseServices: [
 	{protocol: schema.#Protocol.Http, target: pipeline.services.maildev},
 ]
 
+// What posthog/clickhouse/schema.py builds the ClickHouse tables from; the test-DB template
+// exports them as clickhouse-schema.sql. test_test_db_key_coverage.py follows its imports and
+// the data files they read, and fails on one missing here.
+_clickhouseSchemaPaths: [
+	"posthog/clickhouse/**",
+	"ee/clickhouse/**",
+	"posthog/heatmaps/sql.py",
+	"posthog/models/**/sql.py",
+	"posthog/models/**/sql_v2.py",
+	"posthog/models/ai/pg_embeddings.py",
+	"posthog/models/channel_type/**",
+	"posthog/models/event/new_events_schema.py",
+	"posthog/models/exchange_rate/**",
+	"posthog/models/flag_evaluations/**",
+	"posthog/models/raw_sessions/**",
+	"posthog/models/usage_ingestion/billing_usage_records.py",
+	"posthog/models/web_preaggregated/team_selection.py",
+	"posthog/exchange_rate_constants.py",
+	"posthog/raw_sessions_v3_ad_ids.py",
+	"posthog/hogql/escape_sql.py",
+	"posthog/kafka_client/topics.py",
+	"posthog/run_mode.py",
+	"posthog/settings/data_stores.py",
+	"posthog/settings/kafka.py",
+	"products/*/backend/sql.py",
+	"products/*/backend/models/sql.py",
+	"products/*/backend/models/*_sql.py",
+	"products/*/backend/sql/**",
+	"products/*/backend/facade/clickhouse.py",
+	"products/error_tracking/backend/embedding.py",
+	"products/error_tracking/backend/indexed_embedding.py",
+	"products/ai_observability/backend/facade/limits.py",
+]
+
+// The databases a Node shard starts from. run_nodejs_tests.sh loads them before Jest starts,
+// so no test's footprint shows the read: a change here runs the Node suites whole, as
+// upstream's ci-nodejs.yml does.
+_nodeTemplatePaths: list.Concat([_clickhouseSchemaPaths, [
+	"rust/persons_migrations/**",
+	"posthog/**/migrations/**",
+	"ee/**/migrations/**",
+	"products/**/migrations/**",
+]])
+
 pipeline: components: {
 	"test_db": {
-		let _testDbKey = [
+		let _testDbKey = list.Concat([_nodeTemplatePaths, [
 			".enact/env/py/enve.cue",
 			".enact/env/py/enve.lock",
 			"uv.lock",
@@ -37,10 +81,6 @@ pipeline: components: {
 			"showcase/scripts/backend_runtime.py",
 			"showcase/scripts/create_test_kafka_topics.py",
 			"showcase/scripts/seaweedfs_setup.sh",
-			"rust/persons_migrations/**",
-			"posthog/**/migrations/**",
-			"ee/**/migrations/**",
-			"products/**/migrations/**",
 			"common/migration_utils/**",
 			"posthog/management/commands/migrate.py",
 			"posthog/management/commands/ensure_migration_defaults.py",
@@ -61,10 +101,8 @@ pipeline: components: {
 			"products/dashboards/backend/logic/template*.py",
 			"products/dashboards/backend/models/dashboard_templates.py",
 			"products/growth/backend/models.py",
-			"posthog/clickhouse/**",
-			"ee/clickhouse/**",
 			"docker/kafka/topics.txt",
-		]
+		]])
 		name:             "test_db"
 		title:            "Shared test database template"
 		description:      "Builds and publishes the migrated Django & persons Postgres template once per schema key"
@@ -145,6 +183,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 2560}
 		record_resources: {cpus: 3, memory_mb: 3072}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests: [
 				"nodejs/src/common/**/*.test.ts",
 				"nodejs/tests/{config,utils}.test.ts",
