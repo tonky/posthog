@@ -1,8 +1,46 @@
 package replay
 
 import (
+	"list"
 	"enact.dev/schema"
 )
+
+_pgMigrationKeyGlobs: [
+	"rust/persons_migrations/**",
+	"posthog/**/migrations/*.py",
+	"!posthog/clickhouse/migrations/**",
+	"!posthog/async_migrations/migrations/**",
+	"ee/**/migrations/*.py",
+	"!ee/clickhouse/migrations/**",
+	"products/**/migrations/*.py",
+	"!products/*/clickhouse/**",
+]
+
+_pgSeedKeyGlobs: [
+	"products/db_routing.yaml",
+	"posthog/product_db_config.py",
+	"posthog/product_db_router.py",
+	"posthog/management/commands/migrate.py",
+	"posthog/management/commands/ensure_migration_defaults.py",
+	"posthog/management/commands/setup_test_environment.py",
+	"posthog/management/migration_autodetector.py",
+	"posthog/management/migration_profiling/**",
+	"posthog/migration_helpers/**",
+	"posthog/admin/console/**",
+	"products/*/backend/console.py",
+	"posthog/models/oauth.py",
+	"posthog/models/data_color_theme.py",
+	"posthog/models/utils.py",
+	"products/demo/backend/facade/dashboard_templates.py",
+	"products/demo/backend/logic/dashboard_template_seeds/**",
+	"products/dashboards/backend/facade/api.py",
+	"products/dashboards/backend/facade/contracts.py",
+	"products/dashboards/backend/facade/enums.py",
+	"products/dashboards/backend/logic/template*.py",
+	"products/dashboards/backend/models/dashboard_templates.py",
+	"products/growth/backend/models.py",
+	"common/migration_utils/**",
+]
 
 let J = pipeline.#jobs
 
@@ -301,6 +339,7 @@ pipeline: schema.#Pipeline & {
 					"base_models",
 					"base_temporal",
 					"dagster",
+					"e2e",
 					"ee",
 					"py_ai_observability",
 					"py_analytics_core",
@@ -346,6 +385,104 @@ pipeline: schema.#Pipeline & {
 				jobs: [J.test]
 			}
 		}
+		"live-pg-migrations": {
+			name: "Live Postgres migration snapshots"
+			save: {
+				when:    "validated_failure"
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
+			}
+			paths:      ["~/.cache/enact/snapshots/live-v1"]
+			version:    "2"
+			scope:      "shared"
+			cache_pack: false
+			key: list.Concat([[
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				".enact/e2e/live_migrate_cache.py",
+				"showcase/scripts/test_databases.sh",
+				"showcase/scripts/template_inputs.py",
+				"showcase/scripts/build_test_db_template.sh",
+			], _pgSeedKeyGlobs, _pgMigrationKeyGlobs])
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only pg"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
+		"live-ch-migrations": {
+			name: "Live ClickHouse migration snapshots"
+			save: {
+				when:    "validated_failure"
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
+			}
+			paths:      ["~/.cache/enact/snapshots/ch-v1"]
+			version:    "3"
+			scope:      "shared"
+			cache_pack: false
+			key: [
+				".enact/env/py/enve.lock",
+				"uv.lock",
+				"infra/clickhouse/config.xml",
+				".enact/e2e/live_migrate_cache.py",
+				"posthog/clickhouse/migrations/*.py",
+				"ee/clickhouse/migrations/*.py",
+				"products/*/clickhouse/**/*.py",
+				"posthog/clickhouse/*.py",
+				"posthog/clickhouse/client/*.py",
+				"posthog/clickhouse/logs/*.py",
+				"posthog/clickhouse/metrics/*.py",
+				"posthog/clickhouse/preaggregation/*.py",
+				"posthog/clickhouse/traces/*.py",
+				"ee/clickhouse/materialized_columns/*.py",
+				"posthog/models/*/sql*.py",
+				"posthog/models/raw_sessions/*.py",
+				"posthog/models/exchange_rate/*",
+				"posthog/models/channel_type/*",
+				"posthog/models/flag_evaluations/*",
+				"posthog/models/event/new_events_schema.py",
+				"posthog/models/web_preaggregated/*",
+				"posthog/exchange_rate_constants.py",
+				"posthog/raw_sessions_v3_ad_ids.py",
+				"posthog/models/ai/pg_embeddings.py",
+				"posthog/models/ai_events/person_shims.py",
+				"posthog/models/usage_ingestion/billing_usage_records.py",
+				"posthog/heatmaps/sql.py",
+				"posthog/hogql/escape_sql.py",
+				"posthog/kafka_client/topics.py",
+				"posthog/run_mode.py",
+				"posthog/settings/__init__.py",
+				"posthog/settings/data_stores.py",
+				"posthog/settings/kafka.py",
+				"posthog/utils.py",
+				"posthog/__init__.py",
+				"products/*/backend/sql.py",
+				"products/*/backend/models/sql.py",
+				"products/*/backend/models/*_sql.py",
+				"products/*/backend/sql/*.py",
+				"products/*/backend/facade/clickhouse.py",
+				"products/error_tracking/backend/embedding.py",
+				"products/error_tracking/backend/indexed_embedding.py",
+				"products/event_definitions/backend/models/property_definition.py",
+				"products/ai_observability/backend/facade/limits.py",
+			]
+			seed: {
+				worker:           "github"
+				environment_file: ".enact/env/py/enve.cue"
+				install:          ["python"]
+				services:         ["postgres", "clickhouse", "redis"]
+				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only ch"
+			}
+			used_by: {
+				components: ["e2e"]
+				jobs:       [J.test]
+			}
+		}
 	}
 
 	components: {
@@ -365,6 +502,7 @@ pipeline: schema.#Pipeline & {
 		dynamodb:         name: "dynamodb"
 		maildev:          name: "maildev"
 		temporal:         name: "temporal"
+		etcd:             name: "etcd"
 		azurite:          name: "azurite"
 	}
 

@@ -1,0 +1,551 @@
+"""Unit tests for live-pg/ch seed-fingerprint guard, visible fallback, and outer cache key parity."""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import gzip
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+_OVERLAY = Path(__file__).resolve().parents[3]
+_SCRIPTS = _OVERLAY / "showcase" / "scripts"
+_E2E_DIR = _OVERLAY / ".enact" / "e2e"
+
+
+def _load_mod(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_TI = _load_mod("template_inputs_live_guard_test", _SCRIPTS / "template_inputs.py")
+_LMC = _load_mod("live_migrate_cache_guard_test", _E2E_DIR / "live_migrate_cache.py")
+_LP = _load_mod("live_posthog_guard_test", _E2E_DIR / "live_posthog.py")
+
+
+def _write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _make_fake_pg_repo(root: Path) -> None:
+    _write(root / "products" / "db_routing.yaml", "apps:\n  - app_label: surveys\n")
+    _write(root / "posthog" / "product_db_config.py", "ROUTING = True\n")
+    _write(root / "posthog" / "product_db_router.py", "class Router: pass\n")
+    _write(root / "posthog" / "migrations" / "0001_initial.py", "# m1\n")
+    _write(root / "products" / "surveys" / "backend" / "migrations" / "0001_initial.py", "# s1\n")
+    _write(root / "products" / "dashboards" / "backend" / "facade" / "contracts.py", "TEMPLATE_V = 1\n")
+    _write(
+        root / "products" / "demo" / "backend" / "logic" / "dashboard_template_seeds" / "default.json",
+        '{"name": "default-v1"}\n',
+    )
+    _write(root / "products" / "surveys" / "backend" / "console.py", "GROUPS = ['a']\n")
+    _write(root / "posthog" / "management" / "commands" / "setup_test_environment.py", "# setup\n")
+
+
+def _publish_pg_snapshot(store_root: Path, repo_root: Path, template_key: str, pg_major: str = "15") -> tuple[str, Path]:
+    applied = [["posthog", "0001_initial"], ["surveys", "0001_initial"]]
+    key = _LMC.compute_pg_key(repo_root, template_key, pg_major)
+    meta = {
+        "template_key": template_key,
+        "routed_apps": _LMC.routed_apps(repo_root),
+        "applied": applied,
+        "applied_hashes": _LMC.build_pg_applied_hashes(repo_root, applied),
+        "non_migration_hash": _LMC.compute_pg_non_migration_hash(repo_root, pg_major),
+    }
+    gen_dir = _LMC.publish_generation(
+        store_root,
+        _LMC.PG_FORMAT_PREFIX,
+        key,
+        f"pg{pg_major}",
+        {
+            "live-postgres.dump": b"PGDMP-synthetic",
+            "live-migrations.json": json.dumps(meta, sort_keys=True).encode("utf-8"),
+        },
+    )
+    return key, gen_dir
+
+
+class LiveMigrateSeedGuardTests(unittest.TestCase):
+    def test_seed_edit_rejects_pg_base_while_unchanged_and_migration_append_accept(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            store = tmp / "snaps" / "live-v1"
+            _make_fake_pg_repo(repo)
+            tpl_key = "a" * 64
+            orig_key, gen_dir = _publish_pg_snapshot(store, repo, tpl_key)
+
+            # Control 1: unchanged repo selects the published snapshot.
+            self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), gen_dir)
+
+            # Control 2: appending a new migration with unchanged seeds still selects the base.
+            new_mig = repo / "products" / "surveys" / "backend" / "migrations" / "0002_add_col.py"
+            _write(new_mig, "# s2\n")
+            self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), gen_dir)
+            self.assertNotEqual(_LMC.compute_pg_key(repo, tpl_key, "15"), orig_key)
+            new_mig.unlink()
+
+            # Mutating each seed/facade/console file rejects the base (returns None) and rotates key.
+            for rel, updated in [
+                ("products/dashboards/backend/facade/contracts.py", "TEMPLATE_V = 2\n"),
+                ("products/demo/backend/logic/dashboard_template_seeds/default.json", '{"name": "default-v2"}\n'),
+                ("products/surveys/backend/console.py", "GROUPS = ['a', 'b']\n"),
+            ]:
+                with self.subTest(mutated=rel):
+                    target = repo / rel
+                    original = target.read_text(encoding="utf-8")
+                    try:
+                        target.write_text(updated, encoding="utf-8")
+                        self.assertIsNone(
+                            _LMC.select_pg_base(store, repo, tpl_key, "15"),
+                            f"Editing {rel} must reject stale live-pg base snapshot",
+                        )
+                        self.assertNotEqual(_LMC.compute_pg_key(repo, tpl_key, "15"), orig_key)
+                    finally:
+                        target.write_text(original, encoding="utf-8")
+                    # Restoring original content restores exact match.
+                    self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), gen_dir)
+
+    def test_legacy_v1_non_migration_hash_snapshot_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            store = tmp / "snaps" / "live-v1"
+            _make_fake_pg_repo(repo)
+            tpl_key = "b" * 64
+            applied = [["posthog", "0001_initial"], ["surveys", "0001_initial"]]
+            legacy_key = hashlib.sha256(b"legacy-v1-snapshot").hexdigest()
+            legacy_meta = {
+                "template_key": tpl_key,
+                "routed_apps": _LMC.routed_apps(repo),
+                "applied": applied,
+                "applied_hashes": _LMC.build_pg_applied_hashes(repo, applied),
+                "non_migration_hash": "0" * 64,  # simulates pre-seed-fingerprint v1 hash
+            }
+            _LMC.publish_generation(
+                store,
+                _LMC.PG_FORMAT_PREFIX,
+                legacy_key,
+                "pg15",
+                {
+                    "live-postgres.dump": b"PGDMP-legacy",
+                    "live-migrations.json": json.dumps(legacy_meta, sort_keys=True).encode("utf-8"),
+                },
+            )
+            self.assertIsNone(_LMC.select_pg_base(store, repo, tpl_key, "15"))
+
+    def test_diagnose_snapshot_miss_distinguishes_missing_stale_corrupt(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            store = tmp / "snaps" / "live-v1"
+            _make_fake_pg_repo(repo)
+            key = _LMC.compute_pg_key(repo, "c" * 64, "15")
+
+            # Missing store
+            self.assertEqual(
+                _LMC.diagnose_snapshot_miss(store, _LMC.PG_FORMAT_PREFIX, key, _LMC.PG_REQUIRED_FILES, "pg15"),
+                "missing",
+            )
+
+            # Stale: another key exists, expected key absent
+            other_key = "d" * 64
+            _LMC.publish_generation(
+                store,
+                _LMC.PG_FORMAT_PREFIX,
+                other_key,
+                "pg15",
+                {"live-postgres.dump": b"PGDMP", "live-migrations.json": b"{}"},
+            )
+            self.assertEqual(
+                _LMC.diagnose_snapshot_miss(store, _LMC.PG_FORMAT_PREFIX, key, _LMC.PG_REQUIRED_FILES, "pg15"),
+                "stale",
+            )
+
+            # Corrupt: expected key exists but dump is tampered
+            _, gen_dir = _publish_pg_snapshot(store, repo, "c" * 64)
+            (gen_dir / "live-postgres.dump").write_bytes(b"CORRUPTED")
+            self.assertEqual(
+                _LMC.diagnose_snapshot_miss(store, _LMC.PG_FORMAT_PREFIX, key, _LMC.PG_REQUIRED_FILES, "pg15"),
+                "corrupt",
+            )
+
+    def test_migrate_pg_emits_visible_fallback_on_missing_stale_and_corrupt(self) -> None:
+        for case in ("missing", "stale", "corrupt"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as d:
+                tmp = Path(d)
+                repo = tmp / "repo"
+                snap_root = tmp / "snaps"
+                _make_fake_pg_repo(repo)
+                tpl_key = "e" * 64
+                key = _LMC.compute_pg_key(repo, tpl_key, "15")
+                if case == "stale":
+                    _LMC.publish_generation(
+                        snap_root / "live-v1",
+                        _LMC.PG_FORMAT_PREFIX,
+                        "f" * 64,
+                        "pg15",
+                        {"live-postgres.dump": b"PGDMP", "live-migrations.json": b"{}"},
+                    )
+                elif case == "corrupt":
+                    _, gen_dir = _publish_pg_snapshot(snap_root / "live-v1", repo, tpl_key)
+                    (gen_dir / "live-postgres.dump").write_bytes(b"TAMPERED")
+
+                def fake_query(db: str, sql: str, **kw) -> str:
+                    if "SHOW server_version_num" in sql:
+                        return "150019"
+                    if "pg_database" in sql or "pg_stat_activity" in sql:
+                        return "0"
+                    return ""
+
+                def fake_runner(cmd, **kw) -> subprocess.CompletedProcess[str]:
+                    argv = list(cmd)
+                    if len(argv) >= 3 and "live_migrate_cache.py" in str(argv[1]):
+                        sub = argv[2]
+                        if sub == "pg-key":
+                            return subprocess.CompletedProcess(argv, 0, stdout=f"{key}\n", stderr="")
+                        if sub in ("pg-verify", "pg-base"):
+                            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+                        if sub == "routed-apps":
+                            return subprocess.CompletedProcess(argv, 0, stdout="'surveys'\n", stderr="")
+                    return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+                stderr_buf = io.StringIO()
+                with contextlib.redirect_stderr(stderr_buf):
+                    status = _LP.migrate_pg(
+                        repo=repo,
+                        snapshot_root=snap_root,
+                        live_db="test_posthog_e2e_1",
+                        template_key=tpl_key,
+                        env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog", "GITHUB_ACTIONS": "true"},
+                        live_db_is_base_clone=True,
+                        runner=fake_runner,
+                        query_fn=fake_query,
+                    )
+                self.assertEqual(status, "cold")
+                self.assertIn(
+                    f"live_posthog: snapshot miss (pg, {case}) — falling back to local migrations",
+                    stderr_buf.getvalue(),
+                )
+
+    def test_migrate_ch_emits_visible_fallback_on_missing_and_corrupt(self) -> None:
+        for case in ("missing", "corrupt"):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as d:
+                tmp = Path(d)
+                repo = tmp / "repo"
+                snap_root = tmp / "snaps"
+                _write(repo / "infra" / "clickhouse" / "config.xml", "<clickhouse/>\n")
+                ch_key = _LMC.compute_ch_key(repo, "26.9.5.2")
+                if case == "corrupt":
+                    gen_dir = _LMC.publish_generation(
+                        snap_root / "ch-v1",
+                        _LMC.CH_FORMAT_PREFIX,
+                        ch_key,
+                        "ch26.9",
+                        {
+                            "ddl.json": b"{}",
+                            "migrations.json": b"{}",
+                            "seed_rows.json.gz": gzip.compress(b"{}"),
+                        },
+                    )
+                    (gen_dir / "ddl.json").write_bytes(b"CORRUPT")
+
+                def fake_runner(cmd, **kw) -> subprocess.CompletedProcess[str]:
+                    argv = list(cmd)
+                    if "SELECT version()" in argv:
+                        return subprocess.CompletedProcess(argv, 0, stdout="26.9.5.2\n", stderr="")
+                    if len(argv) >= 3 and "live_migrate_cache.py" in str(argv[1]):
+                        sub = argv[2]
+                        if sub == "ch-key":
+                            return subprocess.CompletedProcess(argv, 0, stdout=f"{ch_key}\n", stderr="")
+                        if sub == "ch-restore":
+                            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="miss\n")
+                        if sub == "ch-capture":
+                            return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+                    return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+                stderr_buf = io.StringIO()
+                with contextlib.redirect_stderr(stderr_buf):
+                    status = _LP.migrate_ch(
+                        repo=repo,
+                        snapshot_root=snap_root,
+                        ch_cmd=["clickhouse-client", "--port", "9000"],
+                        ch_db="posthog_e2e_1",
+                        live_worker="e2e_1",
+                        logs_dir=tmp / "logs",
+                        env={"CLICKHOUSE_HTTP_PORT": "8123", "KAFKA_HOSTS": "127.0.0.1:9092"},
+                        runner=fake_runner,
+                    )
+                self.assertEqual(status, "cold")
+                self.assertIn(
+                    f"live_posthog: snapshot miss (ch, {case}) — falling back to local migrations",
+                    stderr_buf.getvalue(),
+                )
+
+    def test_outer_live_pg_cache_key_covers_all_template_inputs_and_cache_pack_false(self) -> None:
+        ci_text = (_OVERLAY / ".enact" / "ci.cue").read_text(encoding="utf-8")
+        e2e_text = (_OVERLAY / ".enact" / "comp_e2e.cue").read_text(encoding="utf-8")
+
+        def _extract_brace_block(text: str, label: str) -> str:
+            start = text.find(f'"{label}":')
+            assert start != -1, f"{label} block not found"
+            open_idx = text.find("{", start)
+            assert open_idx != -1
+            depth = 0
+            for idx in range(open_idx, len(text)):
+                ch = text[idx]
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        return text[open_idx : idx + 1]
+            raise AssertionError(f"unterminated block for {label}")
+
+        # Both migration caches must have cache_pack: false under indexed_packs.
+        for cache_id in ("live-pg-migrations", "live-ch-migrations"):
+            block = _extract_brace_block(ci_text, cache_id)
+            self.assertRegex(
+                block,
+                r"cache_pack:\s*false\b",
+                f"{cache_id} must set cache_pack: false so indexed_packs does not drop it",
+            )
+
+        # Every SCHEMA_FILES and SCHEMA_GLOBS entry in template_inputs.py must appear in ci.cue's
+        # _pgSeedKeyGlobs or live-pg-migrations.key so seed edits rotate producer & consumer keys.
+        seed_m = re.search(r"_pgSeedKeyGlobs:\s*\[(.*?)\]", ci_text, re.S)
+        assert seed_m, "_pgSeedKeyGlobs not found in .enact/ci.cue"
+        live_pg_block = _extract_brace_block(ci_text, "live-pg-migrations")
+        outer_patterns = set(re.findall(r'"((?:[^"\\]|\\.)*)"', seed_m.group(1))) | set(
+            re.findall(r'"((?:[^"\\]|\\.)*)"', live_pg_block)
+        )
+
+        def _covered(entry: str) -> bool:
+            if entry in outer_patterns:
+                return True
+            for pat in outer_patterns:
+                if pat.endswith("/**") and entry.startswith(pat[:-2]):
+                    return True
+            return False
+
+        missing = [e for e in (*_TI.SCHEMA_FILES, *_TI.SCHEMA_GLOBS) if not _covered(e)]
+        self.assertEqual(
+            missing,
+            [],
+            f"template_inputs.py entries missing from outer live-pg-migrations key in ci.cue: {missing}",
+        )
+
+        # e2e workspace_scope.include must contain .enact/env/py so outer hashFiles('.enact/env/py/enve.lock', ...)
+        # matches between warm-cache-live-*-migrations and e2e:test shards.
+        self.assertIn('".enact/env/py"', e2e_text)
+
+    def test_py_and_e2e_enve_locks_match_pg_and_ch_versions(self) -> None:
+        env_root = _OVERLAY / ".enact" / "env"
+        py_lock = json.loads((env_root / "py" / "enve.lock").read_text(encoding="utf-8"))
+        e2e_lock = json.loads((env_root / "e2e" / "enve.lock").read_text(encoding="utf-8"))
+
+        def _extract_versions(lock_doc: dict, plat: str) -> tuple[str, str]:
+            names = [c["hash_name"] for c in lock_doc["platforms"][plat]["closures"]]
+            pg = next((re.search(r"-postgresql-(\d+)\.", n).group(1) for n in names if re.search(r"-postgresql-(\d+)\.", n)), "")
+            ch = next((re.search(r"-clickhouse-(\d+\.\d+)\.", n).group(1) for n in names if re.search(r"-clickhouse-(\d+\.\d+)\.", n)), "")
+            return pg, ch
+
+        for plat in ("x86_64-linux", "aarch64-linux"):
+            py_pg, py_ch = _extract_versions(py_lock, plat)
+            e2e_pg, e2e_ch = _extract_versions(e2e_lock, plat)
+            self.assertTrue(py_pg and py_ch, f"Missing PG/CH versions in py/enve.lock for {plat}")
+            self.assertEqual((py_pg, py_ch), (e2e_pg, e2e_ch), f"PG/CH version drift between py and e2e on {plat}")
+
+    def test_ch_seed_files_rotate_ch_key_and_oversized_seed_table_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            _write(repo / "uv.lock", '[[package]]\nname = "infi-clickhouse-orm"\nversion = "2.1.3"\n')
+            _write(repo / "infra" / "clickhouse" / "config.xml", "<clickhouse/>\n")
+            _write(repo / "posthog" / "clickhouse" / "migrations" / "0001_initial.py", "operations = []\n")
+            _write(repo / "posthog" / "models" / "exchange_rate" / "historical.csv", "2020-01-01,EUR,0.89\n")
+
+            k1 = _LMC.compute_ch_key(repo, "26.9.5.2")
+            nm1 = _LMC.compute_ch_non_migration_hash(repo, "26.9.5.2")
+            _write(repo / "posthog" / "models" / "exchange_rate" / "historical.csv", "2020-01-01,EUR,0.91\n")
+            k2 = _LMC.compute_ch_key(repo, "26.9.5.2")
+            nm2 = _LMC.compute_ch_non_migration_hash(repo, "26.9.5.2")
+            self.assertNotEqual(k1, k2)
+            self.assertNotEqual(nm1, nm2)
+
+            orig_query = _LMC.ch_http_query
+            orig_max = _LMC.MAX_SEED_TABLE_ROWS
+            try:
+                _LMC.MAX_SEED_TABLE_ROWS = 100
+
+                def _fake_query(url, sql, **kw):
+                    if "system.tables" in sql:
+                        return json.dumps(
+                            {
+                                "data": [
+                                    {
+                                        "name": "exchange_rate",
+                                        "engine": "ReplacingMergeTree",
+                                        "create_table_query": "CREATE TABLE db.exchange_rate (x Int32) ENGINE=MergeTree ORDER BY x",
+                                        "total_rows": 500,
+                                    }
+                                ]
+                            }
+                        ).encode("utf-8")
+                    return b'{"package_name":"posthog.clickhouse.migrations","module_name":"0001_initial"}\n'
+
+                _LMC.ch_http_query = _fake_query
+                with self.assertRaisesRegex(RuntimeError, "exchange_rate.*500.*MAX_SEED_TABLE_ROWS"):
+                    _LMC.capture_ch_snapshot(
+                        Path(d) / "snaps",
+                        repo,
+                        k2,
+                        "26.9.5.2",
+                        "http://127.0.0.1:8123",
+                        "db",
+                        "wk_",
+                        "127.0.0.1:9092",
+                        "default",
+                        "",
+                    )
+            finally:
+                _LMC.ch_http_query = orig_query
+                _LMC.MAX_SEED_TABLE_ROWS = orig_max
+
+    def test_ch_schema_support_globs_cover_outer_key_e2e_scope_and_reject_stale_base_on_sql_edit(self) -> None:
+        ci_text = (_OVERLAY / ".enact" / "ci.cue").read_text(encoding="utf-8")
+        e2e_text = (_OVERLAY / ".enact" / "comp_e2e.cue").read_text(encoding="utf-8")
+        start = ci_text.find('"live-ch-migrations":')
+        assert start != -1
+        open_idx = ci_text.find("{", start)
+        depth = 0
+        block = ""
+        for idx in range(open_idx, len(ci_text)):
+            if ci_text[idx] == "{":
+                depth += 1
+            elif ci_text[idx] == "}":
+                depth -= 1
+                if depth == 0:
+                    block = ci_text[open_idx : idx + 1]
+                    break
+        outer_ch_patterns = set(re.findall(r'"((?:[^"\\]|\\.)*)"', block))
+        missing_outer = [g for g in _LMC.CH_SCHEMA_SUPPORT_GLOBS if g not in outer_ch_patterns]
+        self.assertEqual(missing_outer, [], f"CH_SCHEMA_SUPPORT_GLOBS missing from outer live-ch-migrations.key: {missing_outer}")
+
+        e2e_includes = set(re.findall(r'"((?:[^"\\]|\\.)*)"', e2e_text))
+        for g in _LMC.CH_SCHEMA_SUPPORT_GLOBS:
+            if g.startswith("products/"):
+                self.assertIn(g, e2e_includes, f"products CH key glob {g!r} missing from e2e.workspace_scope.include")
+
+        # Editing posthog/models/event/sql.py must rotate exact CH key AND reject select_ch_base (stale base).
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            snaps = tmp / "snaps"
+            _write(repo / "uv.lock", '[[package]]\nname = "infi-clickhouse-orm"\nversion = "2.1.3"\n')
+            _write(repo / "infra" / "clickhouse" / "config.xml", "<clickhouse/>\n")
+            _write(repo / "posthog" / "clickhouse" / "migrations" / "0001_initial.py", "from posthog.models.event.sql import EVENTS_TABLE_SQL\noperations = []\n")
+            _write(repo / "posthog" / "models" / "event" / "sql.py", "EVENTS_TABLE_SQL = 'CREATE TABLE events (x Int32) ENGINE=MergeTree ORDER BY x'\n")
+
+            k1 = _LMC.compute_ch_key(repo, "26.9.5.2")
+            nm1 = _LMC.compute_ch_non_migration_hash(repo, "26.9.5.2")
+            applied = [["posthog.clickhouse.migrations", "0001_initial"]]
+            _LMC.publish_generation(
+                snaps / "ch-v1",
+                _LMC.CH_FORMAT_PREFIX,
+                k1,
+                "ch26.9",
+                {
+                    "ddl.json": b'{"database_ddl":"","statements":[]}',
+                    "migrations.json": json.dumps(
+                        {
+                            "ch_major_minor": "26.9",
+                            "applied": applied,
+                            "applied_hashes": _LMC.build_ch_applied_hashes(repo, applied),
+                            "non_migration_hash": nm1,
+                            "applied_jsonl": "",
+                        }
+                    ).encode("utf-8"),
+                    "seed_rows.json.gz": gzip.compress(b"{}"),
+                },
+            )
+            self.assertIsNotNone(_LMC.select_ch_base(snaps / "ch-v1", repo, "26.9.5.2"))
+
+            # Edit column in posthog/models/event/sql.py -> key rotates and select_ch_base returns None!
+            _write(repo / "posthog" / "models" / "event" / "sql.py", "EVENTS_TABLE_SQL = 'CREATE TABLE events (x Int32, y String) ENGINE=MergeTree ORDER BY x'\n")
+            k2 = _LMC.compute_ch_key(repo, "26.9.5.2")
+            self.assertNotEqual(k1, k2)
+            self.assertIsNone(_LMC.select_ch_base(snaps / "ch-v1", repo, "26.9.5.2"))
+
+        # When run inside an actual PostHog repo (or via POSTHOG_REPO_ROOT), AST-walk 2 levels deep
+        # from all ClickHouse migrations and assert 0 missing direct or 2nd-level DDL imports.
+        candidate_repo = Path(os.environ.get("POSTHOG_REPO_ROOT", ""))
+        if not candidate_repo.is_dir():
+            for cand in (Path.cwd(), _OVERLAY.parent.parent.parent):
+                if (cand / "posthog" / "clickhouse" / "migrations").is_dir():
+                    candidate_repo = cand
+                    break
+        if candidate_repo.is_dir() and (candidate_repo / "posthog" / "clickhouse" / "migrations").is_dir():
+            import ast
+
+            repo_root = candidate_repo.resolve()
+            inner = {p.resolve() for p in list(_LMC.ch_migration_files(repo_root)) + list(_LMC.ch_seed_files(repo_root))}
+
+            def _resolve_mod(name: str) -> Path | None:
+                base = repo_root / Path(*name.split("."))
+                for c in (base.with_suffix(".py"), base / "__init__.py"):
+                    if c.is_file():
+                        return c.resolve()
+                return None
+
+            def _imports_of(path: Path) -> set[Path]:
+                out: set[str] = set()
+                try:
+                    tree = ast.parse(path.read_text(encoding="utf-8"))
+                except (OSError, SyntaxError):
+                    return set()
+                pk = path.relative_to(repo_root).parent.parts
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Import):
+                        out |= {a.name for a in node.names}
+                    elif isinstance(node, ast.ImportFrom):
+                        base = (
+                            ".".join(pk[: len(pk) - node.level + 1] + ((node.module,) if node.module else ()))
+                            if node.level
+                            else (node.module or "")
+                        )
+                        out.add(base)
+                        out |= {f"{base}.{a.name}" for a in node.names}
+                return {r for r in (_resolve_mod(n) for n in out) if r is not None}
+
+            def _has_ddl(path: Path) -> bool:
+                txt = path.read_text(encoding="utf-8", errors="ignore")
+                return any(k in txt for k in ("CREATE TABLE", "CREATE MATERIALIZED", "ALTER TABLE", "INSERT INTO", "ENGINE", "SELECT"))
+
+            migs = set(p.resolve() for p in _LMC.ch_migration_files(repo_root))
+            d1 = set().union(*(_imports_of(p) for p in migs)) - migs
+            d2 = set().union(*(_imports_of(p) for p in d1 if _has_ddl(p))) - d1 - migs
+            missing_d1 = sorted(str(p.relative_to(repo_root)) for p in (d1 - inner))
+            missing_d2_sql = sorted(
+                str(p.relative_to(repo_root))
+                for p in (d2 - inner)
+                if _has_ddl(p) and ("sql" in p.name or "clickhouse" in str(p))
+            )
+            self.assertEqual(missing_d1, [], f"Direct CH migration imports missing from inner key: {missing_d1}")
+            self.assertEqual(missing_d2_sql, [], f"2nd-level SQL imports missing from inner key: {missing_d2_sql}")
+
+
+if __name__ == "__main__":
+    unittest.main()

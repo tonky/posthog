@@ -410,7 +410,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"frontend--build_extras":{"job":"frontend:build_extras","paths":".enact/state/frontend-dist-extras\n.enact/state/outputs/frontend--build_extras.key\n.enact/state/outputs/frontend--build_extras.manifest-v1.json","arch_independent":true},"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -593,6 +593,24 @@ jobs:
           path: |-
             share/GeoLite2-City.mmdb
             share/GeoLite2-City.json
+      - name: Restore Cache [Live ClickHouse migration snapshots]
+        id: cache_live_ch_migrations
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',live-ch-migrations,')
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', '.enact/e2e/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py', 'posthog/clickhouse/*.py', 'posthog/clickhouse/client/*.py', 'posthog/clickhouse/logs/*.py', 'posthog/clickhouse/metrics/*.py', 'posthog/clickhouse/preaggregation/*.py', 'posthog/clickhouse/traces/*.py', 'ee/clickhouse/materialized_columns/*.py', 'posthog/models/*/sql*.py', 'posthog/models/raw_sessions/*.py', 'posthog/models/exchange_rate/*', 'posthog/models/channel_type/*', 'posthog/models/flag_evaluations/*', 'posthog/models/event/new_events_schema.py', 'posthog/models/web_preaggregated/*', 'posthog/exchange_rate_constants.py', 'posthog/raw_sessions_v3_ad_ids.py', 'posthog/models/ai/pg_embeddings.py', 'posthog/models/ai_events/person_shims.py', 'posthog/models/usage_ingestion/billing_usage_records.py', 'posthog/heatmaps/sql.py', 'posthog/hogql/escape_sql.py', 'posthog/kafka_client/topics.py', 'posthog/run_mode.py', 'posthog/settings/__init__.py', 'posthog/settings/data_stores.py', 'posthog/settings/kafka.py', 'posthog/utils.py', 'posthog/__init__.py', 'products/*/backend/sql.py', 'products/*/backend/models/sql.py', 'products/*/backend/models/*_sql.py', 'products/*/backend/sql/*.py', 'products/*/backend/facade/clickhouse.py', 'products/error_tracking/backend/embedding.py', 'products/error_tracking/backend/indexed_embedding.py', 'products/event_definitions/backend/models/property_definition.py', 'products/ai_observability/backend/facade/limits.py') }}
+          path: ~/.cache/enact/snapshots/ch-v1
+          restore-keys: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [Live Postgres migration snapshots]
+        id: cache_live_pg_migrations
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',live-pg-migrations,')
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          path: ~/.cache/enact/snapshots/live-v1
+          restore-keys: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-
       - name: Download the Selected CI History
         id: history-download
         if: steps.history-host.outputs.ready != 'true'
@@ -660,6 +678,42 @@ jobs:
         ENACT_HANDOFF_ARTIFACT: ${{ inputs.history_input_artifact }}
     - wait: outputs-remote
     - parallel:
+      - name: Restore Built Outputs (e2e_build:build)
+        id: outputs-e2e_build--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['e2e_build--build'] != '' && steps.outputs-host.outputs['e2e_build--build'] != 'true' && steps.outputs-remote.outputs['e2e_build--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-e2e_build--build-${{ runner.os }}-${{ runner.arch }}-${{ fromJson(steps.plan.outputs.output_keys)['e2e_build--build'] }}
+          path: |-
+            nodejs/dist
+            nodejs/dist/.enact-build-key
+            common/replay-headless/dist
+            .enact/state/live-bin/e2e
+            .enact/state/outputs/e2e_build--build.key
+            .enact/state/outputs/e2e_build--build.manifest-v1.json
+      - name: Restore Built Outputs (frontend:build)
+        id: outputs-frontend--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build'] != '' && steps.outputs-host.outputs['frontend--build'] != 'true' && steps.outputs-remote.outputs['frontend--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-frontend--build-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['frontend--build'] }}
+          path: |-
+            frontend/dist
+            .enact/state/outputs/frontend--build.key
+            .enact/state/outputs/frontend--build.manifest-v1.json
+      - name: Restore Built Outputs (frontend:build_extras)
+        id: outputs-frontend--build_extras
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] != '' && steps.outputs-host.outputs['frontend--build_extras'] != 'true' && steps.outputs-remote.outputs['frontend--build_extras'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-frontend--build_extras-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] }}
+          path: |-
+            .enact/state/frontend-dist-extras
+            .enact/state/outputs/frontend--build_extras.key
+            .enact/state/outputs/frontend--build_extras.manifest-v1.json
       - name: Restore Built Outputs (nodejs_addons:build)
         id: outputs-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' }}
@@ -675,6 +729,35 @@ jobs:
             rust/ai-research/replay-core-v4-node/dist
             .enact/state/outputs/nodejs_addons--build.key
             .enact/state/outputs/nodejs_addons--build.manifest-v1.json
+      - name: Restore Built Outputs (plugin_transpiler:build)
+        id: outputs-plugin_transpiler--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['plugin_transpiler--build'] != '' && steps.outputs-host.outputs['plugin_transpiler--build'] != 'true' && steps.outputs-remote.outputs['plugin_transpiler--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-plugin_transpiler--build-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['plugin_transpiler--build'] }}
+          path: |-
+            common/plugin_transpiler/dist
+            common/plugin_transpiler/dist/.enact-build-key
+            .enact/state/outputs/plugin_transpiler--build.key
+            .enact/state/outputs/plugin_transpiler--build.manifest-v1.json
+      - name: Restore Built Outputs (quill:build)
+        id: outputs-quill--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['quill--build'] != '' && steps.outputs-host.outputs['quill--build'] != 'true' && steps.outputs-remote.outputs['quill--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-quill--build-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['quill--build'] }}
+          path: |-
+            packages/quill/packages/quill/dist
+            packages/quill/packages/tokens/dist
+            packages/quill/packages/primitives/dist
+            packages/quill/packages/components/dist
+            packages/quill/packages/charts/dist
+            packages/quill/packages/blocks/dist
+            packages/quill/packages/quill/dist/.enact-build-key
+            .enact/state/outputs/quill--build.key
+            .enact/state/outputs/quill--build.manifest-v1.json
       - name: Restore Built Outputs (test_db:template)
         id: outputs-test_db--template
         if: ${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true' }}
@@ -700,10 +783,34 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         set -eu
-        for slug in nodejs_addons--build test_db--template; do
+        for slug in e2e_build--build frontend--build frontend--build_extras nodejs_addons--build plugin_transpiler--build quill--build test_db--template; do
           rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
         done
     - parallel:
+      - name: Restore Built Outputs Artifact (e2e_build:build)
+        id: outputs-artifact-e2e_build--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['e2e_build--build'] != '' && steps.outputs-host.outputs['e2e_build--build'] != 'true' && steps.outputs-remote.outputs['e2e_build--build'] != 'true' && (steps.outputs-e2e_build--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['e2e_build--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-e2e_build--build-${{ runner.os }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/enact-outputs-e2e_build--build
+      - name: Restore Built Outputs Artifact (frontend:build)
+        id: outputs-artifact-frontend--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build'] != '' && steps.outputs-host.outputs['frontend--build'] != 'true' && steps.outputs-remote.outputs['frontend--build'] != 'true' && (steps.outputs-frontend--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['frontend--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-frontend--build-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-frontend--build
+      - name: Restore Built Outputs Artifact (frontend:build_extras)
+        id: outputs-artifact-frontend--build_extras
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] != '' && steps.outputs-host.outputs['frontend--build_extras'] != 'true' && steps.outputs-remote.outputs['frontend--build_extras'] != 'true' && (steps.outputs-frontend--build_extras.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['frontend--build_extras'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-frontend--build_extras-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-frontend--build_extras
       - name: Restore Built Outputs Artifact (nodejs_addons:build)
         id: outputs-artifact-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' && (steps.outputs-nodejs_addons--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['nodejs_addons--build'] != 'true') }}
@@ -712,6 +819,22 @@ jobs:
         with:
           name: enact-outputs-nodejs_addons--build-${{ runner.os }}-${{ runner.arch }}
           path: ${{ runner.temp }}/enact-outputs-nodejs_addons--build
+      - name: Restore Built Outputs Artifact (plugin_transpiler:build)
+        id: outputs-artifact-plugin_transpiler--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['plugin_transpiler--build'] != '' && steps.outputs-host.outputs['plugin_transpiler--build'] != 'true' && steps.outputs-remote.outputs['plugin_transpiler--build'] != 'true' && (steps.outputs-plugin_transpiler--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['plugin_transpiler--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-plugin_transpiler--build-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-plugin_transpiler--build
+      - name: Restore Built Outputs Artifact (quill:build)
+        id: outputs-artifact-quill--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['quill--build'] != '' && steps.outputs-host.outputs['quill--build'] != 'true' && steps.outputs-remote.outputs['quill--build'] != 'true' && (steps.outputs-quill--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['quill--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-quill--build-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-quill--build
       - name: Restore Built Outputs Artifact (test_db:template)
         id: outputs-artifact-test_db--template
         if: ${{ fromJson(steps.plan.outputs.output_keys)['test_db--template'] != '' && steps.outputs-host.outputs['test_db--template'] != 'true' && steps.outputs-remote.outputs['test_db--template'] != 'true' && (steps.outputs-test_db--template.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['test_db--template'] != 'true') }}
@@ -720,6 +843,30 @@ jobs:
         with:
           name: enact-outputs-test_db--template-${{ runner.os }}
           path: ${{ runner.temp }}/enact-outputs-test_db--template
+    - name: Retry Built Outputs Artifact (e2e_build:build)
+      id: outputs-artifact-retry-e2e_build--build
+      if: ${{ steps.outputs-artifact-e2e_build--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-e2e_build--build-${{ runner.os }}-${{ runner.arch }}
+        path: ${{ runner.temp }}/enact-outputs-retry-e2e_build--build
+    - name: Retry Built Outputs Artifact (frontend:build)
+      id: outputs-artifact-retry-frontend--build
+      if: ${{ steps.outputs-artifact-frontend--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-frontend--build-${{ runner.os }}
+        path: ${{ runner.temp }}/enact-outputs-retry-frontend--build
+    - name: Retry Built Outputs Artifact (frontend:build_extras)
+      id: outputs-artifact-retry-frontend--build_extras
+      if: ${{ steps.outputs-artifact-frontend--build_extras.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-frontend--build_extras-${{ runner.os }}
+        path: ${{ runner.temp }}/enact-outputs-retry-frontend--build_extras
     - name: Retry Built Outputs Artifact (nodejs_addons:build)
       id: outputs-artifact-retry-nodejs_addons--build
       if: ${{ steps.outputs-artifact-nodejs_addons--build.outcome == 'failure' }}
@@ -728,6 +875,22 @@ jobs:
       with:
         name: enact-outputs-nodejs_addons--build-${{ runner.os }}-${{ runner.arch }}
         path: ${{ runner.temp }}/enact-outputs-retry-nodejs_addons--build
+    - name: Retry Built Outputs Artifact (plugin_transpiler:build)
+      id: outputs-artifact-retry-plugin_transpiler--build
+      if: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-plugin_transpiler--build-${{ runner.os }}
+        path: ${{ runner.temp }}/enact-outputs-retry-plugin_transpiler--build
+    - name: Retry Built Outputs Artifact (quill:build)
+      id: outputs-artifact-retry-quill--build
+      if: ${{ steps.outputs-artifact-quill--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-quill--build-${{ runner.os }}
+        path: ${{ runner.temp }}/enact-outputs-retry-quill--build
     - name: Retry Built Outputs Artifact (test_db:template)
       id: outputs-artifact-retry-test_db--template
       if: ${{ steps.outputs-artifact-test_db--template.outcome == 'failure' }}
@@ -741,13 +904,28 @@ jobs:
       run: |-
         set -eu
         _i(){ s="$RUNNER_TEMP/enact-outputs-$1"; r="$RUNNER_TEMP/enact-outputs-retry-$1"; if [ "$2" = success ]; then [ -d "$s" ] && [ -n "$(ls -A "$s" 2>/dev/null)" ] && cp -a "$s"/. .; elif [ "$3" = success ]; then [ -d "$r" ] && [ -n "$(ls -A "$r" 2>/dev/null)" ] && cp -a "$r"/. .; fi; rm -rf "$s" "$r"; }
-        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
-        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
+        _i e2e_build--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
+        _i frontend--build "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
+        _i frontend--build_extras "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
+        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
+        _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_4:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_4:-}"
+        _i quill--build "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
+        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_6:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_6:-}"
       env:
-        ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-test_db--template.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
+        ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-e2e_build--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-frontend--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-frontend--build_extras.outcome }}
+        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-quill--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_6: ${{ steps.outputs-artifact-test_db--template.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-e2e_build--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-frontend--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-frontend--build_extras.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_6: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
     - name: Require Built Outputs
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: enact ci host-outputs require
@@ -967,7 +1145,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck enve_locks hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck quill-build rust_capture rust_common rust_services test_db
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck e2e e2e_build enve_locks frontend-build frontend-build_extras hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck plugin_transpiler quill-build rust_capture rust_common rust_services test_db
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}

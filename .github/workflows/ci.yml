@@ -115,6 +115,58 @@ env:
   UV_CACHE_DIR: /tmp/.cache/uv
   XDG_CACHE_HOME: /tmp/.cache
 jobs:
+  build-outputs-e2e_build--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (e2e_build:build)
+    needs:
+    - detect
+    - build-outputs-nodejs_addons--build
+    - build-outputs-plugin_transpiler--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_e2e_build__build != '{"include":[]}' && needs.detect.outputs.builds_e2e_build__build != '[]' && needs.detect.outputs.builds_e2e_build__build != '' }}
+    uses: ./.github/workflows/ci-build.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_e2e_build__build }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
+  build-outputs-frontend--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (frontend:build)
+    needs:
+    - detect
+    - build-outputs-quill--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_frontend__build != '{"include":[]}' && needs.detect.outputs.builds_frontend__build != '[]' && needs.detect.outputs.builds_frontend__build != '' }}
+    uses: ./.github/workflows/ci-build.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_frontend__build }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
+  build-outputs-frontend--build_extras:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (frontend:build_extras)
+    needs:
+    - detect
+    - build-outputs-quill--build
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.builds_frontend__build_extras != '{"include":[]}' && needs.detect.outputs.builds_frontend__build_extras != '[]' && needs.detect.outputs.builds_frontend__build_extras != '' }}
+    uses: ./.github/workflows/ci-build.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_frontend__build_extras }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
   build-outputs-nodejs_addons--build:
     permissions:
       actions: read
@@ -128,6 +180,38 @@ jobs:
       control_checkout_sha: ${{ inputs.control_checkout_sha }}
       control_pin_required: ${{ inputs.control_pin_required }}
       matrix: ${{ needs.detect.outputs.builds_nodejs_addons__build }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
+  build-outputs-plugin_transpiler--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (plugin_transpiler:build)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_plugin_transpiler__build != '{"include":[]}' && needs.detect.outputs.builds_plugin_transpiler__build != '[]' && needs.detect.outputs.builds_plugin_transpiler__build != '' }}
+    uses: ./.github/workflows/ci-build-root.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_plugin_transpiler__build }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+    secrets: inherit
+  build-outputs-quill--build:
+    permissions:
+      actions: read
+      contents: read
+    name: Build Outputs (quill:build)
+    needs:
+    - detect
+    if: ${{ needs.detect.outputs.builds_quill__build != '{"include":[]}' && needs.detect.outputs.builds_quill__build != '[]' && needs.detect.outputs.builds_quill__build != '' }}
+    uses: ./.github/workflows/ci-build-root.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      matrix: ${{ needs.detect.outputs.builds_quill__build }}
       plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
       plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
     secrets: inherit
@@ -152,15 +236,47 @@ jobs:
     env:
       ENACT_JOB_SPARSE_CONE: |-
         .enact
+        .enact/e2e
+        .enact/e2e-frontend-shims
+        .enact/env/e2e
+        .enact/env/py
+        .enact/vitest
         .github
         bin
         bin/download-mmdb
+        common
+        conftest.py
         cue.mod
+        docker
+        ee
         enve
+        frontend
+        infra
+        manage.py
+        nodejs
+        package.json
+        packages
+        packages/owners-yaml
+        packages/personhog-proto
+        patches
+        playwright
+        pnpm-lock.yaml
+        pnpm-workspace.yaml
+        posthog
         posthog/cloud_utils.py
         posthog/conftest.py
+        products
+        proto
+        pyproject.toml
+        rust
+        services/mcp
+        showcase
         showcase/pytest_plugins/pytest_attested_exclusions.py
         showcase/scripts/collection_identity.py
+        tools/hogli
+        tools/hogli-commands
+        tools/openapi-codegen
+        uv.lock
       ENACT_OBSERVATIONS_ENABLED: "1"
     permissions:
       actions: read
@@ -169,8 +285,14 @@ jobs:
     runs-on: ${{ (github.event_name == 'workflow_dispatch' && inputs.placement_mode == 'hosted_only') && 'ubuntu-26.04' || (github.event_name == 'workflow_dispatch' && inputs.placement_mode == 'single_dedicated+hosted:ax102') && fromJson('["self-hosted","Linux","X64","tonky-ci","tonky-ci-c4m7g","ax102"]') || (github.event_name == 'workflow_dispatch' && inputs.placement_mode == 'single_dedicated+hosted:l7') && fromJson('["self-hosted","Linux","X64","tonky-ci","tonky-ci-c4m7g","l7"]') || (github.event_name == 'workflow_dispatch' && inputs.placement_mode == 'single_dedicated+hosted:mac1') && fromJson('["self-hosted","Linux","ARM64","tonky-ci","tonky-ci-c4m7g","mac1"]') || (github.event_name == 'workflow_dispatch' && inputs.placement_mode == 'single_dedicated+hosted:ibp8') && fromJson('["self-hosted","Linux","X64","tonky-ci","tonky-ci-c4m7g","ibp8"]') || (github.event_name == 'workflow_dispatch' && startsWith(inputs.placement_mode, 'single_dedicated+hosted:')) && 'ubuntu-26.04' || fromJson('["self-hosted","Linux","tonky-ci","tonky-ci-c4m7g"]') }}
     timeout-minutes: 10
     outputs:
+      builds_e2e_build__build: ${{ steps.diff.outputs.builds_e2e_build__build }}
+      builds_frontend__build: ${{ steps.diff.outputs.builds_frontend__build }}
+      builds_frontend__build_extras: ${{ steps.diff.outputs.builds_frontend__build_extras }}
       builds_nodejs_addons__build: ${{ steps.diff.outputs.builds_nodejs_addons__build }}
+      builds_plugin_transpiler__build: ${{ steps.diff.outputs.builds_plugin_transpiler__build }}
+      builds_quill__build: ${{ steps.diff.outputs.builds_quill__build }}
       builds_test_db__template: ${{ steps.diff.outputs.builds_test_db__template }}
+      built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8: ${{ steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 }}
       built_nodejs_addons__build_test_db__template: ${{ steps.diff.outputs.built_nodejs_addons__build_test_db__template }}
       built_test_db__template: ${{ steps.diff.outputs.built_test_db__template }}
       control_pr_head_sha: ${{ steps.control_restore.outputs.head_sha }}
@@ -656,6 +778,26 @@ jobs:
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_nodejs_addons__build" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_plugin_transpiler__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_plugin_transpiler__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_quill__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_quill__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="builds_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
           case "$role_val" in
             '{"include":[]}'|'[]'|'') ;;
@@ -664,6 +806,46 @@ jobs:
           [ -n "$role_val" ] || role_val='{"include":[]}'
           role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
           GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_test_db__template" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_e2e_build__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_e2e_build__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_frontend__build" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_frontend__build" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="builds_frontend__build_extras" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "builds_frontend__build_extras" --argjson ids "$role_ids" '.[$k] = $ids')
+          role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
+          GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
+          role_val=$(awk -F= -v k="built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
+          case "$role_val" in
+            '{"include":[]}'|'[]'|'') ;;
+            *) EMPTY_PLAN=false ;;
+          esac
+          [ -n "$role_val" ] || role_val='{"include":[]}'
+          role_ids=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | (.task_id // "__MISSING_TASK_ID__")]')
+          GATE_EXPECTED=$(printf '%s' "$GATE_EXPECTED" | jq -c --arg k "built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8" --argjson ids "$role_ids" '.[$k] = $ids')
           role_packed=$(printf '%s' "$role_val" | jq -c '[(.include // [])[] | select((.packed_members // []) | length > 0) | {key: (.task_id // ""), value: .packed_members}] | from_entries')
           GATE_PACKED_MEMBERS=$(printf '%s' "$GATE_PACKED_MEMBERS" | jq -c --argjson p "$role_packed" '. * $p')
           role_val=$(awk -F= -v k="built_nodejs_addons__build_test_db__template" '$1 == k { val = substr($0, length(k) + 2) } END { print val }' "$GITHUB_OUTPUT")
@@ -773,7 +955,7 @@ jobs:
         path: ${{ runner.temp }}/enact-key-index-observed.keys
         retention-days: "1"
     - name: Cache reach Handoff on the Receiving Host
-      if: steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}')
+      if: steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build_extras != '' && steps.diff.outputs.builds_frontend__build_extras != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}')
       continue-on-error: true
       run: enact ci handoff reach --publish --artifact "$ENACT_HANDOFF_ARTIFACT" --directory "$RUNNER_TEMP/enact-reach"
       env:
@@ -838,7 +1020,7 @@ jobs:
           retention-days: "30"
       - name: Hand the Reach Map to the Jobs
         id: upload_artifact_4
-        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
+        if: ${{ steps.diff.outputs.reach_map_ready == 'true' && steps.diff.outputs.needs_reach != 'false' && (steps.diff.outputs.matrix != '' && steps.diff.outputs.matrix != '{"include":[]}' || steps.diff.outputs.builds_nodejs_addons__build != '' && steps.diff.outputs.builds_nodejs_addons__build != '{"include":[]}' || steps.diff.outputs.builds_plugin_transpiler__build != '' && steps.diff.outputs.builds_plugin_transpiler__build != '{"include":[]}' || steps.diff.outputs.builds_quill__build != '' && steps.diff.outputs.builds_quill__build != '{"include":[]}' || steps.diff.outputs.builds_test_db__template != '' && steps.diff.outputs.builds_test_db__template != '{"include":[]}' || steps.diff.outputs.builds_e2e_build__build != '' && steps.diff.outputs.builds_e2e_build__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build != '' && steps.diff.outputs.builds_frontend__build != '{"include":[]}' || steps.diff.outputs.builds_frontend__build_extras != '' && steps.diff.outputs.builds_frontend__build_extras != '{"include":[]}' || steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '' && steps.diff.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '{"include":[]}' || steps.diff.outputs.built_nodejs_addons__build_test_db__template != '' && steps.diff.outputs.built_nodejs_addons__build_test_db__template != '{"include":[]}' || steps.diff.outputs.built_test_db__template != '' && steps.diff.outputs.built_test_db__template != '{"include":[]}') }}
         continue-on-error: true
         timeout-minutes: 2
         uses: actions/upload-artifact@v7
@@ -987,7 +1169,13 @@ jobs:
     - preflight
     - test
     - build-outputs-nodejs_addons--build
+    - build-outputs-plugin_transpiler--build
+    - build-outputs-quill--build
     - build-outputs-test_db--template
+    - build-outputs-e2e_build--build
+    - build-outputs-frontend--build
+    - build-outputs-frontend--build_extras
+    - test-built-e2e_build--build-frontend--build-frontend--build_ext-ac5ba8e8
     - test-built-nodejs_addons--build-test_db--template
     - test-built-test_db--template
     if: always() && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') && (github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.title == null || github.event.changes.body != null || github.event.changes.base != null)
@@ -1054,7 +1242,7 @@ jobs:
       run: |
         set -eu
         if [ -z "${ENACT_GATE_STAGES+set}" ]; then
-          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-nodejs_addons--build","kind":"matrix","detect_output":"builds_nodejs_addons__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":4,"job_key":"test-built-nodejs_addons--build-test_db--template","kind":"matrix","detect_output":"built_nodejs_addons__build_test_db__template"},{"idx":5,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
+          ENACT_GATE_STAGES='[{"idx":0,"job_key":"preflight","kind":"non_matrix","stage_work_key":"preflight"},{"idx":1,"job_key":"test","kind":"matrix","detect_output":"matrix"},{"idx":2,"job_key":"build-outputs-nodejs_addons--build","kind":"matrix","detect_output":"builds_nodejs_addons__build","is_build_producer":true},{"idx":3,"job_key":"build-outputs-plugin_transpiler--build","kind":"matrix","detect_output":"builds_plugin_transpiler__build","is_build_producer":true},{"idx":4,"job_key":"build-outputs-quill--build","kind":"matrix","detect_output":"builds_quill__build","is_build_producer":true},{"idx":5,"job_key":"build-outputs-test_db--template","kind":"matrix","detect_output":"builds_test_db__template","is_build_producer":true},{"idx":6,"job_key":"build-outputs-e2e_build--build","kind":"matrix","detect_output":"builds_e2e_build__build","is_build_producer":true},{"idx":7,"job_key":"build-outputs-frontend--build","kind":"matrix","detect_output":"builds_frontend__build","is_build_producer":true},{"idx":8,"job_key":"build-outputs-frontend--build_extras","kind":"matrix","detect_output":"builds_frontend__build_extras","is_build_producer":true},{"idx":9,"job_key":"test-built-e2e_build--build-frontend--build-frontend--build_ext-ac5ba8e8","kind":"matrix","detect_output":"built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8"},{"idx":10,"job_key":"test-built-nodejs_addons--build-test_db--template","kind":"matrix","detect_output":"built_nodejs_addons__build_test_db__template"},{"idx":11,"job_key":"test-built-test_db--template","kind":"matrix","detect_output":"built_test_db__template"}]'
         fi
         stage_eval_json=$(enact ci gate-verify --eval-stages --stages-spec-json "$ENACT_GATE_STAGES") || exit 1
         fail=$(printf '%s' "$stage_eval_json" | jq -r '.fail')
@@ -1397,18 +1585,24 @@ jobs:
         ENACT_GATE_EXPECTED_RECORDERS: "[\"enact-trace\"]"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"enve_locks\",\"hogvm-build\",\"hogvm-typecheck\",\"livestream\",\"mcp-lint\",\"nodejs_addons\",\"oauth_proxy-typecheck\",\"quill-build\",\"rust_capture\",\"rust_common\",\"rust_services\",\"test_db\"]"
+        ENACT_GATE_NON_RECORDING_SCOPES: "[\"agent_proxy-build\",\"agent_proxy-lint\",\"agent_proxy-typecheck\",\"credentials_service-build\",\"credentials_service-lint\",\"credentials_service-typecheck\",\"e2e\",\"e2e_build\",\"enve_locks\",\"frontend-build\",\"frontend-build_extras\",\"hogvm-build\",\"hogvm-typecheck\",\"livestream\",\"mcp-lint\",\"nodejs_addons\",\"oauth_proxy-typecheck\",\"plugin_transpiler\",\"quill-build\",\"rust_capture\",\"rust_common\",\"rust_services\",\"test_db\"]"
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ ((github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && needs.detect.outputs.dev_record_mode != 'off') && 'true' || 'false' }}
         ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_core\":\"any_declared\",\"base_core-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"base_models\":\"any_declared\",\"base_models-test\":\"any_declared\",\"base_temporal\":\"any_declared\",\"base_temporal-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_ai_observability\":\"any_declared\",\"py_ai_observability-test\":\"any_declared\",\"py_analytics_core\":\"any_declared\",\"py_analytics_core-test\":\"any_declared\",\"py_batch_exports\":\"any_declared\",\"py_batch_exports-test\":\"any_declared\",\"py_batch_exports_temporal\":\"any_declared\",\"py_batch_exports_temporal-test\":\"any_declared\",\"py_cdp\":\"any_declared\",\"py_cdp-test\":\"any_declared\",\"py_collab_workspace\":\"any_declared\",\"py_collab_workspace-test\":\"any_declared\",\"py_conversations\":\"any_declared\",\"py_conversations-test\":\"any_declared\",\"py_customer_analytics\":\"any_declared\",\"py_customer_analytics-test\":\"any_declared\",\"py_data_warehouse\":\"any_declared\",\"py_data_warehouse-test\":\"any_declared\",\"py_engineering_analytics\":\"any_declared\",\"py_engineering_analytics-test\":\"any_declared\",\"py_error_tracking\":\"any_declared\",\"py_error_tracking-test\":\"any_declared\",\"py_experiments\":\"any_declared\",\"py_experiments-test\":\"any_declared\",\"py_exports\":\"any_declared\",\"py_exports-test\":\"any_declared\",\"py_feature_flags\":\"any_declared\",\"py_feature_flags-test\":\"any_declared\",\"py_governance_security\":\"any_declared\",\"py_governance_security-test\":\"any_declared\",\"py_growth\":\"any_declared\",\"py_growth-test\":\"any_declared\",\"py_logs\":\"any_declared\",\"py_logs-test\":\"any_declared\",\"py_marketing_analytics\":\"any_declared\",\"py_marketing_analytics-test\":\"any_declared\",\"py_mcp_and_ai\":\"any_declared\",\"py_mcp_and_ai-test\":\"any_declared\",\"py_observability_alerts\":\"any_declared\",\"py_observability_alerts-test\":\"any_declared\",\"py_platform_products\":\"any_declared\",\"py_platform_products-test\":\"any_declared\",\"py_posthog_ai\":\"any_declared\",\"py_posthog_ai-test\":\"any_declared\",\"py_product_analytics\":\"any_declared\",\"py_product_analytics-test\":\"any_declared\",\"py_replay_vision\":\"any_declared\",\"py_replay_vision-test\":\"any_declared\",\"py_revenue_endpoints\":\"any_declared\",\"py_revenue_endpoints-test\":\"any_declared\",\"py_review_hog\":\"any_declared\",\"py_review_hog-test\":\"any_declared\",\"py_session_replay\":\"any_declared\",\"py_session_replay-test\":\"any_declared\",\"py_signals\":\"any_declared\",\"py_signals-test\":\"any_declared\",\"py_slack_app\":\"any_declared\",\"py_slack_app-test\":\"any_declared\",\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"py_tasks\":\"any_declared\",\"py_tasks-test\":\"any_declared\",\"py_visual_review\":\"any_declared\",\"py_visual_review-test\":\"any_declared\",\"py_warehouse_data\":\"any_declared\",\"py_warehouse_data-test\":\"any_declared\",\"py_warehouse_sources\":\"any_declared\",\"py_warehouse_sources-test\":\"any_declared\",\"py_warehouse_sources_catalog\":\"any_declared\",\"py_warehouse_sources_catalog-test\":\"any_declared\",\"py_web_analytics\":\"any_declared\",\"py_web_analytics-test\":\"any_declared\",\"py_wizard\":\"any_declared\",\"py_wizard-test\":\"any_declared\",\"py_workflows\":\"any_declared\",\"py_workflows-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_SCOPE_SUITES: ${{ needs.detect.outputs.recording_scope_suites || '{}' }}
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
+        ENACT_GATE_STAGE_10_RESULT: ${{ needs.test-built-nodejs_addons--build-test_db--template.result }}
+        ENACT_GATE_STAGE_11_RESULT: ${{ needs.test-built-test_db--template.result }}
         ENACT_GATE_STAGE_1_RESULT: ${{ needs.test.result }}
         ENACT_GATE_STAGE_2_RESULT: ${{ needs.build-outputs-nodejs_addons--build.result }}
-        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-test_db--template.result }}
-        ENACT_GATE_STAGE_4_RESULT: ${{ needs.test-built-nodejs_addons--build-test_db--template.result }}
-        ENACT_GATE_STAGE_5_RESULT: ${{ needs.test-built-test_db--template.result }}
+        ENACT_GATE_STAGE_3_RESULT: ${{ needs.build-outputs-plugin_transpiler--build.result }}
+        ENACT_GATE_STAGE_4_RESULT: ${{ needs.build-outputs-quill--build.result }}
+        ENACT_GATE_STAGE_5_RESULT: ${{ needs.build-outputs-test_db--template.result }}
+        ENACT_GATE_STAGE_6_RESULT: ${{ needs.build-outputs-e2e_build--build.result }}
+        ENACT_GATE_STAGE_7_RESULT: ${{ needs.build-outputs-frontend--build.result }}
+        ENACT_GATE_STAGE_8_RESULT: ${{ needs.build-outputs-frontend--build_extras.result }}
+        ENACT_GATE_STAGE_9_RESULT: ${{ needs.test-built-e2e_build--build-frontend--build-frontend--build_ext-ac5ba8e8.result }}
         ENACT_GATE_STAGE_WORK: ${{ needs.detect.outputs.stage_work }}
         ENACT_GATE_TESTED_COMMIT_SHA: ${{ github.sha }}
         ENACT_PLACEMENT_MODE: ${{ inputs.placement_mode }}
@@ -2155,7 +2349,13 @@ jobs:
     - preflight
     - test
     - build-outputs-nodejs_addons--build
+    - build-outputs-plugin_transpiler--build
+    - build-outputs-quill--build
     - build-outputs-test_db--template
+    - build-outputs-e2e_build--build
+    - build-outputs-frontend--build
+    - build-outputs-frontend--build_extras
+    - test-built-e2e_build--build-frontend--build-frontend--build_ext-ac5ba8e8
     - test-built-nodejs_addons--build-test_db--template
     - test-built-test_db--template
     if: "!cancelled()"
@@ -2369,6 +2569,45 @@ jobs:
       history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
       history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
       matrix: ${{ matrix.lane.matrix || needs.detect.outputs.matrix }}
+      matrix_release: ${{ matrix.lane.release }}
+      pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
+      pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
+      plan_artifact_id: ${{ needs.detect.outputs.plan_artifact_id }}
+      plan_sha256: ${{ needs.detect.outputs.plan_sha256 }}
+      reach_map_ready: ${{ needs.detect.outputs.reach_map_ready }}
+      recording_reach_artifact: ${{ needs.detect.outputs.recording_reach_artifact }}
+      recording_reach_ready: ${{ needs.detect.outputs.recording_reach_ready }}
+      shard_manifest_artifact_id: ${{ needs.detect.outputs.shard_manifest_artifact_id }}
+      warm_reach: ${{ inputs.warm_reach }}
+      workflow_closure_sha256: ${{ needs.detect.outputs.workflow_closure_sha256 }}
+    secrets: inherit
+  test-built-e2e_build--build-frontend--build-frontend--build_ext-ac5ba8e8:
+    permissions:
+      actions: read
+      contents: read
+    name: Run Tests after e2e_build:build, frontend:build, frontend:build_extras, test_db:template${{ matrix.lane.title }}
+    needs:
+    - detect
+    - build-outputs-nodejs_addons--build
+    - build-outputs-plugin_transpiler--build
+    - build-outputs-quill--build
+    - build-outputs-test_db--template
+    - build-outputs-e2e_build--build
+    - build-outputs-frontend--build
+    - build-outputs-frontend--build_extras
+    if: ${{ !cancelled() && !failure() && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '{"include":[]}' && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '[]' && needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 != '' && !(github.event_name == 'workflow_dispatch' && inputs.seed_caches == 'true') }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.detect.outputs.matrix_lanes || '{}').built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 || fromJson('{"lane":[{}]}') }}
+    uses: ./.github/workflows/ci-matrix.yml
+    with:
+      control_checkout_sha: ${{ inputs.control_checkout_sha }}
+      control_pin_required: ${{ inputs.control_pin_required }}
+      control_pr_head_sha: ${{ needs.detect.outputs.control_pr_head_sha }}
+      force_warm_suites: ${{ inputs.force_warm_suites }}
+      history_input_artifact: ${{ needs.detect.outputs.history_input_artifact }}
+      history_manifest_sha256: ${{ needs.detect.outputs.history_manifest_sha256 }}
+      matrix: ${{ matrix.lane.matrix || needs.detect.outputs.built_e2e_build__build_frontend__build_frontend__build_ext_ac5ba8e8 }}
       matrix_release: ${{ matrix.lane.release }}
       pin_reach_age_sha256: ${{ inputs.pin_reach_age_sha256 }}
       pin_reach_map_sha256: ${{ inputs.pin_reach_map_sha256 }}
@@ -2645,7 +2884,23 @@ jobs:
           ee/hogai/sandbox
           services/credentials-service
           posthog/integrations
+          nodejs
+          rust
+          proto
+          bin/turbo
+          common/hogvm
+          common/log-scrubbing
+          common/plugin_transpiler
+          common/replay-headless
+          common/replay-shared
+          package.json
+          pnpm-lock.yaml
+          pnpm-workspace.yaml
+          turbo.json
+          .enact/recorders/rust_footprint.py
+          .enact/env/nodejs-rust
           frontend
+          ee/frontend
           products
           packages
           common
@@ -2654,20 +2909,18 @@ jobs:
           posthog/hogql_queries/utils/breakdowns.py
           .agents/skills/modifying-taxonomic-filter/references/telemetry-contract.md
           playwright/playwright.quarantine.ts
+          playwright/utils
           services/mcp/src/tools/generated/logs.ts
+          services/mcp/src/ui-apps
+          services/mcp/tests
           services/mcp/schema/generated-tool-definitions.json
           common/hogvm/typescript
-          common/hogvm
           services/mcp
           frontend/package.json
           frontend/src/mocks/fixtures/api/projects/team_id/insights
           products/product_analytics/frontend/insights/funnels/shared
           packages/quill
           packages/llm-normalizer
-          nodejs
-          rust
-          proto
-          .enact/env/nodejs-rust
           posthog
           ee
           products/db_routing.yaml
@@ -2675,9 +2928,6 @@ jobs:
           packages/personhog-proto
           tools/hogli-commands
           tools/hogli
-          common/plugin_transpiler
-          common/replay-headless
-          common/replay-shared
           frontend/src/products.json
           frontend/public/services
           frontend/jest.quarantine.ts
@@ -2691,6 +2941,7 @@ jobs:
           tools/deploy-requirements
           services/oauth-proxy
           tools/openapi-codegen
+          common/esbuilder
           .github/scripts
           frontend/src/queries/schema.json
           services/mcp/schema
@@ -2708,6 +2959,12 @@ jobs:
           .enact/env/py-temporal
           dagster_cloud.yaml
           .dagster_home
+          playwright
+          showcase
+          .enact/env/e2e
+          .enact/e2e
+          .enact/e2e-frontend-shims
+          .enact/vitest
           frontend/src/scenes/settings/SettingsMap.tsx
           .enact/env/py-full
           nodejs/src/logs/parity/fixtures/modules
@@ -2847,7 +3104,7 @@ jobs:
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_ENVIRONMENT_DIRS: "[]"
         ENACT_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\",\"enve.cue\"]"
-        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
+        ENACT_JOB_SERVICES: azurite,clickhouse,dynamodb,etcd,kafka,maildev,postgres,redis,seaweedfs,seaweedfs-open,temporal,valkey-cluster
         ENACT_PREPARE_ENVIRONMENT_FILES: "[\".enact/env/node/enve.cue\",\".enact/env/py/enve.cue\",\"enve.cue\"]"
         ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
         ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
