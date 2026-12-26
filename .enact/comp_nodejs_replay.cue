@@ -20,6 +20,10 @@ pipeline: components: {
 		title:            "PostHog Node.js session replay"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]

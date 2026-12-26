@@ -17,6 +17,10 @@ pipeline: components: {
 		title:            "PostHog Node.js ingestion framework & common steps"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db"]
