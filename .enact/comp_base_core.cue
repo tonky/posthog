@@ -51,6 +51,8 @@ pipeline: components: {
 				"posthog/**/*_test.py",
 			]
 			exclude: [
+				// base_temporal provides the Temporal service.
+				"posthog/management/commands/test/test_rotate_temporal_schedule_encryption_key.py",
 				"posthog/api/**",
 				"posthog/hogql/**",
 				"posthog/hogql_queries/**",
@@ -71,11 +73,7 @@ pipeline: components: {
 			not_run: [
 				{
 					tests:  ["posthog/test/repo_invariants/**"]
-					reason: "Deferred to repo_invariants (scans full repo tree: .github, .depot, frontend, livestream)"
-				},
-				{
-					tests:  ["posthog/management/commands/test/test_rotate_temporal_schedule_encryption_key.py"]
-					reason: "Deferred to base_temporal (requires Temporal service)"
+					reason: "Not run here. Repository invariants require a full checkout."
 				},
 			]
 			fallback: "none"

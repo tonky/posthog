@@ -16,6 +16,7 @@ pipeline: components: {
 		watch_paths: [
 			"posthog/temporal/**",
 			"posthog/api/test/test_team_deletion.py",
+			"posthog/management/commands/test/test_rotate_temporal_schedule_encryption_key.py",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
@@ -46,6 +47,7 @@ pipeline: components: {
 				"posthog/temporal/**/test_*.py",
 				"posthog/temporal/**/*_test.py",
 				"posthog/api/test/test_team_deletion.py",
+				"posthog/management/commands/test/test_rotate_temporal_schedule_encryption_key.py",
 			]
 			// Helper modules matching test_*.py that collect 0 pytest items (withhold pass-reuse binding).
 			exclude: [
