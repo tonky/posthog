@@ -100,11 +100,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="60da5a57dd2460077c1f24f9a3cba9aba9a1cc0e93ae1e9b06b7a9bf896c9b18"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="65afa5a5adaad0dd382155f5423f173e1234ed1720128fb2ce2e59b62505a083"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.61"
+        tag="v0.1.0-dev.62"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -186,8 +186,49 @@ jobs:
         jq -e --arg fid "$filter_id" '(.filter_args_table | type == "object") and (.filter_args_table | has($fid))' "$plan_file" >/dev/null 2>&1 || die "Dangling filter_args_id '$filter_id' for task '$task_id'"
         jq -r --arg fid "$filter_id" '.filter_args_table[$fid]' "$plan_file" > "$filter_file"
         fi
+        has_enve_locks="false"
+        if jq -e '(.enve_locks | type == "object") and ((.enve_locks | length) > 0)' "$plan_file" >/dev/null 2>&1; then
+        lock_keys=$(jq -r --arg id "$task_id" '
+        def lock_for($p):
+        ($p | sub("^(\\./)+"; "")) as $t |
+        if ($t | endswith("enve.cue")) then ($t | sub("enve\\.cue$"; "enve.lock"))
+        elif ($t | contains("/")) then (($t | split("/")[:-1] | join("/")) + "/enve.lock")
+        else "enve.lock"
+        end;
+        .tasks[$id] as $t |
+        .enve_locks as $locks |
+        [
+        (if (($t.environment_file // "") | length) > 0 then
+        lock_for($t.environment_file)
+        else
+        "enve.lock",
+        (if (($t.component_dir // "") | length) > 0 and ($t.component_dir != ".") then
+        (($t.component_dir | sub("^(\\./)+"; "") | sub("/+$"; "")) + "/enve.lock")
+        else empty end)
+        end),
+        (($t.preparation_environment_files // [])[] | select(length > 0) | lock_for(.))
+        ] | unique[] | select($locks[.] != null)
+        ' "$plan_file")
+        if [ -n "$lock_keys" ]; then
+        mkdir -p "$plan_dir/enve-locks"; chmod 700 "$plan_dir/enve-locks" 2>/dev/null || true
+        while IFS= read -r lk; do
+        [ -n "$lk" ] || continue
+        case "$lk" in
+        /*|*\\*|*//*|..|../*|*/..|*/../*|.|./*|*/.|*/./*)
+        die "Refusing unsafe enve_locks key '$lk' in enact-plan.json" ;;
+        enve.lock|*/enve.lock) ;;
+        *) die "Refusing non-lock enve_locks key '$lk' in enact-plan.json" ;;
+        esac
+        dest="$plan_dir/enve-locks/$lk"
+        mkdir -p "$(dirname "$dest")"
+        jq -r --arg k "$lk" '.enve_locks[$k]' "$plan_file" > "$dest"
+        has_enve_locks="true"
+        done <<< "$lock_keys"
+        fi
+        fi
         {
         printf 'has_sparse_checkout=%s\n' "$has_sparse"
+        printf 'has_enve_locks=%s\n' "$has_enve_locks"
         jq -r --arg id "$task_id" '
         def b(x): if x then "true" else "false" end;
         .tasks[$id] as $t |
@@ -333,6 +374,24 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Pre-pull Dependencies via enve
+      id: enve_prepull
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.plan.outputs.has_enve_locks == 'true' && steps.plan.outputs.has_sparse_checkout == 'true' }}
+      continue-on-error: true
+      run: enact ci deps pull --component --remote signed --prepull-only --lock-root "$ENACT_PLAN_DIR/enve-locks"
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
+        ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
+        ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
+        ENACT_PLAN_DIR: ${{ runner.temp }}/enact-plan
+        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
+      background: true
     - name: Checkout Repository (sparse) from the Host Mirror
       id: host_checkout
       if: ${{ steps.runner_caches.outputs.host != '' }}
@@ -385,6 +444,7 @@ jobs:
       run: enact ci setup-runner
     - name: Pull Dependencies via enve
       id: enve_pull
+      if: ${{ steps.runner_caches.outputs.host != '' || steps.plan.outputs.has_enve_locks != 'true' || steps.plan.outputs.has_sparse_checkout != 'true' }}
       run: enact ci deps pull --component --remote signed
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
@@ -522,14 +582,6 @@ jobs:
         run: |-
           if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}" --py-skip "${ENACT_PY_SKIP:-}"; then
           echo "indexed-pack(python): hit"
-          if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
-          PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
-          if [ -n "$PY_ENV_FILE" ]; then
-          enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
-          else
-          enve run --locked -- uv venv --allow-existing .venv && enve run --locked -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
-          fi
-          fi
           else
           echo "indexed-pack(python): miss/error (falling back to cold path)"
           fi
@@ -757,9 +809,36 @@ jobs:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
     - wait: enve_pull
+    - wait: enve_prepull
+    - name: Verify Pre-pulled enve Dependencies
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.plan.outputs.has_enve_locks == 'true' && steps.plan.outputs.has_sparse_checkout == 'true' }}
+      run: enact ci deps pull --component --remote signed
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
+        ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
+        ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
+        ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_CACHE_CONCURRENCY: "16"
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' }}
       run: enact ci check-store
+    - name: Hydrate Python Virtualenv from Wheelhouse
+      id: hydrate-indexed-python
+      if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')
+      run: |-
+        if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
+        PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
+        if [ -n "$PY_ENV_FILE" ]; then
+        enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- sh -c 'uv venv --allow-existing .venv && uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt' || true
+        else
+        enve run --locked -- sh -c 'uv venv --allow-existing .venv && uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt' || true
+        fi
+        fi
     - name: Verify Shard Manifest Artifact ID
       id: shard-manifest-check
       if: steps.plan.outputs.shard_manifest_digest != ''
