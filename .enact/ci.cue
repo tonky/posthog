@@ -121,7 +121,7 @@ pipeline: schema.#Pipeline & {
 		dev_mode:            true
 		plan_artifact:       true
 		git_seed:            true
-		base_branch:         "onboard"
+		base_branch:         "onboard-lazy"
 		publish_environment: "enact-publisher"
 		detect:              {cpus: 4, memory_mb: 6144, prefer: "ax102"}
 		soft_placement:      {fallback_seconds: 15, ranked_fallback: true, weight_by_planned_host: true}
@@ -139,7 +139,7 @@ pipeline: schema.#Pipeline & {
 			public_url: "https://posthog-cache.tonky.dev"
 			public_key: "enve-r2-1:ckHPTeWVef6mba+1AwWHjKYCsUWKPfP9IXPm5YXNoHg="
 			repo:          "tonky/posthog"
-			branch:        "onboard"
+			branch:        "onboard-lazy"
 			indexed_packs: true
 			pnpm_max_concurrency: 16
 			pr: {
@@ -374,8 +374,8 @@ pipeline: schema.#Pipeline & {
 			services:    "on_demand"
 			concurrency: {scope: "branch", cancel_in_progress: true}
 			triggers: {
-				pull_request: branches: ["onboard"]
-				warm_branches: ["onboard"]
+				pull_request: branches: ["onboard-lazy"]
+				warm_branches: ["onboard-lazy"]
 			}
 			stages: [_preflightStage, _testStage]
 		}

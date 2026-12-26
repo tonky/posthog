@@ -409,7 +409,7 @@ jobs:
         id: restore-indexed-pnpm
         if: ${{ (steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript'))) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         run: |-
-          if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
+          if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
             echo "indexed-pack(pnpm): fallback(restore_error)"
           fi
         env:
@@ -427,7 +427,7 @@ jobs:
         id: restore-indexed-python
         if: ${{ (steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')) && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         run: |-
-          if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}" --py-skip "${ENACT_PY_SKIP:-}"; then
+          if enact ci indexed-pack python-restore --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}" --py-skip "${ENACT_PY_SKIP:-}"; then
           echo "indexed-pack(python): hit"
           if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
           PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
@@ -480,11 +480,11 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         CI_COMPONENT: ${{ steps.plan.outputs.component }}
-        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == 'onboard') && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == 'onboard-lazy') && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
-        ENACT_DEFAULT_BRANCH: onboard
+        ENACT_DEFAULT_BRANCH: onboard-lazy
         ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
         ENACT_MATRIX_COMMAND_FILE: ${{ runner.temp }}/enact-plan/command.sh
         ENACT_MAX_PARALLEL: ${{ steps.plan.outputs.max_parallel }}
@@ -495,7 +495,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
-        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy' }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
     - name: Diagnose Cgroup OOM on Failure
@@ -588,7 +588,7 @@ jobs:
           retention-days: "1"
       - name: Upload Observed Cache Keys
         id: upload_artifact_1
-        if: ${{ (always() && github.event_name == 'push' && github.ref_name == 'onboard') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
+        if: ${{ (always() && github.event_name == 'push' && github.ref_name == 'onboard-lazy') && !steps.skip.outputs.hit && steps.outputs-host-recover.outputs.cache-hit != 'true' }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
@@ -632,7 +632,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Copy Host-Cached Outputs for GitHub's Cache
       id: outputs-publish
-      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true') }}
+      if: ${{ success() && steps.outputs-host-lookup.outputs.cache-hit == 'true' && (steps.outputs-lookup.outputs.cache-hit != 'true' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy' && steps.outputs-remote-lookup.outputs.cache-hit != 'true') }}
       continue-on-error: true
       run: enact ci host-outputs restore-build
       env:
@@ -640,7 +640,7 @@ jobs:
         ENACT_OUTPUTS_PATHS: ${{ steps.plan.outputs.output_paths }}
     - name: Cache Built Outputs
       id: cache_outputs
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy' }}
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -648,7 +648,7 @@ jobs:
         path: ${{ steps.plan.outputs.output_paths }}
     - name: Verify Built Outputs Cached
       id: outputs_cached
-      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.cache_outputs.outcome == 'success' }}
+      if: ${{ success() && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy' && steps.cache_outputs.outcome == 'success' }}
       continue-on-error: true
       uses: actions/cache/restore@v6
       with:
@@ -657,7 +657,7 @@ jobs:
         path: ${{ steps.plan.outputs.output_paths }}
     - name: Pack Built Outputs for Publish
       id: outputs-pack-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') }}
+      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') }}
       run: enact ci host-outputs pack-publish
       env:
         ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
@@ -669,7 +669,7 @@ jobs:
         ENACT_RUN_ATTEMPT: ${{ github.run_attempt }}
     - name: Upload Built Outputs for Publish
       id: outputs-upload-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' }}
+      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' }}
       uses: actions/upload-artifact@v7
       with:
         compression-level: "0"
@@ -719,7 +719,7 @@ jobs:
         retention-days: "1"
     - name: Require Cross-Host Built Outputs
       id: outputs-require-cross-host
-      if: ${{ success() && !((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard') && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-verify.outputs.verified != 'true' }}
+      if: ${{ success() && !((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard-lazy') && (!steps.skip.outputs.hit || steps.outputs-lookup.outputs.cache-hit != 'true') && steps.outputs-upload-artifact.outcome != 'success' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && steps.outputs-remote-verify.outputs.verified != 'true' }}
       run: |-
         echo "::error::enact: built outputs were neither verified in R2 nor uploaded as a cross-host fallback artifact" >&2
         exit 1

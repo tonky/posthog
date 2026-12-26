@@ -3,7 +3,7 @@ name: posthog-onboard - Warm Hosted Caches
 on:
   push:
     branches:
-    - onboard
+    - onboard-lazy
   schedule:
   - cron: 0 3 * * 0
   workflow_dispatch:
@@ -53,7 +53,7 @@ jobs:
         enve
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/onboard' && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',probe-missing-outputs,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/onboard-lazy' && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',probe-missing-outputs,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
     runs-on:
     - self-hosted
     - Linux
@@ -212,7 +212,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard-lazy')) && (github.event_name == 'push' && (github.ref_name == 'onboard-lazy' || github.ref_name == 'onboard-lazy') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard-lazy' || github.ref_name == 'onboard-lazy')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -496,7 +496,7 @@ jobs:
           exit 1
         fi
     - name: Save Cache [GeoLite2 City MMDB database]
-      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard-lazy')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -508,7 +508,7 @@ jobs:
     name: Warm Git Seed Pack
     permissions:
       contents: read
-    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard-lazy')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -667,7 +667,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check git-blobs pack freshness
       id: fresh
-      run: enact ci indexed-pack check-fresh --scope "git-blobs-onboard" --max-age-secs 86400 --github-output
+      run: enact ci indexed-pack check-fresh --scope "git-blobs-onboard-lazy" --max-age-secs 86400 --github-output
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -682,7 +682,7 @@ jobs:
     - name: Warm prebuilt base git blobs pack
       id: warm-git-blobs
       if: steps.fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack git-blobs-warm --scope "git-blobs-onboard" --repo "."
+      run: enact ci indexed-pack git-blobs-warm --scope "git-blobs-onboard-lazy" --repo "."
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -768,7 +768,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check indexed cache freshness
       id: check-fresh
-      run: enact ci indexed-pack check-fresh --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --github-output --file ".enact/env/go/enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" --require-scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}"
+      run: enact ci indexed-pack check-fresh --scope "go-mod-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --github-output --file ".enact/env/go/enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" --require-scope "go-build-onboard-lazy-${{ runner.os }}-${{ runner.arch }}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -803,8 +803,8 @@ jobs:
       id: restore-prev-indexed-go
       if: steps.check-fresh.outputs.fresh != 'true'
       run: |-
-        (enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}" || true) &
-        (enact ci indexed-pack go-build-restore --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}" || true) &
+        (enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}" || true) &
+        (enact ci indexed-pack go-build-restore --scope "go-build-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}" || true) &
         wait
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
@@ -827,7 +827,7 @@ jobs:
     - name: Warm indexed Go module cache
       id: warm-indexed-go-mod
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack go-mod-warm --preserve-existing --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"
+      run: enact ci indexed-pack go-mod-warm --preserve-existing --scope "go-mod-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -849,7 +849,7 @@ jobs:
     - name: Warm indexed Go build cache
       id: warm-indexed-go-build
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack go-build-warm --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${GOCACHE:-/tmp/go-build}"
+      run: enact ci indexed-pack go-build-warm --scope "go-build-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --source "${GOCACHE:-/tmp/go-build}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -859,7 +859,7 @@ jobs:
     - name: Mark indexed cache fresh
       id: mark-fresh
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack mark-fresh --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --file ".enact/env/go/enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" || true
+      run: enact ci indexed-pack mark-fresh --scope "go-mod-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/go-mod/v1" --file ".enact/env/go/enve.lock" --file "livestream/go.mod" --file "livestream/go.sum" --file "products/tasks/services/egress-proxy/go.mod" --file "products/tasks/services/egress-proxy/go.sum" --file "tools/phrocs/go.mod" --file "tools/phrocs/go.sum" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -940,7 +940,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check indexed cache freshness
       id: check-fresh
-      run: enact ci indexed-pack check-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml"
+      run: enact ci indexed-pack check-fresh --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -959,7 +959,7 @@ jobs:
     - name: Restore previous indexed pnpm store
       id: restore-prev-indexed-pnpm
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store" || true
+      run: enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/pnpm-store" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -973,7 +973,7 @@ jobs:
     - name: Warm indexed pnpm store
       id: warm-indexed-pnpm
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack pnpm-warm --preserve-existing --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/pnpm-store"
+      run: enact ci indexed-pack pnpm-warm --preserve-existing --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/pnpm-store"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -983,7 +983,7 @@ jobs:
     - name: Mark indexed cache fresh
       id: mark-fresh
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack mark-fresh --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml" || true
+      run: enact ci indexed-pack mark-fresh --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file ".enact/env/node/enve.lock" --file "pnpm-lock.yaml" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1064,7 +1064,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check indexed cache freshness
       id: check-fresh
-      run: enact ci indexed-pack check-fresh --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "uv.lock" --file "services/stripe-mock/uv.lock"
+      run: enact ci indexed-pack check-fresh --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file "uv.lock" --file "services/stripe-mock/uv.lock"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1079,7 +1079,7 @@ jobs:
     - name: Restore previous indexed Python wheelhouse
       id: restore-prev-indexed-python
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" || true
+      run: enact ci indexed-pack python-restore --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1094,7 +1094,7 @@ jobs:
         for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
         if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
         done
-        enact ci indexed-pack python-warm --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/py-wheelhouse" $LOCK_ARGS
+        enact ci indexed-pack python-warm --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --source ".enact/state/py-wheelhouse" $LOCK_ARGS
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1104,7 +1104,7 @@ jobs:
     - name: Mark indexed cache fresh
       id: mark-fresh
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack mark-fresh --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "uv.lock" --file "services/stripe-mock/uv.lock" || true
+      run: enact ci indexed-pack mark-fresh --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file "uv.lock" --file "services/stripe-mock/uv.lock" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1186,7 +1186,7 @@ jobs:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
     - name: Check indexed cache freshness
       id: check-fresh
-      run: enact ci indexed-pack check-fresh --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file ".enact/env/rust/enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" --require-cargo-build "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}=warm-cmd-209ef1eb" --cargo-workspace-root "$PWD"
+      run: enact ci indexed-pack check-fresh --scope "cargo-sources-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --github-output --file ".enact/env/rust/enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" --require-cargo-build "cargo-build-rust-onboard-lazy-${{ runner.os }}-${{ runner.arch }}=warm-cmd-209ef1eb" --cargo-workspace-root "$PWD"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1221,8 +1221,8 @@ jobs:
       id: restore-prev-indexed-rust
       if: steps.check-fresh.outputs.fresh != 'true'
       run: |-
-        (enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}" || true) &
-        (enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --target "$PWD"/rust/target || true) &
+        (enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}" || true) &
+        (enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --target "$PWD"/rust/target || true) &
         wait
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
@@ -1237,7 +1237,7 @@ jobs:
     - name: Warm indexed Cargo sources
       id: warm-indexed-cargo-sources
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack cargo-warm --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --source "${CARGO_HOME:-$HOME/.cargo}"
+      run: enact ci indexed-pack cargo-warm --kind sources --scope "cargo-sources-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --source "${CARGO_HOME:-$HOME/.cargo}"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1252,7 +1252,7 @@ jobs:
         CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$indexed_cargo_target" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked --lib -p capture-apm-metrics -p capture-logs -p limiters -p common-s3 -p common-hypercache -p common-kafka -p common-redis' &&
         CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$indexed_cargo_target" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p affected-services -p common-dns -p keyed-stash -p common-cache -p common-ingestion-response -p posthog-replay-anonymizer' &&
         CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$indexed_cargo_target" enve run --locked -f "$GITHUB_WORKSPACE/.enact/env/rust/enve.cue" -- bash -c 'source showcase/scripts/rust_ci_env.sh && cd rust && cargo nextest run --no-run --locked -p common-alloc -p common-compression -p common-cookieless -p health -p hogvm -p common-ingestion-warnings -p lifecycle -p common-liveness -p common-log-redaction -p common-metrics -p posthog-symbol-data -p common-types' &&
-        enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --source "$indexed_cargo_target"
+        enact ci indexed-pack cargo-warm --kind build --scope "cargo-build-rust-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --source "$indexed_cargo_target"
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1262,7 +1262,7 @@ jobs:
     - name: Mark indexed cache fresh
       id: mark-fresh
       if: steps.check-fresh.outputs.fresh != 'true'
-      run: enact ci indexed-pack mark-fresh --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file ".enact/env/rust/enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" || true
+      run: enact ci indexed-pack mark-fresh --scope "cargo-sources-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --namespace "indexed-pack/v1" --file ".enact/env/rust/enve.lock" --file "rust/Cargo.lock" --file "rust/Cargo.toml" || true
       env:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID || env.R2_ACCESS_KEY_ID }}
         AWS_REGION: auto
@@ -1395,7 +1395,7 @@ jobs:
       id: restore-indexed-pnpm
       if: steps.runner_caches.outputs.host == ''
       run: |-
-        if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
+        if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
           echo "indexed-pack(pnpm): fallback(restore_error)"
         fi
       env:
@@ -1417,7 +1417,7 @@ jobs:
         for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
         if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
         done
-        if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
+        if enact ci indexed-pack python-restore --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
         echo "indexed-pack(python): hit"
         if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
         PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"

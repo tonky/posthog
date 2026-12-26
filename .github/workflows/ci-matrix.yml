@@ -463,7 +463,7 @@ jobs:
         id: restore-indexed-go-mod
         if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'go')
         run: |-
-          if enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-${{ runner.os }}-${{ runner.arch }}" --planned-go-mods "${ENACT_INDEXED_GO_MODS:-[]}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; then
+          if enact ci indexed-pack go-mod-restore --scope "go-mod-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --planned-go-mods "${ENACT_INDEXED_GO_MODS:-[]}" --gomodcache "${GOMODCACHE:-${GOPATH:-$HOME/go}/pkg/mod}"; then
             echo "indexed-pack(go-mod): hit"
           else
             echo "indexed-pack(go-mod): miss/error (falling back to cold path)"
@@ -483,7 +483,7 @@ jobs:
         id: restore-indexed-go-build
         if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'go')
         run: |-
-          if enact ci indexed-pack go-build-restore --scope "go-build-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}"; then
+          if enact ci indexed-pack go-build-restore --scope "go-build-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target "${GOCACHE:-/tmp/go-build}"; then
             echo "indexed-pack(go-build): hit"
           else
             echo "indexed-pack(go-build): miss/error (falling back to cold path)"
@@ -502,7 +502,7 @@ jobs:
         id: restore-indexed-pnpm
         if: steps.runner_caches.outputs.host == '' && (contains(steps.plan.outputs.technology, 'typescript') || contains(steps.plan.outputs.technology, 'javascript'))
         run: |-
-          if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
+          if ! enact ci indexed-pack pnpm-restore --scope "pnpm-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --pnpm-lock pnpm-lock.yaml --install-filters ${{ runner.environment == 'github-hosted' && '--max-concurrency 16' || '' }} --target ".enact/state/pnpm-store" --telemetry-out ".enact/state/pnpm-restore.json"; then
             echo "indexed-pack(pnpm): fallback(restore_error)"
           fi
         env:
@@ -520,7 +520,7 @@ jobs:
         id: restore-indexed-python
         if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'python')
         run: |-
-          if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}" --py-skip "${ENACT_PY_SKIP:-}"; then
+          if enact ci indexed-pack python-restore --scope "python-whl-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" --planned-uv-locks "${ENACT_INDEXED_UV_LOCKS:-[]}" --py-skip "${ENACT_PY_SKIP:-}"; then
           echo "indexed-pack(python): hit"
           if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
           PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
@@ -549,7 +549,7 @@ jobs:
         id: restore-indexed-cargo-sources
         if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'rust')
         run: |-
-          if enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}"; then
+          if enact ci indexed-pack cargo-restore --kind sources --scope "cargo-sources-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --target "${CARGO_HOME:-$HOME/.cargo}"; then
             echo "indexed-pack(cargo-sources): hit"
           else
             echo "indexed-pack(cargo-sources): miss/error (falling back to cold path)"
@@ -568,7 +568,7 @@ jobs:
         id: restore-indexed-cargo-build-rust
         if: steps.runner_caches.outputs.host == '' && contains(steps.plan.outputs.technology, 'rust') && contains(format(',{0},', steps.plan.outputs.cargo_targets), ',rust/target,')
         run: |-
-          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --target "$PWD"/rust/target; then
+          if enact ci indexed-pack cargo-restore --kind build --scope "cargo-build-rust-onboard-lazy-${{ runner.os }}-${{ runner.arch }}" --rustflags "${RUSTFLAGS:-}" --linker "${CARGO_TARGET_LINKER:-}" --workspace-root "$PWD" --command-kind "warm-cmd-209ef1eb" --target "$PWD"/rust/target; then
             echo "indexed-pack(cargo-build-rust): hit"
           else
             echo "indexed-pack(cargo-build-rust): miss/error (falling back to cold path)"
@@ -914,11 +914,11 @@ jobs:
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         CI_COMPONENT: ${{ steps.plan.outputs.component }}
-        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == 'onboard') && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
+        ENACT_CACHE_KEY_INDEX_OBSERVED_OUT: ${{ (github.event_name == 'push' && github.ref_name == 'onboard-lazy') && format('{0}/enact-key-index-observed.keys', runner.temp) || '' }}
         ENACT_CACHE_OUTCOMES_FILE: ${{ runner.temp }}/enact-cache-outcomes.jsonl
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && 'pr_only' || '' }}
-        ENACT_DEFAULT_BRANCH: onboard
+        ENACT_DEFAULT_BRANCH: onboard-lazy
         ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
         ENACT_GATE_WORKFLOW_CLOSURE_SHA256: ${{ inputs.workflow_closure_sha256 }}
         ENACT_INPUT_FORCE_WARM_SUITES: ${{ inputs.force_warm_suites }}
@@ -933,14 +933,14 @@ jobs:
         ENACT_PR_RECEIPT_JOB_ID: ${{ job.check_run_id }}
         ENACT_PR_RECEIPT_SCOPE: ${{ matrix.task_id }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
-        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && 'every' || (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard') && 'auto' || 'off' }}
+        ENACT_RECORD: ${{ (steps.plan.outputs.record_mode == 'off') && 'off' || (github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard-lazy') && 'every' || (github.event_name == 'push' && github.ref_name == 'onboard-lazy' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy') && 'auto' || 'off' }}
         ENACT_RUNNER_ALLOCATION: ${{ steps.plan.outputs.runner_allocation }}
         ENACT_RUNNER_TIER: ${{ steps.plan.outputs.runner_tier }}
-        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' }}
+        ENACT_SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy' }}
         ENACT_SHARD_WEIGHTS: ${{ steps.plan.outputs.shard_weights }}
         ENACT_TOPOLOGY: ${{ steps.plan.outputs.topology }}
     - name: Verify Recording Evidence
-      if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && steps.plan.outputs.record_mode != 'off' }}
+      if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard-lazy' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard-lazy') && steps.plan.outputs.record_mode != 'off' }}
       run: |-
         set -eu
         scope="${ENACT_RECORDING_SCOPE:-}"
@@ -1033,7 +1033,7 @@ jobs:
           retention-days: "1"
       - name: Upload Recorded Footprints
         id: upload_artifact_1
-        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard-lazy' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard-lazy') }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
@@ -1044,7 +1044,7 @@ jobs:
           retention-days: "1"
       - name: Upload No-Delta Disposition
         id: upload_artifact_2
-        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') }}
+        if: ${{ success() && (github.event_name == 'push' && github.ref_name == 'onboard-lazy' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard-lazy' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard-lazy') }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
@@ -1066,7 +1066,7 @@ jobs:
           retention-days: "1"
       - name: Upload Observed Cache Keys
         id: upload_artifact_4
-        if: ${{ always() && github.event_name == 'push' && github.ref_name == 'onboard' }}
+        if: ${{ always() && github.event_name == 'push' && github.ref_name == 'onboard-lazy' }}
         continue-on-error: true
         timeout-minutes: 3
         uses: actions/upload-artifact@v7
