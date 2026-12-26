@@ -14,7 +14,6 @@ if TYPE_CHECKING:
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from posthog.models.integration import Integration
 from posthog.models.organization_integration import OrganizationIntegration
 from posthog.models.team import Team
 
@@ -23,14 +22,24 @@ from products.feature_flags.backend.models.feature_flag import FeatureFlag
 
 
 def _may_have_vercel_sync_target(team: Team, *, is_delete: bool = False) -> bool:
-    if Integration.objects.filter(team_id=team.pk, kind=Integration.IntegrationKind.VERCEL).exists():
+    """Whether ``_safe_vercel_sync`` would find something to sync to.
+
+    Makes the same lookups in the same order, so that a team without Vercel runs the same queries as with the
+    integration module loaded.
+    """
+    from posthog.integrations import IntegrationManager  # noqa: PLC0415 — keeps the dep off the import path
+
+    if IntegrationManager.vercel.oauth.find(team.pk):
         return True
     if is_delete:
         return False
-    return OrganizationIntegration.objects.filter(
-        organization_id=team.organization_id,
-        kind=OrganizationIntegration.OrganizationIntegrationKind.VERCEL,
-    ).exists()
+    try:
+        installation = OrganizationIntegration.objects.get(
+            organization=team.organization, kind=OrganizationIntegration.OrganizationIntegrationKind.VERCEL
+        )
+    except OrganizationIntegration.DoesNotExist:
+        return False
+    return bool(installation.integration_id)
 
 
 @receiver(post_save, sender=FeatureFlag)
