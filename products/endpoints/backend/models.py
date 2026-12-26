@@ -22,13 +22,6 @@ from posthog.models.user import User
 from posthog.models.utils import CreatedMetaFields, DeletedMetaFields, UpdatedMetaFields, UUIDTModel
 from posthog.schema_enums import ProductKey
 
-from products.data_modeling.backend.facade.api import (
-    declared_targets_by_saved_query,
-    get_declared_target,
-    get_plan_floor_clamp_by_saved_query,
-    plan_floor_clamp_from_properties,
-)
-
 if TYPE_CHECKING:
     from products.data_modeling.backend.facade.contracts import PlanFloorClamp
 
@@ -319,6 +312,11 @@ class EndpointVersion(UpdatedMetaFields, models.Model):
         if self.saved_query_id is None:
             return self.cache_ttl_seconds
 
+        from products.data_modeling.backend.facade.api import (  # noqa: PLC0415
+            declared_targets_by_saved_query,
+            get_declared_target,
+        )
+
         nodes = getattr(self.saved_query, self.FREQUENCY_NODES_ATTR, None)
         if nodes is None:
             target = declared_targets_by_saved_query(self.team_id or self.endpoint.team_id, [self.saved_query_id]).get(
@@ -334,6 +332,11 @@ class EndpointVersion(UpdatedMetaFields, models.Model):
     def plan_floor_clamp(self) -> "PlanFloorClamp | None":
         if self.saved_query_id is None:
             return None
+        from products.data_modeling.backend.facade.api import (  # noqa: PLC0415
+            get_plan_floor_clamp_by_saved_query,
+            plan_floor_clamp_from_properties,
+        )
+
         nodes = getattr(self.saved_query, self.FREQUENCY_NODES_ATTR, None)
         if nodes is None:
             return get_plan_floor_clamp_by_saved_query(self.team_id or self.endpoint.team_id, self.saved_query_id)

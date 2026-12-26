@@ -22,8 +22,6 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
-from products.data_modeling.backend.logic.freshness import ensure_schedulable
-
 if TYPE_CHECKING:
     from posthog.hogql.database.models import FieldOrTable
 
@@ -53,6 +51,8 @@ class ProvidedView:
     incremental_config: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
+        from products.data_modeling.backend.logic.freshness import ensure_schedulable  # noqa: PLC0415
+
         ensure_schedulable(self.sync_frequency)
 
 

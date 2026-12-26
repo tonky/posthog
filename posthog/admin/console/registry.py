@@ -1,7 +1,9 @@
 import re
+import ast
 import sys
 import pkgutil
 import importlib
+import importlib.util
 from pathlib import Path
 
 from django.apps import apps
@@ -170,7 +172,32 @@ class ConsoleRegistry:
         return {owner for owner in owners if owner is not None}
 
     def staff_groups(self) -> set[str]:
-        return {owner.staff_group for owner in self.owners() if owner.staff_group is not None}
+        if self._discovered:
+            return {owner.staff_group for owner in self.owners() if owner.staff_group is not None}
+        # Scan contribution module ASTs for literal `Owner(..., staff_group="...")` declarations so
+        # `ensure_migration_defaults` doesn't eagerly import all ~56 `products/*/backend/console.py`
+        # + `facade/api.py` modules on every test shard DB setup. Fall back to `discover()` if any
+        # contribution module passes a non-literal `staff_group=` expression.
+        groups: set[str] = set()
+        for module_name in self.contribution_modules():
+            spec = importlib.util.find_spec(module_name)
+            origin = spec.origin if spec is not None else None
+            if not origin or not origin.endswith(".py"):
+                return {owner.staff_group for owner in self.owners() if owner.staff_group is not None}
+            try:
+                tree = ast.parse(Path(origin).read_text())
+            except (OSError, SyntaxError):
+                return {owner.staff_group for owner in self.owners() if owner.staff_group is not None}
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call):
+                    for kw in node.keywords:
+                        if kw.arg == "staff_group":
+                            if isinstance(kw.value, ast.Constant):
+                                if isinstance(kw.value.value, str):
+                                    groups.add(kw.value.value)
+                            else:
+                                return {owner.staff_group for owner in self.owners() if owner.staff_group is not None}
+        return groups
 
     def contribution_modules(self) -> list[str]:
         shell_modules = [

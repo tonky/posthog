@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from django.conf import settings
 from django.core.cache import cache
@@ -41,11 +41,11 @@ from posthog.models import Organization, OrganizationMembership, User
 from posthog.scopes.catalog import APIScopeObject
 from posthog.user_permissions import UserPermissions
 
-from products.access_control.backend.facade.api import stored_property_rule_floor
-from products.access_control.backend.facade.contracts import PropertyAccessLevel
-from products.access_control.backend.facade.user_access_control import UserAccessControl, visible_teams_for_user
 from products.managed_warehouse.backend.metrics import record_counter
 from products.managed_warehouse.backend.presentation import hogtower
+
+if TYPE_CHECKING:
+    from products.access_control.backend.facade.user_access_control import UserAccessControl
 
 logger = structlog.get_logger(__name__)
 
@@ -62,9 +62,6 @@ RESTRICTING_RESOURCES: tuple[APIScopeObject, ...] = (
     "warehouse_view",
 )
 _LEVEL_ORDER = ("none", "viewer", "editor", "manager")
-# A property rule caps the namespace: a hidden property leaves the team out, a read-only one
-# allows reads only.
-_PROPERTY_CAPS = {PropertyAccessLevel.NONE: "none", PropertyAccessLevel.READ: "viewer"}
 _READ_LEVELS = frozenset({"viewer"})
 _WRITE_LEVELS = frozenset({"editor", "manager"})
 
@@ -88,6 +85,11 @@ def is_enabled() -> bool:
 
 def member_teams(organization: Organization, user: User) -> dict[int, str]:
     """The teams ``user`` can see in ``organization``, each with ``read`` or ``write``."""
+    from products.access_control.backend.facade.user_access_control import (  # noqa: PLC0415
+        UserAccessControl,
+        visible_teams_for_user,
+    )
+
     access = UserAccessControl(user, organization_id=str(organization.id))
     visible = visible_teams_for_user(organization, access, UserPermissions(user)).values_list("id", flat=True)
     teams: dict[int, str] = {}
@@ -106,9 +108,12 @@ def _namespace_level(team_access: UserAccessControl, user: User, team_id: int) -
     if resolved is None:
         return None
     levels: list[str | None] = [resolved.access_level, team_access.stored_rule_floor(RESTRICTING_RESOURCES)]
+    from products.access_control.backend.facade.api import stored_property_rule_floor  # noqa: PLC0415
+    from products.access_control.backend.facade.contracts import PropertyAccessLevel  # noqa: PLC0415
+
     property_floor = stored_property_rule_floor(user=user, team_id=team_id)
     if property_floor is not None:
-        levels.append(_PROPERTY_CAPS.get(property_floor))
+        levels.append({PropertyAccessLevel.NONE: "none", PropertyAccessLevel.READ: "viewer"}.get(property_floor))
     known = [level for level in levels if level is not None]
     # A level outside the order is unknown: treat it as no access.
     return min(known, key=lambda level: _LEVEL_ORDER.index(level) if level in _LEVEL_ORDER else -1)

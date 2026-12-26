@@ -1,11 +1,15 @@
+from __future__ import annotations
+
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import Signal
 
-from products.experiments.backend.facade.contracts import ExperimentChanged
 from products.experiments.backend.models.experiment import Experiment
+
+if TYPE_CHECKING:
+    from products.experiments.backend.facade.contracts import ExperimentChanged
 
 # Sent with `change=`, an `ExperimentChanged`, after every save and delete of an experiment, so other products react
 # to it without importing the experiments model.
@@ -23,6 +27,8 @@ def connect_experiment_changed(receiver: Callable[..., object], *, dispatch_uid:
 
 
 def _change(experiment: Experiment, *, created: bool, deleted: bool) -> ExperimentChanged:
+    from products.experiments.backend.facade.contracts import ExperimentChanged  # noqa: PLC0415
+
     return ExperimentChanged(
         team_id=experiment.team_id,
         experiment_id=experiment.id,
@@ -40,11 +46,12 @@ def _change(experiment: Experiment, *, created: bool, deleted: bool) -> Experime
 # error in a receiver of the model signal does.
 def _notify_experiment_saved(sender: Any, instance: Experiment, created: bool, **kwargs: Any) -> None:
     change = _change(instance, created=created, deleted=instance.deleted)
-    experiment_changed.send(sender=ExperimentChanged, change=change)
+    experiment_changed.send(sender=type(change), change=change)
 
 
 def _notify_experiment_deleted(sender: Any, instance: Experiment, **kwargs: Any) -> None:
-    experiment_changed.send(sender=ExperimentChanged, change=_change(instance, created=False, deleted=True))
+    change = _change(instance, created=False, deleted=True)
+    experiment_changed.send(sender=type(change), change=change)
 
 
 post_save.connect(_notify_experiment_saved, sender=Experiment, dispatch_uid="experiments.experiment_changed.save")

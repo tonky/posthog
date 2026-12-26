@@ -13,6 +13,7 @@ from uuid import UUID
 
 from django.db import models, transaction
 
+from products.alerts_platform.backend.delivery import creator_registry
 from products.alerts_platform.backend.delivery.addresses import refused_destination
 from products.alerts_platform.backend.delivery.destinations import copies_of_live_hog_functions
 from products.alerts_platform.backend.facade.contracts import (
@@ -33,14 +34,9 @@ from products.alerts_platform.backend.facade.enums import PlatformAlertOwner, Pl
 from products.alerts_platform.backend.logic import source_configs
 from products.alerts_platform.backend.models import AlertDestination, PlatformAlert, PlatformAlertConfiguration
 
-_retirer: LinkedHogFunctionRetirer | None = None
-
 
 def register_linked_hog_function_retirer(retirer: LinkedHogFunctionRetirer) -> None:
-    global _retirer
-    if _retirer is not None and _retirer is not retirer:
-        raise RuntimeError("A different HogFunction retirer is already registered.")
-    _retirer = retirer
+    creator_registry.register_linked_hog_function_retirer(retirer)
 
 
 def retire_linked_hog_functions(
@@ -55,9 +51,10 @@ def retire_linked_hog_functions(
     if not linked:
         return
     # Raise rather than skip. A missing registration would leave the HogFunctions sending, and nothing would report it.
-    if _retirer is None:
+    retirer = creator_registry.get_linked_hog_function_retirer()
+    if retirer is None:
         raise RuntimeError("No HogFunction retirer is registered. products.alerts registers one in its ready().")
-    _retirer(team_id=team_id, alert_id=configuration.destination_alert_id, hog_function_ids=linked)
+    retirer(team_id=team_id, alert_id=configuration.destination_alert_id, hog_function_ids=linked)
 
 
 # The destination types that open and close incidents rather than post messages.

@@ -1,9 +1,13 @@
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
 from django.db.models import Q
 
 from products.cohorts.backend.models.cohort import Cohort
-from products.cohorts.backend.models.util import TEMP_PRECALCULATED_MARKER
+
+# Keep inline to match products.cohorts.backend.models.util.TEMP_PRECALCULATED_MARKER
+# without eagerly importing util.py (and all of posthog.hogql) during django.setup().
+_TEMP_PRECALCULATED_MARKER = datetime(2021, 6, 7, 15, 0, tzinfo=UTC)
 
 
 def uncalculated_dynamic_cohort_ids(*, project_id: int, cohort_ids: Iterable[int]) -> set[int]:
@@ -15,7 +19,7 @@ def uncalculated_dynamic_cohort_ids(*, project_id: int, cohort_ids: Iterable[int
     """
     return set(
         Cohort.objects.filter(
-            Q(last_calculation__isnull=True) | Q(last_calculation__lte=TEMP_PRECALCULATED_MARKER),
+            Q(last_calculation__isnull=True) | Q(last_calculation__lte=_TEMP_PRECALCULATED_MARKER),
             pk__in=set(cohort_ids),
             team__project_id=project_id,
             is_static=False,

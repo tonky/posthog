@@ -13,10 +13,6 @@ from posthog.plugins.plugin_server_api import create_batch_hog_flow_job_invocati
 
 from products.workflows.backend.facade.enums import HogFlowBatchJobAudienceStatus, HogFlowBatchJobState
 from products.workflows.backend.models.hog_flow.hog_flow import HogFlow
-from products.workflows.backend.services.batch_audience_cohorts import (
-    realtime_audience_cohort,
-    realtime_cohort_is_ready,
-)
 from products.workflows.backend.utils.audience_snapshot import AUDIENCE_SNAPSHOT_WAIT_LIMIT
 from products.workflows.backend.utils.batch_trigger_limit import get_hogflow_batch_trigger_limit, hog_flow_sends_email
 
@@ -159,6 +155,11 @@ def handle_hog_flow_batch_job_created(
 
 
 def dispatch_new_batch_job(instance: HogFlowBatchJob) -> None:
+    from products.workflows.backend.services.batch_audience_cohorts import (  # noqa: PLC0415
+        realtime_audience_cohort,
+        realtime_cohort_is_ready,
+    )
+
     realtime_cohort = realtime_audience_cohort(instance.team.project_id, batch_job_audience_filters(instance))
     # The cohort's membership is partial until it finishes calculating, so its resolver parks until
     # the cohort's ready signal resumes it.

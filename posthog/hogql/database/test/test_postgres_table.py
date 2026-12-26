@@ -76,6 +76,9 @@ def _object_grant_registry() -> dict[type[Model], str]:
     the authoritative source of which resources can hold object-level grants. Loading the
     full URLconf forces all viewsets (including product ones) to be imported first."""
     _ = get_resolver().url_patterns
+    from posthog.api.routing import materialize_all_lazy_urls
+
+    materialize_all_lazy_urls()
 
     def all_subclasses(cls: type) -> set[type]:
         subs: set[type] = set()
@@ -120,6 +123,9 @@ def _object_grant_scopes() -> frozenset[str]:
     the full URLconf forces all viewsets (including product ones) to be imported and
     registered as subclasses."""
     _ = get_resolver().url_patterns
+    from posthog.api.routing import materialize_all_lazy_urls
+
+    materialize_all_lazy_urls()
 
     def all_subclasses(cls: type) -> set[type]:
         subs: set[type] = set()

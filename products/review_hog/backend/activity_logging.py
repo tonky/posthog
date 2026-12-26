@@ -10,7 +10,6 @@ from uuid import UUID
 
 from django.db import models
 
-from posthog.integrations import IntegrationManager
 from posthog.models.activity_logging.activity_log import AuditableScope, Change, Detail, changes_between, log_activity
 from posthog.models.signals import model_activity_signal, mutable_receiver
 from posthog.models.team import Team
@@ -32,6 +31,8 @@ def _organization_id_for_team(team_id: int) -> UUID | None:
 
 def installation_account_name(installation_id: str) -> str:
     """The GitHub account of an installation, as the core GitHub integration stores it."""
+    from posthog.integrations import IntegrationManager  # noqa: PLC0415
+
     rows = IntegrationManager.github.oauth.list_by_external_id(installation_id)
     # nosemgrep: github-installation-first-team -- only the account name is read, and every project of one installation stores the same name
     name = ((rows[0].config or {}).get("account") or {}).get("name") if rows else None

@@ -345,6 +345,10 @@ async def test_transient_error_is_retried(activity_name: str):
     attempts: list[str] = []
 
     async def fails_once(inputs: TeamDataActivityInputs) -> None:
+        # The abandoned child runs `delete_task_storage_activity` once more when the uploads expire. The
+        # time-skipping server can get there before the worker stops, so that call isn't a retry to count.
+        if activity.info().workflow_type == "delete-task-storage-after-uploads-expire":
+            return
         attempts.append("attempt")
         if len(attempts) == 1:
             raise RuntimeError("transient database hiccup")

@@ -20,6 +20,11 @@ pipeline: components: {
 		title:            "PostHog Node.js CDP & AI observability"
 		kind:             "service"
 		technology:       "typescript"
+		// Frontend fixtures and product manifests stay in the checkout for Jest.
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
@@ -90,6 +95,10 @@ pipeline: components: {
 		title:            "PostHog Node.js CDP batch quarantine (core)"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]
@@ -139,6 +148,10 @@ pipeline: components: {
 		title:            "PostHog Node.js CDP batch quarantine (hog & DLQ)"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/plugin_transpiler", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db", "nodejs_addons"]

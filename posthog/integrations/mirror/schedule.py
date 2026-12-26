@@ -11,7 +11,6 @@ import structlog
 
 from posthog.dataclasses import frozen
 from posthog.integrations.mirror.metrics import MIRROR_ENQUEUE_FAILURES
-from posthog.integrations.mirror.tasks import mirror_integration_row
 from posthog.integrations.rollout import ALL_KINDS, dual_write_kinds_for_teams
 
 logger = structlog.get_logger(__name__)
@@ -50,6 +49,8 @@ def schedule_mirror_many(writes: Sequence[MirrorWrite], *, update_fields: Iterab
 
 
 def _enqueue(writes: tuple[MirrorWrite, ...]) -> None:
+    from posthog.integrations.mirror.tasks import mirror_integration_row
+
     committed_at = dt.datetime.now(dt.UTC).isoformat()
     # A delete skips the flag: a copy left in the service after a disconnect would keep its secrets.
     upsert_teams = {write.team_id for write in writes if not write.deleted}

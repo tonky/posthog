@@ -29,12 +29,9 @@ from django.utils import timezone as django_timezone
 import structlog
 import posthoganalytics
 
-from posthog.event_usage import groups
 from posthog.helpers.encrypted_fields import EncryptedJSONStringField
-from posthog.integrations import IntegrationManager
 from posthog.integrations.lifecycle import sdk_runs_hooks
 from posthog.models.activity_logging.model_activity import ModelActivityMixin
-from posthog.models.github_integration_base import INSTALLATION_UNAVAILABLE_SINCE_CONFIG_KEY
 from posthog.models.integration import ERROR_TOKEN_REFRESH_FAILED, Integration
 from posthog.models.scoping.manager import EnvironmentScopedManager
 from posthog.models.scoping.root_mixin import TeamScopedRootMixin
@@ -995,6 +992,8 @@ class Task(Taggable, DeletedMetaFields, models.Model):
                 all_properties.update(properties)
             if self.profile == "context_layer.dream" and event in {"task_created", "task_run_created"}:
                 all_properties["$update_person_last_seen_at"] = False
+            from posthog.event_usage import groups  # noqa: PLC0415
+
             (capture_fn or posthoganalytics.capture)(
                 distinct_id=distinct_id,
                 event=event,
@@ -1685,6 +1684,9 @@ class Task(Taggable, DeletedMetaFields, models.Model):
         )
         github_integration = None
         if github_resolution_allowed:
+            from posthog.integrations import IntegrationManager
+            from posthog.models.github_integration_base import INSTALLATION_UNAVAILABLE_SINCE_CONFIG_KEY
+
             github_integration = next(
                 (
                     row
@@ -3760,6 +3762,8 @@ class TaskRun(models.Model):
                 "task_run_structured_result",
             }:
                 all_properties["$update_person_last_seen_at"] = False
+            from posthog.event_usage import groups  # noqa: PLC0415
+
             capture_kwargs: dict = {
                 "distinct_id": distinct_id,
                 "event": event,

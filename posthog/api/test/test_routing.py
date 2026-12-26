@@ -1,6 +1,9 @@
 import re
+import sys
+import types
 import random
 import pathlib
+import threading
 import importlib.util
 from datetime import timedelta
 from types import SimpleNamespace
@@ -16,7 +19,7 @@ from django.db.models import Count
 from django.db.models.functions import Lower
 from django.test import Client, RequestFactory, SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
-from django.urls import URLResolver, get_resolver, include, path, resolve
+from django.urls import NoReverseMatch, URLResolver, clear_url_caches, get_resolver, include, path, resolve, reverse
 from django.utils import timezone
 
 import structlog
@@ -35,7 +38,15 @@ from posthog.api.current_alias_deprecation import (
     CURRENT_ALIAS_SUNSET,
 )
 from posthog.api.request_scope import ScopeLevel, resolve_request_scope
-from posthog.api.routing import DefaultRouterPlusPlus, PathParameter, RouterRegistry, TeamAndOrgViewSetMixin
+from posthog.api.routing import (
+    DefaultRouterPlusPlus,
+    LazyPrefixResolver,
+    PathParameter,
+    RouterRegistry,
+    TeamAndOrgViewSetMixin,
+    lazy_routes,
+    lazy_view,
+)
 from posthog.api.scope_resolution import STATE_DEPENDENT_VIEWS, reads_user_state, view_name
 from posthog.auth import ProjectSecretAPIKeyAuthentication
 from posthog.models.file_system.file_system import FileSystem
@@ -719,17 +730,100 @@ def _build_product_routes(modules):
 
 
 def _url_signature(router):
-    return sorted((str(pattern.pattern), pattern.name) for pattern in router.urls)
+    return sorted((str(pattern.pattern), pattern.name) for pattern in router.materialize_all())
 
 
 def _iter_router_viewset_actions(router):
-    for pattern in router.urls:
+    for pattern in router.materialize_all():
         callback = getattr(pattern, "callback", None)
         viewset_class = getattr(callback, "cls", None)
         actions = getattr(callback, "actions", None)
         if viewset_class is None or actions is None:
             continue
         yield pattern.name, viewset_class, set(actions.values())
+
+
+def test_lazy_router_materialize_all_resolves_every_registered_viewset():
+    """Canary: materialize_all() imports every lazy 'module:Class' string, rejects name collisions,
+    and checks static object_names registry parity."""
+    from posthog.api import router
+
+    from products.access_control.backend.facade.object_names import (
+        _discover_resources_with_object_access_controls_from_routes,
+        resources_with_object_access_controls,
+    )
+
+    patterns = router.materialize_all()
+    assert patterns, "expected materialized URL patterns from the main API router"
+    assert all(resolver.is_materialized for resolver in router._lazy_resolvers)
+    assert router.check_no_eager_lazy_name_collisions() == []
+    assert resources_with_object_access_controls() == _discover_resources_with_object_access_controls_from_routes()
+
+
+def test_import_posthog_urls_stays_under_file_budget():
+    """Guard against upstream syncs re-introducing eager product/view imports into posthog.urls."""
+    import os
+    import json
+    import subprocess
+
+    repo_root = str(pathlib.Path(__file__).resolve().parents[3])
+    probe = (
+        "import json, os, sys, django\n"
+        f"REPO = os.path.realpath({repo_root!r})\n"
+        "def repo_files():\n"
+        "    out = set()\n"
+        "    for mod in list(sys.modules.values()):\n"
+        "        fn = getattr(mod, '__file__', None)\n"
+        "        if not fn:\n"
+        "            continue\n"
+        "        real = os.path.realpath(fn)\n"
+        "        if real.startswith(REPO + '/') and real.endswith('.py'):\n"
+        "            rel = real[len(REPO) + 1:]\n"
+        "            if rel.startswith(('.venv/', 'node_modules/')) or '/site-packages/' in rel:\n"
+        "                continue\n"
+        "            out.add(rel)\n"
+        "    return out\n"
+        "django.setup()\n"
+        "s1 = repo_files()\n"
+        "import posthog.urls\n"
+        "from django.urls import get_resolver\n"
+        "_ = get_resolver().url_patterns\n"
+        "s2 = repo_files()\n"
+        "added = sorted(s2 - s1)\n"
+        "print(json.dumps({'setup': len(s1), 'urls_total': len(s2), 'added': len(added), 'sample_added': added[:25]}))\n"
+    )
+    env = os.environ.copy()
+    env.update(
+        {
+            "DJANGO_SETTINGS_MODULE": "posthog.settings",
+            "DEBUG": "1",
+            "TEST": "1",
+            "SKIP_SERVICE_VERSION_REQUIREMENTS": "1",
+        }
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", probe],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    json_lines = [line for line in proc.stdout.splitlines() if line.startswith("{")]
+    assert json_lines, f"expected JSON output from import-budget probe, got stderr:\n{proc.stderr}"
+    counts = json.loads(json_lines[-1])
+    max_total_files = 2100
+    max_added_by_urls = 200
+    assert counts["urls_total"] <= max_total_files, (
+        f"import posthog.urls loaded {counts['urls_total']} repo .py files "
+        f"(budget <= {max_total_files}; setup={counts['setup']}, added={counts['added']}, "
+        f"sample_added={counts['sample_added']})"
+    )
+    assert counts["added"] <= max_added_by_urls, (
+        f"import posthog.urls added {counts['added']} repo .py files beyond django.setup() "
+        f"(budget <= {max_added_by_urls}; sample_added={counts['sample_added']})"
+    )
 
 
 def test_product_route_discovery_is_order_independent():
@@ -996,3 +1090,425 @@ class TestResolveRequestScope(SimpleTestCase):
         )
 
         assert (None if resolved is None else (resolved.source.value, resolved.scope_id)) == expected
+
+
+class TestLazyDRFRouting(SimpleTestCase):
+    def test_lazy_prefix_resolve_reverse_and_isolation(self) -> None:
+        """Lazy ViewSet registrations materialize only the matching prefix on resolve() and reverse()."""
+        imported: list[str] = []
+
+        class AlphaViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "alpha"})
+
+            @action(detail=True, methods=["post"])
+            def duplicate_to_projects(self, request: Request, pk: str | None = None, **kwargs: Any) -> Response:
+                return Response({"pk": pk})
+
+        class BetaViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "beta"})
+
+        class BetaChildViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({"ok": "beta-child"})
+
+        def _plain_view(request: Any) -> Any:
+            return Response({"plain": True})
+
+        _plain_view.csrf_exempt = True  # type: ignore[attr-defined]
+        _plain_view.ip_restrictions_exempt = True  # type: ignore[attr-defined]
+
+        fake_alpha_mod = types.ModuleType("_test_lazy_alpha_mod")
+        fake_alpha_mod.AlphaViewSet = AlphaViewSet  # type: ignore[attr-defined]
+        fake_beta_mod = types.ModuleType("_test_lazy_beta_mod")
+        fake_beta_mod.BetaViewSet = BetaViewSet  # type: ignore[attr-defined]
+        fake_beta_mod.BetaChildViewSet = BetaChildViewSet  # type: ignore[attr-defined]
+        fake_plain_mod = types.ModuleType("_test_lazy_plain_mod")
+        fake_plain_mod.plain_view = _plain_view  # type: ignore[attr-defined]
+
+        def _fake_import(dotted_path: str) -> Any:
+            imported.append(dotted_path)
+            mod_name, _, attr = dotted_path.partition(":")
+            mods = {
+                "_test_lazy_alpha_mod": fake_alpha_mod,
+                "_test_lazy_beta_mod": fake_beta_mod,
+                "_test_lazy_plain_mod": fake_plain_mod,
+            }
+            return getattr(mods[mod_name], attr)
+
+        lazy_router = DefaultRouterPlusPlus()
+        projects = lazy_router.register(r"projects", FooViewSet, "projects")
+        projects.register(r"alphas", "_test_lazy_alpha_mod:AlphaViewSet", "project_alphas", ["project_id"])
+        beta = projects.register(r"betas", "_test_lazy_beta_mod:BetaViewSet", "project_betas", ["team_id"])
+        beta.register(
+            r"sharing", "_test_lazy_beta_mod:BetaChildViewSet", "project_beta_sharing", ["team_id", "beta_id"]
+        )
+
+        urlconf_mod = types.ModuleType("_test_lazy_urlconf")
+        urlconf_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("health/", lambda req: None, name="unrelated_health"),
+            path("plain/", lazy_view("_test_lazy_plain_mod:plain_view"), name="lazy_plain"),
+            path("api/", include(lazy_router.urls)),
+        ]
+        sys.modules["_test_lazy_urlconf"] = urlconf_mod
+        clear_url_caches()
+        try:
+            with (
+                override_settings(ROOT_URLCONF="_test_lazy_urlconf"),
+                pytest.MonkeyPatch.context() as mp,
+            ):
+                mp.setattr("posthog.api.routing._import_lazy_target", _fake_import)
+
+                # 1. Building URL patterns imported nothing.
+                assert imported == []
+                assert all(
+                    isinstance(r, LazyPrefixResolver) and not r.is_materialized for r in lazy_router._lazy_resolvers
+                )
+
+                # 2. Unrelated reverse() must NOT materialize any lazy prefix or lazy_view.
+                assert reverse("unrelated_health") == "/health/"
+                assert reverse("lazy_plain") == "/plain/"
+                assert imported == []
+
+                # 3. Resolving & reversing alpha materializes ONLY alpha (not beta/sharing/plain).
+                match = resolve("/api/projects/7/alphas/99/duplicate_to_projects/")
+                assert match.url_name == "project_alphas-duplicate-to-projects"
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet"]
+
+                # Interleaved reverse -> resolve -> reverse must still work after root._populate() already ran.
+                assert (
+                    reverse("project_alphas-duplicate-to-projects", kwargs={"parent_lookup_project_id": 7, "pk": 99})
+                    == "/api/projects/7/alphas/99/duplicate_to_projects"
+                )
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet"]
+
+                # 4. Reversing a nested lazy route materializes ONLY that nested prefix.
+                assert (
+                    reverse(
+                        "project_beta_sharing-list", kwargs={"parent_lookup_team_id": 7, "parent_lookup_beta_id": 3}
+                    )
+                    == "/api/projects/7/betas/3/sharing"
+                )
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet", "_test_lazy_beta_mod:BetaChildViewSet"]
+
+                # 5. Unknown reverse raises NoReverseMatch without materializing remaining prefixes.
+                with pytest.raises(NoReverseMatch):
+                    reverse("does_not_exist-list")
+                assert imported == ["_test_lazy_alpha_mod:AlphaViewSet", "_test_lazy_beta_mod:BetaChildViewSet"]
+
+                # 6. lazy_view stays unimported across unrelated reverse/resolve and materializes
+                # on matching resolve(), preserving exact view identity and middleware attributes.
+                assert "_test_lazy_plain_mod:plain_view" not in imported
+                plain_match = resolve("/plain/")
+                assert "_test_lazy_plain_mod:plain_view" in imported
+                assert getattr(plain_match.func, "csrf_exempt", False) is True
+                assert getattr(plain_match.func, "ip_restrictions_exempt", False) is True
+        finally:
+            sys.modules.pop("_test_lazy_urlconf", None)
+            clear_url_caches()
+
+    def test_lazy_prefix_materialization_is_thread_safe_and_reentrant(self) -> None:
+        build_count = 0
+        barrier = threading.Barrier(4)
+
+        class ThreadSafeViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        router = DefaultRouterPlusPlus()
+        router.register(r"concurrent", "_fake:ThreadSafeViewSet", "concurrent")
+        resolver = router._lazy_resolvers[0] if router._lazy_resolvers else router.urls[0]
+        assert isinstance(resolver, LazyPrefixResolver)
+
+        orig_build = router._build_urls_for_entry
+
+        def _counting_build(*args: Any, **kwargs: Any) -> Any:
+            nonlocal build_count
+            build_count += 1
+            return orig_build(*args, **kwargs)
+
+        results: list[list[Any]] = []
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", lambda _p: ThreadSafeViewSet)
+            mp.setattr(router, "_build_urls_for_entry", _counting_build)
+
+            def _worker() -> None:
+                barrier.wait()
+                results.append(resolver.materialize())
+
+            threads = [threading.Thread(target=_worker) for _ in range(4)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+
+        assert build_count == 1
+        assert len(results) == 4
+        assert all(r is results[0] for r in results)
+
+        # Re-entrant import (e.g. module body triggers resolve/materialize on the same resolver) must not deadlock.
+        reentrant_router = DefaultRouterPlusPlus()
+        reentrant_router.register(r"reentrant", "_fake:ReentrantViewSet", "reentrant")
+        reentrant_resolver = reentrant_router.urls[0]
+        assert isinstance(reentrant_resolver, LazyPrefixResolver)
+        reentered = False
+
+        def _reentrant_import(_path: str) -> Any:
+            nonlocal reentered
+            if not reentered:
+                reentered = True
+                # Re-entering materialize() while the outer import is unlocked must succeed cleanly.
+                reentrant_resolver.materialize()
+            return ThreadSafeViewSet
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", _reentrant_import)
+            pats = reentrant_resolver.materialize()
+        assert reentered is True
+        assert pats
+
+    def test_materialize_all_rejects_eager_lazy_route_name_collision(self) -> None:
+        class DummyViewSet(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        router = DefaultRouterPlusPlus()
+        router.register(r"eager_dup", DummyViewSet, "shared_basename")
+        router.register(r"lazy_dup", "_fake:DummyViewSet", "shared_basename")
+
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr("posthog.api.routing._import_lazy_target", lambda _p: DummyViewSet)
+            assert router.check_no_eager_lazy_name_collisions() == ["shared_basename-list"]
+            with pytest.raises(ImproperlyConfigured, match="shared_basename-list"):
+                router.materialize_all()
+
+    def test_parent_child_segment_guard_skips_parent_materialization(self) -> None:
+        from django.urls import include, path
+
+        class ParentVS(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        class ChildVS(viewsets.ViewSet):
+            def list(self, request: Request, **kwargs: Any) -> Response:
+                return Response({})
+
+        router = DefaultRouterPlusPlus()
+        parent = router.register(r"parents", "_fake:ParentVS", "parents")
+        parent.register(r"children", "_fake:ChildVS", "parent_children", ["parent_id"])
+
+        mod = types.ModuleType("_test_lazy_parent_child")
+        mod.urlpatterns = [path("api/", include(router.urls))]  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_parent_child"] = mod
+        clear_url_caches()
+        try:
+            targets = {"_fake:ParentVS": ParentVS, "_fake:ChildVS": ChildVS}
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr("posthog.api.routing._import_lazy_target", targets.__getitem__)
+                match = resolve("/api/parents/42/children/", urlconf="_test_lazy_parent_child")
+                assert match.url_name == "parent_children-list"
+                parent_res, child_res = router._lazy_resolvers
+                assert not parent_res.is_materialized
+                assert child_res.is_materialized
+        finally:
+            sys.modules.pop("_test_lazy_parent_child", None)
+            clear_url_caches()
+
+    def test_lazy_include_and_lazy_factory_defer_imports_and_preserve_converters(self) -> None:
+        from django.http import HttpResponse
+        from django.urls import path, reverse
+        from django.views.decorators.csrf import csrf_exempt
+
+        from posthog.api.routing import lazy_factory, lazy_include, lazy_view
+
+        sub_mod = types.ModuleType("_test_lazy_inc_sub")
+        sub_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("items/<int:item_id>/", lambda _req, **_kw: HttpResponse("ok"), name="sub-item-detail")
+        ]
+
+        factory_calls = 0
+
+        def _make_view():
+            nonlocal factory_calls
+            factory_calls += 1
+            return csrf_exempt(lambda _req: HttpResponse("hook"))
+
+        inc = lazy_include(
+            "api/projects/<int:team_id>/sub/",
+            "_test_lazy_inc_sub:urlpatterns",
+            view_name_prefixes=("sub-",),
+        )
+        hook_cb = lazy_factory(_make_view, name="test_hook")
+        plain_cb = lazy_view("_test_lazy_plain:DummyCBV", as_view=True, decorators=(csrf_exempt,))
+
+        plain_mod = types.ModuleType("_test_lazy_plain")
+
+        class DummyCBV:
+            @classmethod
+            def as_view(cls, **_kw: Any):
+                return lambda _req: HttpResponse("cbv")
+
+        plain_mod.DummyCBV = DummyCBV  # type: ignore[attr-defined]
+
+        root_mod = types.ModuleType("_test_lazy_inc_root")
+        root_mod.urlpatterns = [  # type: ignore[attr-defined]
+            path("ping/", lambda _req: HttpResponse("pong"), name="root-ping"),
+            path("hook/", hook_cb, name="root-hook"),
+            path("cbv/", plain_cb, name="root-cbv"),
+            inc,
+        ]
+        sys.modules["_test_lazy_inc_root"] = root_mod
+        sys.modules["_test_lazy_inc_sub"] = sub_mod
+        sys.modules["_test_lazy_plain"] = plain_mod
+        clear_url_caches()
+        try:
+            # Unrelated reverse must not materialize LazyIncludeResolver or call factory.
+            assert reverse("root-ping", urlconf="_test_lazy_inc_root") == "/ping/"
+            assert not inc.is_materialized
+            assert factory_calls == 0
+
+            # Reversing matching view name materializes LazyIncludeResolver and preserves <int:team_id>.
+            assert (
+                reverse("sub-item-detail", kwargs={"team_id": 7, "item_id": 9}, urlconf="_test_lazy_inc_root")
+                == "/api/projects/7/sub/items/9/"
+            )
+            assert inc.is_materialized
+
+            # Factory invoked at most once and preserves csrf_exempt.
+            assert getattr(hook_cb, "csrf_exempt", False) is True
+            assert hook_cb(None).content == b"hook"
+            assert factory_calls == 1
+            assert getattr(plain_cb, "csrf_exempt", False) is True
+        finally:
+            for name in ("_test_lazy_inc_root", "_test_lazy_inc_sub", "_test_lazy_plain"):
+                sys.modules.pop(name, None)
+            clear_url_caches()
+
+    def test_console_staff_groups_ast_matches_discover(self) -> None:
+        from posthog.admin.console.registry import ConsoleRegistry, console
+
+        ast_groups = ConsoleRegistry().staff_groups()
+        console.discover()
+        discovered_groups = console.staff_groups()
+        assert ast_groups == discovered_groups
+        assert len(ast_groups) > 0
+
+    def test_lazy_view_materializes_on_external_cls_access_but_not_lookup_str(self) -> None:
+        from rest_framework.views import APIView
+
+        class _WalkedAPIView(APIView):
+            def get(self, request):
+                return Response({"ok": True})
+
+        mod = types.ModuleType("_test_lazy_walk_view")
+        mod.WalkedAPIView = _WalkedAPIView  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_walk_view"] = mod
+        try:
+            cb = lazy_view("_test_lazy_walk_view:WalkedAPIView", as_view=True)
+            pat = path("walked/", cb, name="walked-view")
+            # Django's URLPattern.lookup_str must NOT materialize the lazy view.
+            assert pat.lookup_str == "_test_lazy_walk_view.WalkedAPIView"
+            assert cb._view is None  # type: ignore[attr-defined]
+            # Any external route walker inspecting callback.cls / view_class MUST materialize it.
+            assert getattr(pat.callback, "cls", None) is _WalkedAPIView
+            assert getattr(pat.callback, "view_class", None) is _WalkedAPIView
+            assert cb._view is not None  # type: ignore[attr-defined]
+        finally:
+            sys.modules.pop("_test_lazy_walk_view", None)
+
+    def test_router_registry_resolves_lazy_viewset_classes_on_read(self) -> None:
+        class _DummyViewSet(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        mod = types.ModuleType("_test_lazy_registry_mod")
+        mod.DummyViewSet = _DummyViewSet  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_registry_mod"] = mod
+        try:
+            r = DefaultRouterPlusPlus()
+            r.register("dummies", "_test_lazy_registry_mod:DummyViewSet", "dummy")
+            # Building URLs and reading len() stay lazy.
+            urls = r.urls
+            assert len(r.registry) == 1
+            assert isinstance(urls[0], LazyPrefixResolver)
+            assert not urls[0].is_materialized
+
+            # Reading entries via indexing, slicing, or iteration returns the real class.
+            prefix, viewset, basename = r.registry[0]
+            assert (prefix, viewset, basename) == ("dummies", _DummyViewSet, "dummy")
+            assert list(r.registry) == [("dummies", _DummyViewSet, "dummy")]
+            assert r.registry[:] == [("dummies", _DummyViewSet, "dummy")]
+        finally:
+            sys.modules.pop("_test_lazy_registry_mod", None)
+
+    def test_lazy_routes_resolves_classes_for_mock_collector_but_keeps_registry_lazy(self) -> None:
+        class _ParentVS(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        class _ChildVS(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        mod = types.ModuleType("_test_lazy_mock_collector_mod")
+        mod.ParentVS = _ParentVS  # type: ignore[attr-defined]
+        mod.ChildVS = _ChildVS  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_mock_collector_mod"] = mod
+        try:
+            @lazy_routes
+            def _register(routers: RouterRegistry) -> None:
+                parent = routers.projects.register(
+                    "parents", "_test_lazy_mock_collector_mod:ParentVS", "parents", ["team_id"]
+                )
+                parent.register(
+                    "children", "_test_lazy_mock_collector_mod:ChildVS", "children", ["team_id", "parent_id"]
+                )
+
+            class _MockCollector:
+                def __init__(self) -> None:
+                    self.projects = self
+                    self.seen: list[Any] = []
+
+                def register(self, _prefix: str, viewset: Any, _basename: str, _parents: list[str]) -> "_MockCollector":
+                    self.seen.append(viewset)
+                    return self
+
+            collector = _MockCollector()
+            _register(collector)  # type: ignore[arg-type]
+            assert collector.seen == [_ParentVS, _ChildVS]
+
+            # Real RouterRegistry stays lazy (no Resolver materialization).
+            real_router = DefaultRouterPlusPlus()
+            reg = RouterRegistry()
+            reg.add("projects", real_router.register("projects", _ParentVS, "projects"))
+            _register(reg)
+            lazy_entries = [u for u in real_router.urls if isinstance(u, LazyPrefixResolver)]
+            assert len(lazy_entries) == 2
+            assert all(not u.is_materialized for u in lazy_entries)
+        finally:
+            sys.modules.pop("_test_lazy_mock_collector_mod", None)
+
+    def test_endpoint_enumerator_materializes_and_unwraps_lazy_views(self) -> None:
+        from rest_framework.schemas.generators import EndpointEnumerator
+        from rest_framework.views import APIView
+
+        class _EnumAPIView(APIView):
+            def get(self, request):
+                return Response({"ok": True})
+
+        mod = types.ModuleType("_test_lazy_enum_mod")
+        mod.EnumAPIView = _EnumAPIView  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_enum_mod"] = mod
+        try:
+            cb = lazy_view("_test_lazy_enum_mod:EnumAPIView", as_view=True)
+            pat = path("api/enum-test/", cb, name="enum-test")
+            endpoints = EndpointEnumerator(patterns=[pat]).get_api_endpoints()
+            assert len(endpoints) == 1
+            ep_path, method, callback = endpoints[0]
+            assert ep_path == "/api/enum-test/"
+            assert method == "GET"
+            assert callback.cls is _EnumAPIView
+            assert not hasattr(callback, "_dotted_path")
+        finally:
+            sys.modules.pop("_test_lazy_enum_mod", None)

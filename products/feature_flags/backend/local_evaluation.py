@@ -18,7 +18,10 @@ Configuration:
 import time
 from collections import defaultdict
 from itertools import groupby
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from products.experiments.backend.facade.contracts import ExperimentChanged
 
 from django.conf import settings
 from django.contrib.postgres.aggregates import ArrayAgg
@@ -54,8 +57,6 @@ from posthog.utils import capture_exception_throttled, get_safe_cache, safe_int
 
 from products.cohorts.backend.models.cohort import Cohort, is_cohort_recalculation_only_save
 from products.experiments.backend.facade.change_signals import connect_experiment_changed
-from products.experiments.backend.facade.contracts import ExperimentChanged
-from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment
 from products.feature_flags.backend.cache_keys import EU_CROSS_REGION_MIRROR_CACHE_KEY
 from products.feature_flags.backend.facade.config import ConfigFormatError
 from products.feature_flags.backend.facade.references import flag_dependency_properties, referenced_cohort_ids
@@ -647,6 +648,8 @@ def _get_flags_response_for_local_evaluation_batch(teams: list[Team]) -> dict[in
         )
         .order_by("team_id", "key")
     )
+    from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment
+
     live_experiment_flag_ids = flag_ids_with_live_experiment(
         [flag.pk for flag in all_flags], using=DATABASE_FOR_LOCAL_EVALUATION
     )
@@ -1028,7 +1031,7 @@ def team_timezone_saved(sender: type[Team], instance: Team, created: bool, **kwa
     transaction.on_commit(enqueue_rebuild)
 
 
-def experiment_changed(sender: Any, change: ExperimentChanged, **kwargs: Any) -> None:
+def experiment_changed(sender: Any, change: "ExperimentChanged", **kwargs: Any) -> None:
     # A flag's local-eval `has_experiment` depends on whether it has any non-deleted
     # linked experiment, so experiment changes must refresh the linked flag's team cache.
     # Fires on every save by design, mirroring feature_flag_changed: Experiment rows are

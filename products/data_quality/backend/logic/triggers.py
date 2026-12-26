@@ -7,8 +7,6 @@ cheap and never raise.
 import uuid
 from collections.abc import Iterable
 
-from products.data_modeling.backend.facade import api as data_modeling_facade
-
 from ..facade.contracts import QUALITY_AUDIT_GATE, QUALITY_AUDIT_SKIP, QUALITY_AUDIT_WARN, QualityAuditMode
 from ..facade.enums import CheckSeverity
 
@@ -22,6 +20,8 @@ def source_sync_checks_needed(team_id: int, table_id: "str | uuid.UUID") -> bool
 
 def materialization_checks_needed(team_id: int, node_ids: Iterable["str | uuid.UUID"]) -> bool:
     """Whether a DAG run that materialized these nodes should start a check suite."""
+    from products.data_modeling.backend.facade import api as data_modeling_facade  # noqa: PLC0415
+
     from ..models import DataQualityCheck  # noqa: PLC0415 — the app registry is not ready at import time
 
     saved_query_ids = data_modeling_facade.get_saved_query_ids_for_nodes(team_id, node_ids)

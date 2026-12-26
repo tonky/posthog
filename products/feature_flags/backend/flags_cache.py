@@ -38,6 +38,8 @@ from typing import TYPE_CHECKING, Any, Literal
 if TYPE_CHECKING:
     from django.db.models import QuerySet
 
+    from products.experiments.backend.facade.contracts import ExperimentChanged
+
 from django.conf import settings
 from django.contrib.postgres.aggregates import ArrayAgg
 from django.db import transaction
@@ -73,8 +75,6 @@ from posthog.storage.hypercache_manager import (
 from products.cohorts.backend.models.cohort import Cohort
 from products.cohorts.backend.models.dependencies import extract_cohort_dependencies
 from products.experiments.backend.facade.change_signals import connect_experiment_changed
-from products.experiments.backend.facade.contracts import ExperimentChanged
-from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment
 from products.feature_flags.backend.facade.config import (
     ConfigFormatError,
     UnsupportedConfig,
@@ -577,6 +577,8 @@ def _get_feature_flags_for_teams_batch(teams: list[Team]) -> dict[int, dict[str,
             ),
         )
     )
+    from products.experiments.backend.facade.feature_flags import flag_ids_with_live_experiment
+
     all_flags = list(flag_queryset)
     live_experiment_flag_ids = flag_ids_with_live_experiment([flag.pk for flag in all_flags], using=flag_queryset.db)
 
@@ -1625,7 +1627,7 @@ def feature_flag_changed_flags_cache(sender, instance: "FeatureFlag", **kwargs):
     transaction.on_commit(lambda: _enqueue_invalidation(team_id))
 
 
-def experiment_changed_flags_cache(sender: Any, change: ExperimentChanged, **kwargs: Any) -> None:
+def experiment_changed_flags_cache(sender: Any, change: "ExperimentChanged", **kwargs: Any) -> None:
     """
     Invalidate flags cache when an experiment is created, soft-deleted, or removed.
 

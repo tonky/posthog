@@ -17,6 +17,10 @@ pipeline: components: {
 		title:            "PostHog Node.js logs ingestion"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_base", "test_db"]

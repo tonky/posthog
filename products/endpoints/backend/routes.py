@@ -1,7 +1,6 @@
-from posthog.api.routing import RouterRegistry
-
-from products.endpoints.backend.presentation.views.api import EndpointViewSet
+from posthog.api.routing import RouterRegistry, lazy_routes
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
-    routers.projects.register(r"endpoints", EndpointViewSet, "project_endpoints", ["team_id"])
+    routers.projects.register('endpoints', 'products.endpoints.backend.presentation.views.api:EndpointViewSet', 'project_endpoints', ['team_id'])
