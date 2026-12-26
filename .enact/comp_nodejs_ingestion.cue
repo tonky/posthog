@@ -18,6 +18,10 @@ pipeline: components: {
 		title:            "PostHog Node.js event ingestion pipelines"
 		kind:             "service"
 		technology:       "typescript"
+		toolchain: node: {
+			package_manager: "pnpm"
+			workspaces: ["nodejs", "common/replay-headless", "common/replay-shared"]
+		}
 		environment_file: ".enact/env/nodejs/enve.cue"
 		root:             "nodejs"
 		depends_on:       ["nodejs_ingestion_core", "test_db"]
