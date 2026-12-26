@@ -155,6 +155,9 @@ pipeline: schema.#Pipeline & {
 		// Start waiting hosted jobs longest first, as many at once as we get hosted machines.
 		// Jobs for ax102 are never held back: its dispatcher picks the longest itself.
 		matrix_window: 20
+		// Every self-hosted job gets a label of its own, so that GitHub hands it to the machine
+		// the dispatcher started for it. Without it any job of the same size can take that machine.
+		row_fleet_label: "tonky-ci-row"
 		// Two suites on one hosted machine while jobs wait for machines. Alone: suites whose
 		// databases, ports or groups have fixed names, that need most of a machine, or whose
 		// tests act on or read the whole server: `base_core` and `ee` stop ClickHouse merges or
