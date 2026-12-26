@@ -410,7 +410,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"frontend--build_extras":{"job":"frontend:build_extras","paths":".enact/state/frontend-dist-extras\n.enact/state/outputs/frontend--build_extras.key\n.enact/state/outputs/frontend--build_extras.manifest-v1.json","arch_independent":true},"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -703,17 +703,6 @@ jobs:
             frontend/dist
             .enact/state/outputs/frontend--build.key
             .enact/state/outputs/frontend--build.manifest-v1.json
-      - name: Restore Built Outputs (frontend:build_extras)
-        id: outputs-frontend--build_extras
-        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] != '' && steps.outputs-host.outputs['frontend--build_extras'] != 'true' && steps.outputs-remote.outputs['frontend--build_extras'] != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/restore@v6
-        with:
-          key: enact-outputs-frontend--build_extras-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] }}
-          path: |-
-            .enact/state/frontend-dist-extras
-            .enact/state/outputs/frontend--build_extras.key
-            .enact/state/outputs/frontend--build_extras.manifest-v1.json
       - name: Restore Built Outputs (nodejs_addons:build)
         id: outputs-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' }}
@@ -783,7 +772,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         set -eu
-        for slug in e2e_build--build frontend--build frontend--build_extras nodejs_addons--build plugin_transpiler--build quill--build test_db--template; do
+        for slug in e2e_build--build frontend--build nodejs_addons--build plugin_transpiler--build quill--build test_db--template; do
           rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
         done
     - parallel:
@@ -803,14 +792,6 @@ jobs:
         with:
           name: enact-outputs-frontend--build-${{ runner.os }}
           path: ${{ runner.temp }}/enact-outputs-frontend--build
-      - name: Restore Built Outputs Artifact (frontend:build_extras)
-        id: outputs-artifact-frontend--build_extras
-        if: ${{ fromJson(steps.plan.outputs.output_keys)['frontend--build_extras'] != '' && steps.outputs-host.outputs['frontend--build_extras'] != 'true' && steps.outputs-remote.outputs['frontend--build_extras'] != 'true' && (steps.outputs-frontend--build_extras.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['frontend--build_extras'] != 'true') }}
-        continue-on-error: true
-        uses: actions/download-artifact@v8
-        with:
-          name: enact-outputs-frontend--build_extras-${{ runner.os }}
-          path: ${{ runner.temp }}/enact-outputs-frontend--build_extras
       - name: Restore Built Outputs Artifact (nodejs_addons:build)
         id: outputs-artifact-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' && (steps.outputs-nodejs_addons--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['nodejs_addons--build'] != 'true') }}
@@ -859,14 +840,6 @@ jobs:
       with:
         name: enact-outputs-frontend--build-${{ runner.os }}
         path: ${{ runner.temp }}/enact-outputs-retry-frontend--build
-    - name: Retry Built Outputs Artifact (frontend:build_extras)
-      id: outputs-artifact-retry-frontend--build_extras
-      if: ${{ steps.outputs-artifact-frontend--build_extras.outcome == 'failure' }}
-      continue-on-error: true
-      uses: actions/download-artifact@v8
-      with:
-        name: enact-outputs-frontend--build_extras-${{ runner.os }}
-        path: ${{ runner.temp }}/enact-outputs-retry-frontend--build_extras
     - name: Retry Built Outputs Artifact (nodejs_addons:build)
       id: outputs-artifact-retry-nodejs_addons--build
       if: ${{ steps.outputs-artifact-nodejs_addons--build.outcome == 'failure' }}
@@ -906,26 +879,23 @@ jobs:
         _i(){ s="$RUNNER_TEMP/enact-outputs-$1"; r="$RUNNER_TEMP/enact-outputs-retry-$1"; if [ "$2" = success ]; then [ -d "$s" ] && [ -n "$(ls -A "$s" 2>/dev/null)" ] && cp -a "$s"/. .; elif [ "$3" = success ]; then [ -d "$r" ] && [ -n "$(ls -A "$r" 2>/dev/null)" ] && cp -a "$r"/. .; fi; rm -rf "$s" "$r"; }
         _i e2e_build--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
         _i frontend--build "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
-        _i frontend--build_extras "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
-        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
-        _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_4:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_4:-}"
-        _i quill--build "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
-        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_6:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_6:-}"
+        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
+        _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
+        _i quill--build "${ENACT_ARTIFACT_OUTCOME_4:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_4:-}"
+        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
       env:
         ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-e2e_build--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-frontend--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-frontend--build_extras.outcome }}
-        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-quill--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_6: ${{ steps.outputs-artifact-test_db--template.outcome }}
+        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-quill--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-test_db--template.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-e2e_build--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-frontend--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-frontend--build_extras.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_6: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
     - name: Require Built Outputs
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: enact ci host-outputs require
@@ -1145,7 +1115,7 @@ jobs:
         echo "::error::recording shard '$scope' succeeded but emitted neither a non-empty native footprint *.bin in .enact/state/cache/trace-reach.d/ nor ${RUNNER_TEMP:-}/enact-no-delta.json" >&2
         exit 1
       env:
-        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck e2e e2e_build enve_locks frontend-build frontend-build_extras hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck plugin_transpiler quill-build rust_capture rust_common rust_services test_db
+        ENACT_GATE_NON_RECORDING_SCOPES: agent_proxy-build agent_proxy-lint agent_proxy-typecheck credentials_service-build credentials_service-lint credentials_service-typecheck e2e e2e_build enve_locks frontend-build hogvm-build hogvm-typecheck livestream mcp-lint nodejs_addons oauth_proxy-typecheck plugin_transpiler quill-build rust_capture rust_common rust_services test_db
         ENACT_RECORDING_SCOPE: ${{ matrix.task_id }}
     - name: Diagnose Cgroup OOM on Failure
       if: ${{ failure() }}

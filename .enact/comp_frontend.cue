@@ -16,8 +16,7 @@ let _frontendBuildOnceKey = [
 	"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json", "tsconfig.json",
 	"patches/**", "showcase/scripts/build_once.sh", "showcase/scripts/exclusive.sh", "showcase/scripts/build_quill.sh",
 ]
-let _frontendBuildCmd = #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
-let _frontendExtrasBuildCmd = #"showcase/scripts/build_once.sh frontend-extras-build .enact/state/frontend-dist-extras/.enact-extras-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'rm -rf frontend/dist .enact/state/frontend-dist-extras && mkdir -p .enact/state && showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mv frontend/dist .enact/state/frontend-dist-extras && mkdir -p .enact/state/frontend-dist-extras/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json .enact/state/frontend-dist-extras/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\".enact/state/frontend-dist-extras/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
+let _frontendBuildCmd = #"showcase/scripts/build_once.sh frontend-build frontend/dist/.enact-build-key frontend ':(glob)products/*/frontend/**' ':(glob)products/*/*.ts' ':(glob)products/*/*.tsx' ':(glob)products/*/*.js' ':(glob)products/*/*.jsx' ':(glob)products/*/*.json' products/games products/canvas/packages products/ai_observability/shared ':(glob)products/*/mcp/**' common packages ee/frontend services/mcp/src/ui-apps package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches ':(exclude,glob)**/*.test.*' ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/__snapshots__/**' ':(exclude,glob)**/*.stories.*' -- bash -c 'rm -rf frontend/dist && showcase/scripts/build_quill.sh && showcase/scripts/build_hogvm.sh && showcase/scripts/build_products.sh && pnpm --filter=@posthog/frontend build && mkdir -p frontend/dist/.enact-esbuild-meta && cp -f frontend/*-esbuild-meta.json frontend/dist/.enact-esbuild-meta/ && node -e "const fs=require(\"fs\"),p=require(\"path\"),d=\"frontend/dist/.enact-esbuild-meta\",rs=[...new Set([process.cwd(),fs.realpathSync(process.cwd()),process.env.PWD].filter(Boolean))].sort((a,b)=>b.length-a.length);for(const f of fs.readdirSync(d)){if(!f.endsWith(\"-esbuild-meta.json\"))continue;const fp=p.join(d,f);let s=fs.readFileSync(fp,\"utf8\"),o=s;for(const r of rs){const a=s.split(r);if(a.length>1){for(let i=0;i<a.length-1;i++)a[i]=a[i].replace(/[A-Za-z0-9_.-]+:\$/,\"\");s=a.join(\"..\")}}if(s!==o)fs.writeFileSync(fp,s)}"'"#
 let _frontendBuildKey = list.Concat([[
 	"frontend/**",
 	"common/esbuilder/**", "common/tailwind/**", "common/replay-shared/**",
@@ -145,22 +144,7 @@ pipeline: components: frontend: {
 				exclude:          _frontendBuildExclude
 			}
 			needs: ["quill:build"]
-			tasks: [{command: _frontendBuildCmd, timeout: "20m", env: {GOMEMLIMIT: "5GiB", POSTHOG_DISABLE_SOURCEMAPS: "1", POSTHOG_BUILD_BUNDLES: "app"}}]
-		}
-		build_extras: {
-			environment_file: ".enact/env/node/enve.cue"
-			services:         false
-			builds:           true
-			worker:           "github"
-			resources:        {cpus: 4.0, memory_mb: 8192}
-			outputs: {
-				arch_independent: true
-				paths:            [".enact/state/frontend-dist-extras"]
-				key:              _frontendBuildKey
-				exclude:          _frontendBuildExclude
-			}
-			needs: ["quill:build"]
-			tasks: [{command: _frontendExtrasBuildCmd, timeout: "20m", env: {GOMEMLIMIT: "5GiB", POSTHOG_DISABLE_SOURCEMAPS: "1", POSTHOG_BUILD_BUNDLES: "extras"}}]
+			tasks: [{command: _frontendBuildCmd, timeout: "20m", env: {GOMEMLIMIT: "5GiB"}}]
 		}
 		test: {
 			pr_pass_reuse: true

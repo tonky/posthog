@@ -90,28 +90,12 @@ site="http://localhost:$live_web_port"
 # ci-e2e-playwright.yml's own environment.
 live_run+=(E2E_TESTING=1 OPT_OUT_CAPTURE=0 CLOUD_DEPLOYMENT=E2E SITE_URL="$site" SECURE_COOKIES=0
     EMAIL_HOST=email.test.posthog.net OBJECT_STORAGE_ENABLED=1)
-# Determine upfront whether messaging specs require cdp-api so CDP_API_URL and setup_dev
-# avoid ConnectionRefused retry backoffs against an unstarted cdp-api port.
-need_cdp_api=0
-if [ ${#specs[@]} -eq 0 ]; then
-    need_cdp_api=1
-else
-    for spec in "${specs[@]}"; do
-        case "$spec" in
-            products/messaging/*|*/products/messaging/*) need_cdp_api=1; break ;;
-        esac
-    done
-fi
-
 # Django's capture_internal (a person property's edit and delete, ...) and capture_ai_internal
 # post to upstream's localhost:8010, compose's proxy in front of capture and capture-ai; here
 # the job's proxy (below).
 proxy="http://127.0.0.1:$proxy_port"
-live_run+=(CAPTURE_INTERNAL_URL="$proxy" CAPTURE_AI_INTERNAL_URL="$proxy"
+live_run+=(CAPTURE_INTERNAL_URL="$proxy" CAPTURE_AI_INTERNAL_URL="$proxy" CDP_API_URL="http://127.0.0.1:$cdp_api_port"
     MMDB_FILE_LOCATION="$root/share/GeoLite2-City.mmdb")
-if [ "$need_cdp_api" -eq 1 ]; then
-    live_run+=(CDP_API_URL="http://127.0.0.1:$cdp_api_port")
-fi
 
 # Snapshot live_run before live_record so collectstatic never runs under footprint recording
 # (collectstatic copies the whole bundle: only what a spec's page fetches should count).
@@ -121,55 +105,22 @@ if [ -n "$live_recording" ] && [ ${#specs[@]} -eq 0 ]; then
     mapfile -t specs < <(git ls-files ':(glob)playwright/e2e/**/*.spec.ts' ':(glob)products/*/frontend/e2e/**/*.spec.ts')
 fi
 
-# Phase 1: Overlap GeoIP validation/download, Kafka topic creation, and Postgres migrations
-# concurrently. Once Kafka topics exist (avoiding any Kafka-engine topic-creation race),
-# start ClickHouse exact snapshot restore concurrently while Postgres migrations finish
-# (exact ch-restore talks only to ClickHouse HTTP and never touches Postgres).
-# Every async child is tracked in live_pids so live_stop cleans them up on any early failure.
+# Overlap GeoIP validation/download, Kafka topic creation, and Postgres migrations first
+# (independent services) so $live_db is settled before Django's collectstatic boots
+# (avoiding a DROP DATABASE ... WITH (FORCE) race on Django startup), then overlap
+# collectstatic with ClickHouse migrations and Rust setup.
 phase1_t0=$SECONDS
 live_ensure_geoip "$root" &
 mmdb_pid=$!
-live_track_pid geoip "$mmdb_pid"
-live_topics personhog_updates personhog_changelog_relay_dlq &
+live_topics &
 topics_pid=$!
-live_track_pid kafka-topics "$topics_pid"
-# Note: live_migrate_pg runs in a subshell (so its live_db_is_base_clone=0 reset stays
-# local to the subshell; harmless because live_migrate_pg is called once per run).
-live_migrate_pg &
-pg_pid=$!
-live_track_pid live-pg "$pg_pid"
+live_migrate_pg
+mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?
+topics_rc=0; wait "$topics_pid" || topics_rc=$?
+[ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
+[ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
+e2e_phase_log "phase=phase1_done phase1_pg_topics_geoip=$(( SECONDS - phase1_t0 ))s"
 
-topics_rc=0; wait "$topics_pid" || topics_rc=$?; live_untrack_pid "$topics_pid"
-ch_exact_pid=""
-ch_migrated=0
-if [ "$topics_rc" -eq 0 ] && live_has_exact_ch_snapshot; then
-    live_migrate_ch --exact-only &
-    ch_exact_pid=$!
-    live_track_pid live-ch-exact "$ch_exact_pid"
-fi
-mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?; live_untrack_pid "$mmdb_pid"
-pg_rc=0; wait "$pg_pid" || pg_rc=$?; live_untrack_pid "$pg_pid"
-if [ "$topics_rc" -ne 0 ] || [ "$mmdb_rc" -ne 0 ] || [ "$pg_rc" -ne 0 ]; then
-    if [ -n "$ch_exact_pid" ]; then
-        live_cancel_pid "$ch_exact_pid"
-    fi
-    [ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
-    [ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
-    exit "$pg_rc"
-fi
-if [ -n "$ch_exact_pid" ]; then
-    ch_exact_rc=0; wait "$ch_exact_pid" || ch_exact_rc=$?; live_untrack_pid "$ch_exact_pid"
-    if [ "$ch_exact_rc" -eq 0 ]; then
-        ch_migrated=1
-    else
-        echo "run_e2e_tests.sh: parallel exact ch-restore missed ($ch_exact_rc) — falling back to sequential live_migrate_ch" >&2
-    fi
-fi
-e2e_phase_log "phase=phase1_done phase1_pg_topics_geoip=$(( SECONDS - phase1_t0 ))s ch_exact_parallel=$ch_migrated"
-
-# Phase 2: Start collectstatic async (using unrecorded collectstatic_env) while completing
-# any sequential ClickHouse migration (cold/base fallback) and booting PersonHog + capture +
-# ingestion services in parallel.
 cs_launch_t0=$SECONDS
 cs_done_file="$live_logs/collectstatic.done_s"
 rm -f "$cs_done_file"
@@ -185,17 +136,18 @@ live_start_async collectstatic bash -c '
     "${collectstatic_env[@]}" STATIC_PRECOMPRESS=0 STATIC_COLLECTION=1 \
     uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*'
 collectstatic_pid="$LIVE_LAST_PID"
+collectstatic_idx=$(( ${#live_pids[@]} - 1 ))
 
-if [ "$ch_migrated" -eq 0 ]; then
-    live_migrate_ch
-fi
+live_migrate_ch
 # Django renders these for the pages a readiness check fetches (upstream's "Set up needed
 # files"); a built frontend's stay.
 mkdir -p frontend/dist
 for page in index layout exporter; do [ -e "frontend/dist/$page.html" ] || touch "frontend/dist/$page.html"; done
-ph_t0=$SECONDS
 live_build_rust capture personhog-replica personhog-router ingestion-consumer personhog-leader personhog-identity personhog-identity:personhog-publisher personhog-writer personhog-changelog-relay
 prefix="${live_worker}_"
+for extra_topic in "${prefix}personhog_updates" "${prefix}personhog_changelog_relay_dlq"; do
+    kafka-topics.sh --bootstrap-server "${KAFKA_HOSTS}" --create --if-not-exists --topic "$extra_topic" --partitions 1 --replication-factor 1 >/dev/null 2>&1 || true
+done
 etcd_endpoints="http://127.0.0.1:${ENVE_SERVICE_ETCD_PORT:?etcd is not running}"
 etcd_prefix="/personhog/${live_worker}/"
 etcdctl --endpoints="$etcd_endpoints" put "${etcd_prefix}config/changelog"     "{\"topic\":\"${prefix}personhog_updates\",\"partitions\":1,\"epoch\":1,\"writer_group\":\"${prefix}personhog-writer\",\"retire_groups\":[\"${prefix}personhog-changelog-relay\"],\"draining\":[]}" >/dev/null
@@ -209,30 +161,56 @@ ph_tables=(
     LIFECYCLE_OP_PERSON_TABLE=lifecycle_op_person
     PERSON_PUBLISH_OUTBOX_TABLE=person_publish_outbox
 )
-# Wave 1: personhog-replica, personhog-leader, and personhog-identity are mutually independent
-# at startup (all depend only on Postgres, Kafka, and etcd; identity connects lazily to router).
-live_start_async personhog-replica "${live_run[@]}" PRIMARY_DATABASE_URL="$live_persons"     GRPC_ADDRESS="127.0.0.1:$live_replica_port" METRICS_PORT="$(live_free_port)" "$live_bin/personhog-replica"
-ph_replica_pid="$LIVE_LAST_PID"
-live_start_async personhog-leader "${live_run[@]}"     GRPC_ADDRESS="127.0.0.1:$ph_leader_port" CACHE_MEMORY_CAPACITY=100000     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" POD_NAME="personhog-leader-${live_worker}"     KAFKA_HOSTS="$KAFKA_HOSTS" FALLBACK_DATABASE_URL="$live_persons" WRITER_CONSUMER_GROUP="${prefix}personhog-writer"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-leader"
-ph_leader_pid="$LIVE_LAST_PID"
-live_start_async personhog-identity "${live_run[@]}" "${ph_tables[@]}"     GRPC_ADDRESS="127.0.0.1:$ph_identity_port" PRIMARY_DATABASE_URL="$live_persons"     ROUTER_URL="http://127.0.0.1:$live_router_port"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" LIFECYCLE_OUTBOX_ENABLED=true     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-identity"
-ph_identity_pid="$LIVE_LAST_PID"
-live_wait_ready personhog-replica "$ph_replica_pid" "$live_replica_port" - 60
-live_wait_ready personhog-leader "$ph_leader_pid" "$ph_leader_port" - 60
-live_wait_ready personhog-identity "$ph_identity_pid" "$ph_identity_port" - 60
-# Wave 2: personhog-router (dials replica + identity) and async background workers.
-live_start_async personhog-router "${live_run[@]}"     GRPC_ADDRESS="127.0.0.1:$live_router_port" REPLICA_URL="http://127.0.0.1:$live_replica_port"     ROUTER_MODE=leader IDENTITY_ENABLED=true IDENTITY_URL="http://127.0.0.1:$ph_identity_port"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" BACKEND_TIMEOUT_MS=5000     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-router"
-ph_router_pid="$LIVE_LAST_PID"
+live_start personhog-replica "$live_replica_port" - "${live_run[@]}" PRIMARY_DATABASE_URL="$live_persons"     GRPC_ADDRESS="127.0.0.1:$live_replica_port" METRICS_PORT="$(live_free_port)" "$live_bin/personhog-replica"
+live_start personhog-leader "$ph_leader_port" - "${live_run[@]}"     GRPC_ADDRESS="127.0.0.1:$ph_leader_port" CACHE_MEMORY_CAPACITY=100000     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" POD_NAME="personhog-leader-${live_worker}"     KAFKA_HOSTS="$KAFKA_HOSTS" FALLBACK_DATABASE_URL="$live_persons" WRITER_CONSUMER_GROUP="${prefix}personhog-writer"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-leader"
+live_start personhog-identity "$ph_identity_port" - "${live_run[@]}" "${ph_tables[@]}"     GRPC_ADDRESS="127.0.0.1:$ph_identity_port" PRIMARY_DATABASE_URL="$live_persons"     ROUTER_URL="http://127.0.0.1:$live_router_port"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" LIFECYCLE_OUTBOX_ENABLED=true     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-identity"
+live_start personhog-router "$live_router_port" - "${live_run[@]}"     GRPC_ADDRESS="127.0.0.1:$live_router_port" REPLICA_URL="http://127.0.0.1:$live_replica_port"     ROUTER_MODE=leader IDENTITY_ENABLED=true IDENTITY_URL="http://127.0.0.1:$ph_identity_port"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix" BACKEND_TIMEOUT_MS=5000     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-router"
 live_start_async personhog-writer "${live_run[@]}"     DATABASE_URL="$live_persons" KAFKA_HOSTS="$KAFKA_HOSTS"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix"     KAFKA_CONSUMER_GROUP="${prefix}personhog-writer" PG_TARGET_TABLE=posthog_person     FLUSH_INTERVAL_MS=500 FLUSH_BUFFER_SIZE=1000 BUFFER_CAPACITY=50000     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-writer"
 live_start_async personhog-publisher "${live_run[@]}" "${ph_tables[@]}"     PRIMARY_DATABASE_URL="$live_persons" KAFKA_HOSTS="$KAFKA_HOSTS"     PERSON_DISTINCT_ID_TOPIC="${prefix}clickhouse_person_distinct_id"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-publisher"
 live_start_async personhog-changelog-relay "${live_run[@]}"     KAFKA_HOSTS="$KAFKA_HOSTS" OUTPUT_KAFKA_HOSTS="$KAFKA_HOSTS"     KAFKA_CONSUMER_GROUP="${prefix}personhog-changelog-relay"     OUTPUT_TOPIC="${prefix}clickhouse_person" DLQ_TOPIC="${prefix}personhog_changelog_relay_dlq"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-changelog-relay"
-live_wait_ready personhog-router "$ph_router_pid" "$live_router_port" - 60
-e2e_phase_log "phase=personhog_ready personhog=$(( SECONDS - ph_t0 ))s"
-e2e_phase_log "phase=services_launch need_cdp_api=$need_cdp_api"
 
-# Phase 3: Launch capture, capture-ai, proxy, ingestion-*, and (if needed) cdp-api async
-# right after personhog-router is ready so their Node/Rust startup overlaps with collectstatic
-# and setup_dev (none read staticfiles/ or require setup_dev rows at boot).
+cs_wait_t0=$SECONDS
+collectstatic_rc=0
+wait "$collectstatic_pid" || collectstatic_rc=$?
+unset 'live_pids[collectstatic_idx]' 'live_pid_names[collectstatic_idx]'
+live_pids=(${live_pids[@]+"${live_pids[@]}"})
+live_pid_names=(${live_pid_names[@]+"${live_pid_names[@]}"})
+cs_done_ts="-"
+cs_total_s="$(( SECONDS - cs_launch_t0 ))"
+if [ -s "$cs_done_file" ]; then
+    read -r cs_done_ts cs_total_s < "$cs_done_file" || true
+fi
+e2e_phase_log "phase=collectstatic_done collectstatic_done_at=$cs_done_ts collectstatic_total=${cs_total_s}s collectstatic_wait=$(( SECONDS - cs_wait_t0 ))s"
+if [ "$collectstatic_rc" -ne 0 ]; then
+    echo "run_e2e_tests.sh: collectstatic failed ($collectstatic_rc)" >&2
+    tail -n 60 "$live_logs/collectstatic.log" >&2 || true
+    exit "$collectstatic_rc"
+fi
+# In clean-room sandboxes (`enact run --canary`), `manage.py` is a symlink into the real
+# repo so `python manage.py collectstatic` populates `<real_repo>/staticfiles`, whereas
+# `python -m granian` computes `BASE_DIR` from `$PWD`. Link `staticfiles` so WhiteNoise
+# finds the collected assets in the sandbox without copying ~20k files.
+if [ -L manage.py ] && [ ! -e staticfiles ]; then
+    real_staticfiles="$(dirname "$(realpath manage.py)")/staticfiles"
+    [ -d "$real_staticfiles" ] && ln -sfn "$real_staticfiles" staticfiles
+fi
+# Pass DISABLE_MMDB=1 ONLY to setup_dev on every shard so Team post_save skips the
+# unreachable /api/hog_function_templates retry loop (matching upstream ci-e2e-playwright.yml,
+# which runs setup_dev before starting the plugins container), while keeping MMDB enabled
+# for all runtime services (granian, celery, temporal, ingestion).
+setup_dev_t0=$SECONDS
+"${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python manage.py setup_dev >"$live_logs/setup_dev.log"
+e2e_phase_log "phase=setup_dev_done setup_dev=$(( SECONDS - setup_dev_t0 ))s"
+svc_t0=$SECONDS
+e2e_phase_log "phase=services_launch"
+
+# "Start PostHog web, Celery worker, Temporal worker & ingestion": capture, capture-ai, the
+# ingestion and the proxy here, the app's Python processes by e2e_app below.
+# compose's capture and capture-ai (docker-compose.base.yml): one binary, whose CAPTURE_MODE
+# picks the routes it mounts (ai: /i/v0/ai/batch/ and the rest of the AI lane), its topics
+# under the job's prefix. Its v1 sink mounts /i/v1/analytics/events (ai: /i/v1/ai/events),
+# where Django's capture_internal posts (else a 404).
+prefix="${live_worker}_"
 e2e_capture_async() { # <name> <port> <mode> <main topic> <v1 historical topic> <v1 overflow topic>
     live_start_async "$1" "${live_run[@]}" \
         ADDRESS="127.0.0.1:$2" KAFKA_HOSTS="$KAFKA_HOSTS" \
@@ -262,13 +240,17 @@ e2e_capture_async() { # <name> <port> <mode> <main topic> <v1 historical topic> 
         CAPTURE_V1_SINK_MSK_KAFKA_TOPIC_CLIENT_INGESTION_WARNING="${prefix}ingestion-clientwarnings-main-1" \
         RUST_LOG='info,rdkafka=warn' "$live_bin/capture"
 }
+# Start capture, capture-ai, ingestion-general, and proxy concurrently (none depend on each
+# other at boot; proxy forwards lazily on incoming requests), then wait for readiness on each.
 e2e_capture_async capture "$capture_port" events events_plugin_ingestion events_plugin_ingestion_historical \
     events_plugin_ingestion_overflow
 capture_pid="$LIVE_LAST_PID"
 e2e_capture_async capture-ai "$capture_ai_port" ai events_plugin_ingestion_ai events_plugin_ingestion_ai \
     events_plugin_ingestion_ai
 capture_ai_pid="$LIVE_LAST_PID"
-
+# compose's ingestion-general: the posthog-node image's `node nodejs/dist/index.js`, built as
+# the image builds it (build_e2e.sh). Its consumers and each producer slot take their brokers
+# from variables of their own, else compose's `kafka:9092`.
 brokers=()
 for client in CONSUMER PRODUCER CDP_PRODUCER INGESTION_UPSTREAM_PRODUCER INGESTION_DOWNSTREAM_PRODUCER WAREHOUSE_PRODUCER \
     WARPSTREAM_INGESTION_PRODUCER WARPSTREAM_CYCLOTRON_PRODUCER WARPSTREAM_LOGS_PRODUCER WARPSTREAM_METRICS_PRODUCER \
@@ -317,14 +299,24 @@ live_start_async ingestion-ai \
     AI_BLOB_S3_SECRET_ACCESS_KEY=object_storage_root_password AI_BLOB_OFFLOAD_TEAMS='*' \
     node nodejs/dist/index.js
 ingestion_ai_pid="$LIVE_LAST_PID"
+need_cdp_api=0
+if [ ${#specs[@]} -eq 0 ]; then
+    need_cdp_api=1
+else
+    for spec in "${specs[@]}"; do
+        case "$spec" in
+            products/messaging/*|*/products/messaging/*) need_cdp_api=1; break ;;
+        esac
+    done
+fi
 cdp_api_pid=""
 if [ "$need_cdp_api" -eq 1 ]; then
     live_start_async cdp-api \
         "${ingestion_common_env[@]}" PLUGIN_SERVER_MODE=cdp-api \
         CYCLOTRON_NODE_DATABASE_URL="$DATABASE_URL" \
         ENCRYPTION_SALT_KEYS="${ENCRYPTION_SALT_KEYS:-00beef0000beef0000beef0000beef00}" \
-        CDP_REDIS_HOST=127.0.0.1 CDP_REDIS_PORT="$redis_port" \
-        CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="$redis_port" \
+        CDP_REDIS_HOST=127.0.0.1 CDP_REDIS_PORT="${ENVE_SERVICE_REDIS_PORT:-6379}" \
+        CDP_VALKEY_HOST=127.0.0.1 CDP_VALKEY_PORT="${ENVE_SERVICE_REDIS_PORT:-6379}" \
         HTTP_SERVER_PORT="$cdp_api_port" \
         node nodejs/dist/index.js
     cdp_api_pid="$LIVE_LAST_PID"
@@ -348,41 +340,6 @@ http.createServer((req, res) => {
 }).listen(Number(process.env.PORT), "127.0.0.1")
 '
 proxy_pid="$LIVE_LAST_PID"
-
-# Phase 4: Join collectstatic and run setup_dev while capture/ingestion/proxy boot in parallel.
-cs_wait_t0=$SECONDS
-collectstatic_rc=0
-wait "$collectstatic_pid" || collectstatic_rc=$?
-live_untrack_pid "$collectstatic_pid"
-cs_done_ts="-"
-cs_total_s="$(( SECONDS - cs_launch_t0 ))"
-if [ -s "$cs_done_file" ]; then
-    read -r cs_done_ts cs_total_s < "$cs_done_file" || true
-fi
-e2e_phase_log "phase=collectstatic_done collectstatic_done_at=$cs_done_ts collectstatic_total=${cs_total_s}s collectstatic_wait=$(( SECONDS - cs_wait_t0 ))s"
-if [ "$collectstatic_rc" -ne 0 ]; then
-    echo "run_e2e_tests.sh: collectstatic failed ($collectstatic_rc)" >&2
-    tail -n 60 "$live_logs/collectstatic.log" >&2 || true
-    exit "$collectstatic_rc"
-fi
-# In clean-room sandboxes (`enact run --canary`), `manage.py` is a symlink into the real
-# repo so `python manage.py collectstatic` populates `<real_repo>/staticfiles`, whereas
-# `python -m granian` computes `BASE_DIR` from `$PWD`. Link `staticfiles` so WhiteNoise
-# finds the collected assets in the sandbox without copying ~20k files.
-if [ -L manage.py ] && [ ! -e staticfiles ]; then
-    real_staticfiles="$(dirname "$(realpath manage.py)")/staticfiles"
-    [ -d "$real_staticfiles" ] && ln -sfn "$real_staticfiles" staticfiles
-fi
-# Pass DISABLE_MMDB=1 ONLY to setup_dev on every shard so Team post_save skips the
-# unreachable /api/hog_function_templates retry loop (matching upstream ci-e2e-playwright.yml,
-# which runs setup_dev before starting the plugins container), while keeping MMDB enabled
-# for all runtime services (granian, celery, temporal, ingestion).
-setup_dev_t0=$SECONDS
-"${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python manage.py setup_dev >"$live_logs/setup_dev.log"
-e2e_phase_log "phase=setup_dev_done setup_dev=$(( SECONDS - setup_dev_t0 ))s"
-
-# Phase 5: Wait for remaining capture / proxy / ingestion / cdp-api services (mostly already warm).
-svc_wait_t0=$SECONDS
 live_wait_ready capture "$capture_pid" "$capture_port" "http://127.0.0.1:$capture_port/_liveness" 60
 live_wait_ready capture-ai "$capture_ai_pid" "$capture_ai_port" "http://127.0.0.1:$capture_ai_port/_liveness" 60
 live_wait_ready proxy "$proxy_pid" "$proxy_port" - 15
@@ -390,7 +347,7 @@ live_wait_ready ingestion-analytics-processor "$ingestion_pid" "$ingestion_port"
 live_wait_ready ingestion-analytics-consumer "$ingestion_consumer_pid" "$ingestion_consumer_port" "http://127.0.0.1:$ingestion_consumer_port/_liveness" 60
 live_wait_ready ingestion-ai "$ingestion_ai_pid" "$ingestion_ai_port" "http://127.0.0.1:$ingestion_ai_port/_ready" 90
 [ -z "$cdp_api_pid" ] || live_wait_ready cdp-api "$cdp_api_pid" "$cdp_api_port" "http://127.0.0.1:$cdp_api_port/_ready" 90
-e2e_phase_log "phase=services_ready services_wait=$(( SECONDS - svc_wait_t0 ))s"
+e2e_phase_log "phase=services_ready services_wait=$(( SECONDS - svc_t0 ))s"
 # Cap Playwright workers to PW=2 when effective CPUs <= 4 (bounded by
 # min(ENACT_WORKER_CPUS, live_cpus); G1 proof 229/230: PW=2 passes 37/37 under 4c/10GiB,
 # whereas PW=3 fails notebooks.spec.ts 0/3), and log reserved_cpus, live_cpus,

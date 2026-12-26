@@ -41,112 +41,10 @@ live_free_port() { python3 "$_LIVE_POSTHOG_PY" free-port --owner-pid "$$"; }
 
 live_pids=()
 live_pid_names=()
-
-live_track_pid() { # <name> <pid>
-    live_pids+=("$2")
-    live_pid_names+=("$1")
-}
-
-live_untrack_pid() { # <pid>
-    local target="$1" idx new_pids=() new_names=()
-    for (( idx = 0; idx < ${#live_pids[@]}; idx++ )); do
-        if [ "${live_pids[$idx]}" != "$target" ]; then
-            new_pids+=("${live_pids[$idx]}")
-            new_names+=("${live_pid_names[$idx]}")
-        fi
-    done
-    live_pids=(${new_pids[@]+"${new_pids[@]}"})
-    live_pid_names=(${new_names[@]+"${new_names[@]}"})
-}
-
-# Print all descendant PIDs of <root_pid> (depth-first, children before parent) portably on
-# Linux and macOS so killing a bash wrapper also reaps its child/grandchild subprocesses.
-_live_descendants() { # <root_pid>
-    local root_pid="$1"
-    ps -eo pid=,ppid= 2>/dev/null | awk -v root="$root_pid" '
-        { kids[$2] = kids[$2] " " $1 }
-        function walk(p,    n, a, i) {
-            n = split(kids[p], a, " ")
-            for (i = 1; i <= n; i++) {
-                if (a[i] != "") {
-                    walk(a[i])
-                    print a[i]
-                }
-            }
-        }
-        END { walk(root) }
-    '
-}
-
-_live_caller_pgid() {
-    ps -o pgid= -p "$$" 2>/dev/null | tr -d ' ' || true
-}
-
-_live_isolated_pgid() { # <pid> <caller_pgid>
-    local pid="$1" caller_pgid="$2" pgid
-    pgid="$(ps -o pgid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
-    if [[ "$pgid" =~ ^[0-9]+$ ]] && [ "$pgid" = "$pid" ] && [ -n "$caller_pgid" ] && [ "$pgid" != "$caller_pgid" ]; then
-        printf '%s\n' "$pgid"
-    fi
-}
-
-# Cancel one tracked background task (its isolated process group if any, plus all captured
-# descendants so reparented children cannot survive) and untrack it without touching the
-# caller's process group.
-live_cancel_pid() { # <pid> [grace_ticks]
-    local pid="$1" max_ticks="${2:-12}" caller_pgid pgid d tick any_alive
-    local targets=("$pid")
-    [ -n "$pid" ] || return 0
-    caller_pgid="$(_live_caller_pgid)"
-    pgid="$(_live_isolated_pgid "$pid" "$caller_pgid")"
-    while IFS= read -r d; do
-        [ -n "$d" ] && targets+=("$d")
-    done < <(_live_descendants "$pid")
-
-    [ -z "$pgid" ] || kill -TERM -- "-$pgid" 2>/dev/null || true
-    for d in "${targets[@]}"; do kill -TERM "$d" 2>/dev/null || true; done
-    for (( tick = 0; tick < max_ticks; tick++ )); do
-        any_alive=0
-        if [ -n "$pgid" ] && kill -0 -- "-$pgid" 2>/dev/null; then
-            any_alive=1
-        else
-            for d in "${targets[@]}"; do
-                if kill -0 "$d" 2>/dev/null; then
-                    any_alive=1
-                    break
-                fi
-            done
-        fi
-        [ "$any_alive" -eq 0 ] && break
-        sleep 0.25
-    done
-    [ -z "$pgid" ] || kill -KILL -- "-$pgid" 2>/dev/null || true
-    for d in "${targets[@]}"; do
-        kill -0 "$d" 2>/dev/null && kill -KILL "$d" 2>/dev/null || true
-    done
-    wait "$pid" 2>/dev/null || true
-    live_untrack_pid "$pid"
-}
-
 live_stop() {
-    local status=$? pid d pgid caller_pgid log max_ticks tick any_alive
-    local all_targets=() isolated_pgids=()
+    local status=$? pid log max_ticks tick any_alive
     if [ "${#live_pids[@]}" -gt 0 ]; then
-        caller_pgid="$(_live_caller_pgid)"
-        # Snapshot isolated process groups AND all descendants BEFORE signaling TERM so
-        # children/grandchildren reparented when a wrapper exits are still tracked and reaped.
-        for pid in "${live_pids[@]}"; do
-            all_targets+=("$pid")
-            pgid="$(_live_isolated_pgid "$pid" "$caller_pgid")"
-            [ -z "$pgid" ] || isolated_pgids+=("$pgid")
-            while IFS= read -r d; do
-                [ -n "$d" ] && all_targets+=("$d")
-            done < <(_live_descendants "$pid")
-        done
-        for pgid in ${isolated_pgids[@]+"${isolated_pgids[@]}"}; do
-            kill -TERM -- "-$pgid" 2>/dev/null || true
-        done
-        for d in "${all_targets[@]}"; do kill -TERM "$d" 2>/dev/null || true; done
+        for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
         # Recording runs need a grace window so Python processes flush ENACT_FOOTPRINT_CORE on SIGTERM;
         # non-recording runs cap graceful drain at 3s before SIGKILL so Celery/Node don't stall exit for ~40s.
         if [ -n "${live_recording:-}" ]; then
@@ -156,30 +54,19 @@ live_stop() {
         fi
         for (( tick = 0; tick < max_ticks; tick++ )); do
             any_alive=0
-            for pgid in ${isolated_pgids[@]+"${isolated_pgids[@]}"}; do
-                if kill -0 -- "-$pgid" 2>/dev/null; then
+            for pid in "${live_pids[@]}"; do
+                if kill -0 "$pid" 2>/dev/null; then
                     any_alive=1
                     break
                 fi
             done
-            if [ "$any_alive" -eq 0 ]; then
-                for d in "${all_targets[@]}"; do
-                    if kill -0 "$d" 2>/dev/null; then
-                        any_alive=1
-                        break
-                    fi
-                done
-            fi
             [ "$any_alive" -eq 0 ] && break
             sleep 0.25
         done
-        for pgid in ${isolated_pgids[@]+"${isolated_pgids[@]}"}; do
-            kill -KILL -- "-$pgid" 2>/dev/null || true
+        for pid in "${live_pids[@]}"; do
+            kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
         done
-        for d in "${all_targets[@]}"; do
-            kill -0 "$d" 2>/dev/null && kill -KILL "$d" 2>/dev/null || true
-        done
-        for pid in "${live_pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+        wait 2>/dev/null || true
     fi
     if [ -n "${live_base_env_file:-}" ]; then
         rm -f "$live_base_env_file" 2>/dev/null || true
@@ -260,14 +147,9 @@ print(key.private_bytes(s.Encoding.PEM, s.PrivateFormat.TraditionalOpenSSL, s.No
 live_py() { "${live_run[@]}" uv run --no-sync python "$@"; }
 
 # The topics the job's ClickHouse tables consume and its code produces, under its prefix
-# (create_test_kafka_topics.py's list, unsuffixed as TEST unset names them, plus any extra
-# unprefixed topic names passed as arguments).
-live_topics() { # [extra_topic...]
-    local extra_args=() topic
-    for topic in "$@"; do
-        [ -n "$topic" ] && extra_args+=(--extra-topics "$topic")
-    done
-    live_py "$_LIVE_POSTHOG_PY" create-topics ${extra_args[@]+"${extra_args[@]}"}
+# (create_test_kafka_topics.py's list, unsuffixed as TEST unset names them).
+live_topics() {
+    live_py "$_LIVE_POSTHOG_PY" create-topics
 }
 
 # Wait until nothing is connected to <db>; CREATE DATABASE ... TEMPLATE and DROP DATABASE fail
@@ -303,20 +185,8 @@ live_clean_ch_keeper() {
     python3 "$_LIVE_POSTHOG_PY" clean-ch-keeper --ch-db "$live_ch_db"
 }
 
-live_has_exact_ch_snapshot() {
+live_migrate_ch() {
     local ch_cmd_json
-    ch_cmd_json="$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${live_ch[@]}")"
-    "${live_run[@]}" python3 "$_LIVE_POSTHOG_PY" ch-has-exact \
-        --repo . \
-        --snapshot-root "$SNAPSHOT_ROOT" \
-        --ch-cmd-json "$ch_cmd_json"
-}
-
-live_migrate_ch() { # [--exact-only]
-    local ch_cmd_json extra_args=()
-    if [ "${1:-}" = "--exact-only" ]; then
-        extra_args+=(--exact-only)
-    fi
     ch_cmd_json="$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1:]))' "${live_ch[@]}")"
     "${live_run[@]}" python3 "$_LIVE_POSTHOG_PY" migrate-ch \
         --repo . \
@@ -324,8 +194,7 @@ live_migrate_ch() { # [--exact-only]
         --ch-cmd-json "$ch_cmd_json" \
         --ch-db "$live_ch_db" \
         --live-worker "$live_worker" \
-        --logs-dir "${live_logs:-.}" \
-        ${extra_args[@]+"${extra_args[@]}"}
+        --logs-dir "${live_logs:-.}"
 }
 
 live_ensure_geoip() {
@@ -442,19 +311,13 @@ live_wait_ready() { # <name> <pid> <port> <url|-> [tries]
         --name "$1" --pid "$2" --port "$3" --url "$4" --timeout "$timeout_s" --interval 0.25
 }
 
-# Starts <command...> in the background in its own dedicated process group (via os.setsid so
-# live_stop / live_cancel_pid can reap the entire descendant tree without ever targeting the
-# caller's process group), logging to <name>.log, without waiting.
+# Starts <command...> in the background, logging to <name>.log, without waiting.
 # Sets LIVE_LAST_PID so callers can launch multiple independent services concurrently
 # and then call live_wait_ready on each.
 live_start_async() { # <name> <command...>
     local name="$1"
     shift
-    if command -v python3 >/dev/null 2>&1; then
-        (cd "${LIVE_CWD:-.}" && exec python3 -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1], sys.argv[1:])' "$@") >"$live_logs/$name.log" 2>&1 &
-    else
-        (cd "${LIVE_CWD:-.}" && exec "$@") >"$live_logs/$name.log" 2>&1 &
-    fi
+    (cd "${LIVE_CWD:-.}" && exec "$@") >"$live_logs/$name.log" 2>&1 &
     LIVE_LAST_PID=$!
     live_pids+=("$LIVE_LAST_PID")
     live_pid_names+=("$name")

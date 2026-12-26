@@ -1079,35 +1079,6 @@ def _default_ch_pg_independent(repo: Path, snapshot_root: Path, ch_version: str)
     return _lmc.pending_ch_migrations_pg_independent(repo, base_dir)
 
 
-def has_exact_ch_snapshot(
-    *,
-    repo: Path,
-    snapshot_root: Path,
-    ch_cmd: Sequence[str],
-    env: Mapping[str, str] | None = None,
-    runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
-) -> bool:
-    """Return True iff a verified exact ClickHouse snapshot exists and can restore without Postgres."""
-    e = os.environ if env is None else env
-    if e.get("ENACT_CH_EXACT_DJANGO_CHECK") == "1":
-        return False
-    ch_version = "".join(
-        runner([*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=e, capture_output=True, check=True).stdout.split()
-    )
-    ch_major_minor = _lmc.parse_ch_major_minor(ch_version)
-    ch_key = _lmc.compute_ch_key(repo, ch_version)
-    return (
-        _lmc.resolve_verified_generation(
-            snapshot_root / "ch-v1",
-            _lmc.CH_FORMAT_PREFIX,
-            ch_key,
-            _lmc.CH_REQUIRED_FILES,
-            expected_runtime_tag=f"ch{ch_major_minor}",
-        )
-        is not None
-    )
-
-
 def migrate_ch(
     *,
     repo: Path,
@@ -1116,17 +1087,12 @@ def migrate_ch(
     ch_db: str,
     live_worker: str,
     logs_dir: Path,
-    exact_only: bool = False,
     env: Mapping[str, str] | None = None,
     runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
     ensure_pg_ready_fn: Callable[[], None] | None = None,
     ch_pg_independent_fn: Callable[[Path, Path, str], tuple[bool, list[str]]] | None = None,
 ) -> str:
     """Run ClickHouse live migrations with snapshot caching under an O_CLOEXEC lock.
-
-    When ``exact_only=True``, only attempts an exact verified snapshot restore (talking solely
-    to ClickHouse HTTP, never touching Postgres or running Django) and raises
-    ``FileNotFoundError`` on miss so the caller can fall back sequentially after Postgres.
 
     Returns a status tag: "exact_hit", "locked_hit", "incremental", or "cold".
     """
@@ -1192,8 +1158,7 @@ def migrate_ch(
     ]
 
     mode = ""
-    restore_cmd = [*restore_common, "--exact-only"] if exact_only else restore_common
-    res = runner(restore_cmd, cwd=repo, env=e, capture_output=True, check=False)
+    res = runner(restore_common, cwd=repo, env=e, capture_output=True, check=False)
     ch_restore_log.write_text(res.stderr or "", encoding="utf-8")
     if res.returncode == 0:
         mode = (res.stdout or "").strip()
@@ -1204,7 +1169,7 @@ def migrate_ch(
 
     lock_path = snapshot_root / "ch-v1" / f"{ch_key}.migrate.lock"
     ch_runtime_tag = f"ch{_lmc.parse_ch_major_minor(ch_version)}"
-    run_exact_django_check = (not exact_only) and (e.get("ENACT_CH_EXACT_DJANGO_CHECK") == "1")
+    run_exact_django_check = e.get("ENACT_CH_EXACT_DJANGO_CHECK") == "1"
 
     def _exact_check_ok() -> bool:
         if not run_exact_django_check:
@@ -1238,9 +1203,6 @@ def migrate_ch(
         print("live-ch snapshot failed migrate_clickhouse --check; rebuilding cold", file=sys.stderr)
         ch_miss_reason = "check_failed"
         mode = ""
-
-    if exact_only:
-        raise FileNotFoundError(f"live-ch exact-only snapshot miss for {ch_key}")
 
     with exclusive_file_lock(lock_path):
         if mode != "base":
@@ -1794,22 +1756,16 @@ def merge_prebuilt_rust_footprint(built_path: Path, out_dir: Path, map_paths: Se
         dst.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
 
 
-def create_kafka_topics(extra_topics: Sequence[str] = ()) -> int:
+def create_kafka_topics() -> int:
     """Create the live stack's prefixed Kafka topics (runs under uv run --no-sync python)."""
     sys.path.insert(0, str(SCRIPTS_DIR))
     from confluent_kafka.admin import AdminClient, NewTopic  # type: ignore[import-not-found]
     import create_test_kafka_topics as topics  # type: ignore[import-not-found]
 
     prefix = os.environ["KAFKA_PREFIX"]
-    extras: set[str] = set()
-    for raw in extra_topics:
-        for item in raw.split(","):
-            name = item.strip()
-            if name:
-                extras.add(name)
     admin = AdminClient({"bootstrap.servers": os.environ["KAFKA_HOSTS"]})
     existing = set(admin.list_topics(timeout=30).topics)
-    wanted = sorted({prefix + t for t in set(topics.topic_names()) | topics.listed_topics() | extras} - existing)
+    wanted = sorted({prefix + t for t in set(topics.topic_names()) | topics.listed_topics()} - existing)
     if wanted:
         for future in admin.create_topics([NewTopic(t, num_partitions=1, replication_factor=1) for t in wanted]).values():
             future.result()
@@ -1829,13 +1785,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("snapshot-root")
     p_port = sub.add_parser("free-port")
     p_port.add_argument("--owner-pid", type=int, default=None)
-    p_topics = sub.add_parser("create-topics")
-    p_topics.add_argument(
-        "--extra-topics",
-        action="append",
-        default=[],
-        help="Additional unprefixed Kafka topic name(s) (repeatable or comma-separated)",
-    )
+    sub.add_parser("create-topics")
 
     p_e2e = sub.add_parser("e2e-workers")
     p_e2e.add_argument("--shell", action="store_true", help="Emit shell assignments to stdout and log line to stderr")
@@ -1870,11 +1820,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_keeper = sub.add_parser("clean-ch-keeper")
     p_keeper.add_argument("--ch-db", required=True)
 
-    p_ch_exact = sub.add_parser("ch-has-exact")
-    p_ch_exact.add_argument("--repo", default=".")
-    p_ch_exact.add_argument("--snapshot-root", required=True)
-    p_ch_exact.add_argument("--ch-cmd-json", required=True)
-
     p_mig_ch = sub.add_parser("migrate-ch")
     p_mig_ch.add_argument("--repo", default=".")
     p_mig_ch.add_argument("--snapshot-root", required=True)
@@ -1882,7 +1827,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_mig_ch.add_argument("--ch-db", required=True)
     p_mig_ch.add_argument("--live-worker", required=True)
     p_mig_ch.add_argument("--logs-dir", required=True)
-    p_mig_ch.add_argument("--exact-only", action="store_true")
 
     p_merge = sub.add_parser("merge-prebuilt-rust-footprint")
     p_merge.add_argument("--built", required=True)
@@ -1908,7 +1852,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.cmd == "create-topics":
-        create_kafka_topics(extra_topics=args.extra_topics)
+        create_kafka_topics()
         return 0
 
     if args.cmd == "e2e-workers":
@@ -1972,31 +1916,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         clean_ch_keeper(args.ch_db)
         return 0
 
-    if args.cmd == "ch-has-exact":
+    if args.cmd == "migrate-ch":
         ch_cmd = json.loads(args.ch_cmd_json)
-        ok = has_exact_ch_snapshot(
+        migrate_ch(
             repo=Path(args.repo).resolve(),
             snapshot_root=Path(args.snapshot_root),
             ch_cmd=ch_cmd,
+            ch_db=args.ch_db,
+            live_worker=args.live_worker,
+            logs_dir=Path(args.logs_dir),
         )
-        return 0 if ok else 1
-
-    if args.cmd == "migrate-ch":
-        ch_cmd = json.loads(args.ch_cmd_json)
-        try:
-            migrate_ch(
-                repo=Path(args.repo).resolve(),
-                snapshot_root=Path(args.snapshot_root),
-                ch_cmd=ch_cmd,
-                ch_db=args.ch_db,
-                live_worker=args.live_worker,
-                logs_dir=Path(args.logs_dir),
-                exact_only=args.exact_only,
-            )
-        except FileNotFoundError:
-            if args.exact_only:
-                return 1
-            raise
         return 0
 
     if args.cmd == "merge-prebuilt-rust-footprint":
