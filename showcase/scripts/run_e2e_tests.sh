@@ -70,6 +70,24 @@ fi
 # shellcheck source=live_posthog.sh
 source showcase/scripts/live_posthog.sh
 
+# Measurement only (the E2E timing runs): the machine's memory that can't be reclaimed, sampled
+# every second until this script ends. Hosted runners have no readable memory.peak. Each new
+# maximum that is 256 MB higher prints a line, so the last line is the peak to within 256 MB.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -r /sys/fs/cgroup/memory.stat ]; then
+    (
+        peak=0 printed=0
+        while kill -0 "$$" 2>/dev/null; do
+            now=$(awk '$1 == "anon" || $1 == "kernel" || $1 == "shmem" { sum += $2 } END { printf "%d", sum / 1048576 }' /sys/fs/cgroup/memory.stat)
+            [ "$now" -le "$peak" ] || peak=$now
+            if [ $((peak - printed)) -ge 256 ]; then
+                printed=$peak
+                echo "e2e-memory: vm_wide_peak_mb=$peak (anon+kernel+shmem) at ${SECONDS}s"
+            fi
+            sleep 1
+        done
+    ) &
+fi
+
 # The builds ("Install plugin_transpiler", the frontend's prepare, "Build frontend" and the
 # ingestion's Node.js build) ran in the job's task before this one (build_e2e.sh).
 
