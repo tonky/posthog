@@ -5,9 +5,11 @@
 from __future__ import annotations
 
 import re
+import ast
 import sys
-import unittest
 from pathlib import Path
+
+import unittest
 
 OVERLAY_ROOT = Path(__file__).resolve().parents[3]
 SCRIPTS_DIR = OVERLAY_ROOT / "showcase" / "scripts"
@@ -18,11 +20,19 @@ import template_inputs  # noqa: E402
 
 
 def _parse_test_db_key_globs(root: Path) -> list[str]:
+    """The key's globs: its own list and the two shared ones it is concatenated from."""
     cue_text = (root / ".enact" / "comp_nodejs_base.cue").read_text(encoding="utf-8")
-    m = re.search(r"let _testDbKey = \[(.*?)\]", cue_text, re.DOTALL)
-    if not m:
-        raise AssertionError("Could not locate `let _testDbKey = [...]` in .enact/comp_nodejs_base.cue")
-    return re.findall(r'"([^"]+)"', m.group(1))
+    globs: list[str] = []
+    for start in (
+        r"^_clickhouseSchemaPaths: \[",
+        r"^_nodeTemplatePaths: list\.Concat\(\[_clickhouseSchemaPaths, \[",
+        r"let _testDbKey = list\.Concat\(\[_nodeTemplatePaths, \[",
+    ):
+        m = re.search(start + r"(.*?)^\t*\]", cue_text, re.DOTALL | re.MULTILINE)
+        if not m:
+            raise AssertionError(f"Could not locate {start} in .enact/comp_nodejs_base.cue")
+        globs += re.findall(r'"([^"]+)"', m.group(1))
+    return globs
 
 
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:
@@ -49,7 +59,48 @@ def _glob_to_regex(pattern: str) -> re.Pattern[str]:
     return re.compile("".join(out))
 
 
+CLICKHOUSE_SCHEMA = "posthog/clickhouse/schema.py"
+# Package files that only gather settings; the ones the table definitions read are in the key.
+NOT_TABLE_DEFINITIONS = frozenset({"posthog/__init__.py", "posthog/settings/__init__.py"})
+
+
+def _repo_imports(root: Path, path: Path) -> set[Path]:
+    """The files in the repository that `path` imports, wherever in the file it does so."""
+    package = path.relative_to(root).parent.parts
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            parent = package[: len(package) - node.level + 1] if node.level else ()
+            module = ".".join((*parent, *((node.module,) if node.module else ())))
+            names.add(module)
+            names.update(f"{module}.{alias.name}" for alias in node.names)
+    files: set[Path] = set()
+    for name in names:
+        base = root.joinpath(*name.split("."))
+        for candidate in (base.with_suffix(".py"), base / "__init__.py"):
+            if candidate.is_file():
+                files.add(candidate)
+                break
+    return files
+
+
 class TestDbKeyCoverageTest(unittest.TestCase):
+    @unittest.skipUnless((OVERLAY_ROOT / CLICKHOUSE_SCHEMA).is_file(), "needs a PostHog checkout")
+    def test_clickhouse_table_definitions_are_covered_by_test_db_key(self) -> None:
+        matchers = [_glob_to_regex(g) for g in _parse_test_db_key_globs(OVERLAY_ROOT)]
+        # Two steps: the definitions, and what they or a product's facade import in turn.
+        direct = _repo_imports(OVERLAY_ROOT, OVERLAY_ROOT / CLICKHOUSE_SCHEMA)
+        self.assertIn(OVERLAY_ROOT / "posthog/models/event/sql.py", direct)
+        files = direct.union(*(_repo_imports(OVERLAY_ROOT, path) for path in direct))
+        # A definition that looks beside itself reads data files there (historical.csv).
+        for path in [p for p in direct if "__file__" in p.read_text(encoding="utf-8")]:
+            files.update(p for suffix in ("json", "csv") for p in path.parent.rglob(f"*.{suffix}"))
+        inputs = {path.relative_to(OVERLAY_ROOT).as_posix() for path in files} - NOT_TABLE_DEFINITIONS
+        missing = sorted(f for f in inputs if not any(rx.match(f) for rx in matchers))
+        self.assertEqual(missing, [], f"ClickHouse table definitions missing from _testDbKey: {missing}")
+
     def test_pg_template_and_template_lock_delegate_to_template_inputs(self) -> None:
         db_text = (SCRIPTS_DIR / "test_databases.sh").read_text(encoding="utf-8")
         m = re.search(r"pg_template\(\)\s*\{(.*?)\n\}", db_text, re.DOTALL)

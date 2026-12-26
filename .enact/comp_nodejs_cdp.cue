@@ -43,6 +43,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 4096}
 		record_resources: {cpus: 3, memory_mb: 4096}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests: [
 				"nodejs/src/{cdp,ai-observability}/**/*.test.ts",
 			]
@@ -113,6 +114,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 3072}
 		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests: ["nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"]
 			exclude_test_names: "through the hog and dead letter workers"
 			default_target:     "nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"
@@ -161,6 +163,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 3072}
 		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests:          ["nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"]
 			test_names:     "through the hog and dead letter workers"
 			default_target: "nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts"
