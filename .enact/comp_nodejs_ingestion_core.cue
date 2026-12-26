@@ -50,6 +50,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 2560}
 		record_resources: {cpus: 3, memory_mb: 3072}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests: [
 				"nodejs/src/ingestion/{framework,common}/**/*.test.ts",
 				"nodejs/tests/ingestion/{framework,common}/**/*.test.ts",
