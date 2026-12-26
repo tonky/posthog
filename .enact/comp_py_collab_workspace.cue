@@ -1,6 +1,9 @@
 package replay
 
-import "enact.dev/schema"
+import (
+	"list"
+	"enact.dev/schema"
+)
 
 pipeline: components: {
 	"py_collab_workspace": {
@@ -8,12 +11,14 @@ pipeline: components: {
 		title:            "PostHog Collab & Workspace products backend (Django/pytest)"
 		kind:             "service"
 		technology:       "python"
-		environment_file: ".enact/env/py-temporal/enve.cue"
+		environment_file: ".enact/env/py-node/enve.cue"
 		root:             "."
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/messaging/backend/**",
 			"products/canvas/backend/**",
+			"products/canvas/packages/canvas_builder/**",
+			"showcase/scripts/run_collab_pytest.sh",
 			"products/pulse/backend/**",
 			"products/streamlit_apps/backend/**",
 			"products/today/backend/**",
@@ -36,14 +41,14 @@ pipeline: components: {
 			"services/mcp/schema",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
-			".enact/env/py", ".enact/env/py-temporal",
+			".enact/env/py", ".enact/env/py-node",
 		]
 		recorder:         "own"
 		shards:           3
 		resources:        {cpus: 2, memory_mb: 6144}
 		record_resources: {cpus: 2, memory_mb: 6144}
 		target_scope: {
-			full_component_paths: _pyFullComponentPaths
+			full_component_paths: list.Concat([_pyFullComponentPaths, ["products/canvas/packages/canvas_builder/**", "showcase/scripts/run_collab_pytest.sh"]])
 			default_target: "products/messaging/backend"
 			tests: [
 				"products/messaging/backend/**/test_*.py",
@@ -63,17 +68,13 @@ pipeline: components: {
 				"products/field_notes/backend/**/test_*.py",
 				"products/field_notes/backend/**/*_test.py",
 			]
-			exclude: [
-				// Requires `npm ci` in products/canvas/packages/canvas_builder (Node build, not Python backend).
-				"products/canvas/backend/tests/test_cloud_builder.py",
-			]
 			fallback: "none"
 		}
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/messaging/backend products/canvas/backend products/pulse/backend products/streamlit_apps/backend products/today/backend products/reminders/backend products/notifications/backend products/field_notes/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash showcase/scripts/run_collab_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal"]

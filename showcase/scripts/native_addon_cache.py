@@ -195,13 +195,13 @@ def _iter_input_files(repo: Path, patterns: Iterable[str]) -> list[Path]:
         if any(ch in pattern for ch in "*?["):
             for match in glob.glob(str(repo / pattern), recursive=True):
                 p = Path(match)
-                if p.is_file() and not p.is_symlink():
+                if p.is_file():
                     found.add(p)
         else:
             p = repo / pattern
-            if p.is_file() and not p.is_symlink():
+            if p.is_file():
                 found.add(p)
-            elif p.is_dir() and not p.is_symlink():
+            elif p.is_dir():
                 for root, dirs, files in os.walk(p):
                     dirs[:] = sorted(d for d in dirs if d not in IGNORED_DIR_NAMES)
                     for fname in sorted(files):

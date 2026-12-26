@@ -28,6 +28,7 @@ pipeline: components: {
 		root:             "nodejs"
 		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]
 		watch_paths: [
+			"nodejs/src/common/utils/request-http2.test.ts",
 			"nodejs/src/session-replay/**",
 			"nodejs/src/ingestion/pipelines/sessionreplay/**",
 			"nodejs/tests/session-replay/**",
@@ -54,6 +55,7 @@ pipeline: components: {
 		target_scope: {
 			full_component_paths: _nodeTemplatePaths
 			tests: [
+				"nodejs/src/common/utils/request-http2.test.ts",
 				"nodejs/src/session-replay/**/*.test.ts",
 				"nodejs/src/ingestion/pipelines/sessionreplay/**/*.test.ts",
 				"nodejs/tests/session-replay/**/*.test.ts",
@@ -61,16 +63,15 @@ pipeline: components: {
 			]
 			incidental_reads: ["rust/ai-research/replay-core-v4-node/package.json", "rust/replay-anonymizer-node/package.json"]
 			not_run: [
-				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ai-research/image-fetch-v4/v4-lane.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
 				{tests: ["nodejs/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/**"], reason: "Separate package excluded by modulePathIgnorePatterns in jest.config.shared.js"},
 			]
-			default_target: "nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay"
+			default_target: "nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay nodejs/src/common/utils/request-http2.test.ts"
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "nodejs_addons:build"]
 			pr_pass_reuse: true
 			tasks: [{
-				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay' @{targets_file}"
+				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay nodejs/src/common/utils/request-http2.test.ts' @{targets_file}"
 				env: NODE_OPTIONS: "--max-old-space-size=2048"
 				timeout: "45m"
 			}]

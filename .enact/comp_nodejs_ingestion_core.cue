@@ -59,10 +59,6 @@ pipeline: components: {
 				"nodejs/src/ingestion/{framework,common}/**/*.test.ts",
 				"nodejs/tests/ingestion/{framework,common}/**/*.test.ts",
 			]
-			not_run: [
-				{tests: ["nodejs/tests/ingestion/framework/batching-pipeline.integration.test.ts"], reason: "Deferred to nodejs_ingestion (#18) per upstream lane handoff"},
-				{tests: ["nodejs/src/ingestion/common/steps/event-processing/hog-transform-event-step.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
-			]
 			default_target: "nodejs/src/ingestion/framework nodejs/src/ingestion/common nodejs/tests/ingestion/framework nodejs/tests/ingestion/common"
 		}
 		jobs: test: {

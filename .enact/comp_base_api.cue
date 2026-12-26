@@ -45,14 +45,12 @@ pipeline: components: {
 				"posthog/api/**/test_*.py",
 				"posthog/api/**/*_test.py",
 			]
+			// base_temporal provides the Temporal service.
+			exclude: ["posthog/api/test/test_team_deletion.py"]
 			not_run: [
 				{
 					tests:  ["posthog/api/test/rust_integration/**"]
-					reason: "Deferred to flags_integration (requires compiled Rust feature-flags binary)"
-				},
-				{
-					tests:  ["posthog/api/test/test_team_deletion.py"]
-					reason: "Deferred to base_temporal (#30) — requires Temporal service"
+					reason: "Not run here. These tests require a compiled Rust feature-flags service."
 				},
 			]
 			fallback: "none"
