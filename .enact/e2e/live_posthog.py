@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# ruff: noqa: T201 -- CLI tool; the calling scripts read its stdout
 """Python orchestration for live PostHog stacks (run_e2e_tests.sh, run_mcp_integration.sh).
 
 Replaces the bash flock / readiness / migration / worker-sizing logic that previously
@@ -14,26 +15,26 @@ lived in live_posthog.sh and run_e2e_tests.sh:
 
 from __future__ import annotations
 
-import argparse
-import contextlib
-import dataclasses
-import fcntl
-import hashlib
+import os
+import re
+import sys
 import json
 import math
-import os
+import time
+import fcntl
 import random
-import re
 import shutil
 import socket
-import subprocess
-import sys
+import hashlib
+import argparse
 import tempfile
-import time
+import contextlib
+import subprocess
+import dataclasses
 import urllib.error
 import urllib.request
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import Callable, Iterator, Mapping, Sequence
 
 SCRIPTS_DIR = Path(__file__).resolve().parent
 SHOWCASE_SCRIPTS_DIR = SCRIPTS_DIR.parent.parent / "showcase" / "scripts"
@@ -41,7 +42,6 @@ for _p in (SCRIPTS_DIR, SHOWCASE_SCRIPTS_DIR):
     if _p.is_dir() and str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 import live_migrate_cache as _lmc  # noqa: E402
-
 
 # ---------------------------------------------------------------------------
 # Snapshot root & file locking (no FD inheritance to children)
@@ -158,16 +158,8 @@ def ensure_geoip(
     meta = repo / "share" / "GeoLite2-City.json"
     expected_sha = (e.get("ENACT_GEOIP_SHA256") or PINNED_GEOIP_SHA256).strip().lower()
     host_cache = (e.get("ENACT_HOST_CACHE") or "").strip()
-    cached_mmdb = (
-        Path(host_cache) / "shared" / f"GeoLite2-City-{expected_sha[:16]}.mmdb"
-        if host_cache
-        else None
-    )
-    cached_meta = (
-        Path(host_cache) / "shared" / f"GeoLite2-City-{expected_sha[:16]}.json"
-        if host_cache
-        else None
-    )
+    cached_mmdb = Path(host_cache) / "shared" / f"GeoLite2-City-{expected_sha[:16]}.mmdb" if host_cache else None
+    cached_meta = Path(host_cache) / "shared" / f"GeoLite2-City-{expected_sha[:16]}.json" if host_cache else None
 
     def _matches_pin(path: Path) -> bool:
         return path.is_file() and path.stat().st_size > 0 and _sha256_file(path) == expected_sha
@@ -206,22 +198,14 @@ def ensure_geoip(
             raise
 
         if not _matches_pin(mmdb):
-            actual_sha = (
-                _sha256_file(mmdb)
-                if (mmdb.is_file() and mmdb.stat().st_size > 0)
-                else "<missing-or-empty>"
-            )
+            actual_sha = _sha256_file(mmdb) if (mmdb.is_file() and mmdb.stat().st_size > 0) else "<missing-or-empty>"
             mmdb.unlink(missing_ok=True)
             meta.unlink(missing_ok=True)
-            raise RuntimeError(
-                f"GeoLite2-City.mmdb failed pin verification: got {actual_sha}, expected {expected_sha}"
-            )
+            raise RuntimeError(f"GeoLite2-City.mmdb failed pin verification: got {actual_sha}, expected {expected_sha}")
         if not meta.is_file() or meta.stat().st_size == 0:
             mmdb.unlink(missing_ok=True)
             meta.unlink(missing_ok=True)
-            raise RuntimeError(
-                f"GeoLite2-City.json sidecar missing or empty after bin/download-mmdb: {meta}"
-            )
+            raise RuntimeError(f"GeoLite2-City.json sidecar missing or empty after bin/download-mmdb: {meta}")
         if cached_mmdb is not None:
             _atomic_copy_file(mmdb, cached_mmdb)
             if cached_meta is not None:
@@ -644,9 +628,9 @@ def _compute_template_key(
     """Compute ``TEMPLATE_KEY`` via ``test_databases.sh`` ``current_template_key`` without cloning templates."""
     script = (
         "set -euo pipefail; "
-        'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
+        "if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; "
         "source showcase/scripts/test_databases.sh; "
-        'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+        "if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; "
         'printf "TEMPLATE_KEY=%s\\n" "$(current_template_key)"'
     )
     res = runner(["bash", "-c", script], cwd=repo, env=env, capture_output=True, check=True)
@@ -707,9 +691,7 @@ def filter_base_template_env(env: Mapping[str, str]) -> dict[str, str]:
         if k not in _BASE_TEMPLATE_ENV_EXACT and not k.startswith(_BASE_TEMPLATE_ENV_PREFIXES):
             continue
         upper = k.upper()
-        if k not in _BASE_TEMPLATE_SECRET_ALLOWLIST and any(
-            sub in upper for sub in _BASE_TEMPLATE_SECRET_SUBSTRINGS
-        ):
+        if k not in _BASE_TEMPLATE_SECRET_ALLOWLIST and any(sub in upper for sub in _BASE_TEMPLATE_SECRET_SUBSTRINGS):
             continue
         out[k] = v
     return out
@@ -781,9 +763,9 @@ def _fresh_django_clone_via_templates(
 
         script = (
             "set -euo pipefail; "
-            'if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; '
+            "if [ -f showcase/scripts/snapshot_root.sh ]; then source showcase/scripts/snapshot_root.sh; fi; "
             "source showcase/scripts/test_databases.sh; "
-            'if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; '
+            "if [ -f showcase/scripts/template_lock.sh ]; then source showcase/scripts/template_lock.sh; fi; "
             'if [ -n "$2" ]; then '
             '_enact_actual_key="$(current_template_key)"; '
             'if [ "$_enact_actual_key" != "$2" ]; then '
@@ -1241,7 +1223,13 @@ def migrate_ch(
 
         def _cold_rebuild() -> None:
             _ensure_pg()
-            runner([*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {ch_db} SYNC"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
+            runner(
+                [*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {ch_db} SYNC"],
+                cwd=repo,
+                env=e,
+                stdout=subprocess.DEVNULL,
+                check=True,
+            )
             clean_ch_keeper(ch_db, env=e, runner=runner)
             runner([*ch_cmd, "-q", "SYSTEM FLUSH LOGS"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
             runner(["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse"], cwd=repo, env=e, check=True)
@@ -1256,7 +1244,9 @@ def migrate_ch(
                 )
                 _ensure_pg()
             print("live-ch incremental top-up from subset base", file=sys.stderr)
-            inc = runner(["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse"], cwd=repo, env=e, check=False)
+            inc = runner(
+                ["uv", "run", "--no-sync", "python", "manage.py", "migrate_clickhouse"], cwd=repo, env=e, check=False
+            )
             if inc.returncode == 0:
                 result_tag = "incremental"
             else:
@@ -1428,8 +1418,14 @@ def _prepare_seed_runtime(
 
     ch_cmd: list[str] = []
     if want_ch:
-        ch_cmd = ["clickhouse-client", "--port", ch_tcp_port]
-        runner([*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {live_ch_db} SYNC"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
+        ch_cmd = ["clickhouse-client", "--port", e["CLICKHOUSE_TCP_PORT"]]
+        runner(
+            [*ch_cmd, "-q", f"DROP DATABASE IF EXISTS {live_ch_db} SYNC"],
+            cwd=repo,
+            env=e,
+            stdout=subprocess.DEVNULL,
+            check=True,
+        )
         clean_ch_keeper(live_ch_db, env=e, runner=runner)
         runner([*ch_cmd, "-q", "SYSTEM FLUSH LOGS"], cwd=repo, env=e, stdout=subprocess.DEVNULL, check=True)
 
@@ -1488,6 +1484,24 @@ def _prepare_seed_runtime(
         }
     )
     return template_key, live_env, live_db, live_ch_db, live_worker, ch_cmd
+
+
+def _resolve_seed_protected_snapshot_dir(repo: Path, env: Mapping[str, str]) -> str | None:
+    """Return an absolute protected snapshot root for ``seed-snapshots`` when available.
+
+    Respects an explicit ``ENACT_PROTECTED_SNAPSHOT_DIR`` override; otherwise uses
+    ``<repo>/.enact/state/pg-templates`` (where ``test_db:template`` restores its
+    published ``v3/<TEMPLATE_KEY>`` archive) only when that directory exists.
+    Always returns an absolute path so subprocess ``cd`` calls cannot break rehydration.
+    """
+    explicit = (env.get("ENACT_PROTECTED_SNAPSHOT_DIR") or "").strip()
+    if explicit:
+        p = Path(explicit)
+        return str((repo.resolve() / p).resolve() if not p.is_absolute() else p.resolve())
+    published = repo.resolve() / ".enact" / "state" / "pg-templates"
+    if published.is_dir():
+        return str(published)
+    return None
 
 
 def seed_snapshots(
@@ -1551,6 +1565,11 @@ def seed_snapshots(
         for k in ("PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "ENACT_TEMPLATE_SNAPSHOT_DIR"):
             if k in live_env:
                 seed_base_env[k] = live_env[k]
+        seed_base_env["SNAPSHOT_ROOT"] = str(target_root)
+        seed_base_env["ENACT_STRICT_PROTECTED_REHYDRATE"] = "1"
+        protected_snapshot_dir = _resolve_seed_protected_snapshot_dir(repo, base_env)
+        if protected_snapshot_dir is not None:
+            seed_base_env["ENACT_PROTECTED_SNAPSHOT_DIR"] = protected_snapshot_dir
 
         pg_status = ""
         pg_key = ""
@@ -1576,6 +1595,7 @@ def seed_snapshots(
         ch_major_minor = ""
         ch_stage_gen: Path | None = None
         if want_ch:
+
             def _lazy_ensure_pg_for_ch() -> None:
                 nonlocal pg_bootstrapped, template_key
                 if want_pg or pg_bootstrapped:
@@ -1626,7 +1646,9 @@ def seed_snapshots(
 
         if want_ch:
             ch_version = "".join(
-                runner([*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=live_env, capture_output=True, check=True).stdout.split()
+                runner(
+                    [*ch_cmd, "-q", "SELECT version()"], cwd=repo, env=live_env, capture_output=True, check=True
+                ).stdout.split()
             )
             ch_major_minor = _lmc.parse_ch_major_minor(ch_version)
             ch_key = _lmc.compute_ch_key(repo, ch_version)
@@ -1759,15 +1781,20 @@ def merge_prebuilt_rust_footprint(built_path: Path, out_dir: Path, map_paths: Se
 def create_kafka_topics() -> int:
     """Create the live stack's prefixed Kafka topics (runs under uv run --no-sync python)."""
     sys.path.insert(0, str(SCRIPTS_DIR))
-    from confluent_kafka.admin import AdminClient, NewTopic  # type: ignore[import-not-found]
-    import create_test_kafka_topics as topics  # type: ignore[import-not-found]
+    import create_test_kafka_topics as topics  # type: ignore[import-not-found]  # noqa: PLC0415 -- only importable in the uv environment
+    from confluent_kafka.admin import (  # type: ignore[import-not-found]  # noqa: PLC0415 -- only importable in the uv environment
+        AdminClient,
+        NewTopic,
+    )
 
     prefix = os.environ["KAFKA_PREFIX"]
     admin = AdminClient({"bootstrap.servers": os.environ["KAFKA_HOSTS"]})
     existing = set(admin.list_topics(timeout=30).topics)
     wanted = sorted({prefix + t for t in set(topics.topic_names()) | topics.listed_topics()} - existing)
     if wanted:
-        for future in admin.create_topics([NewTopic(t, num_partitions=1, replication_factor=1) for t in wanted]).values():
+        for future in admin.create_topics(
+            [NewTopic(t, num_partitions=1, replication_factor=1) for t in wanted]
+        ).values():
             future.result()
     print(f"created {len(wanted)} Kafka topics under {prefix}")
     return len(wanted)
