@@ -26,10 +26,10 @@ from posthog.models import Team, User
 from posthog.models.organization_notification_lock import notification_locks_for_users
 from posthog.slack.channels import clip_text
 
+from products.alerts_platform.backend.delivery.creator_registry import _creators, register_creator  # noqa: F401
 from products.alerts_platform.backend.delivery.message import AlertMessage
 from products.alerts_platform.backend.delivery.transport import DestinationMisconfigured
 from products.alerts_platform.backend.delivery.wire import credential_digest
-from products.alerts_platform.backend.facade.contracts import SourceAlertCreator, SourceKind
 from products.alerts_platform.backend.logic import source_access
 from products.alerts_platform.backend.models import PlatformAlertConfiguration
 from products.notifications.backend.facade.api import (
@@ -47,16 +47,7 @@ _NOTICED_TTL_SECONDS = 2 * 24 * 60 * 60
 
 logger = structlog.get_logger(__name__)
 
-_creators: dict[SourceKind, SourceAlertCreator] = {}
-
 _Channel = Callable[[int, User, str, AlertMessage, DestinationMisconfigured], None]
-
-
-def register_creator(source: SourceKind, lookup: SourceAlertCreator) -> None:
-    registered = _creators.get(source)
-    if registered is not None and registered is not lookup:
-        raise RuntimeError(f"A different creator lookup is already registered for {source} alerts.")
-    _creators[source] = lookup
 
 
 def notify_refused(

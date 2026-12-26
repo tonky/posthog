@@ -1,167 +1,163 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_include, lazy_routes
 from posthog.settings import EE_AVAILABLE
 
-from products.customer_analytics.backend.presentation.views import urls as external_api_urls
-from products.customer_analytics.backend.presentation.views.account_persons_query import AccountPersonsViewSet
-from products.customer_analytics.backend.presentation.views.accounts_table_query import AccountsTableQueryViewSet
-from products.customer_analytics.backend.presentation.views.announcements import AnnouncementViewSet
-from products.customer_analytics.backend.presentation.views.customer_tasks import CustomerTaskViewSet
-from products.customer_analytics.backend.presentation.views.organization_members import (
-    OrganizationMembersForAccountViewSet,
-)
-from products.customer_analytics.backend.presentation.views.usage_metrics import GroupUsageMetricViewSet
-from products.customer_analytics.backend.presentation.views.views import (
-    AccountNotebookViewSet,
-    AccountNotesViewSet,
-    AccountRelationshipDefinitionViewSet,
-    AccountRelationshipViewSet,
-    AccountTrackRuleViewSet,
-    AccountViewSet,
-    AccountViewTemplateViewSet,
-    CalendarSyncViewSet,
-    CustomerJourneyViewSet,
-    CustomerProfileConfigViewSet,
-    CustomPropertyDefinitionViewSet,
-    CustomPropertySourceViewSet,
-    CustomPropertyValueViewSet,
-    EventStreamViewSet,
-    FeatureRequestProductAreaViewSet,
-    FeatureRequestViewSet,
-    UserCustomerAnalyticsConfigViewSet,
-)
-from products.customer_analytics.backend.presentation.views.workflow_customer_tasks import WorkflowCustomerTaskViewSet
-
-api_urlpatterns = external_api_urls.urlpatterns
+api_urlpatterns = [
+    lazy_include(
+        "",
+        "products.customer_analytics.backend.presentation.views.urls:urlpatterns",
+        view_names=(
+            "external-account",
+            "external-account-list",
+            "external-account-custom-property-values",
+        ),
+    )
+]
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
-        r"accounts/(?P<id>[^/.]+)/persons",
-        AccountPersonsViewSet,
+        "accounts/(?P<id>[^/.]+)/persons",
+        "products.customer_analytics.backend.presentation.views.account_persons_query:AccountPersonsViewSet",
         "project_account_persons",
         ["team_id"],
     )
     routers.projects.register(
-        r"accounts_table_query",
-        AccountsTableQueryViewSet,
+        "accounts_table_query",
+        "products.customer_analytics.backend.presentation.views.accounts_table_query:AccountsTableQueryViewSet",
         "project_accounts_table_query",
         ["team_id"],
     )
     routers.projects.register(
-        r"account_track_rules",
-        AccountTrackRuleViewSet,
+        "account_track_rules",
+        "products.customer_analytics.backend.presentation.views.views:AccountTrackRuleViewSet",
         "project_account_track_rules",
         ["team_id"],
     )
     routers.projects.register(
-        r"announcements",
-        AnnouncementViewSet,
+        "announcements",
+        "products.customer_analytics.backend.presentation.views.announcements:AnnouncementViewSet",
         "project_announcements",
         ["team_id"],
     )
     routers.projects.register(
-        r"organization_members",
-        OrganizationMembersForAccountViewSet,
+        "organization_members",
+        "products.customer_analytics.backend.presentation.views.organization_members:OrganizationMembersForAccountViewSet",
         "project_organization_members",
         ["team_id"],
     )
     routers.projects.register(
-        r"customer_profile_configs",
-        CustomerProfileConfigViewSet,
+        "customer_profile_configs",
+        "products.customer_analytics.backend.presentation.views.views:CustomerProfileConfigViewSet",
         "project_customer_profile_configs",
         ["team_id"],
     )
-    routers.projects.register(r"customer_journeys", CustomerJourneyViewSet, "project_customer_journeys", ["team_id"])
     routers.projects.register(
-        r"feature_request_product_areas",
-        FeatureRequestProductAreaViewSet,
+        "customer_journeys",
+        "products.customer_analytics.backend.presentation.views.views:CustomerJourneyViewSet",
+        "project_customer_journeys",
+        ["team_id"],
+    )
+    routers.projects.register(
+        "feature_request_product_areas",
+        "products.customer_analytics.backend.presentation.views.views:FeatureRequestProductAreaViewSet",
         "project_feature_request_product_areas",
         ["team_id"],
     )
     routers.projects.register(
-        r"feature_requests",
-        FeatureRequestViewSet,
+        "feature_requests",
+        "products.customer_analytics.backend.presentation.views.views:FeatureRequestViewSet",
         "project_feature_requests",
         ["team_id"],
     )
     routers.projects.register(
-        r"custom_property_definitions",
-        CustomPropertyDefinitionViewSet,
+        "custom_property_definitions",
+        "products.customer_analytics.backend.presentation.views.views:CustomPropertyDefinitionViewSet",
         "project_custom_property_definitions",
         ["team_id"],
     )
     routers.projects.register(
-        r"custom_property_sources",
-        CustomPropertySourceViewSet,
+        "custom_property_sources",
+        "products.customer_analytics.backend.presentation.views.views:CustomPropertySourceViewSet",
         "project_custom_property_sources",
         ["team_id"],
     )
     routers.projects.register(
-        r"account_relationship_definitions",
-        AccountRelationshipDefinitionViewSet,
+        "account_relationship_definitions",
+        "products.customer_analytics.backend.presentation.views.views:AccountRelationshipDefinitionViewSet",
         "project_account_relationship_definitions",
         ["team_id"],
     )
     routers.projects.register(
-        r"account_notes",
-        AccountNotesViewSet,
+        "account_notes",
+        "products.customer_analytics.backend.presentation.views.views:AccountNotesViewSet",
         "project_account_notes",
         ["team_id"],
     )
     routers.projects.register(
-        r"event_streams",
-        EventStreamViewSet,
+        "event_streams",
+        "products.customer_analytics.backend.presentation.views.views:EventStreamViewSet",
         "project_event_streams",
         ["team_id"],
     )
     routers.projects.register(
-        r"calendar_sync",
-        CalendarSyncViewSet,
+        "calendar_sync",
+        "products.customer_analytics.backend.presentation.views.views:CalendarSyncViewSet",
         "project_calendar_sync",
         ["team_id"],
     )
     routers.projects.register(
-        r"user_customer_analytics_config",
-        UserCustomerAnalyticsConfigViewSet,
+        "user_customer_analytics_config",
+        "products.customer_analytics.backend.presentation.views.views:UserCustomerAnalyticsConfigViewSet",
         "project_user_customer_analytics_config",
         ["team_id"],
     )
     routers.projects.register(
-        r"account_views",
-        AccountViewTemplateViewSet,
+        "account_views",
+        "products.customer_analytics.backend.presentation.views.views:AccountViewTemplateViewSet",
         "project_account_views",
         ["team_id"],
     )
-    project_accounts_router = routers.projects.register(r"accounts", AccountViewSet, "project_accounts", ["team_id"])
-    project_accounts_router.register(
-        r"notebooks", AccountNotebookViewSet, "project_account_notebooks", ["team_id", "account_id"]
+    project_accounts_router = routers.projects.register(
+        "accounts",
+        "products.customer_analytics.backend.presentation.views.views:AccountViewSet",
+        "project_accounts",
+        ["team_id"],
     )
     project_accounts_router.register(
-        r"custom_property_values",
-        CustomPropertyValueViewSet,
+        "notebooks",
+        "products.customer_analytics.backend.presentation.views.views:AccountNotebookViewSet",
+        "project_account_notebooks",
+        ["team_id", "account_id"],
+    )
+    project_accounts_router.register(
+        "custom_property_values",
+        "products.customer_analytics.backend.presentation.views.views:CustomPropertyValueViewSet",
         "project_account_custom_property_values",
         ["team_id", "account_id"],
     )
     project_accounts_router.register(
-        r"relationships",
-        AccountRelationshipViewSet,
+        "relationships",
+        "products.customer_analytics.backend.presentation.views.views:AccountRelationshipViewSet",
         "project_account_relationships",
         ["team_id", "account_id"],
     )
-    routers.projects.register(r"customer_tasks", CustomerTaskViewSet, "project_customer_tasks", ["team_id"])
     routers.projects.register(
-        r"workflow_customer_tasks",
-        WorkflowCustomerTaskViewSet,
+        "customer_tasks",
+        "products.customer_analytics.backend.presentation.views.customer_tasks:CustomerTaskViewSet",
+        "project_customer_tasks",
+        ["team_id"],
+    )
+    routers.projects.register(
+        "workflow_customer_tasks",
+        "products.customer_analytics.backend.presentation.views.workflow_customer_tasks:WorkflowCustomerTaskViewSet",
         "project_workflow_customer_tasks",
         ["team_id"],
     )
-    # Usage metrics keep the URL they had under the groups API, so they stay EE-only like it.
-    # Products cannot nest onto another product's router, so the group type segment is spelled
-    # out here with the `parent_lookup_` name the nested router would have given it.
     if EE_AVAILABLE:
         routers.projects.register(
-            r"groups_types/(?P<parent_lookup_group_type_index>[^/.]+)/metrics",
-            GroupUsageMetricViewSet,
+            "groups_types/(?P<parent_lookup_group_type_index>[^/.]+)/metrics",
+            "products.customer_analytics.backend.presentation.views.usage_metrics:GroupUsageMetricViewSet",
             "project_groups_metrics",
             ["project_id"],
         )

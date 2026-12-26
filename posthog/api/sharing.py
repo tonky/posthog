@@ -76,8 +76,6 @@ from products.cohorts.backend.models.cohort import Cohort
 from products.dashboards.backend.facade.access import dashboard_access_method, record_dashboard_view
 from products.dashboards.backend.facade.api import get_dashboard
 from products.dashboards.backend.facade.contracts import DashboardSummary
-from products.dashboards.backend.presentation.views.dashboard import DashboardSerializer
-from products.exports.backend.api.exports import ExportedAssetCreateSerializer
 from products.exports.backend.facade.api import export_limit_context, query_with_reference_lines
 from products.exports.backend.models.exported_asset import (
     EXPORTED_ASSET_PURPOSE_RENDER,
@@ -89,14 +87,12 @@ from products.exports.backend.models.exported_asset import (
 from products.exports.backend.url_security import is_heatmap_url_allowed
 from products.notebooks.backend.facade.content import extract_inline_query_nodes, filter_notebook_content_for_sharing
 from products.notebooks.backend.models import Notebook
-from products.notebooks.backend.presentation.views.notebook import NotebookSerializer
 from products.product_analytics.backend.facade.api import (
     insight_variables_for_team,
     lock_insight_for_evaluation,
     record_insight_view,
 )
 from products.product_analytics.backend.facade.models import Insight
-from products.product_analytics.backend.presentation.insight import InsightSerializer
 from products.session_replay.backend.facade import api as session_replay_api
 
 logger = structlog.get_logger(__name__)
@@ -287,6 +283,8 @@ def check_can_access_sharing_configuration(
 
 
 def export_asset_for_opengraph(resource: SharingConfiguration) -> ExportedAsset | None:
+    from products.exports.backend.api.exports import ExportedAssetCreateSerializer  # noqa: PLC0415
+
     serializer = ExportedAssetCreateSerializer(
         data={
             "insight": resource.insight.pk if resource.insight else None,
@@ -1204,6 +1202,8 @@ class SharingViewerPageViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
 
             # Add hideExtraDetails to context so that PII related information is not returned to the client
             insight_context = {**context, "hide_extra_details": state.get("hideExtraDetails", False)}
+            from products.product_analytics.backend.presentation.insight import InsightSerializer  # noqa: PLC0415
+
             insight_data = InsightSerializer(resource.insight, many=False, context=insight_context).data
             if (
                 is_export_render
@@ -1232,6 +1232,10 @@ class SharingViewerPageViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
                 if is_export_render and isinstance(resource, ExportedAsset):
                     dashboard = copy(dashboard)
                     dashboard.filters = resource.get_dashboard_filters()
+                from products.dashboards.backend.presentation.views.dashboard import (
+                    DashboardSerializer,  # noqa: PLC0415
+                )
+
                 dashboard_data = DashboardSerializer(dashboard, context=dashboard_context).data
                 # We don't want the dashboard to be accidentally loaded via the shared endpoint
                 exported_data.update({"dashboard": dashboard_data})
@@ -1413,6 +1417,8 @@ class SharingViewerPageViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
         elif isinstance(resource, SharingConfiguration) and resource.notebook and not resource.notebook.deleted:
             asset_title = resource.notebook.title or "Notebook"
             asset_description = ""
+            from products.notebooks.backend.presentation.views.notebook import NotebookSerializer  # noqa: PLC0415
+
             notebook_data = NotebookSerializer(resource.notebook, context=context).data
             # Strip unsupported `ph-*` widget attrs before the document leaves the server — the
             # frontend `UnsupportedNodePlaceholder` is UI-only and the raw attrs would otherwise
@@ -1438,6 +1444,8 @@ class SharingViewerPageViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSe
             insights_by_short_id: dict[str, Any] = {}
             if referenced_insights:
                 insight_context = {**context, "hide_extra_details": state.get("hideExtraDetails", False)}
+                from products.product_analytics.backend.presentation.insight import InsightSerializer  # noqa: PLC0415
+
                 serialized_insights = InsightSerializer(referenced_insights, many=True, context=insight_context).data
                 insights_by_short_id = {item["short_id"]: item for item in serialized_insights if item.get("short_id")}
                 # Track the view exactly like the dashboard / single-insight branches do.

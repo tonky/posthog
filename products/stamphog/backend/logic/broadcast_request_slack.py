@@ -41,11 +41,11 @@ from posthog.slack.formatting import escape_slack_mrkdwn
 from posthog.utils import get_instance_region, ordinal
 
 from ..facade.enums import BroadcastRequestStatus
+from ..slack_actions import ACTION_ID_PREFIX
 
 logger = structlog.get_logger(__name__)
 
 # The click handler routes every action id with this prefix to stamphog.
-ACTION_ID_PREFIX = "stamphog_broadcast."
 LOOK_ACTION_ID = f"{ACTION_ID_PREFIX}look"
 STOP_LOOKING_ACTION_ID = f"{ACTION_ID_PREFIX}stop_looking"
 # No colon: the Slack app's interactivity handler reads a block id with a colon as a picker context token.

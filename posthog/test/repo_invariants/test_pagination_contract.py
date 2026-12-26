@@ -8,7 +8,7 @@ from rest_framework.pagination import BasePagination, CursorPagination
 from rest_framework.viewsets import ViewSetMixin
 
 from posthog.api.pagination import BoundedLimitOffsetPagination, BoundedPageNumberPagination, StableCursorPagination
-from posthog.api.routing import TeamAndOrgViewSetMixin
+from posthog.api.routing import TeamAndOrgViewSetMixin, materialize_all_lazy_urls
 
 LIST_VIEWSETS_WITHOUT_DIRECT_SHARED_PAGINATION = {
     "posthog.api.authentication.DevLoginViewSet",
@@ -54,6 +54,7 @@ def _base_to_use(pagination_class: type[BasePagination]) -> str | None:
 
 
 def test_paginators_extend_the_shared_bases() -> None:
+    materialize_all_lazy_urls()
     problems: set[str] = set()
     for pattern in _url_patterns(get_resolver().url_patterns):
         view = getattr(pattern.callback, "cls", None) or getattr(pattern.callback, "view_class", None)
@@ -72,6 +73,7 @@ def test_paginators_extend_the_shared_bases() -> None:
 
 
 def test_new_list_viewsets_review_their_pagination_contract() -> None:
+    materialize_all_lazy_urls()
     list_viewsets: set[str] = set()
     for pattern in _url_patterns(get_resolver().url_patterns):
         viewset = getattr(pattern.callback, "cls", None)

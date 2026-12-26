@@ -6,7 +6,6 @@ from uuid import UUID, uuid4
 
 from django.core.cache import cache
 from django.db import models, transaction
-from django.utils.functional import Promise
 
 import requests
 import structlog
@@ -14,7 +13,6 @@ import structlog
 from posthog.egress.github.transport import github_request, raise_if_github_rate_limited
 from posthog.egress.limiter.policies import Priority
 from posthog.egress.slack.client import SlackWebClient
-from posthog.helpers.encrypted_fields import EncryptedJSONField
 from posthog.models.github_integration_base import (
     _GITHUB_REPO_PATH_RE,
     GitHubIntegrationBase,
@@ -25,7 +23,11 @@ from posthog.models.github_integration_base import (
 )
 from posthog.models.integration import github_account_type, invalidate_github_repository_caches_for_installation
 from posthog.models.integration.github_audit import GitHubAudit
-from posthog.models.utils import UUIDModel
+from posthog.models.user_integration_models import (
+    GitHubInstallRequest as GitHubInstallRequest,
+    UserIntegration as UserIntegration,
+    user_integration_kind_choices as user_integration_kind_choices,
+)
 
 if TYPE_CHECKING:
     from posthog.models.integration import GitHubInstallationAccess, GitHubUserAuthorization
@@ -55,140 +57,6 @@ USER_SCOPED_REPOSITORY_CACHE_AT_CONFIG_KEY = "user_scoped_repository_cache_at"
 
 class NoAccessibleRepositories(GitHubIntegrationError):
     pass
-
-
-def user_integration_kind_choices() -> list[tuple[str, str | Promise]]:
-    return list(UserIntegration.IntegrationKind.choices)
-
-
-class UserIntegration(UUIDModel):
-    """User-scoped integration with an external service.
-
-    Contents for GitHub:
-    - `integration_id` holds the GitHub App installation_id
-    - `config` holds installation metadata + user identity (login, id)
-    - `sensitive_config` holds installation access token + user-to-server tokens
-
-    Contents for Slack (user identity link):
-    - `integration_id` holds the Slack user id (e.g. "U123ABC"), workspace-scoped
-    - `config` holds {slack_team_id, slack_team_name, slack_email_at_link, scope,
-      linked_at}; `scope` is the user scopes Slack granted, space-delimited as OIDC
-      returns them (the workspace row's `Integration.config["scope"]` is Slack's
-      comma-separated bot list, so don't parse the two the same way)
-    - `sensitive_config` holds {user_access_token, user_refresh_token?} — the
-      Slack user-to-server token plus, when the Slack app has
-      `token_rotation_enabled`, a refresh token used to rotate it. Today's
-      manifest has rotation off, so `user_refresh_token` is absent and
-      `user_access_token` is long-lived; the capture is defensive so flipping
-      rotation on later requires no schema or callback-shape change.
-
-    Cardinality (Slack):
-    - One PostHog user → many rows, one per Slack workspace they've linked
-      (Slack assigns a distinct user id per workspace, so the rows have
-      different `integration_id` values).
-    - One Slack identity (workspace × Slack user id) → may have multiple
-      PostHog rows when the same Slack account is linked to more than one
-      PostHog account (e.g. personal + work). The inbound resolver picks
-      the most-recently-linked accessible row and warns when it sees more
-      than one match — see `find_linked_posthog_user`.
-
-    Contents for Codex (ChatGPT plan for cloud tasks):
-    - `integration_id` holds the ChatGPT account id from the access token claims
-    - `config` holds {plan_type, email, status, connected_at}; `status` is
-      "connected" or "reauth_required"
-    - `sensitive_config` holds {access_token, refresh_token,
-      access_token_expires_at}. The refresh token is single use, so every refresh
-      stores the rotated token under a row lock. See `posthog.models.integration.codex`.
-    - One row per user: Desktop replaces it on reconnect.
-
-    The `unique_together = ("user", "kind", "integration_id")` constraint only
-    forbids the same PostHog user linking the same Slack workspace identity
-    twice (which would have to be a re-OAuth that `update_or_create` already
-    folds into an in-place refresh). It does NOT forbid two PostHog users
-    sharing a Slack identity — that's a deliberate allowance the resolver
-    handles deterministically.
-    """
-
-    class IntegrationKind(models.TextChoices):
-        GITHUB = "github"
-        SLACK = "slack"
-        CODEX = "codex"
-
-    user = models.ForeignKey(
-        "posthog.User",
-        on_delete=models.CASCADE,
-        related_name="integrations",
-    )
-    kind = models.CharField(max_length=32, choices=user_integration_kind_choices)
-    # The ID of the integration in the external system, same as on Integration
-    integration_id = models.TextField()
-    config = models.JSONField(default=dict)
-    sensitive_config = EncryptedJSONField(default=dict)
-    repository_cache = models.JSONField(default=list, blank=True)
-    repository_cache_updated_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "posthog_user_integration"
-        unique_together = [("user", "kind", "integration_id")]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user"], condition=models.Q(kind="codex"), name="unique_codex_user_integration"
-            ),
-        ]
-        indexes = [
-            models.Index(fields=["kind", "integration_id"], name="user_integration_kind_extid"),
-        ]
-
-
-class GitHubInstallRequest(UUIDModel):
-    """Durable record of a personal GitHub App install that an org owner must approve.
-
-    GitHub sends the user back with ``setup_action=request`` (no ``installation_id``) when the
-    installing account isn't an org owner. That wait can take hours to days, so unlike the
-    in-flight connect state machine it needs server-side state the desktop can poll instead of a
-    client-held marker: a row here is the fact of "approval requested"; the
-    ``installation.created`` webhook (see ``posthog.api.github_callback.installation_events``)
-    flips it to ``approved`` once an owner acts. User-scoped like ``UserIntegration``, not
-    team-scoped, because the request predates any team's Integration row.
-
-    ``github_user_id`` is what the webhook matches on, because a pending row can outlive the login
-    it was created under: GitHub logins are renameable and a freed one can be claimed by someone
-    else. ``github_login`` is display data only. A request whose requester we could not resolve at
-    all is ``unidentified`` rather than ``pending``, since no webhook can ever match it.
-    """
-
-    class Status(models.TextChoices):
-        PENDING = "pending"
-        APPROVED = "approved"
-        UNIDENTIFIED = "unidentified"
-
-    # db_constraint=False: posthog_user is a hot table, see safe-django-migrations.md.
-    user = models.ForeignKey(
-        "posthog.User",
-        on_delete=models.CASCADE,
-        db_constraint=False,
-        related_name="github_install_requests",
-    )
-    github_user_id = models.BigIntegerField(null=True, blank=True)
-    github_login = models.CharField(max_length=255, blank=True)
-    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
-    installation_id = models.CharField(max_length=64, null=True, blank=True)
-    # The GitHub org or user the approved installation landed on, from the installation.created
-    # payload. Only known once approved; the request itself doesn't say which org was targeted.
-    account_login = models.CharField(max_length=255, null=True, blank=True)
-    account_type = models.CharField(max_length=32, null=True, blank=True)
-    requested_at = models.DateTimeField(auto_now_add=True)
-    resolved_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        db_table = "posthog_github_install_request"
-        indexes = [
-            models.Index(fields=["github_user_id", "status"], name="github_install_req_ghuser_idx"),
-        ]
 
 
 class UserGitHubIntegration(GitHubIntegrationBase):

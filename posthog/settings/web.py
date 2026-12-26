@@ -628,6 +628,7 @@ if DEBUG:
 
 SPECTACULAR_SETTINGS = {
     "OAS_VERSION": "3.1.0",
+    "DEFAULT_GENERATOR_CLASS": "posthog.api.documentation.PostHogSchemaGenerator",
     # drf-spectacular loads the Swagger and Redoc UIs from a public CDN by default. The app policy
     # refuses that CDN, which leaves both pages blank, and a third-party script on this origin
     # would run with the visitor's session. The sidecar package serves them from our static files.

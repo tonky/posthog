@@ -8,8 +8,6 @@ from typing import Final
 
 import structlog
 
-from posthog.slack.channels import clip_text
-
 from products.alerts_platform.backend.facade.contracts import (
     AlertEventKind,
     AnnouncedTransition,
@@ -84,6 +82,8 @@ def describe(source: SourceKind, *, project_id: int, transition: AnnouncedTransi
 
 
 def _bounded(source: SourceKind, description: SourceDescription) -> SourceDescription:
+    from posthog.slack.channels import clip_text  # noqa: PLC0415
+
     data_link = description.data_link
     if data_link is not None and len(data_link.url) > MAX_DATA_LINK_URL_CHARS:
         logger.warning("alerts_platform.data_link_too_long", source=source.value, length=len(data_link.url))
@@ -121,6 +121,8 @@ def resolve_image(source: SourceKind, *, team_id: int, transition: AnnouncedTran
     if len(image.url) > MAX_IMAGE_URL_CHARS:
         logger.warning("alerts_platform.image_url_too_long", source=source.value, length=len(image.url))
         return None
+    from posthog.slack.channels import clip_text  # noqa: PLC0415
+
     return MessageImage(url=image.url, alt_text=clip_text(image.alt_text, MAX_IMAGE_ALT_TEXT_CHARS))
 
 

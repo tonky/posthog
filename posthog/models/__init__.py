@@ -34,6 +34,17 @@ from .id_jag_identity import IdJagIdentity  # noqa: F401
 from .linked_identity_provider_config import LinkedIdentityProviderConfig  # noqa: F401
 from .instance_setting import InstanceSetting
 from .integration import Integration
+# Keep .oauth immediately after .integration (before .integration_repository_cache and .organization_domain)
+# so Organization/User._meta.get_fields() reverse-relation order stays identical for ModelActivityMixin snapshots.
+from .oauth import (
+    CIMDVerificationToken,
+    OAuthAccessToken,
+    OAuthApplication,
+    OAuthDeviceGrant,
+    OAuthGrant,
+    OAuthIDToken,
+    OAuthRefreshToken,
+)
 from .integration_repository_cache import IntegrationRepositoryCacheEntry
 from .materialized_column_slots import MaterializedColumnSlot, MaterializedColumnSlotState
 from .messaging import MessagingRecord
@@ -69,7 +80,7 @@ from .global_rate_limit_threshold_config import GlobalRateLimitThresholdConfig
 from .uploaded_media import UploadedMedia
 from .user import User, UserManager
 from .user_group import UserGroup, UserGroupMembership
-from .user_integration import GitHubInstallRequest, UserIntegration
+from .user_integration_models import GitHubInstallRequest, UserIntegration
 from .user_push_token import UserPushToken
 from .repo_routing_rule import RepoRoutingRule
 from .user_repo_preference import UserRepoPreference
@@ -77,15 +88,6 @@ from .user_scene_personalisation import UserScenePersonalisation
 from .user_home_settings import UserHomeSettings
 from .user_facet_settings import UserFacetSettings
 from .webauthn_credential import WebauthnCredential
-from .oauth import (
-    CIMDVerificationToken,
-    OAuthAccessToken,
-    OAuthApplication,
-    OAuthDeviceGrant,
-    OAuthGrant,
-    OAuthIDToken,
-    OAuthRefreshToken,
-)
 from .oauth_provisioning_review import CIMDProvisioningReview
 
 __all__ = [

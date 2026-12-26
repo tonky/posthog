@@ -7,12 +7,12 @@ Core splices each list into ``posthog/urls.py`` at a fixed position, because the
 from django.urls import URLPattern, path
 from django.views.decorators.csrf import csrf_exempt
 
-from products.signals.backend.views import InternalSignalViewSet, SignalUserAutonomyConfigView
+from posthog.api.routing import lazy_view
 
 user_urlpatterns: list[URLPattern] = [
     path(
         "api/users/<str:user_id>/signal_autonomy/",
-        SignalUserAutonomyConfigView.as_view(),
+        lazy_view("products.signals.backend.views:SignalUserAutonomyConfigView", as_view=True),
         name="user_signal_autonomy",
     ),
 ]
@@ -20,6 +20,10 @@ user_urlpatterns: list[URLPattern] = [
 internal_urlpatterns: list[URLPattern] = [
     path(
         "api/projects/<str:team_id>/internal/signals/emit",
-        csrf_exempt(InternalSignalViewSet.as_view({"post": "emit"})),
+        lazy_view(
+            "products.signals.backend.views:InternalSignalViewSet",
+            as_view_actions={"post": "emit"},
+            decorators=(csrf_exempt,),
+        ),
     ),
 ]
