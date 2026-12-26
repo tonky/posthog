@@ -59,15 +59,6 @@ pipeline: components: {
 				{tests: ["nodejs/src/cdp/dev/**"], reason: "dev-only scripts and benchmarks, never CI tests (jest.config.shared.js)"},
 				{
 					tests: [
-						"nodejs/src/cdp/cdp-api.serial.test.ts",
-						"nodejs/src/cdp/consumers/cdp-cyclotron-worker-email.consumer.serial.test.ts",
-						"nodejs/src/cdp/hog-transformations/hog-transformer.service.test.ts",
-						"nodejs/src/cdp/services/messaging/email.service.test.ts",
-					]
-					reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"
-				},
-				{
-					tests: [
 						"nodejs/src/cdp/intake/intake-batch.serial.test.ts",
 						"nodejs/src/cdp/services/cyclotron-v2/cyclotron-v2.test.ts",
 						"nodejs/src/cdp/services/invocation-results.service.test.ts",

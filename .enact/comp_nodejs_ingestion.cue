@@ -71,11 +71,6 @@ pipeline: components: {
 				"nodejs/tests/ingestion/pipelines/{clientwarnings,heatmaps}/**/*.test.ts",
 			]
 			not_run: [
-				{tests: ["nodejs/src/ingestion/ingestion-consumer.serial.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
-				{tests: ["nodejs/tests/ingestion/flag-evaluations-e2e.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
-				{tests: ["nodejs/tests/ingestion/ingestion-e2e.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
-				{tests: ["nodejs/tests/ingestion/person-properties-metadata.e2e.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
-				{tests: ["nodejs/tests/ingestion/person-updates-e2e.test.ts"], reason: "Deferred to nodejs_servers (#21) per upstream lane handoff"},
 				{tests: ["nodejs/tests/ingestion/postgres-parity.test.ts"], reason: "Upstream continue-on-error isolated persons DB test not modeled"},
 			]
 			default_target: "nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps"

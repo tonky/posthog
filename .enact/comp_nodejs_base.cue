@@ -189,6 +189,8 @@ pipeline: components: {
 				"nodejs/tests/{config,utils}.test.ts",
 				"nodejs/tests/{helpers,utils}/**/*.test.ts",
 			]
+			// request-http2 uses the replay native addon and runs in nodejs_replay.
+			exclude: ["nodejs/src/common/utils/request-http2.test.ts"]
 			not_run: [
 				{
 					tests:  ["nodejs/src/common/personhog/personhog-postgres-parity.serial.test.ts"]
@@ -197,10 +199,6 @@ pipeline: components: {
 				{
 					tests:  ["nodejs/src/common/utils/geoip-live.test.ts"]
 					reason: "master-only live-database canary for bin/download-mmdb (describe.skip unless GEOIP_LIVE_TEST=1)"
-				},
-				{
-					tests:  ["nodejs/src/common/utils/request-http2.test.ts"]
-					reason: "loads @posthog/replay-anonymizer Rust N-API addon via ml-mirror-image-fetch; owned by native-addon nodejs_replay/nodejs_servers lane"
 				},
 			]
 		}
