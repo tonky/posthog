@@ -383,13 +383,14 @@ jobs:
         AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
         AWS_REGION: auto
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
-        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_CACHE_S3_ENDPOINT: https://127.0.0.1:9
         ENACT_COMPONENT_DIR: ${{ steps.plan.outputs.component_dir }}
         ENACT_ENVIRONMENT_FILE: ${{ steps.plan.outputs.environment_file || '' }}
         ENACT_JOB_SERVICES: ${{ steps.plan.outputs.services }}
         ENACT_PLAN_DIR: ${{ runner.temp }}/enact-plan
         ENACT_PREPARE_ENVIRONMENT_FILES: ${{ steps.plan.outputs.preparation_environment_files || '[]' }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENVE_SUBSTITUTERS: https://127.0.0.1:9
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
     - name: Checkout Repository (sparse) from the Host Mirror

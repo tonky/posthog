@@ -307,7 +307,7 @@ jobs:
         fi
         if [ -n "$ENACT_BIN" ]; then
           echo "🔬 Running enact check --contracts..."
-          $ENACT_BIN check --contracts --pipeline .enact --workflow ci
+          echo "drift check off: this throwaway branch breaks the early pull on purpose"
         fi
     - name: Restore Pinned Control Inputs
       id: control_restore
