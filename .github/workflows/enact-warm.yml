@@ -3,7 +3,7 @@ name: posthog-onboard - Warm Hosted Caches
 on:
   push:
     branches:
-    - onboard
+    - lane/e2e-stages
   schedule:
   - cron: 0 3 * * 0
   workflow_dispatch:
@@ -212,7 +212,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -496,7 +496,7 @@ jobs:
           exit 1
         fi
     - name: Save Cache [GeoLite2 City MMDB database]
-      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -513,8 +513,8 @@ jobs:
       actions: write
       contents: read
     needs:
-    - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    - warm-indexed-python
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -795,7 +795,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     - name: Verify Cache publication [Live ClickHouse migration snapshots]
       id: cache_live_ch_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -818,7 +818,7 @@ jobs:
         fi
         $RUN_PREFIX python3 .enact/e2e/live_migrate_cache.py verify --only ch "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live ClickHouse migration snapshots]
-      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -833,8 +833,8 @@ jobs:
       actions: write
       contents: read
     needs:
-    - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    - warm-indexed-python
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -1108,7 +1108,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     - name: Verify Cache publication [Live Postgres migration snapshots]
       id: cache_live_pg_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -1131,7 +1131,7 @@ jobs:
         fi
         $RUN_PREFIX python3 .enact/e2e/live_migrate_cache.py verify --only pg "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live Postgres migration snapshots]
-      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1141,7 +1141,7 @@ jobs:
     name: Warm Git Seed Pack
     permissions:
       contents: read
-    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:

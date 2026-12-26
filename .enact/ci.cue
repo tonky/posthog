@@ -513,7 +513,7 @@ pipeline: schema.#Pipeline & {
 			concurrency: {scope: "branch", cancel_in_progress: true}
 			triggers: {
 				pull_request: branches: ["onboard"]
-				warm_branches: ["onboard"]
+				warm_branches: ["lane/e2e-stages"]
 			}
 			stages: [_preflightStage, _testStage]
 		}
