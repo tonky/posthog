@@ -1,9 +1,10 @@
 from collections.abc import Iterable
 from functools import cached_property
-from typing import Optional, cast
+from typing import TYPE_CHECKING, Optional, cast
 
 from posthog.schema import (
     ExperimentActorsQuery,
+    ExperimentQuery,
     FunnelAggregateByHogQL,
     FunnelsActorsQuery,
     FunnelsFilter,
@@ -24,7 +25,8 @@ from posthog.hogql.query import execute_hogql_query
 from posthog.hogql_queries.query_runner import AnalyticsQueryRunner, QueryRunner, get_query_runner
 from posthog.types import InsightActorsQueryNode
 
-from products.experiments.backend.facade.queries import ExperimentQueryRunner
+if TYPE_CHECKING:
+    from products.experiments.backend.facade.queries import ExperimentQueryRunner
 from products.product_analytics.backend.facade.queries import (
     FunnelsQueryRunner,
     LifecycleQueryRunner,
@@ -94,8 +96,8 @@ class InsightActorsQueryRunner(AnalyticsQueryRunner[HogQLQueryResponse]):
             day = query.day
             status = query.status
             return lifecycle_runner.to_actors_query(day=str(day) if day else None, status=status)
-        elif isinstance(self.source_runner, ExperimentQueryRunner):
-            experiment_runner = cast(ExperimentQueryRunner, self.source_runner)
+        elif isinstance(self.query.source, ExperimentQuery):
+            experiment_runner = cast("ExperimentQueryRunner", self.source_runner)
             experiment_runner.actors_query = cast(ExperimentActorsQuery, self.query)
             return experiment_runner.to_actors_query()
 
@@ -144,9 +146,9 @@ class InsightActorsQueryRunner(AnalyticsQueryRunner[HogQLQueryResponse]):
             assert isinstance(self.query.source, LifecycleQuery)
             return self.query.source.aggregation_group_type_index
 
-        if isinstance(self.source_runner, ExperimentQueryRunner):
+        if isinstance(self.query.source, ExperimentQuery):
             # Get group_type_index from experiment runner
-            return cast(ExperimentQueryRunner, self.source_runner).group_type_index
+            return cast("ExperimentQueryRunner", self.source_runner).group_type_index
 
         if (
             isinstance(self.source_runner, StickinessQueryRunner) and isinstance(self.query.source, StickinessQuery)
