@@ -317,8 +317,8 @@ package schema
 		slowdown: number & >=1 & <=2 | *1.25
 		alone?: [...string & !=""]
 	}
-	// Matrix rows GitHub may have released at once; the rest start longest first. Set it a
-	// little above the rows all runners hold together, or runners wait for work.
+	// Hosted matrix rows GitHub may have released at once; the rest start longest first. Set
+	// it to the hosted machines the workflow gets. Self-hosted rows are never held back.
 	matrix_window?: int & >0
 	history?: #CiHistory
 	// Available worker / runner types in the CI environment
