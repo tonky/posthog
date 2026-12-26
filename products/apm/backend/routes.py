@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('apm/services', 'products.apm.backend.presentation.views:ServicesHealthViewSet', 'project_apm_services', ['team_id'])
     routers.projects.register('apm/endpoints', 'products.apm.backend.presentation.views:EndpointsHealthViewSet', 'project_apm_endpoints', ['team_id'])

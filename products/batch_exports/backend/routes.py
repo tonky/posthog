@@ -1,6 +1,9 @@
 from django.conf import settings
-from posthog.api.routing import RouterRegistry
 
+from posthog.api.routing import RouterRegistry, lazy_routes
+
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     if not settings.BATCH_EXPORTS_ENABLED:
         return

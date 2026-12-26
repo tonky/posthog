@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('error_tracking/releases', 'products.error_tracking.backend.presentation.views.releases:ErrorTrackingReleaseViewSet', 'project_error_tracking_release', ['project_id'])
     routers.projects.register('error_tracking/symbol_sets', 'products.error_tracking.backend.presentation.views.symbol_sets:ErrorTrackingSymbolSetViewSet', 'project_error_tracking_symbol_set', ['project_id'])

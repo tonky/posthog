@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('data_catalog/metrics', 'products.data_catalog.backend.presentation.views:MetricViewSet', 'environment_data_catalog_metrics', ['team_id'])
     routers.projects.register('data_catalog/certifications', 'products.data_catalog.backend.presentation.views:CertificationViewSet', 'environment_data_catalog_certifications', ['team_id'])

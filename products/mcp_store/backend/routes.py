@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.root.register('mcp_store/oauth_redirect', 'products.mcp_store.backend.presentation.views:MCPOAuthRedirectViewSet', 'mcp_oauth_redirect')
     routers.root.register('mcp_store/gateway/servers', 'products.mcp_store.backend.presentation.agent_views:MCPGatewayAgentViewSet', 'mcp_gateway_agent_servers')

@@ -4,7 +4,7 @@ from typing import Any
 
 from django.urls import URLPattern
 
-from posthog.api.routing import RouterRegistry, lazy_factory
+from posthog.api.routing import RouterRegistry, lazy_factory, lazy_routes
 from posthog.utils import opt_slash_path
 
 
@@ -20,6 +20,7 @@ webhook_urlpatterns: list[URLPattern] = [
 ]
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
         "code_review/approvals",

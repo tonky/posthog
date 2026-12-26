@@ -816,7 +816,10 @@ class PostHogTestCase(SimpleTestCase):
         """
         from django.urls import get_resolver
 
+        from posthog.api.routing import materialize_all_lazy_urls
+
         _ = get_resolver().url_patterns
+        materialize_all_lazy_urls()
 
     @contextmanager
     def is_cloud(self, value: bool):

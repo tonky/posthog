@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('signals/pull_requests', 'products.signals.backend.presentation.monitor_pr:PRBrowserViewSet', 'project_signals_pull_requests', ['team_id'])
     routers.projects.register('signals/monitor_pr', 'products.signals.backend.presentation.monitor_pr:MonitorPRViewSet', 'project_signals_monitor_pr', ['team_id'])

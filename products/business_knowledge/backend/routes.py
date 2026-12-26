@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('business_knowledge/sources', 'products.business_knowledge.backend.api.views:KnowledgeSourceViewSet', 'project_business_knowledge_sources', ['team_id'])
     routers.projects.register('business_knowledge/documents', 'products.business_knowledge.backend.api.views:KnowledgeDocumentViewSet', 'project_business_knowledge_documents', ['team_id'])

@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     uuid_pattern = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
     routers.projects.register(f'internal/agent_egress/runs/(?P<run_id>{uuid_pattern})/executions/(?P<execution_id>{uuid_pattern})/git_read_grant', 'products.tasks.backend.presentation.views.agent_egress_git:AgentEgressGitGrantViewSet', 'project_agent_egress_git_grant', ['team_id'])

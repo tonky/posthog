@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     insights_router = routers.projects.register('insights', 'products.product_analytics.backend.presentation.insight:InsightViewSet', 'project_insights', ['team_id'])
     insights_router.register('sharing', 'posthog.api.sharing:SharingConfigurationViewSet', 'project_insight_sharing', ['team_id', 'insight_id'])

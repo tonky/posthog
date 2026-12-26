@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('heatmap_screenshot', 'products.web_analytics.backend.presentation.views.screenshot_settings:HeatmapScreenshotSettingsViewSet', 'project_heatmap_screenshot_settings', ['team_id'])
     routers.projects.register('heatmap_capture', 'products.web_analytics.backend.presentation.views.capture_settings:HeatmapCaptureSettingsViewSet', 'project_heatmap_capture_settings', ['team_id'])

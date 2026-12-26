@@ -1,6 +1,6 @@
 from django.urls import URLPattern, re_path
 
-from posthog.api.routing import RouterRegistry, lazy_view
+from posthog.api.routing import RouterRegistry, lazy_routes, lazy_view
 
 webhook_urlpatterns: list[URLPattern] = [
     re_path(
@@ -13,6 +13,7 @@ webhook_urlpatterns: list[URLPattern] = [
 ]
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
         "messaging_templates",

@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     autoresearch_router = routers.projects.register('autoresearch', 'products.autoresearch.backend.presentation.views.views:AutoresearchPipelineViewSet', 'project_autoresearch_pipelines', ['project_id'])
     autoresearch_router.register('models', 'products.autoresearch.backend.presentation.views.views:AutoresearchModelViewSet', 'project_autoresearch_models', ['project_id', 'pipeline_id'])

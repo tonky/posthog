@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('code_review/perspectives', 'products.review_hog.backend.presentation.views.perspectives:ReviewPerspectiveConfigViewSet', 'project_code_review_perspectives', ['team_id'])
     routers.projects.register('code_review/validators', 'products.review_hog.backend.presentation.views.validators:ReviewValidatorConfigViewSet', 'project_code_review_validators', ['team_id'])

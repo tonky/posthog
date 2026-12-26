@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('aeo_prompts', 'products.aeo.backend.presentation.views:AEOPromptViewSet', 'project_aeo_prompts', ['team_id'])
     routers.projects.register('aeo_brands', 'products.aeo.backend.presentation.views:AEOBrandViewSet', 'project_aeo_brands', ['team_id'])

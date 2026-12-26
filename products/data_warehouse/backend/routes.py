@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('warehouse_tables', 'products.data_warehouse.backend.presentation.views.table:TableViewSet', 'project_warehouse_tables', ['team_id'])
     routers.projects.register('warehouse_saved_query_folders', 'products.data_warehouse.backend.presentation.views.saved_query.folders:DataWarehouseSavedQueryFolderViewSet', 'project_warehouse_saved_query_folders', ['team_id'])
