@@ -3,11 +3,11 @@ name: enact-promote
 on:
   push:
     branches:
-      - onboard
+      - onboard-lazy
   workflow_dispatch:
     inputs:
       merge_sha:
-        description: "Protected onboard commit SHA to promote/settle (defaults to github.sha)"
+        description: "Protected onboard-lazy commit SHA to promote/settle (defaults to github.sha)"
         required: false
         type: string
 
@@ -221,7 +221,7 @@ jobs:
           fi
           ./bin/linux-x86_64/enact reach store promote-pr \
             --merge-sha "${TARGET_SHA}" \
-            --branch onboard \
+            --branch onboard-lazy \
             --repo "${{ github.repository }}" \
             --workflow-path .github/workflows/ci.yml \
             --workflow-sha256 "${ENACT_WORKFLOW_SHA256}" \
