@@ -389,6 +389,8 @@ def build_plugins(env: Mapping[str, str]) -> list[str]:
         "-p",
         "pytest_query_tags",
         "-p",
+        "pytest_import_under_patch",
+        "-p",
         "pytest_attested_exclusions",
     ]
     if env.get("ENACT_FOOTPRINT_DIR"):
