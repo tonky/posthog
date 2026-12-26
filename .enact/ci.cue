@@ -392,7 +392,7 @@ pipeline: schema.#Pipeline & {
 				command: "python3 .enact/e2e/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
 			}
 			paths:      ["~/.cache/enact/snapshots/live-v1"]
-			version:    "2-pubseed"
+			version:    "2"
 			scope:      "shared"
 			cache_pack: false
 			key: list.Concat([[
@@ -424,7 +424,7 @@ pipeline: schema.#Pipeline & {
 				command: "python3 .enact/e2e/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
 			}
 			paths:      ["~/.cache/enact/snapshots/ch-v1"]
-			version:    "3-pubseed"
+			version:    "3"
 			scope:      "shared"
 			cache_pack: false
 			key: [
@@ -517,7 +517,7 @@ pipeline: schema.#Pipeline & {
 			concurrency: {scope: "branch", cancel_in_progress: true}
 			triggers: {
 				pull_request: branches: ["onboard"]
-				warm_branches: ["lane/e2e-stages"]
+				warm_branches: ["onboard"]
 			}
 			stages: [_preflightStage, _testStage]
 		}
