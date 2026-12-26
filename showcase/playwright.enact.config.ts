@@ -49,17 +49,21 @@ export default defineConfig({
     outputDir,
     reporter: reporter as typeof upstreamConfig.reporter,
     projects: [
-        {
-            ...baseProject,
-            name: 'chromium',
-            testDir: path.join(playwrightDir, 'e2e'),
-            testMatch: '**/*.spec.ts',
-        },
+        // Run `chromium-products` before `chromium` so long serial product specs
+        // (`quickcreate.spec.ts`, `player.spec.ts`) start at t=0 rather than at the shard tail.
+        // Upstream `playwright/playwright.config.ts` defines a single `chromium` project with
+        // no project dependencies.
         {
             ...baseProject,
             name: 'chromium-products',
             testDir: productsDir,
             testMatch: '*/frontend/e2e/**/*.spec.ts',
+        },
+        {
+            ...baseProject,
+            name: 'chromium',
+            testDir: path.join(playwrightDir, 'e2e'),
+            testMatch: '**/*.spec.ts',
         },
     ],
 })
