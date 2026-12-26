@@ -1,3 +1,4 @@
+# ruff: noqa: T201
 """PostHog's own modules, compiled once and handed to every backend test job.
 
 A fresh checkout has no compiled files, so each test process would compile the ~8,000 PostHog
