@@ -37,6 +37,8 @@ pipeline: components: {
 		]
 		recorder:         "own"
 		shards:           3
+		// Its command needs a list of tests, which a suite run whole does not get.
+		min_shards:       2
 		max_shards:       6
 		resources:        {cpus: 3.0, memory_mb: 6144}
 		record_resources: {cpus: 3.0, memory_mb: 6144}
