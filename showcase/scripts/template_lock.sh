@@ -88,19 +88,18 @@ template_seed_inputs_json() {
     TEMPLATE_SEED_MIGRATIONS_SHA256="$mig_sha" \
     TEMPLATE_SEED_BOOTSTRAP_TEST="${TEMPLATE_BOOTSTRAP_TEST:-}" \
     python3 - <<'PY'
-import hashlib, json, os, pathlib, platform
+import hashlib, json, os, pathlib, platform, sys
 
-schema_files = [
+sys.path.insert(0, str(pathlib.Path("showcase/scripts").resolve()))
+import template_inputs
+
+extra_lock_files = [
     ".enact/env/py/enve.cue",
     ".enact/env/py/enve.lock",
     "uv.lock",
-    "products/db_routing.yaml",
-    "posthog/product_db_config.py",
-    "posthog/product_db_router.py",
-    "showcase/scripts/test_databases.sh",
-    "showcase/scripts/template_inputs.py",
     "posthog/management/commands/setup_test_environment.py",
 ]
+schema_files = sorted(set(extra_lock_files) | set(template_inputs.list_schema_files(pathlib.Path.cwd())))
 file_hashes = {}
 for rel in schema_files:
     p = pathlib.Path(rel)
