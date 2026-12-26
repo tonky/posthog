@@ -17,6 +17,7 @@ pipeline: components: {
 			"products/logs/backend/**",
 			"nodejs/src/logs/parity/fixtures/modules/internal_verify.json",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",

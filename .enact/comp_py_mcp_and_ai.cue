@@ -26,6 +26,7 @@ pipeline: components: {
 			"services/mcp/src/generated/served-skills.json",
 			"products/aeo/evals/**",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",

@@ -18,6 +18,7 @@ pipeline: components: {
 			"rust/feature-flags/tests/fixtures/flags_cache_invalidation_v1_shadow.json",
 			"rust/feature-flags/tests/fixtures/hypercache_contract.json",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",

@@ -13,6 +13,7 @@ pipeline: components: {
 			"products/marketing_analytics/backend/**",
 			"products/marketing_analytics/evals/**",
 			"showcase/scripts/run_sharded_pytest.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
 			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",
