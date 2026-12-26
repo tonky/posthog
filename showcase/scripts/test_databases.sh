@@ -34,14 +34,7 @@ PROTECTED_SNAPSHOT_ROOT="${ENACT_PROTECTED_SNAPSHOT_DIR:-${HOME%/}/.cache/enact/
 pg_template() {
     local sub=$1
     shift
-    ENACT_ENVIRONMENT_FILE=".enact/env/py/enve.cue" "${ENACT_EXE:-${ENACT_BIN:-enact}}" helper pg-template "$sub" \
-        --schema-file products/db_routing.yaml \
-        --schema-file posthog/product_db_config.py \
-        --schema-file posthog/product_db_router.py \
-        --schema-file showcase/scripts/test_databases.sh \
-        --schema-file showcase/scripts/template_inputs.py \
-        --migrations-prefix rust/persons_migrations/ \
-        "$@"
+    ENACT_ENVIRONMENT_FILE=".enact/env/py/enve.cue" python3 showcase/scripts/template_inputs.py "$sub" "$@"
 }
 
 current_template_key() {
@@ -312,8 +305,9 @@ cold_build_estimate() {
 
 # Builds the templates from no dump: every migration, timed for cold_build_estimate.
 cold_build() {
-    local started=$SECONDS
-    echo "Building the test database templates from all $(pg_template migrations | rg -c '^ *"') migrations: $(cold_build_estimate)." >&2
+    local started=$SECONDS mig_count
+    mig_count=$(pg_template migrations | python3 -c 'import json, sys; d = json.load(sys.stdin); print(len(d["migrations"] if isinstance(d, dict) and "migrations" in d else d))')
+    echo "Building the test database templates from all ${mig_count} migrations: $(cold_build_estimate)." >&2
     reset_templates || return 1
     sync_sqlx_migrations || return 1
     run_bootstrap_test --create-db || return 1
