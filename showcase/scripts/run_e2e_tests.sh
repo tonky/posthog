@@ -70,6 +70,15 @@ fi
 # shellcheck source=live_posthog.sh
 source showcase/scripts/live_posthog.sh
 
+# The builds ("Install plugin_transpiler", the frontend's prepare, "Build frontend" and the
+# ingestion's Node.js build) ran in the job's task before this one (build_e2e.sh).
+
+shard_idx="${ENACT_SHARD_INDEX:-1}"
+[[ "$shard_idx" =~ ^[0-9]+$ ]] && [ "$shard_idx" -ge 1 ] || shard_idx=1
+redis_db=$(( 5 + (shard_idx - 1) % 10 ))
+results="$root/.enact/state/e2e/shard-$shard_idx"
+live_setup "${ENACT_COMPONENT:-e2e}" "${ENACT_JOB:-test}" "$redis_db" "$results/logs"
+
 # Measurement only (the E2E timing runs): the machine's memory that can't be reclaimed, sampled
 # every second until this script ends. Hosted runners have no readable memory.peak. Each new
 # maximum that is 256 MB higher prints a line, so the last line is the peak to within 256 MB.
@@ -86,16 +95,11 @@ if [ "${GITHUB_ACTIONS:-}" = true ] && [ -r /sys/fs/cgroup/memory.stat ]; then
             sleep 1
         done
     ) &
+    # A service like the others, or live_stop's last `wait` waits for this loop and it for us.
+    live_pids+=("$!")
+    live_pid_names+=(memory-sampler)
 fi
 
-# The builds ("Install plugin_transpiler", the frontend's prepare, "Build frontend" and the
-# ingestion's Node.js build) ran in the job's task before this one (build_e2e.sh).
-
-shard_idx="${ENACT_SHARD_INDEX:-1}"
-[[ "$shard_idx" =~ ^[0-9]+$ ]] && [ "$shard_idx" -ge 1 ] || shard_idx=1
-redis_db=$(( 5 + (shard_idx - 1) % 10 ))
-results="$root/.enact/state/e2e/shard-$shard_idx"
-live_setup "${ENACT_COMPONENT:-e2e}" "${ENACT_JOB:-test}" "$redis_db" "$results/logs"
 capture_port=$(live_free_port) capture_ai_port=$(live_free_port) proxy_port=$(live_free_port)
 ingestion_port=$(live_free_port) ingestion_grpc_port=$(live_free_port) ingestion_consumer_port=$(live_free_port)
 ingestion_ai_port=$(live_free_port) cdp_api_port=$(live_free_port) temporal_metrics_port=$(live_free_port) temporal_health_port=$(live_free_port)
