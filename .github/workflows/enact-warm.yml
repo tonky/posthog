@@ -53,7 +53,7 @@ jobs:
         enve
     permissions:
       contents: read
-    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/onboard' && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',probe-missing-outputs,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
+    if: ${{ always() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/onboard' && !cancelled() && !failure() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && vars.ENACT_DISABLE_POST_MERGE_OUTPUTS != 'true')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',probe-missing-outputs,') || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
     runs-on:
     - self-hosted
     - Linux
@@ -173,7 +173,7 @@ jobs:
         AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
         ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
         ENACT_CACHE_WRITE: read_only
-        ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && inputs.producers || '' }}
+        ENACT_OUTPUTS_PRODUCERS: ${{ github.event_name == 'workflow_dispatch' && (inputs.producers || !(contains(format(',{0},', inputs.target), ',probe-missing-outputs,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) && format('{0}', (contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && 'test_db:template,' || '')) || '' }}
         ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"e2e_build\",\"job\":\"build\",\"slug\":\"e2e_build--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c8m9g\"],\"output_paths\":\"nodejs/dist\\nnodejs/dist/.enact-build-key\\ncommon/replay-headless/dist\\n.enact/state/live-bin/e2e\\n.enact/state/outputs/e2e_build--build.key\\n.enact/state/outputs/e2e_build--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":8.0,\\\"memory_mb\\\":9216,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"frontend\",\"job\":\"build\",\"slug\":\"frontend--build\",\"arch_independent\":true,\"runs_on\":[\"ubuntu-26.04\"],\"output_paths\":\"frontend/dist\\n.enact/state/outputs/frontend--build.key\\n.enact/state/outputs/frontend--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false},{\"component\":\"nodejs_addons\",\"job\":\"build\",\"slug\":\"nodejs_addons--build\",\"arch_independent\":false,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m5g\"],\"output_paths\":\"rust/common/hogvm/node/index.node\\nrust/replay-anonymizer-node/index.node\\nrust/replay-anonymizer-node/dist\\nrust/ai-research/replay-core-v4-node/index.node\\nrust/ai-research/replay-core-v4-node/dist\\n.enact/state/outputs/nodejs_addons--build.key\\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json\",\"environment_file\":\".enact/env/nodejs-rust/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":5120,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"plugin_transpiler\",\"job\":\"build\",\"slug\":\"plugin_transpiler--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c1m2g\"],\"output_paths\":\"common/plugin_transpiler/dist\\ncommon/plugin_transpiler/dist/.enact-build-key\\n.enact/state/outputs/plugin_transpiler--build.key\\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":1.0,\\\"memory_mb\\\":2048,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"quill\",\"job\":\"build\",\"slug\":\"quill--build\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c2m5g\"],\"output_paths\":\"packages/quill/packages/quill/dist\\npackages/quill/packages/tokens/dist\\npackages/quill/packages/primitives/dist\\npackages/quill/packages/components/dist\\npackages/quill/packages/charts/dist\\npackages/quill/packages/blocks/dist\\npackages/quill/packages/quill/dist/.enact-build-key\\n.enact/state/outputs/quill--build.key\\n.enact/state/outputs/quill--build.manifest-v1.json\",\"environment_file\":\".enact/env/node/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":2.0,\\\"memory_mb\\\":5120,\\\"runtime_reserve_mb\\\":1024}\"},{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
         ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
         ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
@@ -212,7 +212,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -521,6 +521,8 @@ jobs:
       contents: read
     needs:
     - warm-indexed-python
+    - warm-cache-geolite2-mmdb
+    - warm-missing-outputs
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -812,15 +814,42 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Cache [Live ClickHouse migration snapshots]
-      id: cache_live_ch_migrations
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', '.enact/e2e/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py', 'posthog/clickhouse/*.py', 'posthog/clickhouse/client/*.py', 'posthog/clickhouse/logs/*.py', 'posthog/clickhouse/metrics/*.py', 'posthog/clickhouse/preaggregation/*.py', 'posthog/clickhouse/traces/*.py', 'ee/clickhouse/materialized_columns/*.py', 'posthog/models/*/sql*.py', 'posthog/models/raw_sessions/*.py', 'posthog/models/exchange_rate/*', 'posthog/models/channel_type/*', 'posthog/models/flag_evaluations/*', 'posthog/models/event/new_events_schema.py', 'posthog/models/web_preaggregated/*', 'posthog/exchange_rate_constants.py', 'posthog/raw_sessions_v3_ad_ids.py', 'posthog/models/ai/pg_embeddings.py', 'posthog/models/ai_events/person_shims.py', 'posthog/models/usage_ingestion/billing_usage_records.py', 'posthog/heatmaps/sql.py', 'posthog/hogql/escape_sql.py', 'posthog/kafka_client/topics.py', 'posthog/run_mode.py', 'posthog/settings/__init__.py', 'posthog/settings/data_stores.py', 'posthog/settings/kafka.py', 'posthog/utils.py', 'posthog/__init__.py', 'products/*/backend/sql.py', 'products/*/backend/models/sql.py', 'products/*/backend/models/*_sql.py', 'products/*/backend/sql/*.py', 'products/*/backend/facade/clickhouse.py', 'products/error_tracking/backend/embedding.py', 'products/error_tracking/backend/indexed_embedding.py', 'products/event_definitions/backend/models/property_definition.py', 'products/ai_observability/backend/facade/limits.py') }}
-        path: ~/.cache/enact/snapshots/ch-v1
-        restore-keys: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-
+    - parallel:
+      - name: Restore Cache [Live ClickHouse migration snapshots]
+        id: cache_live_ch_migrations
+        if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', '.enact/e2e/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py', 'posthog/clickhouse/*.py', 'posthog/clickhouse/client/*.py', 'posthog/clickhouse/logs/*.py', 'posthog/clickhouse/metrics/*.py', 'posthog/clickhouse/preaggregation/*.py', 'posthog/clickhouse/traces/*.py', 'ee/clickhouse/materialized_columns/*.py', 'posthog/models/*/sql*.py', 'posthog/models/raw_sessions/*.py', 'posthog/models/exchange_rate/*', 'posthog/models/channel_type/*', 'posthog/models/flag_evaluations/*', 'posthog/models/event/new_events_schema.py', 'posthog/models/web_preaggregated/*', 'posthog/exchange_rate_constants.py', 'posthog/raw_sessions_v3_ad_ids.py', 'posthog/models/ai/pg_embeddings.py', 'posthog/models/ai_events/person_shims.py', 'posthog/models/usage_ingestion/billing_usage_records.py', 'posthog/heatmaps/sql.py', 'posthog/hogql/escape_sql.py', 'posthog/kafka_client/topics.py', 'posthog/run_mode.py', 'posthog/settings/__init__.py', 'posthog/settings/data_stores.py', 'posthog/settings/kafka.py', 'posthog/utils.py', 'posthog/__init__.py', 'products/*/backend/sql.py', 'products/*/backend/models/sql.py', 'products/*/backend/models/*_sql.py', 'products/*/backend/sql/*.py', 'products/*/backend/facade/clickhouse.py', 'products/error_tracking/backend/embedding.py', 'products/error_tracking/backend/indexed_embedding.py', 'products/event_definitions/backend/models/property_definition.py', 'products/ai_observability/backend/facade/limits.py') }}
+          path: ~/.cache/enact/snapshots/ch-v1
+          restore-keys: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [GeoLite2 City MMDB database]
+        id: cache_geolite2_mmdb
+        if: steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: geolite2-mmdb-3-${{ runner.os }}-pin-d8a2c5c43c13cc86-${{ hashFiles('bin/download-mmdb') }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
+      - name: Restore Published Outputs (test_db:template)
+        if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: enact ci host-outputs seed-restore
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_CACHE_WRITE: read_only
+          ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+          ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
+          ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
+          ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
+          ENACT_PIPELINE_CUE: .enact
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
@@ -913,6 +942,8 @@ jobs:
       contents: read
     needs:
     - warm-indexed-python
+    - warm-cache-geolite2-mmdb
+    - warm-missing-outputs
     if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -1186,15 +1217,42 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
         ENVE_CACHE_CONCURRENCY: "16"
       background: true
-    - name: Restore Cache [Live Postgres migration snapshots]
-      id: cache_live_pg_migrations
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
-        path: ~/.cache/enact/snapshots/live-v1
-        restore-keys: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-
+    - parallel:
+      - name: Restore Cache [Live Postgres migration snapshots]
+        id: cache_live_pg_migrations
+        if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          path: ~/.cache/enact/snapshots/live-v1
+          restore-keys: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-
+      - name: Restore Cache [GeoLite2 City MMDB database]
+        id: cache_geolite2_mmdb
+        if: steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: geolite2-mmdb-3-${{ runner.os }}-pin-d8a2c5c43c13cc86-${{ hashFiles('bin/download-mmdb') }}
+          path: |-
+            share/GeoLite2-City.mmdb
+            share/GeoLite2-City.json
+      - name: Restore Published Outputs (test_db:template)
+        if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
+        continue-on-error: true
+        run: enact ci host-outputs seed-restore
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+          AWS_REGION: auto
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+          ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+          ENACT_CACHE_WRITE: read_only
+          ENACT_OUTPUTS_PLATFORM: ${{ runner.os }}-${{ runner.arch }}
+          ENACT_OUTPUTS_PRODUCER_SPECS: "[{\"component\":\"test_db\",\"job\":\"template\",\"slug\":\"test_db--template\",\"arch_independent\":true,\"runs_on\":[\"self-hosted\",\"Linux\",\"X64\",\"tonky-ci\",\"tonky-ci-c4m8g\"],\"output_paths\":\".enact/state/pg-templates/v3\\n.enact/state/outputs/test_db--template.key\\n.enact/state/outputs/test_db--template.manifest-v1.json\",\"environment_file\":\".enact/env/py/enve.cue\",\"is_go\":false,\"runner_allocation\":\"{\\\"cpus\\\":4.0,\\\"memory_mb\\\":8192,\\\"runtime_reserve_mb\\\":1024}\"}]"
+          ENACT_OUTPUTS_PUBLISHER_RECORDS: ${{ vars.ENACT_OUTPUTS_PUBLISHER_RECORDS }}
+          ENACT_OUTPUTS_REMOTE_PUBLIC_URL: https://posthog-cache.tonky.dev
+          ENACT_PIPELINE_CUE: .enact
+          ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
     - wait: enve_pull
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
@@ -2050,7 +2108,7 @@ jobs:
       contents: read
     needs:
     - probe-missing-outputs
-    if: ${{ needs.probe-missing-outputs.result == 'success' && needs.probe-missing-outputs.outputs.has_missing == 'true' && needs.probe-missing-outputs.outputs.missing_matrix != '' && needs.probe-missing-outputs.outputs.missing_matrix != '{"include":[]}' && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
+    if: ${{ needs.probe-missing-outputs.result == 'success' && needs.probe-missing-outputs.outputs.has_missing == 'true' && needs.probe-missing-outputs.outputs.missing_matrix != '' && needs.probe-missing-outputs.outputs.missing_matrix != '{"include":[]}' && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-missing-outputs,')) }}
     environment: enact-publisher
     strategy:
       fail-fast: false
