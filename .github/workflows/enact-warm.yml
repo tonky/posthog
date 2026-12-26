@@ -3,7 +3,7 @@ name: posthog-onboard - Warm Hosted Caches
 on:
   push:
     branches:
-    - lane/e2e-stages
+    - onboard
   schedule:
   - cron: 0 3 * * 0
   workflow_dispatch:
@@ -92,11 +92,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -212,7 +212,7 @@ jobs:
     permissions:
       actions: write
       contents: read
-    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -318,8 +318,11 @@ jobs:
       with:
         fetch-depth: "1"
         fetch-tags: "false"
+        filter: blob:none
         lfs: "false"
         show-progress: "false"
+        sparse-checkout: /bin/download-mmdb
+        sparse-checkout-cone-mode: "false"
         submodules: "false"
     - name: Probe Cache [GeoLite2 City MMDB database]
       id: cache_geolite2_mmdb_lookup
@@ -332,17 +335,21 @@ jobs:
         path: |-
           share/GeoLite2-City.mmdb
           share/GeoLite2-City.json
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
+      run: git sparse-checkout disable
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -496,7 +503,7 @@ jobs:
           exit 1
         fi
     - name: Save Cache [GeoLite2 City MMDB database]
-      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_geolite2_mmdb.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -513,8 +520,8 @@ jobs:
       actions: write
       contents: read
     needs:
-    - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    - warm-indexed-python
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -662,8 +669,55 @@ jobs:
       with:
         fetch-depth: "1"
         fetch-tags: "false"
+        filter: blob:none
         lfs: "false"
         show-progress: "false"
+        sparse-checkout: |-
+          /.enact/env/py/enve.lock
+          /uv.lock
+          /infra/clickhouse/config.xml
+          /.enact/e2e/live_migrate_cache.py
+          /posthog/clickhouse/migrations/*.py
+          /ee/clickhouse/migrations/*.py
+          /products/*/clickhouse/**/*.py
+          /posthog/clickhouse/*.py
+          /posthog/clickhouse/client/*.py
+          /posthog/clickhouse/logs/*.py
+          /posthog/clickhouse/metrics/*.py
+          /posthog/clickhouse/preaggregation/*.py
+          /posthog/clickhouse/traces/*.py
+          /ee/clickhouse/materialized_columns/*.py
+          /posthog/models/*/sql*.py
+          /posthog/models/raw_sessions/*.py
+          /posthog/models/exchange_rate/*
+          /posthog/models/channel_type/*
+          /posthog/models/flag_evaluations/*
+          /posthog/models/event/new_events_schema.py
+          /posthog/models/web_preaggregated/*
+          /posthog/exchange_rate_constants.py
+          /posthog/raw_sessions_v3_ad_ids.py
+          /posthog/models/ai/pg_embeddings.py
+          /posthog/models/ai_events/person_shims.py
+          /posthog/models/usage_ingestion/billing_usage_records.py
+          /posthog/heatmaps/sql.py
+          /posthog/hogql/escape_sql.py
+          /posthog/kafka_client/topics.py
+          /posthog/run_mode.py
+          /posthog/settings/__init__.py
+          /posthog/settings/data_stores.py
+          /posthog/settings/kafka.py
+          /posthog/utils.py
+          /posthog/__init__.py
+          /products/*/backend/sql.py
+          /products/*/backend/models/sql.py
+          /products/*/backend/models/*_sql.py
+          /products/*/backend/sql/*.py
+          /products/*/backend/facade/clickhouse.py
+          /products/error_tracking/backend/embedding.py
+          /products/error_tracking/backend/indexed_embedding.py
+          /products/event_definitions/backend/models/property_definition.py
+          /products/ai_observability/backend/facade/limits.py
+        sparse-checkout-cone-mode: "false"
         submodules: "false"
     - name: Probe Cache [Live ClickHouse migration snapshots]
       id: cache_live_ch_migrations_lookup
@@ -674,17 +728,21 @@ jobs:
         key: live-ch-migrations-3-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', 'infra/clickhouse/config.xml', '.enact/e2e/live_migrate_cache.py', 'posthog/clickhouse/migrations/*.py', 'ee/clickhouse/migrations/*.py', 'products/*/clickhouse/**/*.py', 'posthog/clickhouse/*.py', 'posthog/clickhouse/client/*.py', 'posthog/clickhouse/logs/*.py', 'posthog/clickhouse/metrics/*.py', 'posthog/clickhouse/preaggregation/*.py', 'posthog/clickhouse/traces/*.py', 'ee/clickhouse/materialized_columns/*.py', 'posthog/models/*/sql*.py', 'posthog/models/raw_sessions/*.py', 'posthog/models/exchange_rate/*', 'posthog/models/channel_type/*', 'posthog/models/flag_evaluations/*', 'posthog/models/event/new_events_schema.py', 'posthog/models/web_preaggregated/*', 'posthog/exchange_rate_constants.py', 'posthog/raw_sessions_v3_ad_ids.py', 'posthog/models/ai/pg_embeddings.py', 'posthog/models/ai_events/person_shims.py', 'posthog/models/usage_ingestion/billing_usage_records.py', 'posthog/heatmaps/sql.py', 'posthog/hogql/escape_sql.py', 'posthog/kafka_client/topics.py', 'posthog/run_mode.py', 'posthog/settings/__init__.py', 'posthog/settings/data_stores.py', 'posthog/settings/kafka.py', 'posthog/utils.py', 'posthog/__init__.py', 'products/*/backend/sql.py', 'products/*/backend/models/sql.py', 'products/*/backend/models/*_sql.py', 'products/*/backend/sql/*.py', 'products/*/backend/facade/clickhouse.py', 'products/error_tracking/backend/embedding.py', 'products/error_tracking/backend/indexed_embedding.py', 'products/event_definitions/backend/models/property_definition.py', 'products/ai_observability/backend/facade/limits.py') }}
         lookup-only: "true"
         path: ~/.cache/enact/snapshots/ch-v1
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
+      run: git sparse-checkout disable
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -767,17 +825,38 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
       run: enact ci check-store
-    - name: Restore Python build & venv cache
-      id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
+    - name: Restore indexed Python wheelhouse
+      id: restore-indexed-python
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' }}
+      run: |-
+        LOCK_ARGS=""
+        for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
+        if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
+        done
+        if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
+        echo "indexed-pack(python): hit"
+        if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
+        PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
+        if [ -n "$PY_ENV_FILE" ]; then
+        enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+        else
+        enve run --locked -- uv venv --allow-existing .venv && enve run --locked -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+        fi
+        fi
+        else
+        echo "indexed-pack(python): miss/error (falling back to cold path)"
+        fi
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
     - name: Install Python Dependencies
       id: python_install
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
@@ -795,7 +874,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     - name: Verify Cache publication [Live ClickHouse migration snapshots]
       id: cache_live_ch_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_ch_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_ch_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -818,7 +897,7 @@ jobs:
         fi
         $RUN_PREFIX python3 .enact/e2e/live_migrate_cache.py verify --only ch "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live ClickHouse migration snapshots]
-      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_ch_migrations.outcome == 'success' && steps.cache_live_ch_migrations_publication.outputs.eligible == 'true' && steps.cache_live_ch_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_ch_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -833,8 +912,8 @@ jobs:
       actions: write
       contents: read
     needs:
-    - warm-hosted-python
-    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    - warm-indexed-python
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     concurrency:
@@ -975,8 +1054,44 @@ jobs:
       with:
         fetch-depth: "1"
         fetch-tags: "false"
+        filter: blob:none
         lfs: "false"
         show-progress: "false"
+        sparse-checkout: |-
+          /.enact/env/py/enve.lock
+          /uv.lock
+          /.enact/e2e/live_migrate_cache.py
+          /showcase/scripts/test_databases.sh
+          /showcase/scripts/template_inputs.py
+          /showcase/scripts/build_test_db_template.sh
+          /products/db_routing.yaml
+          /posthog/product_db_config.py
+          /posthog/product_db_router.py
+          /posthog/management/commands/migrate.py
+          /posthog/management/commands/ensure_migration_defaults.py
+          /posthog/management/commands/setup_test_environment.py
+          /posthog/management/migration_autodetector.py
+          /posthog/management/migration_profiling/**
+          /posthog/migration_helpers/**
+          /posthog/admin/console/**
+          /products/*/backend/console.py
+          /posthog/models/oauth.py
+          /posthog/models/data_color_theme.py
+          /posthog/models/utils.py
+          /products/demo/backend/facade/dashboard_templates.py
+          /products/demo/backend/logic/dashboard_template_seeds/**
+          /products/dashboards/backend/facade/api.py
+          /products/dashboards/backend/facade/contracts.py
+          /products/dashboards/backend/facade/enums.py
+          /products/dashboards/backend/logic/template*.py
+          /products/dashboards/backend/models/dashboard_templates.py
+          /products/growth/backend/models.py
+          /common/migration_utils/**
+          /rust/persons_migrations/**
+          /posthog/**/migrations/*.py
+          /ee/**/migrations/*.py
+          /products/**/migrations/*.py
+        sparse-checkout-cone-mode: "false"
         submodules: "false"
     - name: Probe Cache [Live Postgres migration snapshots]
       id: cache_live_pg_migrations_lookup
@@ -987,17 +1102,21 @@ jobs:
         key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
         lookup-only: "true"
         path: ~/.cache/enact/snapshots/live-v1
+    - name: Expand repository checkout
+      id: expand-checkout
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
+      run: git sparse-checkout disable
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1080,17 +1199,38 @@ jobs:
     - name: Check enve Stores into the Host Cache
       if: ${{ steps.runner_caches.outputs.host != '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
       run: enact ci check-store
-    - name: Restore Python build & venv cache
-      id: python_l1_cache
-      if: ${{ hashFiles('pyproject.toml', 'requirements.txt') != '' && steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
-      continue-on-error: true
-      uses: actions/cache/restore@v6
-      with:
-        key: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-${{ hashFiles('uv.lock', 'pyproject.toml', 'requirements.txt', 'poetry.lock', 'enve.lock') }}
-        path: |-
-          /tmp/.cache/uv
-          /tmp/.cache/pip
-        restore-keys: ${{ runner.os }}-${{ runner.arch }}-python-onboard-v2-
+    - name: Restore indexed Python wheelhouse
+      id: restore-indexed-python
+      if: ${{ steps.runner_caches.outputs.host == '' && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' }}
+      run: |-
+        LOCK_ARGS=""
+        for lf in "uv.lock" "services/stripe-mock/uv.lock"; do
+        if [ -f "$lf" ]; then LOCK_ARGS="$LOCK_ARGS --uv-lock $lf"; fi
+        done
+        if enact ci indexed-pack python-restore --scope "python-whl-onboard-${{ runner.os }}-${{ runner.arch }}" --target ".enact/state/py-wheelhouse" $LOCK_ARGS; then
+        echo "indexed-pack(python): hit"
+        if [ -s ".enact/state/py-wheelhouse/.restored-reqs.txt" ]; then
+        PY_ENV_FILE="${ENACT_ENVIRONMENT_FILE:-.enact/env/py-go/enve.cue}"
+        if [ -n "$PY_ENV_FILE" ]; then
+        enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv venv --allow-existing .venv && enve run --locked -f "$GITHUB_WORKSPACE/$PY_ENV_FILE" -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+        else
+        enve run --locked -- uv venv --allow-existing .venv && enve run --locked -- uv pip install --python .venv/bin/python --offline --no-index --find-links .enact/state/py-wheelhouse --no-deps -r .enact/state/py-wheelhouse/.restored-reqs.txt || true
+        fi
+        fi
+        else
+        echo "indexed-pack(python): miss/error (falling back to cold path)"
+        fi
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_READ_ACCESS_KEY_ID || env.R2_READ_ACCESS_KEY_ID }}
+        AWS_REGION: auto
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_READ_SECRET_ACCESS_KEY || env.R2_READ_SECRET_ACCESS_KEY }}
+        ENACT_CACHE_S3_ENDPOINT: ${{ secrets.R2_ENDPOINT || env.R2_ENDPOINT }}
+        ENACT_PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+        ENACT_PR_R2_ACCESS_KEY_ID: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_ACCESS_KEY_ID || env.R2_PR_ACCESS_KEY_ID) || '' }}
+        ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
+        ENACT_PR_R2_SECRET_ACCESS_KEY: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_SECRET_ACCESS_KEY || env.R2_PR_SECRET_ACCESS_KEY) || '' }}
+        ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
+        ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
     - name: Install Python Dependencies
       id: python_install
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' && hashFiles('pyproject.toml', 'requirements.txt') != '' }}
@@ -1108,7 +1248,7 @@ jobs:
         ENACT_ENVIRONMENT_FILE: .enact/env/py/enve.cue
     - name: Verify Cache publication [Live Postgres migration snapshots]
       id: cache_live_pg_migrations_publication
-      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
+      if: "!cancelled() && steps.warm_select.outputs.needed == 'true' && steps.cache_live_pg_migrations_lookup.outputs.cache-hit != 'true' && steps.seed_cache_live_pg_migrations.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'"
       continue-on-error: true
       run: |-
         RUN_PREFIX=""
@@ -1131,7 +1271,7 @@ jobs:
         fi
         $RUN_PREFIX python3 .enact/e2e/live_migrate_cache.py verify --only pg "$HOME/.cache/enact/snapshots"
     - name: Save Cache [Live Postgres migration snapshots]
-      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
+      if: (steps.seed_cache_live_pg_migrations.outcome == 'success' && steps.cache_live_pg_migrations_publication.outputs.eligible == 'true' && steps.cache_live_pg_migrations_publication.outcome == 'success') && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.cache_live_pg_migrations.outputs.cache-hit != 'true'
       continue-on-error: true
       uses: actions/cache/save@v6
       with:
@@ -1141,7 +1281,7 @@ jobs:
     name: Warm Git Seed Pack
     permissions:
       contents: read
-    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'lane/e2e-stages')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ github.event_name == 'push' && (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-git-seed,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
@@ -1162,11 +1302,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1247,11 +1387,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1348,11 +1488,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1520,11 +1660,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1625,7 +1765,7 @@ jobs:
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
   warm-indexed-python:
     name: Warm indexed Python wheelhouse
-    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',warm-indexed-python,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-indexed-python,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
     environment: enact-publisher
     runs-on: ubuntu-26.04
     steps:
@@ -1644,11 +1784,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1766,11 +1906,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1941,24 +2081,16 @@ jobs:
         fi
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
         printf 'Host cache: %s\n' "${host:-none}"
-    - name: Checkout Repository
-      uses: actions/checkout@v7
-      with:
-        fetch-depth: "1"
-        fetch-tags: "false"
-        lfs: "false"
-        show-progress: "false"
-        submodules: "false"
     - name: Fetch enact & enve
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="cca68f76091b3799cd263f35e8fd4dde4d65c28bd34d13e0ebfd18207664c9fc"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="56e39857259e9a30eff1eb4ea63ee2955a3b90c4fd2ca1d0385f627654518070"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="70e36054dcb3b8454883d2fee624488ac882f3d5f28f2329c5e2c4ae24d383d9"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="dd706b4d6e820c0ad83ea7470d86a171bf035c5e67a459da91829cadfe638ae0"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.60"
+        tag="v0.1.0-dev.61"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2005,6 +2137,25 @@ jobs:
         fi
       env:
         ENACT_BINARIES_DIR: ${{ runner.temp }}/enact-bin
+    - name: Checkout Repository from the Host Mirror
+      id: host_checkout
+      if: ${{ steps.runner_caches.outputs.host != '' }}
+      continue-on-error: true
+      run: |
+        enact ci checkout --mode host
+      env:
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_SPARSE_CONE: ""
+    - name: Checkout Repository
+      if: ${{ steps.runner_caches.outputs.host == '' || steps.host_checkout.outcome == 'failure' }}
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: "1"
+        fetch-tags: "false"
+        lfs: "false"
+        show-progress: "false"
+        submodules: "false"
     - name: Ensure enve & enact CLI on PATH
       id: setup-runner
       run: enact ci setup-runner
