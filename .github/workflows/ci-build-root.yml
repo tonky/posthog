@@ -60,11 +60,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="60da5a57dd2460077c1f24f9a3cba9aba9a1cc0e93ae1e9b06b7a9bf896c9b18"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="65afa5a5adaad0dd382155f5423f173e1234ed1720128fb2ce2e59b62505a083"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="30046a74d4cd7957c8d5a8cabb32dc236ef049f05b1d50eaf47c618bf0357e99"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="59b7fe5295465f2238c8702b630e3899322750c048ca94b4414a07e39929815e"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.62"
+        tag="v0.1.0-dev.63"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -702,7 +702,7 @@ jobs:
         path: ${{ steps.plan.outputs.output_paths }}
     - name: Pack Built Outputs for Publish
       id: outputs-pack-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') }}
+      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true' || !(steps.outputs-remote-lookup.outputs.cache-hit != 'true')) }}
       run: enact ci host-outputs pack-publish
       env:
         ENACT_OUTPUTS_KEY: enact-outputs-${{ steps.plan.outputs.output_slug }}-${{ runner.os }}${{ steps.plan.outputs.output_arch_independent != 'true' && format('-{0}', runner.arch) || '' }}-${{ steps.plan.outputs.output_key }}
@@ -714,7 +714,7 @@ jobs:
         ENACT_RUN_ATTEMPT: ${{ github.run_attempt }}
     - name: Upload Built Outputs for Publish
       id: outputs-upload-publish
-      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && steps.outputs-remote-lookup.outputs.cache-hit != 'true' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true') && steps.outputs-pack-publish.outcome == 'success' }}
+      if: ${{ success() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && github.ref_name == 'onboard' && (!steps.skip.outputs.hit || steps.outputs-publish.outputs.cache-hit == 'true' || !(steps.outputs-remote-lookup.outputs.cache-hit != 'true')) && steps.outputs-pack-publish.outcome == 'success' }}
       uses: actions/upload-artifact@v7
       with:
         compression-level: "0"
