@@ -43,10 +43,16 @@ pipeline: components: {
 			exclude: [
 				// Owned by the dedicated py_batch_exports_temporal suite (disjoint scopes; both watch backend/**).
 				"products/batch_exports/backend/tests/temporal/**",
-				// Vendor-credential-only destination tests (skip all items without live cloud creds).
-				"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",
-				"products/batch_exports/backend/tests/destination_tests/test_databricks_destination_tests.py",
-				"products/batch_exports/backend/tests/destination_tests/test_snowflake_destination_tests.py",
+			]
+			not_run: [
+				{
+					tests: [
+						"products/batch_exports/backend/tests/destination_tests/test_bigquery_destination_tests.py",
+						"products/batch_exports/backend/tests/destination_tests/test_databricks_destination_tests.py",
+						"products/batch_exports/backend/tests/destination_tests/test_snowflake_destination_tests.py",
+					]
+					reason: "Need live cloud credentials this CI doesn't have. posthog/conftest.py deselects every test in them."
+				},
 			]
 			fallback: "none"
 		}

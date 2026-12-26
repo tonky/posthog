@@ -59,18 +59,21 @@ pipeline: components: {
 				"posthog/temporal/**",
 				"posthog/models/**",
 				"posthog/dags/**",
-				// Non-test modules matching `test_*.py` / `*_test.py` (ClickHouse UDFs, migrations,
-				// management commands, and test helpers): pytest collects 0 tests from them.
-				"posthog/user_scripts/**",
-				"posthog/clickhouse/log_entries_v2_test.py",
-				"posthog/clickhouse/migrations/0097_session_replay_events_v2_test.py",
-				"posthog/clickhouse/migrations/0110_log_entries_v2_test.py",
-				"posthog/management/commands/plugin_server_load_test.py",
-				"posthog/management/commands/test_ch_migrations_are_safe.py",
-				"posthog/personhog_client/test_helpers.py",
-				"posthog/test/test_journeys.py",
 			]
 			not_run: [
+				{
+					tests: [
+						"posthog/user_scripts/**",
+						"posthog/clickhouse/log_entries_v2_test.py",
+						"posthog/clickhouse/migrations/0097_session_replay_events_v2_test.py",
+						"posthog/clickhouse/migrations/0110_log_entries_v2_test.py",
+						"posthog/management/commands/plugin_server_load_test.py",
+						"posthog/management/commands/test_ch_migrations_are_safe.py",
+						"posthog/personhog_client/test_helpers.py",
+						"posthog/test/test_journeys.py",
+					]
+					reason: "Holds no tests. Pytest collects zero items."
+				},
 				{
 					tests:  ["posthog/test/repo_invariants/**"]
 					reason: "Not run here. Repository invariants require a full checkout."
