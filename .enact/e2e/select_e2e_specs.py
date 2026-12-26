@@ -21,13 +21,13 @@ Mirrors upstream `.github/workflows/ci-e2e-playwright.yml`:
 
 from __future__ import annotations
 
-import argparse
-import json
 import os
 import re
-import shutil
-import subprocess
 import sys
+import json
+import shutil
+import argparse
+import subprocess
 from pathlib import Path
 
 SPEC_GLOBS = ("playwright/e2e/**/*.spec.ts", "products/*/frontend/e2e/**/*.spec.ts")
@@ -58,6 +58,7 @@ ENACT_FORCE_FULL_PATTERNS = (
     "showcase/scripts/build_products.sh",
     "showcase/scripts/build_quill.sh",
     "showcase/scripts/build_once.sh",
+    "showcase/scripts/strip_frontend_sourcemaps.mjs",
     "showcase/scripts/native_addon_cache.py",
     "showcase/scripts/node_reads.mjs",
     "showcase/scripts/seaweedfs_setup.sh",
@@ -170,9 +171,7 @@ def parse_upstream_should_run(workflow_text: str) -> tuple[list[str], list[str]]
         if not m:
             raise ValueError(f"unexpected line inside `shouldRun:` block: {line!r}")
         item = m.group(1).strip()
-        if (item.startswith("'") and item.endswith("'")) or (
-            item.startswith('"') and item.endswith('"')
-        ):
+        if (item.startswith("'") and item.endswith("'")) or (item.startswith('"') and item.endswith('"')):
             item = item[1:-1]
         raw_items.append(item)
 
@@ -272,7 +271,7 @@ def _probe_py310(exe: str) -> bool:
 
 def _python_for_upstream(repo_root: Path) -> str:
     """Return a working Python >= 3.10 interpreter for `tools/playwright_spec_selection.py`."""
-    if sys.version_info >= (3, 10):
+    if sys.version_info >= (3, 10):  # noqa: UP036 -- runs under the host python3, which may be older
         return sys.executable
     candidates: list[str] = []
     venv_py = repo_root / ".venv/bin/python"
@@ -360,9 +359,7 @@ def run_upstream_selector(
         text=True,
     )
     if proc.returncode != 0:
-        raise RuntimeError(
-            f"upstream selector exited with {proc.returncode}: {proc.stderr.strip()}"
-        )
+        raise RuntimeError(f"upstream selector exited with {proc.returncode}: {proc.stderr.strip()}")
     raw = proc.stdout.strip()
     if not raw:
         raise RuntimeError("upstream selector produced empty stdout")
@@ -470,11 +467,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("changed_files", nargs="*", help="Changed file paths (`{changed_files}`)")
     args = parser.parse_args(argv)
 
-    repo_root = (
-        Path(args.repo_root).resolve()
-        if args.repo_root
-        else Path(__file__).resolve().parents[2]
-    )
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else Path(__file__).resolve().parents[2]
 
     if args.check_workflow or args.check_git_ref:
         try:
