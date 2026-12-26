@@ -52,6 +52,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 3072}
 		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
+			full_component_paths: _nodeTemplatePaths
 			tests: [
 				"nodejs/src/servers/**/*.test.ts",
 				"nodejs/src/messaging/**/*.test.ts",
