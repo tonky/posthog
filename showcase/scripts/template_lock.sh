@@ -34,15 +34,22 @@ template_key_lock_path() {
 _seed_artifact_key() {
     local key="$1" dest_dir="$2"
     local artifact_dir=".enact/state/pg-templates/v3/$key"
-    [ -f "$artifact_dir/current-v3" ] || return 1
+    [ -f "$artifact_dir/current-v3" ] && [ ! -L "$artifact_dir/current-v3" ] || return 1
     local gen
     gen=$(cat "$artifact_dir/current-v3") || return 1
     [[ "$gen" =~ ^v3\.[a-zA-Z0-9]{8}$ ]] || return 1
-    [ -d "$artifact_dir/$gen" ] || return 1
+    [ -d "$artifact_dir/$gen" ] && [ ! -L "$artifact_dir/$gen" ] || return 1
     local fname
     for fname in manifest postgres.dump persons.dump migrations.json; do
-        [ -s "$artifact_dir/$gen/$fname" ] || return 1
+        [ -s "$artifact_dir/$gen/$fname" ] && [ ! -L "$artifact_dir/$gen/$fname" ] || return 1
     done
+    local expected actual
+    expected=$(cat "$artifact_dir/$gen/manifest" 2>/dev/null) || return 1
+    actual=$(cd "$artifact_dir/$gen" && snapshot_manifest "enact-test-template-v3:$key") || return 1
+    if [ "$expected" != "$actual" ]; then
+        echo "test_db:template consumer rejected artifact TEMPLATE_KEY=$key ($gen) (manifest mismatch)" >&2
+        return 1
+    fi
     mkdir -p "$dest_dir" || return 1
     local stage_dir pointer
     stage_dir=$(mktemp -d "$dest_dir/.seed.XXXXXXXX") || return 1
@@ -71,6 +78,7 @@ _seed_artifact_key() {
 # Atomically seed `$SNAPSHOT_DIR` from repo-relative `.enact/state/pg-templates/v3/$TEMPLATE_KEY`
 # materialized by `test_db:template`. Must be called while holding `flock -x 8` on `publish.lock`.
 seed_snapshot_from_artifact() {
+    [ "${ENACT_STRICT_PROTECTED_REHYDRATE:-0}" = "1" ] && return 1
     _seed_artifact_key "$TEMPLATE_KEY" "$SNAPSHOT_DIR"
 }
 
@@ -138,6 +146,7 @@ PY
 # 0s cache hit instead of running `bootstrap_templates` forward migration.
 # Must be called while holding `flock -x 8` on `publish.lock`.
 seed_snapshot_from_verified_sibling() {
+    [ "${ENACT_STRICT_PROTECTED_REHYDRATE:-0}" = "1" ] && return 1
     local artifact_root=".enact/state/pg-templates/v3"
     [ -d "$artifact_root" ] || return 1
     local expected_inputs

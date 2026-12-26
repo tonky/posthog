@@ -408,6 +408,8 @@ pipeline: schema.#Pipeline & {
 				environment_file: ".enact/env/py/enve.cue"
 				install:          ["python"]
 				services:         ["postgres", "clickhouse", "redis"]
+				restore_caches:   ["geolite2-mmdb"]
+				needs_outputs:    ["test_db:template"]
 				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only pg"
 			}
 			used_by: {
@@ -476,6 +478,8 @@ pipeline: schema.#Pipeline & {
 				environment_file: ".enact/env/py/enve.cue"
 				install:          ["python"]
 				services:         ["postgres", "clickhouse", "redis"]
+				restore_caches:   ["geolite2-mmdb"]
+				needs_outputs:    ["test_db:template"]
 				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only ch"
 			}
 			used_by: {
