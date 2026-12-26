@@ -44,6 +44,7 @@ from posthog.api.routing import (
     PathParameter,
     RouterRegistry,
     TeamAndOrgViewSetMixin,
+    lazy_routes,
     lazy_view,
 )
 from posthog.api.scope_resolution import STATE_DEPENDENT_VIEWS, reads_user_state, view_name
@@ -761,8 +762,8 @@ def test_lazy_router_materialize_all_resolves_every_registered_viewset():
 
 def test_import_posthog_urls_stays_under_file_budget():
     """Guard against upstream syncs re-introducing eager product/view imports into posthog.urls."""
-    import json
     import os
+    import json
     import subprocess
 
     repo_root = str(pathlib.Path(__file__).resolve().parents[3])
@@ -777,7 +778,10 @@ def test_import_posthog_urls_stays_under_file_budget():
         "            continue\n"
         "        real = os.path.realpath(fn)\n"
         "        if real.startswith(REPO + '/') and real.endswith('.py'):\n"
-        "            out.add(real[len(REPO) + 1:])\n"
+        "            rel = real[len(REPO) + 1:]\n"
+        "            if rel.startswith(('.venv/', 'node_modules/')) or '/site-packages/' in rel:\n"
+        "                continue\n"
+        "            out.add(rel)\n"
         "    return out\n"
         "django.setup()\n"
         "s1 = repo_files()\n"
@@ -1389,3 +1393,122 @@ class TestLazyDRFRouting(SimpleTestCase):
         discovered_groups = console.staff_groups()
         assert ast_groups == discovered_groups
         assert len(ast_groups) > 0
+
+    def test_lazy_view_materializes_on_external_cls_access_but_not_lookup_str(self) -> None:
+        from rest_framework.views import APIView
+
+        class _WalkedAPIView(APIView):
+            def get(self, request):
+                return Response({"ok": True})
+
+        mod = types.ModuleType("_test_lazy_walk_view")
+        mod.WalkedAPIView = _WalkedAPIView  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_walk_view"] = mod
+        try:
+            cb = lazy_view("_test_lazy_walk_view:WalkedAPIView", as_view=True)
+            pat = path("walked/", cb, name="walked-view")
+            # Django's URLPattern.lookup_str must NOT materialize the lazy view.
+            assert pat.lookup_str == "_test_lazy_walk_view.WalkedAPIView"
+            assert cb._view is None  # type: ignore[attr-defined]
+            # Any external route walker inspecting callback.cls / view_class MUST materialize it.
+            assert getattr(pat.callback, "cls", None) is _WalkedAPIView
+            assert getattr(pat.callback, "view_class", None) is _WalkedAPIView
+            assert cb._view is not None  # type: ignore[attr-defined]
+        finally:
+            sys.modules.pop("_test_lazy_walk_view", None)
+
+    def test_router_registry_resolves_lazy_viewset_classes_on_read(self) -> None:
+        class _DummyViewSet(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        mod = types.ModuleType("_test_lazy_registry_mod")
+        mod.DummyViewSet = _DummyViewSet  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_registry_mod"] = mod
+        try:
+            r = DefaultRouterPlusPlus()
+            r.register("dummies", "_test_lazy_registry_mod:DummyViewSet", "dummy")
+            # Building URLs and reading len() stay lazy.
+            urls = r.urls
+            assert len(r.registry) == 1
+            assert isinstance(urls[0], LazyPrefixResolver)
+            assert not urls[0].is_materialized
+
+            # Reading entries via indexing, slicing, or iteration returns the real class.
+            prefix, viewset, basename = r.registry[0]
+            assert (prefix, viewset, basename) == ("dummies", _DummyViewSet, "dummy")
+            assert list(r.registry) == [("dummies", _DummyViewSet, "dummy")]
+            assert r.registry[:] == [("dummies", _DummyViewSet, "dummy")]
+        finally:
+            sys.modules.pop("_test_lazy_registry_mod", None)
+
+    def test_lazy_routes_resolves_classes_for_mock_collector_but_keeps_registry_lazy(self) -> None:
+        class _ParentVS(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        class _ChildVS(viewsets.ViewSet):
+            def list(self, request):
+                return Response([])
+
+        mod = types.ModuleType("_test_lazy_mock_collector_mod")
+        mod.ParentVS = _ParentVS  # type: ignore[attr-defined]
+        mod.ChildVS = _ChildVS  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_mock_collector_mod"] = mod
+        try:
+            @lazy_routes
+            def _register(routers: RouterRegistry) -> None:
+                parent = routers.projects.register(
+                    "parents", "_test_lazy_mock_collector_mod:ParentVS", "parents", ["team_id"]
+                )
+                parent.register(
+                    "children", "_test_lazy_mock_collector_mod:ChildVS", "children", ["team_id", "parent_id"]
+                )
+
+            class _MockCollector:
+                def __init__(self) -> None:
+                    self.projects = self
+                    self.seen: list[Any] = []
+
+                def register(self, _prefix: str, viewset: Any, _basename: str, _parents: list[str]) -> "_MockCollector":
+                    self.seen.append(viewset)
+                    return self
+
+            collector = _MockCollector()
+            _register(collector)  # type: ignore[arg-type]
+            assert collector.seen == [_ParentVS, _ChildVS]
+
+            # Real RouterRegistry stays lazy (no Resolver materialization).
+            real_router = DefaultRouterPlusPlus()
+            reg = RouterRegistry()
+            reg.add("projects", real_router.register("projects", _ParentVS, "projects"))
+            _register(reg)
+            lazy_entries = [u for u in real_router.urls if isinstance(u, LazyPrefixResolver)]
+            assert len(lazy_entries) == 2
+            assert all(not u.is_materialized for u in lazy_entries)
+        finally:
+            sys.modules.pop("_test_lazy_mock_collector_mod", None)
+
+    def test_endpoint_enumerator_materializes_and_unwraps_lazy_views(self) -> None:
+        from rest_framework.schemas.generators import EndpointEnumerator
+        from rest_framework.views import APIView
+
+        class _EnumAPIView(APIView):
+            def get(self, request):
+                return Response({"ok": True})
+
+        mod = types.ModuleType("_test_lazy_enum_mod")
+        mod.EnumAPIView = _EnumAPIView  # type: ignore[attr-defined]
+        sys.modules["_test_lazy_enum_mod"] = mod
+        try:
+            cb = lazy_view("_test_lazy_enum_mod:EnumAPIView", as_view=True)
+            pat = path("api/enum-test/", cb, name="enum-test")
+            endpoints = EndpointEnumerator(patterns=[pat]).get_api_endpoints()
+            assert len(endpoints) == 1
+            ep_path, method, callback = endpoints[0]
+            assert ep_path == "/api/enum-test/"
+            assert method == "GET"
+            assert callback.cls is _EnumAPIView
+            assert not hasattr(callback, "_dotted_path")
+        finally:
+            sys.modules.pop("_test_lazy_enum_mod", None)

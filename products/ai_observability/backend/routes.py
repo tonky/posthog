@@ -1,4 +1,4 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 from posthog.settings import CLOUD_DEPLOYMENT, DEBUG, TEST
 
 # Keep lookup constants inline so routes.py stays import-light at URLconf load time.
@@ -7,6 +7,7 @@ SESSION_LOOKUP = "id"
 TRACE_LOOKUP = "id"
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
         "ai_observability/offline_experiments",

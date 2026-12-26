@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('external_data_sources', 'products.warehouse_sources.backend.presentation.views.external_data_source.viewset:ExternalDataSourceViewSet', 'project_external_data_sources', ['team_id'])
     routers.projects.register('external_data_destinations', 'products.warehouse_sources.backend.presentation.views.external_data_destination:ExternalDataDestinationViewSet', 'project_external_data_destinations', ['team_id'])

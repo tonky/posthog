@@ -1,4 +1,4 @@
-from posthog.api.routing import RouterRegistry, lazy_include
+from posthog.api.routing import RouterRegistry, lazy_include, lazy_routes
 from posthog.settings import EE_AVAILABLE
 
 api_urlpatterns = [
@@ -14,6 +14,7 @@ api_urlpatterns = [
 ]
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
         "accounts/(?P<id>[^/.]+)/persons",

@@ -200,7 +200,10 @@ try:
     # it). See the matching block in wsgi.py for the full reasoning.
     from django.urls import get_resolver
 
+    from posthog.api.routing import materialize_all_lazy_urls
+
     _ = get_resolver().url_patterns  # property access triggers the build
+    materialize_all_lazy_urls()  # pre-warm all lazy DRF prefixes, includes, and views inside the frozen-GC boot window
 finally:
     gc.freeze()
     gc.enable()

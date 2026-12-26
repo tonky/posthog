@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     project_vision_scanners_router = routers.projects.register('vision/scanners', 'products.replay_vision.backend.api.scanners.viewset:ReplayScannerViewSet', 'project_vision_scanners', ['team_id'])
     project_vision_scanners_router.register('scouts', 'products.replay_vision.backend.api.scanner_scouts:ScannerScoutViewSet', 'project_vision_scanner_scouts', ['team_id', 'scanner_id'])

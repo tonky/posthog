@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('conversations/tickets', 'products.conversations.backend.api.tickets:TicketViewSet', 'project_conversations_tickets', ['team_id'])
     routers.projects.register('conversations/zendesk_imports', 'products.conversations.backend.api.zendesk_import:ZendeskImportViewSet', 'project_conversations_zendesk_imports', ['team_id'])

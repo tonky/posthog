@@ -1,8 +1,9 @@
 import re
 import sys
+import functools
 import importlib
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, MutableSequence, Sequence
 from functools import cached_property, lru_cache
 from typing import TYPE_CHECKING, Any, Literal, Optional, cast
 from uuid import UUID
@@ -129,9 +130,16 @@ def _import_lazy_target(dotted_path: str) -> Any:
     return getattr(module, attr_name)
 
 
-# Attributes inspected by Django URL population / URLPattern.lookup_str that must NOT trigger
-# lazy view imports.
+# Attributes inspected by Django's URLPattern.lookup_str during URLResolver._populate()
+# that must NOT trigger lazy view imports. Outside lookup_str (e.g. any route walker
+# inspecting callback.cls / callback.view_class / callback.actions), accessing them
+# materializes the view instead of silently returning None.
 _LAZY_VIEW_STATIC_ATTRS: frozenset[str] = frozenset({"view_class", "cls", "actions", "initkwargs", "__wrapped__"})
+_IN_LOOKUP_STR = threading.local()
+
+
+def _is_in_lookup_str() -> bool:
+    return getattr(_IN_LOOKUP_STR, "depth", 0) > 0
 
 
 class _LazyView:
@@ -204,7 +212,7 @@ class _LazyView:
         return self.materialize()(*args, **kwargs)
 
     def __getattr__(self, name: str) -> Any:
-        if self._view is None and name in _LAZY_VIEW_STATIC_ATTRS:
+        if self._view is None and name in _LAZY_VIEW_STATIC_ATTRS and _is_in_lookup_str():
             raise AttributeError(name)
         return getattr(self.materialize(), name)
 
@@ -367,6 +375,17 @@ def lazy_include(
     )
 
 
+def _materialize_pattern_list(patterns: Sequence[URLPattern | URLResolver]) -> None:
+    """Materialize every lazy resolver and unwrap every _LazyView callback in ``patterns``."""
+    for pat in patterns:
+        if isinstance(pat, (LazyPrefixResolver, LazyIncludeResolver)):
+            pat.materialize()
+        if isinstance(pat, URLResolver):
+            _materialize_pattern_list(pat.url_patterns)
+        elif isinstance(pat, URLPattern) and isinstance(pat.callback, _LazyView):
+            pat.callback = pat.callback.materialize()
+
+
 def materialize_all_lazy_urls(resolver: URLResolver | None = None) -> None:
     """Materialize every LazyPrefixResolver, LazyIncludeResolver, and _LazyView in the URLconf."""
     from django.urls import get_resolver  # noqa: PLC0415
@@ -377,16 +396,9 @@ def materialize_all_lazy_urls(resolver: URLResolver | None = None) -> None:
         router.materialize_all()
         resolver = get_resolver()
 
-    def _walk(res: URLResolver) -> None:
-        if isinstance(res, (LazyPrefixResolver, LazyIncludeResolver)):
-            res.materialize()
-        for pat in res.url_patterns:
-            if isinstance(pat, URLResolver):
-                _walk(pat)
-            elif isinstance(pat, URLPattern) and isinstance(pat.callback, _LazyView):
-                pat.callback = pat.callback.materialize()
-
-    _walk(resolver)
+    if isinstance(resolver, (LazyPrefixResolver, LazyIncludeResolver)):
+        resolver.materialize()
+    _materialize_pattern_list(resolver.url_patterns)
 
 
 _REVERSE_MERGE_LOCK = threading.Lock()
@@ -535,6 +547,21 @@ def _install_lazy_reverse_hook() -> None:
     _lazy_reverse_with_prefix._posthog_lazy_hook = True  # type: ignore[attr-defined]
     URLResolver._reverse_with_prefix = _lazy_reverse_with_prefix  # type: ignore[method-assign]
 
+    if not getattr(URLPattern.lookup_str, "_posthog_lazy_hook", False):
+        orig_lookup_str = URLPattern.lookup_str.func
+
+        def _lazy_lookup_str(self: URLPattern) -> str:
+            _IN_LOOKUP_STR.depth = getattr(_IN_LOOKUP_STR, "depth", 0) + 1
+            try:
+                return orig_lookup_str(self)
+            finally:
+                _IN_LOOKUP_STR.depth -= 1
+
+        wrapped_lookup_str = cached_property(_lazy_lookup_str)
+        wrapped_lookup_str.__set_name__(URLPattern, "lookup_str")
+        wrapped_lookup_str._posthog_lazy_hook = True  # type: ignore[attr-defined]
+        URLPattern.lookup_str = wrapped_lookup_str  # type: ignore[assignment]
+
     if not getattr(URLPattern.resolve, "_posthog_lazy_hook", False):
         orig_pattern_resolve = URLPattern.resolve
 
@@ -548,6 +575,24 @@ def _install_lazy_reverse_hook() -> None:
 
         _lazy_pattern_resolve._posthog_lazy_hook = True  # type: ignore[attr-defined]
         URLPattern.resolve = _lazy_pattern_resolve  # type: ignore[method-assign]
+
+    from django.conf import settings as django_settings  # noqa: PLC0415
+
+    if django_settings.configured:
+        from rest_framework.schemas.generators import EndpointEnumerator  # noqa: PLC0415
+
+        if not getattr(EndpointEnumerator.get_api_endpoints, "_posthog_lazy_hook", False):
+            orig_get_api_endpoints = EndpointEnumerator.get_api_endpoints
+
+            def _lazy_get_api_endpoints(self: Any, patterns: Any = None, prefix: str = "") -> Any:
+                if prefix == "":
+                    target = self.patterns if patterns is None else patterns
+                    if target is not None:
+                        _materialize_pattern_list(target)
+                return orig_get_api_endpoints(self, patterns=patterns, prefix=prefix)
+
+            _lazy_get_api_endpoints._posthog_lazy_hook = True  # type: ignore[attr-defined]
+            EndpointEnumerator.get_api_endpoints = _lazy_get_api_endpoints  # type: ignore[method-assign]
 
 
 _NESTED_CHILD_PREFIX_RE = re.compile(r"^(.+?)/\(\?P<parent_lookup_[^>]+>[^)]+\)/([A-Za-z0-9_@.-]+)(?:$|/)")
@@ -653,6 +698,46 @@ class LazyPrefixResolver(URLResolver):
         return f"<LazyPrefixResolver {self._basename!r} ({state}) prefix={self._prefix!r}>"
 
 
+class _ResolvingRegistryList(MutableSequence[tuple[str, Any, str]]):
+    """DRF router registry list that stores lazy ``'module:Class'`` strings without importing
+    them during registration or ``get_urls()``, and resolves each entry's viewset to the real
+    class whenever external callers read ``router.registry``."""
+
+    def __init__(self, entries: Sequence[tuple[str, Any, str]] = ()) -> None:
+        self._raw: list[tuple[str, Any, str]] = list(entries)
+
+    @staticmethod
+    def _resolve(entry: tuple[str, Any, str]) -> tuple[str, Any, str]:
+        prefix, viewset, basename = entry
+        if isinstance(viewset, str):
+            return (prefix, _import_lazy_target(viewset), basename)
+        return entry
+
+    def __getitem__(self, index: Any) -> Any:
+        if isinstance(index, slice):
+            return [self._resolve(e) for e in self._raw[index]]
+        return self._resolve(self._raw[index])
+
+    def __setitem__(self, index: Any, value: Any) -> None:
+        self._raw[index] = value
+
+    def __delitem__(self, index: Any) -> None:
+        del self._raw[index]
+
+    def __len__(self) -> int:
+        return len(self._raw)
+
+    def insert(self, index: int, value: tuple[str, Any, str]) -> None:
+        self._raw.insert(index, value)
+
+    def __iter__(self):
+        for entry in self._raw:
+            yield self._resolve(entry)
+
+    def __repr__(self) -> str:
+        return repr(self._raw)
+
+
 class NestedRegistryItem:
     def __init__(
         self,
@@ -665,8 +750,18 @@ class NestedRegistryItem:
         self.router = router
         self.parent_prefix = parent_prefix
         self.parent_item = parent_item
-        self.parent_viewset = parent_viewset
+        self._parent_viewset = parent_viewset
         self.parent_lookup_value_regex = parent_lookup_value_regex
+
+    @property
+    def parent_viewset(self) -> Any:
+        if isinstance(self._parent_viewset, str):
+            return _import_lazy_target(self._parent_viewset)
+        return self._parent_viewset
+
+    @parent_viewset.setter
+    def parent_viewset(self, value: Any) -> None:
+        self._parent_viewset = value
 
     def register(
         self,
@@ -696,11 +791,12 @@ class NestedRegistryItem:
         current_item: Optional[NestedRegistryItem] = self
         i = len(parents_query_lookups) - 1
         while current_item:
-            lookup_value_regex = (
-                current_item.parent_lookup_value_regex
-                if current_item.parent_lookup_value_regex is not None
-                else getattr(current_item.parent_viewset, "lookup_value_regex", "[^/.]+")
-            )
+            if current_item.parent_lookup_value_regex is not None:
+                lookup_value_regex = current_item.parent_lookup_value_regex
+            elif isinstance(current_item._parent_viewset, str):
+                lookup_value_regex = "[^/.]+"
+            else:
+                lookup_value_regex = getattr(current_item._parent_viewset, "lookup_value_regex", "[^/.]+")
             kwarg_name = f"{PARENT_LOOKUP_KWARG_PREFIX}{parents_query_lookups[i]}"
             prefix = f"{current_item.parent_prefix}/(?P<{kwarg_name}>{lookup_value_regex})/{prefix}"
             i -= 1
@@ -716,6 +812,14 @@ class DefaultRouterPlusPlus(DefaultRouter):
         self.trailing_slash = r"/?"
         self._lazy_resolvers: list[LazyPrefixResolver] = []
 
+    @property
+    def registry(self) -> _ResolvingRegistryList:  # type: ignore[override]
+        return self._registry
+
+    @registry.setter
+    def registry(self, value: Sequence[tuple[str, Any, str]]) -> None:  # type: ignore[override]
+        self._registry = value if isinstance(value, _ResolvingRegistryList) else _ResolvingRegistryList(value)
+
     def register_flat(self, prefix: str, viewset: Any, basename: str | None = None) -> None:
         if isinstance(viewset, str):
             module_path, sep, attr_name = viewset.partition(":")
@@ -723,7 +827,7 @@ class DefaultRouterPlusPlus(DefaultRouter):
                 raise ValueError(f"Lazy viewset path must be 'module.path:ClassName', got {viewset!r}")
             if basename is None:
                 raise ValueError(f"basename is required for lazy viewset registration {viewset!r}")
-            self.registry.append((prefix, viewset, basename))
+            self._registry._raw.append((prefix, viewset, basename))
             if hasattr(self, "_urls"):
                 del self._urls
             return
@@ -738,10 +842,11 @@ class DefaultRouterPlusPlus(DefaultRouter):
         lookup_value_regex: str | None = None,
     ) -> NestedRegistryItem:  # type: ignore[override]
         self.register_flat(prefix, viewset, basename)
+        raw_prefix, raw_viewset, _raw_basename = self._registry._raw[-1]
         return NestedRegistryItem(
             router=self,
-            parent_prefix=self.registry[-1][0],
-            parent_viewset=self.registry[-1][1],
+            parent_prefix=raw_prefix,
+            parent_viewset=raw_viewset,
             parent_lookup_value_regex=lookup_value_regex,
         )
 
@@ -784,17 +889,24 @@ class DefaultRouterPlusPlus(DefaultRouter):
             return format_suffix_patterns(entry_urls)
         return entry_urls
 
+    def get_api_root_view(self, api_urls=None):
+        api_root_dict = {}
+        list_name = self.routes[0].name
+        for prefix, _viewset, basename in self._registry._raw:
+            api_root_dict[prefix] = list_name.format(basename=basename)
+        return self.APIRootView.as_view(api_root_dict=api_root_dict)
+
     def get_urls(self):
         ret: list[URLPattern | URLResolver] = []
         self._lazy_resolvers = []
 
         child_segments_by_parent: dict[str, set[str]] = {}
-        for prefix, _viewset, _basename in self.registry:
+        for prefix, _viewset, _basename in self._registry._raw:
             m = _NESTED_CHILD_PREFIX_RE.match(prefix)
             if m:
                 child_segments_by_parent.setdefault(m.group(1), set()).add(m.group(2))
 
-        for prefix, viewset, basename in self.registry:
+        for prefix, viewset, basename in self._registry._raw:
             if isinstance(viewset, str):
                 resolver = LazyPrefixResolver(
                     self,
@@ -936,6 +1048,56 @@ class RouterRegistry:
         if self._root is None:
             raise KeyError("Root router not registered — call routers.set_root(router) first")
         return self._root
+
+
+class _EagerResolvingRouterProxy:
+    """Adapter for mock/test route collectors passed to ``register_routes(routers)``.
+
+    When a test passes a custom collector instead of ``RouterRegistry``, resolves any
+    lazy ``'module:Class'`` strings before forwarding ``register(...)`` so the collector
+    receives real ViewSet classes without knowing about lazy routing.
+    """
+
+    def __init__(self, target: Any) -> None:
+        self._target = target
+
+    def register(self, *args: Any, **kwargs: Any) -> Any:
+        if len(args) >= 2 and isinstance(args[1], str):
+            args = (args[0], _import_lazy_target(args[1]), *args[2:])
+        elif isinstance(kwargs.get("viewset"), str):
+            kwargs = {**kwargs, "viewset": _import_lazy_target(kwargs["viewset"])}
+        result = self._target.register(*args, **kwargs)
+        if result is None or isinstance(result, (NestedRegistryItem, DefaultRouterPlusPlus)):
+            return result
+        return _EagerResolvingRouterProxy(result)
+
+    def get(self, name: str) -> Any:
+        res = self._target.get(name)
+        if isinstance(res, (NestedRegistryItem, DefaultRouterPlusPlus)):
+            return res
+        if hasattr(res, "register"):
+            return _EagerResolvingRouterProxy(res)
+        return res
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._target, name)
+        if isinstance(attr, (NestedRegistryItem, DefaultRouterPlusPlus)):
+            return attr
+        if hasattr(attr, "register"):
+            return _EagerResolvingRouterProxy(attr)
+        return attr
+
+
+def lazy_routes(fn: Callable[["RouterRegistry"], None]) -> Callable[["RouterRegistry"], None]:
+    """Keep ``RouterRegistry`` lazy while resolving string viewsets for mock/test collectors."""
+
+    @functools.wraps(fn)
+    def wrapper(routers: "RouterRegistry") -> None:
+        if not isinstance(routers, RouterRegistry):
+            routers = cast("RouterRegistry", _EagerResolvingRouterProxy(routers))
+        fn(routers)
+
+    return wrapper
 
 
 # NOTE: Previously known as the StructuredViewSetMixin

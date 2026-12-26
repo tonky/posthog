@@ -165,6 +165,9 @@ def resources_with_object_access_controls() -> dict[APIScopeObject, frozenset[ty
 
 def _discover_resources_with_object_access_controls_from_routes() -> dict[APIScopeObject, frozenset[type[Model]]]:
     """Walk the materialized URLconf to verify `_OBJECT_ACCESS_CONTROL_RESOURCES` has not drifted."""
+    from posthog.api.routing import materialize_all_lazy_urls  # noqa: PLC0415
+
+    materialize_all_lazy_urls()
     found: dict[APIScopeObject, set[type[Model]]] = {}
 
     def walk(resolver: URLResolver) -> None:

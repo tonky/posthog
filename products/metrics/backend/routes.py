@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register('metrics', 'products.metrics.backend.presentation.api:MetricsViewSet', 'project_metrics', ['team_id'])
     routers.projects.register('metrics/prometheus', 'products.metrics.backend.presentation.prometheus_api:PrometheusQueryViewSet', 'project_metrics_prometheus', ['team_id'])

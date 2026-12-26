@@ -1,6 +1,8 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 from posthog.settings import EE_AVAILABLE
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     if not EE_AVAILABLE:
         return

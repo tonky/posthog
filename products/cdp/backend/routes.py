@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.root.register('plugin_config', 'products.cdp.backend.api.plugin:LegacyPluginConfigViewSet', 'legacy_plugin_configs')
     plugins_configs_router = routers.projects.register('plugin_configs', 'products.cdp.backend.api.plugin:PluginConfigViewSet', 'project_plugin_configs', ['team_id'])

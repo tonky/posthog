@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.root.register('wizard/tool_catalog', 'products.wizard.backend.presentation.tool_catalog.views:WizardToolCatalogViewSet', 'wizard_tool_catalog')
     routers.projects.register('wizard/sessions', 'products.wizard.backend.presentation.sessions.views:WizardSessionViewSet', 'project_wizard_sessions', ['project_id'])

@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     visual_review_repos_router = routers.projects.register('visual_review/repos', 'products.visual_review.backend.presentation.views:RepoViewSet', 'project_visual_review_repos', ['project_id'])
     visual_review_repos_router.register('snapshots', 'products.visual_review.backend.presentation.views:SnapshotViewSet', 'project_visual_review_snapshots', ['project_id', 'repo_id'])

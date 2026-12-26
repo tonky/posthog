@@ -1,6 +1,6 @@
 from django.urls import URLPattern, path
 
-from posthog.api.routing import RouterRegistry, lazy_view
+from posthog.api.routing import RouterRegistry, lazy_routes, lazy_view
 
 api_urlpatterns: list[URLPattern] = [
     path(
@@ -13,6 +13,7 @@ api_urlpatterns: list[URLPattern] = [
 ]
 
 
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.projects.register(
         "notebook_widgets",

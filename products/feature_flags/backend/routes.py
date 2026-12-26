@@ -1,5 +1,7 @@
-from posthog.api.routing import RouterRegistry
+from posthog.api.routing import RouterRegistry, lazy_routes
 
+
+@lazy_routes
 def register_routes(routers: RouterRegistry) -> None:
     routers.root.register('feature_flag', 'products.feature_flags.backend.api.feature_flag:LegacyFeatureFlagViewSet', 'featureflag')
     routers.root.register('feature_flags_staff_teams', 'products.feature_flags.backend.api.staff_teams:FeatureFlagsStaffTeamSearchViewSet', 'feature_flags_staff_teams')
