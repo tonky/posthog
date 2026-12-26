@@ -257,7 +257,8 @@ pipeline: schema.#Pipeline & {
 				cost_per_min:       0.008
 				// 70 s with the 2 s warm start, the median of its test jobs.
 				setup_overhead_sec: 68
-				throughput:         1.5
+				// Measured 1.28 over 1,611 test files; 1.35 to 1.45 plan a large PR best.
+				throughput:         1.4
 				timeout_minutes:    60
 				pool: {
 					cpus:      28
