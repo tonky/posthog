@@ -72,7 +72,7 @@ def _get_admin_portal_patterns() -> list[Any]:
     _ensure_admin_registered()
     return [
         path("admin/oauth2/callback", admin_oauth2_callback, name="admin_oauth2_callback"),
-        path("admin/oauth2/success", admin_oauth_success, name="admin_oauth2_success"),
+        path("admin/oauth2/success", admin_oauth_success, name="admin_oauth_success"),
         path("admin/auth_check", admin_auth_check, name="admin_auth_check"),
         path("admin/logout/", impersonated_session_logout, name="loginas-logout"),
         path("admin/login/user/<str:user_id>/", loginas_user, name="loginas-user-login"),
