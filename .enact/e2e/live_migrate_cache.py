@@ -458,12 +458,87 @@ def verify_store(
 # ---------------------------------------------------------------------------
 
 
+_ROUTED_APP_LABEL_RE = re.compile(r"[a-z_][a-z0-9_]*", re.ASCII)
+
+
+def _import_yaml():
+    try:
+        import yaml
+    except ImportError as exc:
+        raise RuntimeError(
+            "PyYAML is required to parse products/db_routing.yaml; invoke via 'uv run --no-sync python'"
+        ) from exc
+    return yaml
+
+
 def routed_apps(repo_root: Path) -> list[str]:
-    """Return sorted unique ``app_label`` entries from ``products/db_routing.yaml``."""
+    """Return sorted unique validated ``app_label`` entries from ``products/db_routing.yaml``.
+
+    Mirrors ``posthog/product_db_config.py::load_product_db_routes``:
+    - Missing file returns ``[]``.
+    - Incomplete route entries (missing/empty ``app_label`` or ``database``) are skipped with a warning.
+    - Missing PyYAML, unparsable YAML, wrong structure, or any invalid ``app_label`` outside
+      ``[a-z_][a-z0-9_]*`` raises an error (fail-closed) rather than silently skipping resets.
+    """
+    yaml = _import_yaml()
     routing = repo_root / "products" / "db_routing.yaml"
     if not routing.is_file():
         return []
-    return sorted(set(re.findall(r"app_label:\s*(\w+)", routing.read_text(encoding="utf-8"))))
+    try:
+        raw = yaml.safe_load(routing.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Malformed {routing}: {exc}") from exc
+    if raw is None:
+        return []
+    if not isinstance(raw, dict):
+        raise ValueError(f"Malformed {routing}: expected top-level mapping, got {type(raw).__name__}")
+    if not raw:
+        return []
+    if "routes" not in raw:
+        raise ValueError(f"Malformed {routing}: missing 'routes' key")
+    routes_raw = raw["routes"]
+    if not isinstance(routes_raw, list):
+        raise ValueError(f"Malformed {routing}: 'routes' must be a list, got {type(routes_raw).__name__}")
+
+    labels: set[str] = set()
+    for idx, entry in enumerate(routes_raw):
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"Malformed {routing}: route entry {idx} must be a mapping, got {type(entry).__name__}"
+            )
+        raw_label = entry.get("app_label", "")
+        raw_db = entry.get("database", "")
+        if not isinstance(raw_label, str):
+            raise ValueError(
+                f"Malformed {routing}: route entry {idx} 'app_label' must be a string, got {type(raw_label).__name__}"
+            )
+        if not isinstance(raw_db, str):
+            raise ValueError(
+                f"Malformed {routing}: route entry {idx} 'database' must be a string, got {type(raw_db).__name__}"
+            )
+        app_label = raw_label.strip()
+        database = raw_db.strip()
+        if not app_label or not database:
+            print(
+                f"live_migrate_cache: skipping incomplete product DB route in {routing}: "
+                f"app_label={app_label!r}, database={database!r}",
+                file=sys.stderr,
+            )
+            continue
+        if not _ROUTED_APP_LABEL_RE.fullmatch(app_label):
+            raise ValueError(
+                f"Malformed {routing}: invalid app_label {app_label!r} (must match [a-z_][a-z0-9_]*)"
+            )
+        labels.add(app_label)
+    return sorted(labels)
+
+
+def format_routed_apps_sql(labels: list[str]) -> str:
+    """Format validated routed app labels as a comma-separated SQL string literal list."""
+    for app in labels:
+        if not isinstance(app, str) or not _ROUTED_APP_LABEL_RE.fullmatch(app):
+            raise ValueError(f"Invalid routed app_label {app!r} (must match [a-z_][a-z0-9_]*)")
+    return ",".join(f"'{app}'" for app in labels)
 
 
 def repo_pg_migration_files(repo_root: Path) -> list[Path]:
@@ -1739,7 +1814,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     if args.cmd == "routed-apps":
-        print(",".join(f"'{app}'" for app in routed_apps(args.repo.resolve())))
+        print(format_routed_apps_sql(routed_apps(args.repo.resolve())))
         return 0
 
     if args.cmd == "pg-key":

@@ -410,7 +410,7 @@ pipeline: schema.#Pipeline & {
 				services:         ["postgres", "clickhouse", "redis"]
 				restore_caches:   ["geolite2-mmdb"]
 				needs_outputs:    ["test_db:template"]
-				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only pg"
+				command:          "uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg"
 			}
 			used_by: {
 				components: ["e2e"]

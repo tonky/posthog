@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 _OVERLAY = Path(__file__).resolve().parents[3]
 _SCRIPTS = _OVERLAY / "showcase" / "scripts"
@@ -41,7 +42,7 @@ def _write(path: Path, text: str) -> None:
 
 
 def _make_fake_pg_repo(root: Path) -> None:
-    _write(root / "products" / "db_routing.yaml", "apps:\n  - app_label: surveys\n")
+    _write(root / "products" / "db_routing.yaml", "routes:\n  - app_label: surveys\n    database: surveys\n")
     _write(root / "posthog" / "product_db_config.py", "ROUTING = True\n")
     _write(root / "posthog" / "product_db_router.py", "class Router: pass\n")
     _write(root / "posthog" / "migrations" / "0001_initial.py", "# m1\n")
@@ -545,6 +546,334 @@ class LiveMigrateSeedGuardTests(unittest.TestCase):
             )
             self.assertEqual(missing_d1, [], f"Direct CH migration imports missing from inner key: {missing_d1}")
             self.assertEqual(missing_d2_sql, [], f"2nd-level SQL imports missing from inner key: {missing_d2_sql}")
+
+
+class ProductDbRoutingParserTests(unittest.TestCase):
+    def test_routed_apps_handles_missing_empty_commented_incomplete_and_quoted_routes(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            repo.mkdir()
+
+            # Missing db_routing.yaml -> no routes.
+            self.assertEqual(_LMC.routed_apps(repo), [])
+
+            # Empty / comments-only / empty mapping / empty routes list -> no routes.
+            for content in (
+                "",
+                "# routes:\n#   - app_label: stamphog\n#     database: stamphog\n",
+                "{}\n",
+                "routes: []\n",
+            ):
+                _write(repo / "products" / "db_routing.yaml", content)
+                self.assertEqual(_LMC.routed_apps(repo), [], msg=f"unexpected routes for {content!r}")
+
+            # Mix of unquoted, double-quoted, single-quoted, commented-out, duplicate, and incomplete entries.
+            _write(
+                repo / "products" / "db_routing.yaml",
+                (
+                    "routes:\n"
+                    "  # - app_label: commented_out\n"
+                    "  #   database: commented_out\n"
+                    "  - app_label: stamphog\n"
+                    "    database: stamphog\n"
+                    '  - app_label: "visual_review"\n'
+                    '    database: "visual_review"\n'
+                    "  - app_label: 'ui_customization'\n"
+                    "    database: 'ui_customization'\n"
+                    "  - app_label: warehouse_sources_queue  # inline comment\n"
+                    "    database: warehouse_sources_queue\n"
+                    "  - app_label: stamphog\n"
+                    "    database: stamphog\n"
+                    "  - app_label: missing_db_only\n"
+                    "  - database: missing_label_only\n"
+                    "  - app_label: blank_db\n"
+                    '    database: ""\n'
+                    '  - app_label: ""\n'
+                    "    database: blank_label\n"
+                ),
+            )
+            stderr_buf = io.StringIO()
+            with contextlib.redirect_stderr(stderr_buf):
+                got = _LMC.routed_apps(repo)
+            self.assertEqual(
+                got,
+                ["stamphog", "ui_customization", "visual_review", "warehouse_sources_queue"],
+            )
+            stderr_text = stderr_buf.getvalue()
+            self.assertIn("missing_db_only", stderr_text)
+            self.assertIn("missing_label_only", stderr_text)
+            self.assertIn("blank_db", stderr_text)
+            self.assertIn("blank_label", stderr_text)
+
+            # CLI routed-apps prints single-quoted sorted SQL literals.
+            stdout_buf = io.StringIO()
+            with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(io.StringIO()):
+                rc = _LMC.main(["routed-apps", "--repo", str(repo)])
+            self.assertEqual(rc, 0)
+            self.assertEqual(
+                stdout_buf.getvalue().strip(),
+                "'stamphog','ui_customization','visual_review','warehouse_sources_queue'",
+            )
+
+    def test_routed_apps_rejects_invalid_labels_including_apostrophe_and_malformed_yaml(self) -> None:
+        cases = [
+            (
+                "literal_apostrophe",
+                'routes:\n  - app_label: "stamp\'hog"\n    database: stamphog\n',
+            ),
+            (
+                "sql_injection_apostrophe",
+                "routes:\n  - app_label: \"a'); DROP TABLE django_migrations; --\"\n    database: stamphog\n",
+            ),
+            (
+                "uppercase_label",
+                "routes:\n  - app_label: StampHog\n    database: stamphog\n",
+            ),
+            (
+                "leading_digit_label",
+                "routes:\n  - app_label: 1app\n    database: app\n",
+            ),
+            (
+                "hyphen_label",
+                "routes:\n  - app_label: stamp-hog\n    database: stamphog\n",
+            ),
+            (
+                "newline_in_label",
+                'routes:\n  - app_label: "stamp\\nhog"\n    database: stamphog\n',
+            ),
+            (
+                "unparsable_yaml",
+                "routes: [unterminated\n",
+            ),
+            (
+                "top_level_list",
+                "- app_label: stamphog\n  database: stamphog\n",
+            ),
+            (
+                "top_level_scalar",
+                '"not a mapping"\n',
+            ),
+            (
+                "wrong_top_level_key",
+                "apps:\n  - app_label: surveys\n    database: surveys\n",
+            ),
+            (
+                "routes_null",
+                "routes:\n",
+            ),
+            (
+                "routes_not_a_list",
+                'routes: "stamphog"\n',
+            ),
+            (
+                "route_entry_not_mapping",
+                "routes:\n  - stamphog\n",
+            ),
+            (
+                "non_string_app_label",
+                "routes:\n  - app_label: [stamphog]\n    database: stamphog\n",
+            ),
+            (
+                "non_string_database",
+                "routes:\n  - app_label: stamphog\n    database: 123\n",
+            ),
+            (
+                "null_database_empty_value",
+                "routes:\n  - app_label: stamphog\n    database:\n",
+            ),
+            (
+                "null_database_explicit",
+                "routes:\n  - app_label: stamphog\n    database: null\n",
+            ),
+            (
+                "null_app_label_empty_value",
+                "routes:\n  - app_label:\n    database: stamphog\n",
+            ),
+            (
+                "null_app_label_explicit",
+                "routes:\n  - app_label: null\n    database: stamphog\n",
+            ),
+        ]
+        for name, content in cases:
+            with self.subTest(case=name), tempfile.TemporaryDirectory() as d:
+                repo = Path(d) / "repo"
+                _write(repo / "products" / "db_routing.yaml", content)
+                with self.assertRaises(ValueError):
+                    _LMC.routed_apps(repo)
+
+    def test_routed_apps_missing_pyyaml_errors_instead_of_returning_empty(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d) / "repo"
+            _write(
+                repo / "products" / "db_routing.yaml",
+                "routes:\n  - app_label: stamphog\n    database: stamphog\n",
+            )
+            with mock.patch.dict(sys.modules, {"yaml": None}):
+                with self.assertRaisesRegex(RuntimeError, "PyYAML is required"):
+                    _LMC.routed_apps(repo)
+                # Even when db_routing.yaml is absent, missing PyYAML fails loudly.
+                (repo / "products" / "db_routing.yaml").unlink()
+                with self.assertRaisesRegex(RuntimeError, "PyYAML is required"):
+                    _LMC.routed_apps(repo)
+
+    def test_malformed_routing_and_apostrophe_label_stop_live_clone_before_sql_and_migrate(self) -> None:
+        for case, routing_text in (
+            ("malformed_yaml", "routes: [unterminated\n"),
+            ("apostrophe_label", 'routes:\n  - app_label: "stamp\'hog"\n    database: stamphog\n'),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as d:
+                tmp = Path(d)
+                repo = tmp / "repo"
+                snap_root = tmp / "snaps"
+                _make_fake_pg_repo(repo)
+                _write(repo / "products" / "db_routing.yaml", routing_text)
+
+                executed_sql: list[str] = []
+                executed_cmds: list[list[str]] = []
+
+                def fake_query(db: str, sql: str, _sql=executed_sql, **kw) -> str:
+                    _sql.append(sql)
+                    if "SHOW server_version_num" in sql:
+                        return "150019"
+                    return ""
+
+                def real_lmc_runner(cmd, _cmds=executed_cmds, **kw) -> subprocess.CompletedProcess[str]:
+                    argv = list(cmd)
+                    _cmds.append(argv)
+                    if len(argv) >= 3 and "live_migrate_cache.py" in str(argv[1]):
+                        res = subprocess.run(
+                            argv,
+                            cwd=kw.get("cwd"),
+                            env=kw.get("env"),
+                            capture_output=True,
+                            text=True,
+                            check=False,
+                        )
+                        if kw.get("check") and res.returncode != 0:
+                            raise subprocess.CalledProcessError(
+                                res.returncode, argv, output=res.stdout, stderr=res.stderr
+                            )
+                        return res
+                    return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+                with self.assertRaises(subprocess.CalledProcessError):
+                    _LP.migrate_pg(
+                        repo=repo,
+                        snapshot_root=snap_root,
+                        live_db="test_posthog_e2e_1",
+                        template_key="a" * 64,
+                        env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog"},
+                        live_db_is_base_clone=True,
+                        runner=real_lmc_runner,
+                        query_fn=fake_query,
+                    )
+
+                self.assertFalse(any("DELETE FROM django_migrations" in s for s in executed_sql))
+                self.assertFalse(any("manage.py" in " ".join(c) for c in executed_cmds))
+
+        # Defense-in-depth at SQL interpolation site in live_posthog.py even if pg-key succeeded.
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            snap_root = tmp / "snaps"
+            _make_fake_pg_repo(repo)
+            executed_sql = []
+
+            def fake_query_sql(db: str, sql: str, **kw) -> str:
+                executed_sql.append(sql)
+                if "SHOW server_version_num" in sql:
+                    return "150019"
+                if "pg_database" in sql or "pg_stat_activity" in sql:
+                    return "0"
+                return ""
+
+            def poisoned_routed_runner(cmd, **kw) -> subprocess.CompletedProcess[str]:
+                argv = list(cmd)
+                if len(argv) >= 3 and "live_migrate_cache.py" in str(argv[1]):
+                    sub = argv[2]
+                    if sub == "pg-key":
+                        return subprocess.CompletedProcess(argv, 0, stdout="a" * 64 + "\n", stderr="")
+                    if sub in ("pg-verify", "pg-base"):
+                        return subprocess.CompletedProcess(argv, 1, stdout="", stderr="")
+                    if sub == "routed-apps":
+                        return subprocess.CompletedProcess(argv, 0, stdout="'stamp'hog'\n", stderr="")
+                return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+            with self.assertRaisesRegex(ValueError, "Refusing invalid routed-apps SQL list"):
+                _LP.migrate_pg(
+                    repo=repo,
+                    snapshot_root=snap_root,
+                    live_db="test_posthog_e2e_1",
+                    template_key="a" * 64,
+                    env={"PGHOST": "127.0.0.1", "PGPORT": "5432", "PGUSER": "posthog", "GITHUB_ACTIONS": "true"},
+                    live_db_is_base_clone=True,
+                    runner=poisoned_routed_runner,
+                    query_fn=fake_query_sql,
+                )
+            self.assertFalse(any("DELETE FROM django_migrations" in s for s in executed_sql))
+
+    def test_second_migration_only_edit_after_removing_route_rotates_key_and_selects_new_base(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            store = tmp / "snaps" / "live-v1"
+            _make_fake_pg_repo(repo)
+            _write(
+                repo / "products" / "db_routing.yaml",
+                (
+                    "routes:\n"
+                    "  - app_label: stamphog\n"
+                    "    database: stamphog\n"
+                    "  - app_label: visual_review\n"
+                    "    database: visual_review\n"
+                ),
+            )
+            _write(repo / "products" / "stamphog" / "backend" / "migrations" / "0001_initial.py", "# sh1\n")
+            _write(repo / "products" / "visual_review" / "backend" / "migrations" / "0001_initial.py", "# vr1\n")
+            tpl_key = "b" * 64
+
+            # Initial snapshot S1 with both stamphog and visual_review routed.
+            k1, s1 = _publish_pg_snapshot(store, repo, tpl_key)
+            self.assertEqual(_LMC.routed_apps(repo), ["stamphog", "visual_review"])
+
+            # Edit 1: comment out stamphog in db_routing.yaml -> routed_apps drops stamphog,
+            # key rotates, and old snapshot S1 is rejected as a base.
+            _write(
+                repo / "products" / "db_routing.yaml",
+                (
+                    "routes:\n"
+                    "  # - app_label: stamphog\n"
+                    "  #   database: stamphog\n"
+                    "  - app_label: visual_review\n"
+                    "    database: visual_review\n"
+                ),
+            )
+            self.assertEqual(_LMC.routed_apps(repo), ["visual_review"])
+            k2 = _LMC.compute_pg_key(repo, tpl_key, "15")
+            self.assertNotEqual(k2, k1)
+            self.assertIsNone(_LMC.select_pg_base(store, repo, tpl_key, "15"))
+
+            # Publish new snapshot S2 reflecting the removed route.
+            k2_pub, s2 = _publish_pg_snapshot(store, repo, tpl_key)
+            self.assertEqual(k2_pub, k2)
+            self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), s2)
+
+            # Edit 2 (migration-only, db_routing.yaml untouched): add a second migration for stamphog.
+            # Confirm routed_apps still excludes commented stamphog, key rotates again, and base stays S2 (not S1).
+            _write(repo / "products" / "stamphog" / "backend" / "migrations" / "0002_add_field.py", "# sh2\n")
+            self.assertEqual(_LMC.routed_apps(repo), ["visual_review"])
+            k3 = _LMC.compute_pg_key(repo, tpl_key, "15")
+            self.assertNotEqual(k3, k2)
+            self.assertNotEqual(k3, k1)
+            self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), s2)
+
+    def test_live_pg_callers_invoke_uv_run_python_for_pyyaml(self) -> None:
+        live_sh = (_OVERLAY / "showcase" / "scripts" / "live_posthog.sh").read_text(encoding="utf-8")
+        self.assertIn('uv run --no-sync python "$_LIVE_POSTHOG_PY" migrate-pg', live_sh)
+        ci_cue = (_OVERLAY / ".enact" / "ci.cue").read_text(encoding="utf-8")
+        self.assertIn('"uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg"', ci_cue)
+        warm_yml = (_OVERLAY / ".github" / "workflows" / "enact-warm.yml").read_text(encoding="utf-8")
+        self.assertIn("uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg", warm_yml)
 
 
 if __name__ == "__main__":

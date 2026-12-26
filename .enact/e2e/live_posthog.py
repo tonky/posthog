@@ -794,6 +794,19 @@ def _should_publish_live_pg_snapshot(env: Mapping[str, str]) -> bool:
     return True
 
 
+_ROUTED_APP_SQL_LITERAL_RE = re.compile(r"'[a-z_][a-z0-9_]*'", re.ASCII)
+
+
+def _validate_routed_apps_sql(apps_sql: str) -> str:
+    """Validate comma-separated SQL string literals returned by ``live_migrate_cache.py routed-apps``."""
+    tokens = [tok.strip() for tok in apps_sql.split(",")]
+    if not tokens or any(not _ROUTED_APP_SQL_LITERAL_RE.fullmatch(tok) for tok in tokens):
+        raise ValueError(
+            f"Refusing invalid routed-apps SQL list {apps_sql!r}: expected single-quoted [a-z_][a-z0-9_]* labels"
+        )
+    return ",".join(tokens)
+
+
 def migrate_pg(
     *,
     repo: Path,
@@ -963,7 +976,8 @@ def migrate_pg(
                 check=True,
             ).stdout.strip()
             if apps:
-                q(live_db, f"DELETE FROM django_migrations WHERE app IN ({apps});")
+                validated_apps = _validate_routed_apps_sql(apps)
+                q(live_db, f"DELETE FROM django_migrations WHERE app IN ({validated_apps});")
             runner(
                 ["uv", "run", "--no-sync", "python", "manage.py", "migrate", "--noinput"],
                 cwd=repo,

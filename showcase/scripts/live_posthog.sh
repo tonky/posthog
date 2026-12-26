@@ -171,7 +171,7 @@ live_migrate_pg() {
     if [ "${live_db_is_base_clone:-0}" = "1" ]; then
         extra_args+=(--live-db-is-base-clone)
     fi
-    "${live_run[@]}" python3 "$_LIVE_POSTHOG_PY" migrate-pg \
+    "${live_run[@]}" uv run --no-sync python "$_LIVE_POSTHOG_PY" migrate-pg \
         --repo . \
         --snapshot-root "$SNAPSHOT_ROOT" \
         --live-db "$live_db" \
