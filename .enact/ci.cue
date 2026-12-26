@@ -152,9 +152,9 @@ pipeline: schema.#Pipeline & {
 			}
 		}
 		budget: {enforce: false, untraced_tests: 10, wall_minutes: 10}
-		// Start waiting jobs longest first. 20 hosted machines and about 14 jobs on ax102 run at
-		// once; the rest of the 42 wait in line, so a freed machine always finds one.
-		matrix_window: 42
+		// Start waiting hosted jobs longest first, as many at once as we get hosted machines.
+		// Jobs for ax102 are never held back: its dispatcher picks the longest itself.
+		matrix_window: 20
 		// Two suites on one hosted machine while jobs wait for machines. Alone: suites whose
 		// databases, ports or groups have fixed names, that need most of a machine, or whose
 		// tests act on or read the whole server: `base_core` and `ee` stop ClickHouse merges or
