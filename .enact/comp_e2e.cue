@@ -177,6 +177,7 @@ pipeline: components: {
 			"showcase/scripts/live_stage_rust.sh",
 			"showcase/scripts/build_e2e.sh",
 			"showcase/scripts/build_plugin_transpiler.sh",
+			"showcase/scripts/strip_frontend_sourcemaps.mjs",
 			"showcase/scripts/node_reads.mjs",
 			"infra/clickhouse/**",
 			// Upstream `.github/workflows/ci-e2e-playwright.yml` `changes.filters.shouldRun`
