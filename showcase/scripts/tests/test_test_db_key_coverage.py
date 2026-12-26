@@ -19,20 +19,31 @@ if str(SCRIPTS_DIR) not in sys.path:
 import template_inputs  # noqa: E402
 
 
-def _parse_test_db_key_globs(root: Path) -> list[str]:
-    """The key's globs: its own list and the two shared ones it is concatenated from."""
+def _cue_lists(root: Path, *starts: str) -> list[str]:
     cue_text = (root / ".enact" / "comp_nodejs_base.cue").read_text(encoding="utf-8")
     globs: list[str] = []
-    for start in (
-        r"^_clickhouseSchemaPaths: \[",
-        r"^_nodeTemplatePaths: list\.Concat\(\[_clickhouseSchemaPaths, \[",
-        r"let _testDbKey = list\.Concat\(\[_nodeTemplatePaths, \[",
-    ):
+    for start in starts:
         m = re.search(start + r"(.*?)^\t*\]", cue_text, re.DOTALL | re.MULTILINE)
         if not m:
             raise AssertionError(f"Could not locate {start} in .enact/comp_nodejs_base.cue")
         globs += re.findall(r'"([^"]+)"', m.group(1))
     return globs
+
+
+def _parse_node_template_globs(root: Path) -> list[str]:
+    """The changes that run the Node suites whole (`_nodeTemplatePaths`)."""
+    return _cue_lists(
+        root,
+        r"^_clickhouseSchemaPaths: \[",
+        r"^_nodeTemplatePaths: list\.Concat\(\[_clickhouseSchemaPaths, \[",
+    )
+
+
+def _parse_test_db_key_globs(root: Path) -> list[str]:
+    """The template's key: `_nodeTemplatePaths` and its own list."""
+    return _parse_node_template_globs(root) + _cue_lists(
+        root, r"let _testDbKey = list\.Concat\(\[_nodeTemplatePaths, \["
+    )
 
 
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:
@@ -87,9 +98,18 @@ def _repo_imports(root: Path, path: Path) -> set[Path]:
 
 
 class TestDbKeyCoverageTest(unittest.TestCase):
+    def test_every_node_suite_on_the_template_runs_whole_when_it_changes(self) -> None:
+        for cue in sorted((OVERLAY_ROOT / ".enact").glob("comp_nodejs_*.cue")):
+            text = cue.read_text(encoding="utf-8")
+            suites = len(re.findall(r'needs: *\[[^\]]*"test_db:template"', text))
+            whole = text.count("full_component_paths: _nodeTemplatePaths")
+            self.assertEqual(whole, suites, f"{cue.name}: suites on the template vs. suites it runs whole")
+
     @unittest.skipUnless((OVERLAY_ROOT / CLICKHOUSE_SCHEMA).is_file(), "needs a PostHog checkout")
-    def test_clickhouse_table_definitions_are_covered_by_test_db_key(self) -> None:
-        matchers = [_glob_to_regex(g) for g in _parse_test_db_key_globs(OVERLAY_ROOT)]
+    def test_clickhouse_table_definitions_run_the_node_suites(self) -> None:
+        # Not against the whole key: a file only the producer lists rebuilds the template but runs
+        # no Node suite.
+        matchers = [_glob_to_regex(g) for g in _parse_node_template_globs(OVERLAY_ROOT)]
         # Two steps: the definitions, and what they or a product's facade import in turn.
         direct = _repo_imports(OVERLAY_ROOT, OVERLAY_ROOT / CLICKHOUSE_SCHEMA)
         self.assertIn(OVERLAY_ROOT / "posthog/models/event/sql.py", direct)
@@ -99,7 +119,7 @@ class TestDbKeyCoverageTest(unittest.TestCase):
             files.update(p for suffix in ("json", "csv") for p in path.parent.rglob(f"*.{suffix}"))
         inputs = {path.relative_to(OVERLAY_ROOT).as_posix() for path in files} - NOT_TABLE_DEFINITIONS
         missing = sorted(f for f in inputs if not any(rx.match(f) for rx in matchers))
-        self.assertEqual(missing, [], f"ClickHouse table definitions missing from _testDbKey: {missing}")
+        self.assertEqual(missing, [], f"ClickHouse table definitions missing from _nodeTemplatePaths: {missing}")
 
     def test_pg_template_and_template_lock_delegate_to_template_inputs(self) -> None:
         db_text = (SCRIPTS_DIR / "test_databases.sh").read_text(encoding="utf-8")
