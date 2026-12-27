@@ -25,6 +25,8 @@ EXACT_EXCLUDED_NODEIDS: frozenset[str] = frozenset(
         "posthog/test/repo_invariants/test_generated_files_are_registered.py::test_every_output_reaches_the_drift_check",
         # Compares import wall time with a 100 ms limit, so a busy shared runner fails it.
         "posthog/test/repo_invariants/test_startup_import_budget.py::test_no_new_heavy_imports_at_setup",
+        # Reads upstream .github/workflows/ci-security.yaml, replaced by Enact workflows on onboard.
+        "tools/hogli-commands/hogli_commands/tests/test_preflight_checks.py::TestSemgrepDevex::test_the_scan_runs_the_semgrep_version_ci_pins",
     }
 )
 

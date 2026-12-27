@@ -52,6 +52,9 @@ pipeline: components: {
 				"products/posthog_ai/scripts/**/test_*.py",
 				"products/posthog_ai/eval_harness/test/**/test_*.py",
 			]
+			// The eval harness fingerprints the checkout with `git diff`, which reads these
+			// symlinks; no test asserts what they point to.
+			incidental_reads: ["**/CLAUDE.md"]
 			fallback: "none"
 		}
 		jobs: test: {

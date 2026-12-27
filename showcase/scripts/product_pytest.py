@@ -70,6 +70,18 @@ CORE_SEGMENTS = [
     ("posthog/test/repo_invariants/", "repo_invariants"),
 ]
 
+# The repository's own Python tools: ci-python.yml and ci-hoglang.yml give each a pytest step.
+# Two of them have a test_gateway.py, and hogli's settings put its scripts on the path.
+TOOL_SEGMENTS = [
+    ("tools/hogli/", "tool_hogli"),
+    ("tools/hogli-commands/", "tool_hogli_commands"),
+    ("tools/query-performance-ai/", "tool_query_performance_ai"),
+    ("packages/owners-yaml/", "tool_owners_yaml"),
+    ("products/stamphog/packages/pr-approval-agent/", "tool_pr_approval_agent"),
+    ("common/hogvm/", "tool_hogvm"),
+    ("bin/test/", "tool_bin"),
+]
+
 # ci-backend.yml's Django legs (Core, Temporal) and product legs (turbo-tests) retry a failed test
 # once: `--force-reruns 1 --reruns-delay 1`, as their checkout's posthog/conftest.py carries the
 # retry diagnostics ("posthog.runner_name"). A test passing only on its retry passes there; e.g.
@@ -86,6 +98,10 @@ GROUP_FLAGS = {
     "dags": ["--reruns", "2", "--reruns-delay", "1"],
     "products": ["--tb=short", *RETRY_FLAGS],
     "products_load_all_sources": ["--tb=short", *RETRY_FLAGS],
+    # Their own pytest settings, which pytest finds by itself when run on them alone; the root
+    # stays the repository, so a test keeps the path the recorder and the exclusions know.
+    "tool_hogli": ["-c", "tools/hogli/pyproject.toml", "--rootdir", "."],
+    "tool_owners_yaml": ["-c", "packages/owners-yaml/pyproject.toml", "--rootdir", "."],
 }
 
 # Products that must stay in their own isolated pytest processes from their product directory
@@ -195,6 +211,9 @@ def _is_warehouse_sources_catalog(target: str) -> bool:
 
 def _base_group_of(target: str) -> tuple[str, str]:
     """The target's unpartitioned `(group, directory)` before `load_all_sources()` isolation."""
+    for prefix, group in TOOL_SEGMENTS:
+        if target == prefix.rstrip("/") or target.startswith(prefix):
+            return group, "."
     parts = target.split("/")
     if parts[0] == "products" and len(parts) > 3 and parts[2] == "dags":
         return "dags", "."  # ci-dagster.yml: `pytest posthog/dags products/*/dags` from the root

@@ -47,21 +47,19 @@ pipeline: tests_not_run: [
 		]
 	},
 	{
-		reason: "developer tools: upstream's ci-python.yml and ci-scripts.yml, a suite of their own is still to come"
+		reason: "upstream's ci-hobby.yml, ci-scripts.yml and ci-e2e-playwright.yml, for deployment files and upstream's own spec selection: not part of this pipeline"
 		tests: [
-			"tools/hogli/**",
-			"tools/hogli-commands/**",
-			"packages/owners-yaml/**",
-			"products/stamphog/**",
-			"bin/test/**",
+			"bin/test/test_render_hobby_compose.py",
 			"tools/deploy-requirements/**",
 			"tools/test_playwright_spec_selection.py",
 		]
 	},
 	{
-		reason: "upstream's ci-hog.yml: a suite of their own is still to come"
+		reason: "no upstream workflow runs them either"
 		tests: [
-			"common/hogvm/python/test/**",
+			"bin/test/test_check_uv_python_compatibility.py",
+			"bin/test/test_lint_duplication.py",
+			"bin/test/test_report_migration_outcome.py",
 		]
 	},
 	{
