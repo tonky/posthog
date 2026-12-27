@@ -1372,7 +1372,7 @@ def execute_planned_runs(
                 run_env = dict(base_env)
                 if tz_ld_preload:
                     run_env["LD_PRELOAD"] = tz_ld_preload
-                if (run.directory != "." or run.group == "products") and product_endpoint:
+                if (run.directory != "." or run.group in ("products", "products_load_all_sources")) and product_endpoint:
                     run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
 
                 # Parallel recording fan-out: when ENACT_FOOTPRINT_DIR is set and xdist_workers > 1,

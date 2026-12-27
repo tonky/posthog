@@ -60,6 +60,11 @@ pipeline: components: {
 				"products/warehouse_sources/backend/tests/api/test_external_data_source.py",
 				"products/warehouse_sources/backend/tests/api/test_public_source_configs.py",
 				"products/warehouse_sources/backend/tests/api/test_external_data_source_end_to_end.py",
+				// Invoke load_all_sources() via SourceRegistry; owned here so py_warehouse_sources shards
+				// never inherit ~6,336 warehouse source modules into unrelated tests.
+				"products/warehouse_sources/backend/temporal/data_imports/sources/common/test/test_aws_auth.py",
+				"products/warehouse_sources/backend/tests/api/test_external_data_schema.py",
+				"products/warehouse_sources/backend/tests/api/test_schema_discovery_executor.py",
 			]
 			fallback: "none"
 		}
