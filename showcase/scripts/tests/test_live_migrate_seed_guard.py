@@ -120,6 +120,34 @@ class LiveMigrateSeedGuardTests(unittest.TestCase):
                     # Restoring original content restores exact match.
                     self.assertEqual(_LMC.select_pg_base(store, repo, tpl_key, "15"), gen_dir)
 
+    def test_host_root_adopts_restored_snapshots_without_touching_its_own(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo, host, restored = tmp / "repo", tmp / "host" / "pg-templates", tmp / "home" / "snapshots"
+            _make_fake_pg_repo(repo)
+            tpl_key = "a" * 64
+            key, restored_gen = _publish_pg_snapshot(restored / "live-v1", repo, tpl_key)
+            _LMC.publish_generation(restored / "ch-v1", "ch-test", "c" * 64, "", {"ddl.json": b"[]"})
+            (restored / "live-v1" / ("d" * 64)).mkdir()  # no pointer: never a snapshot
+
+            # The host lacks the key, so a job there would migrate from zero.
+            self.assertIsNone(_LMC.select_pg_base(host / "live-v1", repo, tpl_key, "15"))
+            self.assertEqual(
+                _LP.adopt_restored_snapshots(host, restored), [f"live-v1/{key}", f"ch-v1/{'c' * 64}"]
+            )
+            adopted = _LMC.select_pg_base(host / "live-v1", repo, tpl_key, "15")
+            self.assertEqual(adopted, host / "live-v1" / key / restored_gen.name)
+            self.assertEqual(sorted(p.name for p in host.iterdir()), ["ch-v1", "live-v1"], "staging left behind")
+
+            # A key the host already has keeps its own generation, even if the restored one differs.
+            _publish_pg_snapshot(restored / "live-v1", repo, tpl_key)
+            self.assertEqual(_LP.adopt_restored_snapshots(host, restored), [])
+            self.assertEqual(_LMC.select_pg_base(host / "live-v1", repo, tpl_key, "15"), adopted)
+
+            # Hosted runners read the restored root itself; an absent one changes nothing.
+            self.assertEqual(_LP.adopt_restored_snapshots(restored, restored), [])
+            self.assertEqual(_LP.adopt_restored_snapshots(host, tmp / "absent"), [])
+
     def test_legacy_v1_non_migration_hash_snapshot_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
