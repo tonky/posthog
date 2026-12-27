@@ -70,9 +70,6 @@ pipeline: components: {
 				"nodejs/tests/ingestion/*.test.ts",
 				"nodejs/tests/ingestion/pipelines/{clientwarnings,heatmaps}/**/*.test.ts",
 			]
-			not_run: [
-				{tests: ["nodejs/tests/ingestion/postgres-parity.test.ts"], reason: "Upstream continue-on-error isolated persons DB test not modeled"},
-			]
 			default_target: "nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps"
 		}
 		jobs: test: {

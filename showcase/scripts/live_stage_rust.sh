@@ -200,6 +200,12 @@ PY
             fi
             cp -f "$src_bin/$bin" "$stage_dir/$bin"
             chmod +x "$stage_dir/$bin"
+            # Strip remaining symbol tables ONLY from the staged artifact copies (never mutating
+            # $src_bin in CARGO_TARGET_DIR) to shrink the ~141 MiB e2e_build artifact downloaded
+            # by every E2E shard.
+            if command -v strip >/dev/null 2>&1; then
+                strip --strip-unneeded "$stage_dir/$bin" 2>/dev/null || strip "$stage_dir/$bin" 2>/dev/null || true
+            fi
         done
         if [ ! -f "$tmp_dir/out/seed.json" ] || [ ! -s "$tmp_dir/out/seed.json" ]; then
             echo "live_stage_rust: footprint manifest missing or empty: $tmp_dir/out/seed.json" >&2

@@ -7,7 +7,7 @@ pipeline: components: mcp: {
 	depends_on:  ["js-root", "quill", "frontend"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
-	watch_paths: ["services/mcp/**", ".enact/comp_mcp.cue"]
+	watch_paths: ["services/mcp/**", ".enact/comp_mcp.cue", ".enact/vitest/**"]
 	workspace_scope: include: [
 		"services/mcp",
 		"frontend/package.json",

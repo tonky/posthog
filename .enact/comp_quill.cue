@@ -23,7 +23,7 @@ pipeline: components: quill: {
 	depends_on:  ["js-root"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
-	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", "showcase/scripts/build_quill.sh", ".enact/comp_quill.cue"]
+	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", "showcase/scripts/build_once.sh", "showcase/scripts/build_quill.sh", ".enact/comp_quill.cue"]
 	workspace_scope: include: [
 		"packages/quill",
 		"frontend",

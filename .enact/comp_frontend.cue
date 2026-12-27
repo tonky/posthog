@@ -67,6 +67,8 @@ pipeline: components: frontend: {
 		"services/mcp/src/tools/generated/logs.ts",
 		"services/mcp/schema/generated-tool-definitions.json",
 		"bin/lint-complexity.mjs",
+		"showcase/scripts/build_once.sh",
+		"showcase/scripts/jest_clean_attempt_reporter.cjs",
 		"showcase/scripts/run_frontend_tests.sh",
 		"showcase/scripts/build_products.sh",
 		"showcase/scripts/strip_frontend_sourcemaps.mjs",

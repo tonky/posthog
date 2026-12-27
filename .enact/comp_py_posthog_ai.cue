@@ -17,6 +17,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/posthog_ai/backend/**",
+			"products/*/skills/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
@@ -45,6 +46,8 @@ pipeline: components: {
 			tests: [
 				"products/posthog_ai/backend/**/test_*.py",
 				"products/posthog_ai/backend/**/*_test.py",
+				"products/posthog_ai/scripts/**/test_*.py",
+				"products/posthog_ai/eval_harness/test/**/test_*.py",
 			]
 			fallback: "none"
 		}
@@ -52,7 +55,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/posthog_ai/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/posthog_ai/backend products/posthog_ai/scripts products/posthog_ai/eval_harness/test; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal"]

@@ -11,6 +11,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/experiments/backend/**",
+			"products/experiments/stats/**",
 			"products/experiments/skills/**",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/compiled_modules.py",
@@ -39,6 +40,7 @@ pipeline: components: {
 			tests: [
 				"products/experiments/backend/**/test_*.py",
 				"products/experiments/backend/**/*_test.py",
+				"products/experiments/stats/tests/**/test_*.py",
 			]
 			exclude: [
 				"products/experiments/backend/temporal/recalculation/test_helpers.py",
@@ -49,7 +51,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/experiments/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/experiments/backend products/experiments/stats/tests; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs"]

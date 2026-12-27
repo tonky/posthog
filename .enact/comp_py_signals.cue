@@ -15,7 +15,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/signals/backend/**",
-			"products/signals/skills/**",
+			"products/*/skills/**",
 			"packages/agent/packages/harness/src/extensions/local-tools/registry.ts",
 			"packages/agent/packages/harness/src/extensions/task-system-prompt/task-summary.ts",
 			"showcase/scripts/run_sharded_pytest.sh",
@@ -44,7 +44,6 @@ pipeline: components: {
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
 			placeholder_files: _pyPlaceholderFiles
-			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/signals/backend"
 			tests: [
 				"products/signals/backend/**/test_*.py",

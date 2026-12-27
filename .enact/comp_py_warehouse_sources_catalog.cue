@@ -13,6 +13,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/warehouse_sources/backend/**",
+			"products/warehouse_sources/skills/**",
 			// test_source_catalog_invariants.py uses SourceIconFinder on source icons and frontend/public.
 			"products/warehouse_sources/sources/*/icon.png",
 			"frontend/public/**",

@@ -93,7 +93,7 @@ class TestLoadAllSourcesIsolation(unittest.TestCase):
     def test_whole_directory_fallback_splits_with_ignore_flags(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
-            for rel in _PP.LOAD_ALL_SOURCES_ISOLATED_FILES:
+            for rel in _PP.ALL_ISOLATED_SESSION_FILES:
                 p = root / rel
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_text("# test\n", encoding="utf-8")
@@ -118,18 +118,34 @@ class TestLoadAllSourcesIsolation(unittest.TestCase):
                 self.assertIn("products/data_warehouse/backend/tests/api/test_postgres_warehouse_migration.py", iso_args)
                 self.assertNotIn("products/wizard/backend/tests/test_tool_catalog_presentation.py", iso_args)
 
-            # Bare directory for py_wizard
+            # Bare directory for py_wizard isolates all 3 load_all_sources callers
             planned_w = _PP.runs(["products/wizard/backend"], repo_root=root)
             by_group_w = {g: (d, args) for g, d, args in planned_w}
             self.assertEqual(set(by_group_w), {"products", "products_load_all_sources"})
-            self.assertIn(
-                "--ignore=products/wizard/backend/tests/test_tool_catalog_presentation.py",
-                by_group_w["products"][1],
-            )
-            self.assertIn(
+            for wiz_iso_f in (
                 "products/wizard/backend/tests/test_tool_catalog_presentation.py",
-                by_group_w["products_load_all_sources"][1],
-            )
+                "products/wizard/backend/tests/scans/test_logic.py",
+                "products/wizard/backend/tests/scans/test_scan_presentation.py",
+            ):
+                self.assertIn(f"--ignore={wiz_iso_f}", by_group_w["products"][1])
+                self.assertIn(wiz_iso_f, by_group_w["products_load_all_sources"][1])
+
+            # Bare directory for repo_invariants isolates test_authentication_credential_types.py without retry flags
+            ri_dir = "posthog/test/repo_invariants"
+            ri_iso = "posthog/test/repo_invariants/test_authentication_credential_types.py"
+            planned_ri = _PP.runs([ri_dir], repo_root=root)
+            by_group_ri = {g: (d, args) for g, d, args in planned_ri}
+            self.assertEqual(set(by_group_ri), {"repo_invariants", "repo_invariants_isolated"})
+            self.assertIn(f"--ignore={ri_iso}", by_group_ri["repo_invariants"][1])
+            self.assertIn(ri_iso, by_group_ri["repo_invariants_isolated"][1])
+            self.assertNotIn("--force-reruns", by_group_ri["repo_invariants"][1])
+            self.assertNotIn("--force-reruns", by_group_ri["repo_invariants_isolated"][1])
+            ri_node = f"{ri_iso}::test_every_authentication_class_declares_a_credential_type"
+            for pair in ([ri_node, ri_dir], [ri_dir, ri_node]):
+                by_group_ri_dedup = {g: (d, args) for g, d, args in _PP.runs(pair, repo_root=root)}
+                iso_args_ri = by_group_ri_dedup["repo_invariants_isolated"][1]
+                self.assertEqual(iso_args_ri.count(ri_iso), 1)
+                self.assertNotIn(ri_node, iso_args_ri)
 
             # Explicit isolated file + ancestor directory in either order does not duplicate the isolated file
             wiz_dir = "products/wizard/backend"
@@ -147,8 +163,13 @@ class TestLoadAllSourcesIsolation(unittest.TestCase):
                 self.assertEqual(iso_args_nodeid.count(wiz_iso), 1)
                 self.assertFalse(any("::test_catalog" in a for a in iso_args_nodeid))
 
-            # Missing isolated file on disk is not emitted from directory fallback
-            (root / "products/wizard/backend/tests/test_tool_catalog_presentation.py").unlink()
+            # Missing isolated files on disk are not emitted from directory fallback
+            for wiz_iso_f in (
+                "products/wizard/backend/tests/test_tool_catalog_presentation.py",
+                "products/wizard/backend/tests/scans/test_logic.py",
+                "products/wizard/backend/tests/scans/test_scan_presentation.py",
+            ):
+                (root / wiz_iso_f).unlink()
             planned_missing = _PP.runs(["products/wizard/backend"], repo_root=root)
             self.assertEqual([g for g, _, _ in planned_missing], ["products"])
 

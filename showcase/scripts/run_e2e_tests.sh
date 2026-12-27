@@ -99,27 +99,14 @@ live_run+=(CAPTURE_INTERNAL_URL="$proxy" CAPTURE_AI_INTERNAL_URL="$proxy" CDP_AP
 
 # Snapshot live_run before live_record so collectstatic never runs under footprint recording
 # (collectstatic copies the whole bundle: only what a spec's page fetches should count).
-collectstatic_env=("${live_run[@]}")
+# Point collectstatic at the system `postgres` database (never dropped by live_migrate_pg /
+# restore-setup-dev-pg) so collectstatic can overlap Phase 1, Phase 2, personhog, and setup_dev
+# with zero DROP DATABASE WITH (FORCE) race.
+collectstatic_env=("${live_run[@]}" DATABASE_URL="${live_pg_url}/postgres")
 live_record
 if [ -n "$live_recording" ] && [ ${#specs[@]} -eq 0 ]; then
     mapfile -t specs < <(git ls-files ':(glob)playwright/e2e/**/*.spec.ts' ':(glob)products/*/frontend/e2e/**/*.spec.ts')
 fi
-
-# Overlap GeoIP validation/download, Kafka topic creation, and Postgres migrations first
-# (independent services) so $live_db is settled before Django's collectstatic boots
-# (avoiding a DROP DATABASE ... WITH (FORCE) race on Django startup), then overlap
-# collectstatic with ClickHouse migrations and Rust setup.
-phase1_t0=$SECONDS
-live_ensure_geoip "$root" &
-mmdb_pid=$!
-live_topics &
-topics_pid=$!
-live_migrate_pg
-mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?
-topics_rc=0; wait "$topics_pid" || topics_rc=$?
-[ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
-[ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
-e2e_phase_log "phase=phase1_done phase1_pg_topics_geoip=$(( SECONDS - phase1_t0 ))s"
 
 cs_launch_t0=$SECONDS
 cs_done_file="$live_logs/collectstatic.done_s"
@@ -136,7 +123,20 @@ live_start_async collectstatic bash -c '
     "${collectstatic_env[@]}" STATIC_PRECOMPRESS=0 STATIC_COLLECTION=1 \
     uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*'
 collectstatic_pid="$LIVE_LAST_PID"
-collectstatic_idx=$(( ${#live_pids[@]} - 1 ))
+
+# Overlap GeoIP validation/download, Kafka topic creation (including personhog topics in the
+# same AdminClient batch, avoiding 2 serial JVM kafka-topics.sh calls), and Postgres restore/migrations.
+phase1_t0=$SECONDS
+live_ensure_geoip "$root" &
+mmdb_pid=$!
+live_topics --extra-topics "personhog_updates,personhog_changelog_relay_dlq" &
+topics_pid=$!
+live_migrate_pg
+mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?
+topics_rc=0; wait "$topics_pid" || topics_rc=$?
+[ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
+[ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
+e2e_phase_log "phase=phase1_done phase1_pg_topics_geoip=$(( SECONDS - phase1_t0 ))s"
 
 live_migrate_ch
 # Django renders these for the pages a readiness check fetches (upstream's "Set up needed
@@ -145,9 +145,6 @@ mkdir -p frontend/dist
 for page in index layout exporter; do [ -e "frontend/dist/$page.html" ] || touch "frontend/dist/$page.html"; done
 live_build_rust capture personhog-replica personhog-router ingestion-consumer personhog-leader personhog-identity personhog-identity:personhog-publisher personhog-writer personhog-changelog-relay
 prefix="${live_worker}_"
-for extra_topic in "${prefix}personhog_updates" "${prefix}personhog_changelog_relay_dlq"; do
-    kafka-topics.sh --bootstrap-server "${KAFKA_HOSTS}" --create --if-not-exists --topic "$extra_topic" --partitions 1 --replication-factor 1 >/dev/null 2>&1 || true
-done
 etcd_endpoints="http://127.0.0.1:${ENVE_SERVICE_ETCD_PORT:?etcd is not running}"
 etcd_prefix="/personhog/${live_worker}/"
 etcdctl --endpoints="$etcd_endpoints" put "${etcd_prefix}config/changelog"     "{\"topic\":\"${prefix}personhog_updates\",\"partitions\":1,\"epoch\":1,\"writer_group\":\"${prefix}personhog-writer\",\"retire_groups\":[\"${prefix}personhog-changelog-relay\"],\"draining\":[]}" >/dev/null
@@ -169,12 +166,30 @@ live_start_async personhog-writer "${live_run[@]}"     DATABASE_URL="$live_perso
 live_start_async personhog-publisher "${live_run[@]}" "${ph_tables[@]}"     PRIMARY_DATABASE_URL="$live_persons" KAFKA_HOSTS="$KAFKA_HOSTS"     PERSON_DISTINCT_ID_TOPIC="${prefix}clickhouse_person_distinct_id"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-publisher"
 live_start_async personhog-changelog-relay "${live_run[@]}"     KAFKA_HOSTS="$KAFKA_HOSTS" OUTPUT_KAFKA_HOSTS="$KAFKA_HOSTS"     KAFKA_CONSUMER_GROUP="${prefix}personhog-changelog-relay"     OUTPUT_TOPIC="${prefix}clickhouse_person" DLQ_TOPIC="${prefix}personhog_changelog_relay_dlq"     ETCD_ENDPOINTS="$etcd_endpoints" ETCD_PREFIX="$etcd_prefix"     METRICS_PORT="$(live_free_port)" "$live_bin/personhog-changelog-relay"
 
+# Cap Playwright workers to PW=2 when effective CPUs <= 4 (bounded by
+# min(ENACT_WORKER_CPUS, live_cpus); G1 proof 229/230: PW=2 passes 37/37 under 4c/10GiB,
+# whereas PW=3 fails notebooks.spec.ts 0/3), and log reserved_cpus, live_cpus,
+# effective_cpus, and chosen PW_WORKERS / GRANIAN_WORKERS.
+eval "$(python3 "$root/.enact/e2e/live_posthog.py" e2e-workers --shell)"
+
+# Pass DISABLE_MMDB=1 ONLY to setup_dev on every shard so Team post_save skips the
+# unreachable /api/hog_function_templates retry loop (matching upstream ci-e2e-playwright.yml,
+# which runs setup_dev before starting the plugins container), while keeping MMDB enabled
+# for all runtime services (granian, celery, temporal, ingestion).
+# Point 2 (Granian-only overlap): run setup_dev alongside Granian process boot ONLY after
+# collectstatic completes. HTTP probes, capture, ingestion, Celery, and Temporal all stay
+# gated behind setup_dev exit 0; a failed seed immediately kills and reaps Granian and
+# fails the job (board 218-codex-setup-dev-barrier / 218-opus-granian-only).
+setup_dev_t0=$SECONDS
+live_start_async setup_dev "${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python manage.py setup_dev
+setup_dev_pid="$LIVE_LAST_PID"
+
+# Join collectstatic before spawning Granian so WhiteNoise sees the complete staticfiles/
+# directory during ASGI init. If collectstatic fails, kill and reap setup_dev immediately.
 cs_wait_t0=$SECONDS
 collectstatic_rc=0
 wait "$collectstatic_pid" || collectstatic_rc=$?
-unset 'live_pids[collectstatic_idx]' 'live_pid_names[collectstatic_idx]'
-live_pids=(${live_pids[@]+"${live_pids[@]}"})
-live_pid_names=(${live_pid_names[@]+"${live_pid_names[@]}"})
+live_forget_pid "$collectstatic_pid"
 cs_done_ts="-"
 cs_total_s="$(( SECONDS - cs_launch_t0 ))"
 if [ -s "$cs_done_file" ]; then
@@ -182,6 +197,9 @@ if [ -s "$cs_done_file" ]; then
 fi
 e2e_phase_log "phase=collectstatic_done collectstatic_done_at=$cs_done_ts collectstatic_total=${cs_total_s}s collectstatic_wait=$(( SECONDS - cs_wait_t0 ))s"
 if [ "$collectstatic_rc" -ne 0 ]; then
+    kill -KILL "$setup_dev_pid" 2>/dev/null || true
+    wait "$setup_dev_pid" 2>/dev/null || true
+    live_forget_pid "$setup_dev_pid"
     echo "run_e2e_tests.sh: collectstatic failed ($collectstatic_rc)" >&2
     tail -n 60 "$live_logs/collectstatic.log" >&2 || true
     exit "$collectstatic_rc"
@@ -194,12 +212,29 @@ if [ -L manage.py ] && [ ! -e staticfiles ]; then
     real_staticfiles="$(dirname "$(realpath manage.py)")/staticfiles"
     [ -d "$real_staticfiles" ] && ln -sfn "$real_staticfiles" staticfiles
 fi
-# Pass DISABLE_MMDB=1 ONLY to setup_dev on every shard so Team post_save skips the
-# unreachable /api/hog_function_templates retry loop (matching upstream ci-e2e-playwright.yml,
-# which runs setup_dev before starting the plugins container), while keeping MMDB enabled
-# for all runtime services (granian, celery, temporal, ingestion).
-setup_dev_t0=$SECONDS
-"${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python manage.py setup_dev >"$live_logs/setup_dev.log"
+
+# Non-recording runs overlap Granian process boot with setup_dev (zero HTTP traffic until
+# setup_dev exits 0). Recording runs keep serial e2e_app startup inside live_each_spec.
+granian_early_pid=""
+if [ -z "$live_recording" ]; then
+    e2e_phase_log "phase=granian_early_launch granian_workers=${GRANIAN_WORKERS:-2}"
+    live_start_web_async "${GRANIAN_WORKERS:-2}"
+    granian_early_pid="$LIVE_LAST_PID"
+fi
+
+setup_dev_rc=0
+wait "$setup_dev_pid" || setup_dev_rc=$?
+live_forget_pid "$setup_dev_pid"
+if [ "$setup_dev_rc" -ne 0 ]; then
+    if [ -n "$granian_early_pid" ]; then
+        kill -KILL "$granian_early_pid" 2>/dev/null || true
+        wait "$granian_early_pid" 2>/dev/null || true
+        live_forget_pid "$granian_early_pid"
+    fi
+    echo "run_e2e_tests.sh: setup_dev failed ($setup_dev_rc)" >&2
+    tail -n 60 "$live_logs/setup_dev.log" >&2 || true
+    exit "$setup_dev_rc"
+fi
 e2e_phase_log "phase=setup_dev_done setup_dev=$(( SECONDS - setup_dev_t0 ))s"
 svc_t0=$SECONDS
 e2e_phase_log "phase=services_launch"
@@ -340,19 +375,23 @@ http.createServer((req, res) => {
 }).listen(Number(process.env.PORT), "127.0.0.1")
 '
 proxy_pid="$LIVE_LAST_PID"
-live_wait_ready capture "$capture_pid" "$capture_port" "http://127.0.0.1:$capture_port/_liveness" 60
-live_wait_ready capture-ai "$capture_ai_pid" "$capture_ai_port" "http://127.0.0.1:$capture_ai_port/_liveness" 60
-live_wait_ready proxy "$proxy_pid" "$proxy_port" - 15
-live_wait_ready ingestion-analytics-processor "$ingestion_pid" "$ingestion_port" "http://127.0.0.1:$ingestion_port/_ready" 90
-live_wait_ready ingestion-analytics-consumer "$ingestion_consumer_pid" "$ingestion_consumer_port" "http://127.0.0.1:$ingestion_consumer_port/_liveness" 60
-live_wait_ready ingestion-ai "$ingestion_ai_pid" "$ingestion_ai_port" "http://127.0.0.1:$ingestion_ai_port/_ready" 90
-[ -z "$cdp_api_pid" ] || live_wait_ready cdp-api "$cdp_api_pid" "$cdp_api_port" "http://127.0.0.1:$cdp_api_port/_ready" 90
-e2e_phase_log "phase=services_ready services_wait=$(( SECONDS - svc_t0 ))s"
-# Cap Playwright workers to PW=2 when effective CPUs <= 4 (bounded by
-# min(ENACT_WORKER_CPUS, live_cpus); G1 proof 229/230: PW=2 passes 37/37 under 4c/10GiB,
-# whereas PW=3 fails notebooks.spec.ts 0/3), and log reserved_cpus, live_cpus,
-# effective_cpus, and chosen PW_WORKERS / GRANIAN_WORKERS.
-eval "$(python3 "$root/.enact/e2e/live_posthog.py" e2e-workers --shell)"
+
+# Wait for capture/proxy/ingestion readiness AFTER granian HTTP readiness is confirmed so
+# service startup overlaps with any remaining Django/granian boot.
+e2e_services_waited=0
+e2e_wait_services_ready() {
+    [ "$e2e_services_waited" -eq 0 ] || return 0
+    local wait_t0=$SECONDS
+    live_wait_ready capture "$capture_pid" "$capture_port" "http://127.0.0.1:$capture_port/_liveness" 60
+    live_wait_ready capture-ai "$capture_ai_pid" "$capture_ai_port" "http://127.0.0.1:$capture_ai_port/_liveness" 60
+    live_wait_ready proxy "$proxy_pid" "$proxy_port" - 15
+    live_wait_ready ingestion-analytics-processor "$ingestion_pid" "$ingestion_port" "http://127.0.0.1:$ingestion_port/_ready" 90
+    live_wait_ready ingestion-analytics-consumer "$ingestion_consumer_pid" "$ingestion_consumer_port" "http://127.0.0.1:$ingestion_consumer_port/_liveness" 60
+    live_wait_ready ingestion-ai "$ingestion_ai_pid" "$ingestion_ai_port" "http://127.0.0.1:$ingestion_ai_port/_ready" 90
+    [ -z "$cdp_api_pid" ] || live_wait_ready cdp-api "$cdp_api_pid" "$cdp_api_port" "http://127.0.0.1:$cdp_api_port/_ready" 90
+    e2e_services_waited=1
+    e2e_phase_log "phase=services_ready services_wait=$(( SECONDS - wait_t0 ))s services_total=$(( SECONDS - svc_t0 ))s"
+}
 e2e_app() {
     local app_t0=$SECONDS
     e2e_phase_log "phase=e2e_app_start granian_workers=${GRANIAN_WORKERS:-2}"
@@ -360,8 +399,14 @@ e2e_app() {
     live_start temporal-worker 0 - "${live_run[@]}" uv run --no-sync python manage.py start_temporal_worker \
         --task-queue analytics-platform-task-queue \
         --metrics-port "$temporal_metrics_port" --health-port "$temporal_health_port"
-    live_start_web "${GRANIAN_WORKERS:-2}"
+    if [ -n "${granian_early_pid:-}" ]; then
+        live_wait_ready server "$granian_early_pid" "$live_web_port" "http://127.0.0.1:$live_web_port" 90
+        granian_early_pid=""
+    else
+        live_start_web "${GRANIAN_WORKERS:-2}"
+    fi
     e2e_phase_log "phase=web_ready app_boot=$(( SECONDS - app_t0 ))s"
+    e2e_wait_services_ready
 }
 
 # "Run Playwright tests".
@@ -384,11 +429,14 @@ e2e_run_batch() { # <workers> [spec...]
     e2e_run_seq=$((e2e_run_seq + 1))
     e2e_phase_log "phase=playwright_invoke seq=$e2e_run_seq workers=$workers specs=$#"
     [ -z "${ENACT_SKIPS_FILE:-}" ] || reporters=("--reporter=list,$root/showcase/scripts/node_reads.mjs")
-    (cd playwright && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES=1 \
+    # Invoke Playwright from $root (matching comp_e2e.cue `root: "."`) so list-reporter paths
+    # print exact repo-relative keys (`products/...`, `playwright/e2e/...`) instead of
+    # `../products/...`, enabling strict receipt binding and pr_pass_reuse across all shards.
+    (cd "$root" && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES=1 \
         PLAYWRIGHT_RESULTS_DIR="$results/run" \
-        NODE_PATH="$root/.enact/e2e-frontend-shims/node_modules${NODE_PATH:+:$NODE_PATH}" \
+        NODE_PATH="$root/.enact/e2e-frontend-shims/node_modules:$root/playwright/node_modules${NODE_PATH:+:$NODE_PATH}" \
         NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $root/.enact/vitest/node_env_preload.cjs" \
-        pnpm exec playwright test --config "$root/showcase/playwright.enact.config.ts" "$@" \
+        "$root/playwright/node_modules/.bin/playwright" test --config "$root/showcase/playwright.enact.config.ts" "$@" \
         ${reporters[@]+"${reporters[@]}"} --workers="$workers" --update-snapshots) || rc=$?
     if [ "$rc" -ne 0 ]; then
         e2e_preserve_failed_results "$e2e_run_seq" "$results/run/test-results" "$results/failed"

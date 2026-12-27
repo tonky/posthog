@@ -16,6 +16,7 @@ pipeline: components: {
 			"products/managed_warehouse/backend/**",
 			"products/data_quality/backend/**",
 			"products/data_catalog/backend/**",
+			"products/data_catalog/scripts/**",
 			"products/warehouse_sources_queue/backend/**",
 			"products/managed_migrations/backend/**",
 			"products/data_tools/backend/**",
@@ -53,6 +54,7 @@ pipeline: components: {
 				"products/data_quality/backend/**/*_test.py",
 				"products/data_catalog/backend/**/test_*.py",
 				"products/data_catalog/backend/**/*_test.py",
+				"products/data_catalog/scripts/**/test_*.py",
 				"products/warehouse_sources_queue/backend/**/test_*.py",
 				"products/warehouse_sources_queue/backend/**/*_test.py",
 				"products/managed_migrations/backend/**/test_*.py",
@@ -66,7 +68,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'export PYTHONPATH=\"$PWD/showcase/scripts:${PYTHONPATH:-}\"; export PYTEST_ADDOPTS=\"-p pytest_warehouse_s3_endpoint ${PYTEST_ADDOPTS:-}\"; if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/data_modeling/backend products/managed_warehouse/backend products/data_quality/backend products/data_catalog/backend products/warehouse_sources_queue/backend products/managed_migrations/backend products/data_tools/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'export PYTHONPATH=\"$PWD/showcase/scripts:${PYTHONPATH:-}\"; export PYTEST_ADDOPTS=\"-p pytest_warehouse_s3_endpoint ${PYTEST_ADDOPTS:-}\"; if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/data_modeling/backend products/managed_warehouse/backend products/data_quality/backend products/data_catalog/backend products/data_catalog/scripts products/warehouse_sources_queue/backend products/managed_migrations/backend products/data_tools/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal"]

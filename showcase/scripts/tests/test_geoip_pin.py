@@ -84,6 +84,40 @@ class GeoipPinTests(unittest.TestCase):
                 self.assertFalse((ws / "share" / "GeoLite2-City.json").exists())
                 self.assertFalse((hc / "shared" / f"GeoLite2-City-{_GOOD_SHA[:16]}.mmdb").exists())
 
+    def test_all_run_sharded_pytest_components_have_geoip_deps_and_used_by(self) -> None:
+        import re
+
+        enact_dir = _SCRIPT.parent.parent.parent / ".enact"
+        ci_text = (enact_dir / "ci.cue").read_text()
+        pin_m = re.search(r'pin_sha256:\s*"share/GeoLite2-City\.mmdb":\s*"([0-9a-f]{64})"', ci_text)
+        assert pin_m, "geolite2-mmdb pin_sha256 not found in .enact/ci.cue"
+        self.assertEqual(
+            pin_m.group(1),
+            _RSP.PINNED_GEOIP_SHA256,
+            ".enact/ci.cue pin_sha256 must match run_sharded_pytest.py PINNED_GEOIP_SHA256",
+        )
+        m = re.search(r'"geolite2-mmdb":\s*\{.*?used_by:\s*\{\s*components:\s*\[(.*?)\]', ci_text, re.S)
+        assert m, "geolite2-mmdb used_by.components not found in .enact/ci.cue"
+        used_by = set(re.findall(r'"([^"]+)"', m.group(1)))
+
+        found = 0
+        for comp_file in sorted(enact_dir.glob("comp_*.cue")):
+            text = comp_file.read_text()
+            if "run_sharded_pytest" not in text:
+                continue
+            found += 1
+            name_m = re.search(r'^\s*name:\s*"([^"]+)"', text, re.M)
+            assert name_m, f"component name not found in {comp_file.name}"
+            comp_name = name_m.group(1)
+            self.assertIn(comp_name, used_by, f"{comp_name} calls run_sharded_pytest but is missing from geolite2-mmdb used_by")
+            env_m = re.search(r'environment_file:\s*"([^"]+)"', text)
+            assert env_m, f"environment_file not found in {comp_file.name}"
+            env_cue = enact_dir.parent / env_m.group(1)
+            env_text = env_cue.read_text()
+            self.assertIn('"curl"', env_text, f"{env_m.group(1)} (used by {comp_name}) is missing curl")
+            self.assertIn('"brotli"', env_text, f"{env_m.group(1)} (used by {comp_name}) is missing brotli")
+        self.assertGreaterEqual(found, 40)
+
 
 if __name__ == "__main__":
     unittest.main()

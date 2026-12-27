@@ -15,6 +15,7 @@ pipeline: components: {
 			"products/cohorts/backend/**",
 			"products/dashboards/backend/**",
 			"products/notebooks/backend/**",
+			"products/notebooks/evals/**",
 			"products/actions/backend/**",
 			"products/annotations/backend/**",
 			"products/analytics_platform/backend/**",
@@ -49,6 +50,7 @@ pipeline: components: {
 				"products/dashboards/backend/**/*_test.py",
 				"products/notebooks/backend/**/test_*.py",
 				"products/notebooks/backend/**/*_test.py",
+				"products/notebooks/evals/test/**/test_*.py",
 				"products/actions/backend/**/test_*.py",
 				"products/actions/backend/**/*_test.py",
 				"products/annotations/backend/**/test_*.py",
@@ -62,7 +64,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/cohorts/backend products/dashboards/backend products/notebooks/backend products/actions/backend products/annotations/backend products/analytics_platform/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/cohorts/backend products/dashboards/backend products/notebooks/backend products/notebooks/evals/test products/actions/backend products/annotations/backend products/analytics_platform/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal"]

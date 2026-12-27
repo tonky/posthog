@@ -17,6 +17,7 @@ pipeline: components: {
 			"products/mcp_store/backend/**",
 			"products/mcp_analytics/backend/**",
 			"products/skills/backend/**",
+			"products/*/skills/**",
 			"products/context_layer/backend/**",
 			"products/ml_inference/backend/**",
 			"products/aeo/backend/**",
@@ -49,7 +50,6 @@ pipeline: components: {
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
 			placeholder_files: _pyPlaceholderFiles
-			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/autoresearch/backend"
 			tests: [
 				"products/autoresearch/backend/**/test_*.py",
@@ -60,6 +60,7 @@ pipeline: components: {
 				"products/mcp_store/backend/**/*_test.py",
 				"products/mcp_analytics/backend/**/test_*.py",
 				"products/mcp_analytics/backend/**/*_test.py",
+				"products/mcp_analytics/evals/test/**/test_*.py",
 				"products/skills/backend/**/test_*.py",
 				"products/skills/backend/**/*_test.py",
 				"products/context_layer/backend/**/test_*.py",
@@ -81,7 +82,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/autoresearch/backend products/business_knowledge/backend products/mcp_store/backend products/mcp_analytics/backend products/skills/backend products/context_layer/backend products/ml_inference/backend products/aeo/backend products/webmcp/backend products/ai_training/backend products/ai_gateway/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/autoresearch/backend products/business_knowledge/backend products/mcp_store/backend products/mcp_analytics/backend products/mcp_analytics/evals/test products/skills/backend products/context_layer/backend products/ml_inference/backend products/aeo/backend products/webmcp/backend products/ai_training/backend products/ai_gateway/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "kafka", "seaweedfs", "temporal"]

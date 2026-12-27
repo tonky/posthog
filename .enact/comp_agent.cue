@@ -9,7 +9,7 @@ pipeline: components: agent: {
 	depends_on:  ["js-root"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
-	watch_paths: ["packages/agent/**", ".enact/comp_agent.cue"]
+	watch_paths: ["packages/agent/**", ".enact/comp_agent.cue", ".enact/vitest/**", "showcase/scripts/agent_vitest.sh"]
 	workspace_scope: include: ["packages/agent", "showcase/scripts", "patches", "bin"]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]

@@ -140,10 +140,10 @@ WAREHOUSE_SOURCES_CATALOG_FILES = frozenset(
 )
 
 # Non-warehouse_sources tests that invoke `load_all_sources()` / `load_all_sources_or_raise()`
-# (directly or via `SourceRegistry` / `wizard.tool_catalog.catalog.tool_catalog_json`), importing
-# all ~6,401 `products/warehouse_sources/**` source modules into Python's shared session footprint.
+# (directly or via `SourceRegistry` / `wizard.tool_catalog.catalog`), importing all ~6,401
+# `products/warehouse_sources/**` source modules into Python's shared session footprint.
 # Partitioning them into a separate pytest process (`<group>_load_all_sources`) on every run —
-# including whole-directory `@` fallbacks — keeps their ~207 shard neighbours across base_core,
+# including whole-directory `@` fallbacks — keeps their shard neighbours across base_core,
 # py_data_warehouse, and py_wizard free of warehouse-source bleed while keeping every caller's
 # full catalog footprint intact.
 LOAD_ALL_SOURCES_ISOLATED_FILES = frozenset(
@@ -152,8 +152,23 @@ LOAD_ALL_SOURCES_ISOLATED_FILES = frozenset(
         "products/data_warehouse/backend/test/test_sql_warehouse_migration.py",
         "products/data_warehouse/backend/tests/api/test_postgres_warehouse_migration.py",
         "products/wizard/backend/tests/test_tool_catalog_presentation.py",
+        # Reach `get_tool_catalog() -> load_all_sources_or_raise()` via `logic/scans.py` ->
+        # `classify_tool` / `kinds_alternative_to` -> `_classifications()`.
+        "products/wizard/backend/tests/scans/test_logic.py",
+        "products/wizard/backend/tests/scans/test_scan_presentation.py",
     }
 )
+
+# `repo_invariants` tests whose `@functools.cache` helpers walk all ~31.8k Python files /
+# 8.5k dirs inside a shared extent (`STATE.depth > 0`), which would otherwise bleed 31.8k
+# shared files and 8.5k dirs onto all 21 narrow repo-invariant tests in the same process.
+REPO_INVARIANTS_ISOLATED_FILES = frozenset(
+    {
+        "posthog/test/repo_invariants/test_authentication_credential_types.py",
+    }
+)
+
+ALL_ISOLATED_SESSION_FILES = LOAD_ALL_SOURCES_ISOLATED_FILES | REPO_INVARIANTS_ISOLATED_FILES
 
 
 def missing_warehouse_sources_catalog_paths(repo_root: Path) -> list[str]:
@@ -169,8 +184,8 @@ def missing_warehouse_sources_catalog_paths(repo_root: Path) -> list[str]:
 
 
 def missing_load_all_sources_isolated_paths(repo_root: Path) -> list[str]:
-    """Return any `LOAD_ALL_SOURCES_ISOLATED_FILES` entry missing under `repo_root`."""
-    return [rel_file for rel_file in sorted(LOAD_ALL_SOURCES_ISOLATED_FILES) if not (repo_root / rel_file).is_file()]
+    """Return any `ALL_ISOLATED_SESSION_FILES` entry missing under `repo_root`."""
+    return [rel_file for rel_file in sorted(ALL_ISOLATED_SESSION_FILES) if not (repo_root / rel_file).is_file()]
 
 
 def _is_warehouse_sources_catalog(target: str) -> bool:
@@ -196,7 +211,7 @@ def _base_group_of(target: str) -> tuple[str, str]:
             return parts[1], "/".join(parts[:2])
         return "products", "."
     for prefix, group in CORE_SEGMENTS:
-        if target.startswith(prefix):
+        if target == prefix.rstrip("/") or target.startswith(prefix):
             return group, "."
     if target.split("::", 1)[0] == "posthog/api/test/test_event_definition_python.py":
         return "core_subprocess", "."
@@ -204,10 +219,13 @@ def _base_group_of(target: str) -> tuple[str, str]:
 
 
 def group_of(target: str) -> tuple[str, str]:
-    """The target's `(group, directory)`, isolating `load_all_sources()` callers into their own process."""
+    """The target's `(group, directory)`, isolating heavy session-polluting callers into their own process."""
     group, directory = _base_group_of(target)
-    if target.split("::", 1)[0] in LOAD_ALL_SOURCES_ISOLATED_FILES:
+    file_path = target.split("::", 1)[0]
+    if file_path in LOAD_ALL_SOURCES_ISOLATED_FILES:
         return f"{group}_load_all_sources", directory
+    if file_path in REPO_INVARIANTS_ISOLATED_FILES:
+        return f"{group}_isolated", directory
     return group, directory
 
 
@@ -308,14 +326,14 @@ def _partition_collision_free(ordered: list[str]) -> list[list[str]]:
 
 
 def _isolated_files_under_directory(target: str, repo_root: Path | None) -> list[str]:
-    """Return `LOAD_ALL_SOURCES_ISOLATED_FILES` matched by a whole-directory operand (e.g. `@` fallback)."""
+    """Return `ALL_ISOLATED_SESSION_FILES` matched by a whole-directory operand (e.g. `@` fallback)."""
     if "::" in target:
         return []
     norm = target.rstrip("/")
     if norm.endswith(".py"):
         return []
     prefix = "" if norm in ("", ".") else norm + "/"
-    matched = [f for f in sorted(LOAD_ALL_SOURCES_ISOLATED_FILES) if not prefix or f.startswith(prefix)]
+    matched = [f for f in sorted(ALL_ISOLATED_SESSION_FILES) if not prefix or f.startswith(prefix)]
     if repo_root is not None:
         matched = [f for f in matched if (repo_root / f).is_file()]
     return matched
@@ -357,7 +375,7 @@ def runs(targets: list[str], *, repo_root: Path | None = Path(".")) -> list[tupl
     for (group, directory), members in groups.items():
         ordered = sorted(members, key=_operand_sort_key)
         ignores = [f"--ignore={_relative_to_dir(f, directory)}" for f in sorted(group_ignores.get((group, directory), ()))]
-        base_group = group.removesuffix("_load_all_sources")
+        base_group = group.removesuffix("_load_all_sources").removesuffix("_isolated")
         if directory == ".":
             prefix = ["-v", *GROUP_FLAGS.get(group, GROUP_FLAGS.get(base_group, [])), *ignores]
             batches = _partition_collision_free(ordered) if base_group == "products" else [ordered]

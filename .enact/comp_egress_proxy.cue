@@ -7,7 +7,7 @@ pipeline: components: egress_proxy: {
 	depends_on:  ["root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
-	watch_paths: ["products/tasks/services/egress-proxy/**", ".enact/comp_egress_proxy.cue", ".enact/env/go/**"]
+	watch_paths: ["products/tasks/services/egress-proxy/**", ".enact/comp_egress_proxy.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]
 	workspace_scope: include: ["products/tasks/services/egress-proxy", "showcase/scripts", "bin", ".enact/env/go"]
 	recorder: "trace"
 	target_scope: tests: ["products/tasks/services/egress-proxy/**/*_test.go"]

@@ -7,7 +7,7 @@ pipeline: components: livestream: {
 	depends_on:  ["root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
-	watch_paths: ["livestream/**", ".enact/comp_livestream.cue", ".enact/env/go/**"]
+	watch_paths: ["livestream/**", ".enact/comp_livestream.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]
 	workspace_scope: include: ["livestream", "showcase/scripts", "bin", ".enact/env/go"]
 	target_scope: tests: ["livestream/**/*_test.go"]
 	resources: {cpus: 4, memory_mb: 2048}
