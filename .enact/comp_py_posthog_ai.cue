@@ -52,6 +52,26 @@ pipeline: components: {
 				"products/posthog_ai/scripts/**/test_*.py",
 				"products/posthog_ai/eval_harness/test/**/test_*.py",
 			]
+			// The eval harness fingerprints the checkout with `git diff`, which reads these
+			// symlinks; no test asserts what they point to.
+			incidental_reads: [
+				"common/CLAUDE.md",
+				"products/ai_observability/CLAUDE.md",
+				"products/alerts/CLAUDE.md",
+				"products/autoresearch/CLAUDE.md",
+				"products/board_specs/CLAUDE.md",
+				"products/dashboards/CLAUDE.md",
+				"products/dashboards_v2/CLAUDE.md",
+				"products/desktop/CLAUDE.md",
+				"products/engineering_analytics/CLAUDE.md",
+				"products/knowledge_writer/CLAUDE.md",
+				"products/product_analytics/CLAUDE.md",
+				"products/review_hog/CLAUDE.md",
+				"products/stamphog/CLAUDE.md",
+				"products/today/CLAUDE.md",
+				"products/warehouse_sources/CLAUDE.md",
+				"products/warehouse_sources_queue/CLAUDE.md",
+			]
 			fallback: "none"
 		}
 		jobs: test: {

@@ -121,6 +121,14 @@ pipeline: components: {
 			full_component_paths: _pyFullComponentPaths
 			placeholder_files:    _pyPlaceholderFiles
 			default_target:       "posthog/test/repo_invariants"
+			// `git grep` in test_dataclass_secret_fields.py reads the attributes of every
+			// folder it passes; they don't change which files it lists.
+			incidental_reads: [
+				".depot/actions/paths-filter/.gitattributes",
+				".gitattributes",
+				".github/actions/paths-filter/.gitattributes",
+				".github/actions/shared-image-releases/.gitattributes",
+			]
 			tests: [
 				"posthog/test/repo_invariants/test_*.py",
 				"posthog/test/repo_invariants/*_test.py",
