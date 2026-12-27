@@ -951,8 +951,8 @@
     },
     "aarch64-linux": {
       "binding": {
-        "environment_sha256": "14d503bbf56fec75b97daf061192868dacb2180e067b26b70b9927fd9462b8e4",
-        "inventory_sha256": "2d32ba39bded76f2842a07f30ccbaf1e29cbc1717c650fc7146a086484e848b9",
+        "environment_sha256": "306f0989fbab05e72197b9eff6bf799265bfeb8519ecf1fb05732be7eb9ad140",
+        "inventory_sha256": "61fb13618b513297026794d56d31f98da56b1896766a4016b77699ff7999f894",
         "profile": null,
         "version": 2
       },
@@ -974,6 +974,39 @@
             "11ra19d3cyh5kv0lk8v35wqcnz6wjrm0-findutils-4.11.0",
             "dq1apsyiah48nmc4n45dpwc33k887hdn-coreutils-9.11",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "17dy9y57znv7gzzq8k03rdnh6dlw0rh2-systemd-minimal-libs-261.3",
+          "nar_hash": "sha256:0isq5cfzcjcz93gbidxal5slwxzf4jzg5fqzrjvq1kdlsk2kigm5",
+          "nar_size": 4739360,
+          "references": [
+            "17dy9y57znv7gzzq8k03rdnh6dlw0rh2-systemd-minimal-libs-261.3",
+            "4bib3g05l5b5mb4zw2ly1m3apqdvi3bb-util-linux-minimal-2.42.3-login",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "1hx1pv1rc76bm0yrbf0s5z9si3dfbxpx-libfido2-1.17.0",
+          "nar_hash": "sha256:09598933x4m7jzv9i0nyf651s4s3i1h48r6svylv5q9la00cl7yp",
+          "nar_size": 1418616,
+          "references": [
+            "17dy9y57znv7gzzq8k03rdnh6dlw0rh2-systemd-minimal-libs-261.3",
+            "1hx1pv1rc76bm0yrbf0s5z9si3dfbxpx-libfido2-1.17.0",
+            "6bi7vsicag2vgl1kp27c1j4flfbbwxvp-pcsclite-2.4.1-lib",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "pqrwkky98mviczvnix40zz4wy5fn7vgq-libcbor-0.14.0"
+          ]
+        },
+        {
+          "hash_name": "26iph7ac516fzzrm51mjcnp22bkfgza0-audit-4.2.1-lib",
+          "nar_hash": "sha256:07af17c8j0h0apg0qpfjxnw8a1x0yyvmr99y6svhjfsb8xkj2mpy",
+          "nar_size": 517384,
+          "references": [
+            "26iph7ac516fzzrm51mjcnp22bkfgza0-audit-4.2.1-lib",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "q2pjg7wdh0dikxz506dcp72axrgf4rgg-libcap-ng-0.9.6"
           ]
         },
         {
@@ -1021,6 +1054,25 @@
           ]
         },
         {
+          "hash_name": "3dafyjqzlgd6ic2gv5qg8fvchlf7j1z9-dns-root-data-2025-04-14",
+          "nar_hash": "sha256:1svg8wvqhl7sr3jfzf2wr1g9wg27dl49i7k6sn2s0mwqharqlcf1",
+          "nar_size": 4968,
+          "references": []
+        },
+        {
+          "hash_name": "400kkdns1nq039a05qb24hnlc26na9hq-linux-pam-1.7.2",
+          "nar_hash": "sha256:126q91lm8dz592ky97mgvpg2icg8y5iqbpli2j4ddip3s1a39nbw",
+          "nar_size": 4487480,
+          "references": [
+            "17dy9y57znv7gzzq8k03rdnh6dlw0rh2-systemd-minimal-libs-261.3",
+            "26iph7ac516fzzrm51mjcnp22bkfgza0-audit-4.2.1-lib",
+            "400kkdns1nq039a05qb24hnlc26na9hq-linux-pam-1.7.2",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
+            "m6pyp0w8ngz11kkj5jj82zwq9m935qim-db-4.8.30"
+          ]
+        },
+        {
           "hash_name": "4av0n5zs4n8vk5allf6s4lig68crwl92-readline-8.3p3",
           "nar_hash": "sha256:0wm8qj1ip7p3ffaanlc0a5gsycnnzxgx5bhz82kfanapvn5vcyh2",
           "nar_size": 553648,
@@ -1030,11 +1082,29 @@
           ]
         },
         {
+          "hash_name": "4bib3g05l5b5mb4zw2ly1m3apqdvi3bb-util-linux-minimal-2.42.3-login",
+          "nar_hash": "sha256:1cbh9d6c6sb7854nba4mb9wfijwm2z3apaqn9wiyvb19pnhvzkv3",
+          "nar_size": 154736,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2"
+          ]
+        },
+        {
           "hash_name": "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
           "nar_hash": "sha256:1gbw1zqq15m25i5kqmvxf0b2p975p6sgqcgf15xx9h1kfiy3pvfl",
           "nar_size": 4254432,
           "references": [
             "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "6bi7vsicag2vgl1kp27c1j4flfbbwxvp-pcsclite-2.4.1-lib",
+          "nar_hash": "sha256:1lgmnz89grg3pggcafgsina4kkqzlxwic0w24v9cnif13rzhcl64",
+          "nar_size": 224712,
+          "references": [
+            "6bi7vsicag2vgl1kp27c1j4flfbbwxvp-pcsclite-2.4.1-lib",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
           ]
         },
@@ -1270,6 +1340,15 @@
           ]
         },
         {
+          "hash_name": "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2",
+          "nar_hash": "sha256:1vwl5c2j4p6rfm2bjf6lckva2k8f4ff56lpd41p984svgz4z1kdc",
+          "nar_size": 159120,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "jv7npga16bn65m0k8r4wqkwnnpx4fpbq-libxcrypt-4.5.2"
+          ]
+        },
+        {
           "hash_name": "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib",
           "nar_hash": "sha256:0904kx1bs74r95l5h1bpbv1ndbj156qf8pzkzyl9k0r1wa16ymz2",
           "nar_size": 3402792,
@@ -1278,6 +1357,16 @@
             "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "kivcwv9nzmjpjq5qdaq7xd836cq34p22-krb5-1.22.2-lib"
+          ]
+        },
+        {
+          "hash_name": "m6pyp0w8ngz11kkj5jj82zwq9m935qim-db-4.8.30",
+          "nar_hash": "sha256:0c7sd8zgyl7kq784qasbc26z9dyws9i8nngngyi4q8r80idlsfl5",
+          "nar_size": 3653744,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "m6pyp0w8ngz11kkj5jj82zwq9m935qim-db-4.8.30",
+            "na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib"
           ]
         },
         {
@@ -1315,6 +1404,33 @@
           "references": []
         },
         {
+          "hash_name": "pqrwkky98mviczvnix40zz4wy5fn7vgq-libcbor-0.14.0",
+          "nar_hash": "sha256:01y67wq51a8ia2fhfr6vblb7i6xmg2din32inc84fmwzld100bi9",
+          "nar_size": 149680,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "q2pjg7wdh0dikxz506dcp72axrgf4rgg-libcap-ng-0.9.6",
+          "nar_hash": "sha256:1qk8mh9bwm0j59pja41mwb4vb5v223nb3k0gzf5y098rnvziyr7l",
+          "nar_size": 373488,
+          "references": [
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "q2pjg7wdh0dikxz506dcp72axrgf4rgg-libcap-ng-0.9.6"
+          ]
+        },
+        {
+          "hash_name": "qfrrkcizgy7z7y89lzg9jhly4v50avaa-libedit-20260508-3.1",
+          "nar_hash": "sha256:1sqhngvvjdzzbd04ab3ssghi4hsdrbfq9nrk78xqlh1i8z8gv3ji",
+          "nar_size": 299944,
+          "references": [
+            "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "qfrrkcizgy7z7y89lzg9jhly4v50avaa-libedit-20260508-3.1"
+          ]
+        },
+        {
           "hash_name": "qn78wss6bq6rhdwba0j8dsgzi64prnwj-gmp-with-cxx-6.3.0",
           "nar_hash": "sha256:1l1qgjkx69mhk5dwz12biym3pjjranm19726c26slc6qn69riakf",
           "nar_size": 670136,
@@ -1342,6 +1458,32 @@
             "5l2pjvrbxby6yrl2k3g07sp28j2bxrzv-ncurses-6.6",
             "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
             "wgxz9zr5a70v52nkqinbarf56f1c5jsi-bash-interactive-5.3p15"
+          ]
+        },
+        {
+          "hash_name": "wsriixmqcgz387qdjqn3khqcw9arhsqs-ldns-1.9.2",
+          "nar_hash": "sha256:074jl52wpnjppym1511fxp9dbnp2bqgk6hx5l6n0wkkanxh0rza7",
+          "nar_size": 696496,
+          "references": [
+            "3dafyjqzlgd6ic2gv5qg8fvchlf7j1z9-dns-root-data-2025-04-14",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "wsriixmqcgz387qdjqn3khqcw9arhsqs-ldns-1.9.2"
+          ]
+        },
+        {
+          "hash_name": "zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1",
+          "nar_hash": "sha256:07zyvvczi4ygrwmp7q9mn8j2zvr362ndlcq93xabghm7if18gmwm",
+          "nar_size": 9416152,
+          "references": [
+            "1hx1pv1rc76bm0yrbf0s5z9si3dfbxpx-libfido2-1.17.0",
+            "400kkdns1nq039a05qb24hnlc26na9hq-linux-pam-1.7.2",
+            "7d907izyink96xhqazkbw4wicvgkm76c-zlib-1.3.2",
+            "db07pw9avlwysb3v68cfp9cijg2mmfns-openssl-3.5.8",
+            "hx9wvdx2l59iahwf9nmrx7rwkm6cymgs-glibc-2.44-25",
+            "qfrrkcizgy7z7y89lzg9jhly4v50avaa-libedit-20260508-3.1",
+            "wsriixmqcgz387qdjqn3khqcw9arhsqs-ldns-1.9.2",
+            "zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1"
           ]
         }
       ],
@@ -1635,6 +1777,36 @@
                 ],
                 "version": "2.55.0"
               }
+            },
+            {
+              "constraint": {
+                "attr": "openssh",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "aarch64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "openssh",
+                "name": "openssh",
+                "origin": {
+                  "Channel": {
+                    "build": 347176535,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/bgksjpxj7in65235m9zjpi6qbbwr21nj-openssh-10.5p1-dev",
+                  "man": "/nix/store/z6123waqj9njgix4fpfi6i7wvdyjlfr4-openssh-10.5p1-man",
+                  "out": "/nix/store/zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1"
+                ],
+                "version": "10.5p1"
+              }
             }
           ],
           "selectionPolicy": 1,
@@ -1645,7 +1817,7 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "6b1f42a65eb728218188bc5ce913298684be29b189b093361f4cff170274bb74"
+        "projectSha256": "9b24a4b39f7f500bb2cc74dba3604e06cad525072c223fed7d977af6a6e7e113"
       },
       "environment": {
         "LD_RUN_PATH": "$ENVE_STORE_DIR/na9inwswsrgxxqpqrz3ms78qn7pyxg44-gcc-16.2.0-lib/lib",
@@ -1744,6 +1916,21 @@
           },
           "version": "2.55.0"
         },
+        "openssh": {
+          "closure": "zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1",
+          "outputs": [
+            "zy1lhgd93ix3f6c784hrpk0fbs4ralnz-openssh-10.5p1"
+          ],
+          "source": {
+            "attr": "openssh",
+            "build": 347176535,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "10.5p1"
+        },
         "python3": {
           "buildIdentity": [
             209,
@@ -1835,8 +2022,8 @@
     },
     "x86_64-linux": {
       "binding": {
-        "environment_sha256": "14d503bbf56fec75b97daf061192868dacb2180e067b26b70b9927fd9462b8e4",
-        "inventory_sha256": "8169b29208a45c4e4ea2e0a13633be3f6c627cc3b06a57ecc79156e1a467c50d",
+        "environment_sha256": "306f0989fbab05e72197b9eff6bf799265bfeb8519ecf1fb05732be7eb9ad140",
+        "inventory_sha256": "34f099d68cf3a203f14157bc269b7a2e748f719b99ed9818b4051647d3f1e133",
         "profile": null,
         "version": 2
       },
@@ -1880,6 +2067,25 @@
             "chwiiz63ngbsgr2qi82c4g40vn756ky2-gmp-with-cxx-6.3.0",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "p6cir20v12fjj5390b8xr9kdynm8bd9h-attr-2.6.0"
+          ]
+        },
+        {
+          "hash_name": "2rwjmppsbddj9qbivqhp879a3mcj8smi-pcsclite-2.4.1-lib",
+          "nar_hash": "sha256:0krd9wzffzanw6xfl710nb5ws2i097rgmsa2377xg4qh53mkz5q0",
+          "nar_size": 118448,
+          "references": [
+            "2rwjmppsbddj9qbivqhp879a3mcj8smi-pcsclite-2.4.1-lib",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "32cf1rhlcgg98cfsm3ls6y6d387i4g16-libedit-20260508-3.1",
+          "nar_hash": "sha256:1w8az338g920hlkaw1scp1rbz5ji0rjxgbqniwflj4vxblkl4g53",
+          "nar_size": 280208,
+          "references": [
+            "32cf1rhlcgg98cfsm3ls6y6d387i4g16-libedit-20260508-3.1",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "hzqwc6pv8sb9qrwivc4h42cr811gs1mk-ncurses-6.6"
           ]
         },
         {
@@ -1960,6 +2166,19 @@
           ]
         },
         {
+          "hash_name": "7svipfslpzd55jd6rz42k6daaqmdi47b-libfido2-1.17.0",
+          "nar_hash": "sha256:0yhh596hzfrbv5yzjalc9i8802lyqmr9yhb7r4zf9811z14aqr99",
+          "nar_size": 1205016,
+          "references": [
+            "2rwjmppsbddj9qbivqhp879a3mcj8smi-pcsclite-2.4.1-lib",
+            "7svipfslpzd55jd6rz42k6daaqmdi47b-libfido2-1.17.0",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "gvhdvn542cwd3wr2978nh4ydzp89msq7-systemd-minimal-libs-261.3",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "y5751icfyxy1nzr7p1iiv4idwx0s7mjx-libcbor-0.14.0"
+          ]
+        },
+        {
           "hash_name": "7v8b5idfzwfl06hx6n0cvd5ikd5p0sbg-pcre2-10.48",
           "nar_hash": "sha256:1gpd6x20n1qjhq621vc9fwsa06nnglllk6iy9rr0ny5b28llyrs6",
           "nar_size": 2117896,
@@ -2018,6 +2237,50 @@
           ]
         },
         {
+          "hash_name": "d7p7phj31gihvsig4jyhf7yh75nas2br-dns-root-data-2025-04-14",
+          "nar_hash": "sha256:1svg8wvqhl7sr3jfzf2wr1g9wg27dl49i7k6sn2s0mwqharqlcf1",
+          "nar_size": 4968,
+          "references": []
+        },
+        {
+          "hash_name": "d99sv05pi20zzyind2gw72r7j02g8zaq-linux-pam-1.7.2",
+          "nar_hash": "sha256:19vhds7ccn7c0fv423xc17rq5h8fa8z18m34394b1vwc6v8wdbv4",
+          "nar_size": 1958552,
+          "references": [
+            "d99sv05pi20zzyind2gw72r7j02g8zaq-linux-pam-1.7.2",
+            "f294xy3n5bn3r9qv6a2ab7fkkmv7g5cp-audit-4.2.1-lib",
+            "gvhdvn542cwd3wr2978nh4ydzp89msq7-systemd-minimal-libs-261.3",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "jy9fp83kqfw7kn208xm5i38sa8srfbkq-db-4.8.30",
+            "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
+          ]
+        },
+        {
+          "hash_name": "f294xy3n5bn3r9qv6a2ab7fkkmv7g5cp-audit-4.2.1-lib",
+          "nar_hash": "sha256:0s6v3j3nblkikmsazah5hf6azlqsqqx5z6y4imh832681lda9kxj",
+          "nar_size": 438576,
+          "references": [
+            "f294xy3n5bn3r9qv6a2ab7fkkmv7g5cp-audit-4.2.1-lib",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "w0xkd23405sbslbfnbhzcwwclvrsnwcf-libcap-ng-0.9.6"
+          ]
+        },
+        {
+          "hash_name": "f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1",
+          "nar_hash": "sha256:10hhidfmmjwykpc0jklhh33c1w44hjgj62slq20hmfqfq2lq488b",
+          "nar_size": 9202520,
+          "references": [
+            "32cf1rhlcgg98cfsm3ls6y6d387i4g16-libedit-20260508-3.1",
+            "7svipfslpzd55jd6rz42k6daaqmdi47b-libfido2-1.17.0",
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "d99sv05pi20zzyind2gw72r7j02g8zaq-linux-pam-1.7.2",
+            "f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
+            "z83gapxzxqs38sg3xyl62rjbva8faqyy-ldns-1.9.2"
+          ]
+        },
+        {
           "hash_name": "fwj8ax65kis4rg5ny8mk7ra4swm8p5v2-python3-3.14.10"
         },
         {
@@ -2043,6 +2306,16 @@
           "nar_size": 43280,
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "gvhdvn542cwd3wr2978nh4ydzp89msq7-systemd-minimal-libs-261.3",
+          "nar_hash": "sha256:00z8xh49zywh0ng7davh06831ziin3l9cnack5bj8417bh32wfil",
+          "nar_size": 4664456,
+          "references": [
+            "gvhdvn542cwd3wr2978nh4ydzp89msq7-systemd-minimal-libs-261.3",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "kkf8p18x7bzclm671aq839qnp0rc3r5s-util-linux-minimal-2.42.3-login"
           ]
         },
         {
@@ -2109,6 +2382,25 @@
           "nar_size": 2083096,
           "references": [
             "jp8ql2fnd61xhvb4vsfp0bqwrzf16qrp-libunistring-1.4.2"
+          ]
+        },
+        {
+          "hash_name": "jy9fp83kqfw7kn208xm5i38sa8srfbkq-db-4.8.30",
+          "nar_hash": "sha256:1bxcq6hmspbxnv9q3f9c84y6yp031c4ikc6rlr14rfiwxz3vb5zc",
+          "nar_size": 3780264,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib",
+            "jy9fp83kqfw7kn208xm5i38sa8srfbkq-db-4.8.30"
+          ]
+        },
+        {
+          "hash_name": "kkf8p18x7bzclm671aq839qnp0rc3r5s-util-linux-minimal-2.42.3-login",
+          "nar_hash": "sha256:09a0izaj0sf8z2lzjn0bybivj8cyhc07kvm8hkskzasahdrf5fxx",
+          "nar_size": 98360,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
           ]
         },
         {
@@ -2193,11 +2485,29 @@
           "references": []
         },
         {
+          "hash_name": "w0xkd23405sbslbfnbhzcwwclvrsnwcf-libcap-ng-0.9.6",
+          "nar_hash": "sha256:1gwxd389d58cmnajx4sc3jn3m89h2db5164xy067cf0jwfvlrvgw",
+          "nar_size": 181640,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "w0xkd23405sbslbfnbhzcwwclvrsnwcf-libcap-ng-0.9.6"
+          ]
+        },
+        {
           "hash_name": "wgw25d181h0qks7qsfp1bh7c5nd3f0s7-zlib-1.3.2",
           "nar_hash": "sha256:0qhm0pv22z09jgdrniywz6qk2rhrc1hkwcsssq6b4025dcirz940",
           "nar_size": 136672,
           "references": [
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
+          ]
+        },
+        {
+          "hash_name": "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2",
+          "nar_hash": "sha256:0q46pm0if7jlc9r2v7bk2jj32gzy93mzs9fv20m99flxw0x0q4r4",
+          "nar_size": 152544,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "wx1y0adli2qggk81pm4marx3km1scqxg-libxcrypt-4.5.2"
           ]
         },
         {
@@ -2210,6 +2520,14 @@
           ]
         },
         {
+          "hash_name": "y5751icfyxy1nzr7p1iiv4idwx0s7mjx-libcbor-0.14.0",
+          "nar_hash": "sha256:0kc6nw3crq5j9ja669fv8h1s5saa2xcr5sss2izmlq310aj737rl",
+          "nar_size": 91288,
+          "references": [
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25"
+          ]
+        },
+        {
           "hash_name": "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0",
           "nar_hash": "sha256:0qa0fnjqykd6pgp9na4r08bcpk74g82b8zsldjiq471hd9m81fs1",
           "nar_size": 1930064,
@@ -2217,6 +2535,17 @@
             "2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11",
             "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
             "ycrbcy9sg4knpnik6a01dk70l0m673x7-findutils-4.11.0"
+          ]
+        },
+        {
+          "hash_name": "z83gapxzxqs38sg3xyl62rjbva8faqyy-ldns-1.9.2",
+          "nar_hash": "sha256:1dz3q0bnr7834416q0dgfpbqsmpxiyhhi2279wg0x1n8vzi973i9",
+          "nar_size": 645392,
+          "references": [
+            "cxd8d2vg70c3pa31v2473hphaa1v0j44-openssl-3.5.8",
+            "d7p7phj31gihvsig4jyhf7yh75nas2br-dns-root-data-2025-04-14",
+            "h4wfwic161kxrr74jlzla5lsm28hgary-glibc-2.44-25",
+            "z83gapxzxqs38sg3xyl62rjbva8faqyy-ldns-1.9.2"
           ]
         },
         {
@@ -2519,6 +2848,36 @@
                 ],
                 "version": "2.55.0"
               }
+            },
+            {
+              "constraint": {
+                "attr": "openssh",
+                "context": "profiles.dev",
+                "output": null,
+                "system": "x86_64-linux",
+                "version": null
+              },
+              "package": {
+                "attr_path": "openssh",
+                "name": "openssh",
+                "origin": {
+                  "Channel": {
+                    "build": 347176536,
+                    "evaluation": 1829922,
+                    "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/"
+                  }
+                },
+                "outputs": {
+                  "dev": "/nix/store/l7r9y9fgvzjx5najilc3n6wlgpdniaf9-openssh-10.5p1-dev",
+                  "man": "/nix/store/s4x1932j310qyybmhzg188jw84fp1f9s-openssh-10.5p1-man",
+                  "out": "/nix/store/f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1"
+                },
+                "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f",
+                "store_paths": [
+                  "/nix/store/f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1"
+                ],
+                "version": "10.5p1"
+              }
             }
           ],
           "selectionPolicy": 1,
@@ -2529,10 +2888,10 @@
           }
         },
         "lockSourcePath": "enve.lock",
-        "projectSha256": "6b1f42a65eb728218188bc5ce913298684be29b189b093361f4cff170274bb74"
+        "projectSha256": "9b24a4b39f7f500bb2cc74dba3604e06cad525072c223fed7d977af6a6e7e113"
       },
       "environment": {
-        "LD_RUN_PATH": "$PWD/enve-store/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib",
+        "LD_RUN_PATH": "$ENVE_STORE_DIR/j7qx4s4mr17j1wqgvqdzj33lmrnzb387-gcc-16.2.0-lib/lib",
         "NO_PROXY": "127.0.0.1,localhost,::1",
         "TZ": "UTC"
       },
@@ -2627,6 +2986,21 @@
             "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
           },
           "version": "2.55.0"
+        },
+        "openssh": {
+          "closure": "f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1",
+          "outputs": [
+            "f6zqjss3b3r20hgvqqkzihjjn7fz214n-openssh-10.5p1"
+          ],
+          "source": {
+            "attr": "openssh",
+            "build": 347176536,
+            "evaluation": 1829922,
+            "kind": "channel",
+            "release": "nixpkgs/nixpkgs-26.11pre1086972.7dd199b0e299/",
+            "rev": "7dd199b0e2993e37b4775ed66b1c291699608c9f"
+          },
+          "version": "10.5p1"
         },
         "python3": {
           "buildIdentity": [
