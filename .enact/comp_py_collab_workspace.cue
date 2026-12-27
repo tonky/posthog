@@ -48,6 +48,8 @@ pipeline: components: {
 		resources:        {cpus: 2, memory_mb: 6144}
 		record_resources: {cpus: 2, memory_mb: 6144}
 		target_scope: {
+			// test_cloud_builder.py: Tailwind reads it to skip folders, no test depends on it.
+			incidental_reads: [".gitignore"]
 			full_component_paths: list.Concat([_pyFullComponentPaths, ["products/canvas/packages/canvas_builder/**", "showcase/scripts/run_collab_pytest.sh"]])
 			placeholder_files: _pyPlaceholderFiles
 			default_target: "products/messaging/backend"
