@@ -766,7 +766,8 @@ package schema
 }
 
 #NotRun: {
-	// Path patterns naming the tests, under this component's roots.
+	// Path patterns naming the tests, under this component's roots (`target_scope.not_run`)
+	// or anywhere in the repository (`tests_not_run`).
 	tests: [...string] & [_, ...]
 	reason: string & =~"\\S"
 }
@@ -846,6 +847,11 @@ package schema
 
 	// Global filesystem cone for sparse checkout and unmapped audit
 	workspace_scope?: #WorkspaceScope
+
+	// Test files no suite of this pipeline knows, and why: another workflow runs them, or
+	// nothing does. `enact check` flags every other test file outside the suites. Leave a
+	// suite's own tests out with its `target_scope.not_run`.
+	tests_not_run?: [...#NotRun]
 
 	// Where a run's services run. "per_run": an enve instance of the run's own, every port
 	// a free one (tasks read ports from ENVE_SERVICE_<NAME>_PORT), so concurrent runs,

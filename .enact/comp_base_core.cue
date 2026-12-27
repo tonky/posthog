@@ -60,6 +60,8 @@ pipeline: components: {
 				"posthog/temporal/**",
 				"posthog/models/**",
 				"posthog/dags/**",
+				// py_repo_invariants owns posthog/test/repo_invariants/** (service-free, wide cone).
+				"posthog/test/repo_invariants/**",
 			]
 			not_run: [
 				{
@@ -74,10 +76,6 @@ pipeline: components: {
 						"posthog/test/test_journeys.py",
 					]
 					reason: "Holds no tests. Pytest collects zero items."
-				},
-				{
-					tests:  ["posthog/test/repo_invariants/**"]
-					reason: "Not run here. Repository invariants require a full checkout."
 				},
 			]
 			fallback: "none"

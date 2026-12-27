@@ -169,6 +169,8 @@ pipeline: components: {
 			".enact/e2e/**",
 			".enact/e2e-frontend-shims/**",
 			"showcase/playwright.enact.config.ts",
+			".enact/vitest/**",
+			"showcase/scripts/build_once.sh",
 			"showcase/scripts/run_e2e_tests.sh",
 			"showcase/scripts/setup_e2e_runner.sh",
 			"showcase/scripts/e2e_npm_native_cache.py",
@@ -235,6 +237,19 @@ pipeline: components: {
 				target_scope: {
 					fallback: "none"
 					tests:    ["playwright/e2e/**/*.spec.ts", "products/*/frontend/e2e/**/*.spec.ts"]
+					not_run: [
+						{
+							tests: [
+								"products/billing/frontend/e2e/billing-usage-api.spec.ts",
+								"products/billing/frontend/e2e/organization-billing-api.spec.ts",
+							]
+							reason: "Opt-in manual billing-service E2E specs gated by RUN_BILLING_E2E (never set by upstream CI)."
+						},
+						{
+							tests: ["playwright/e2e/sql-editor-typing-perf.spec.ts"]
+							reason: "Manual SQL editor performance benchmark gated by RUN_PERF_BENCH (never set by upstream CI)."
+						},
+					]
 					rules: [
 						// The selector can't vouch for a change to itself.
 						{

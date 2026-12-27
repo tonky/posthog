@@ -41,32 +41,55 @@ live_free_port() { python3 "$_LIVE_POSTHOG_PY" free-port --owner-pid "$$"; }
 
 live_pids=()
 live_pid_names=()
+live_forget_pid() { # <pid>
+    local target="$1" idx new_pids=() new_names=()
+    for (( idx = 0; idx < ${#live_pids[@]}; idx++ )); do
+        if [ "${live_pids[$idx]}" != "$target" ]; then
+            new_pids+=("${live_pids[$idx]}")
+            new_names+=("${live_pid_names[$idx]:-}")
+        fi
+    done
+    live_pids=(${new_pids[@]+"${new_pids[@]}"})
+    live_pid_names=(${new_names[@]+"${new_names[@]}"})
+}
 live_stop() {
     local status=$? pid log max_ticks tick any_alive
     if [ "${#live_pids[@]}" -gt 0 ]; then
-        for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
-        # Recording runs need a grace window so Python processes flush ENACT_FOOTPRINT_CORE on SIGTERM;
-        # non-recording runs cap graceful drain at 3s before SIGKILL so Celery/Node don't stall exit for ~40s.
-        if [ -n "${live_recording:-}" ]; then
-            max_ticks=60 # 15s at 0.25s
+        # Ephemeral green non-recording CI runs skip the 3s SIGTERM drain wait (all logs are
+        # flushed once Playwright exits and the VM is discarded immediately after telemetry).
+        # Recording runs always keep the 15s SIGTERM window so ENACT_FOOTPRINT_CORE flushes;
+        # failed and local runs keep the 3s graceful drain so error log tails are preserved.
+        if [ "$status" -eq 0 ] && [ -z "${live_recording:-}" ] \
+            && [ "${GITHUB_ACTIONS:-}" = "true" ] \
+            && [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ] \
+            && [ -z "${ENACT_HOST_CACHE:-}" ]; then
+            for pid in "${live_pids[@]}"; do kill -KILL "$pid" 2>/dev/null || true; done
+            wait 2>/dev/null || true
         else
-            max_ticks=12 # 3s at 0.25s
-        fi
-        for (( tick = 0; tick < max_ticks; tick++ )); do
-            any_alive=0
-            for pid in "${live_pids[@]}"; do
-                if kill -0 "$pid" 2>/dev/null; then
-                    any_alive=1
-                    break
-                fi
+            for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            # Recording runs need a grace window so Python processes flush ENACT_FOOTPRINT_CORE on SIGTERM;
+            # non-recording runs cap graceful drain at 3s before SIGKILL so Celery/Node don't stall exit for ~40s.
+            if [ -n "${live_recording:-}" ]; then
+                max_ticks=60 # 15s at 0.25s
+            else
+                max_ticks=12 # 3s at 0.25s
+            fi
+            for (( tick = 0; tick < max_ticks; tick++ )); do
+                any_alive=0
+                for pid in "${live_pids[@]}"; do
+                    if kill -0 "$pid" 2>/dev/null; then
+                        any_alive=1
+                        break
+                    fi
+                done
+                [ "$any_alive" -eq 0 ] && break
+                sleep 0.25
             done
-            [ "$any_alive" -eq 0 ] && break
-            sleep 0.25
-        done
-        for pid in "${live_pids[@]}"; do
-            kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
-        done
-        wait 2>/dev/null || true
+            for pid in "${live_pids[@]}"; do
+                kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
+            done
+            wait 2>/dev/null || true
+        fi
     fi
     if [ -n "${live_base_env_file:-}" ]; then
         rm -f "$live_base_env_file" 2>/dev/null || true
@@ -88,7 +111,12 @@ live_clone_databases() { # <database>
 
 live_base_env_file=""
 live_db_is_base_clone=0
-live_setup() { # <component> <job> <redis db> <log dir>
+live_setup() { # [--skip-db-clone] <component> <job> <redis db> <log dir>
+    local skip_db_clone=0
+    if [ "${1:-}" = "--skip-db-clone" ]; then
+        skip_db_clone=1
+        shift
+    fi
     local shard_idx="${ENACT_SHARD_INDEX:-1}"
     [[ "$shard_idx" =~ ^[0-9]+$ ]] && [ "$shard_idx" -ge 1 ] || shard_idx=1
     live_worker="$(test_worker_name "$1" "$2" "$shard_idx")"
@@ -98,14 +126,24 @@ live_setup() { # <component> <job> <redis db> <log dir>
     rm -rf "$live_logs" && mkdir -p "$live_logs"
     trap live_stop EXIT
 
-    with_templates live_clone_databases "$live_db"
     # Snapshot only the allowlisted non-secret base-template environment (TEST=1, base
     # CLICKHOUSE_DATABASE, PG*/ENVE_*; no tokens/secrets, no live_record trace vars) to a
     # private 0600 temp file outside the checkout (removed in live_stop) so migrate-pg's
     # cold fallback never drifts the v3 template key or triggers a duplicate pytest bootstrap.
     live_base_env_file="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/enact-live-base-env.XXXXXX")"
     python3 "$_LIVE_POSTHOG_PY" snapshot-base-env --out "$live_base_env_file"
-    live_db_is_base_clone=1
+    live_db_is_base_clone=0
+    if [ "$skip_db_clone" -eq 0 ]; then
+        local _live_tpl_key=""
+        _live_tpl_key="$(current_template_key 2>/dev/null || true)"
+        if [ -n "$_live_tpl_key" ] && uv run --no-sync python "$_LIVE_POSTHOG_PY" prepare-live-persons-only \
+            --repo . --snapshot-root "$SNAPSHOT_ROOT" --live-db "$live_db" --template-key "$_live_tpl_key"; then
+            live_db_is_base_clone=0
+        else
+            with_templates live_clone_databases "$live_db"
+            live_db_is_base_clone=1
+        fi
+    fi
     live_ch=(clickhouse-client --port "${CLICKHOUSE_TCP_PORT:?the env ClickHouse native port}")
     "${live_ch[@]}" -q "DROP DATABASE IF EXISTS ${live_ch_db} SYNC" >/dev/null
     live_clean_ch_keeper
@@ -149,7 +187,7 @@ live_py() { "${live_run[@]}" uv run --no-sync python "$@"; }
 # The topics the job's ClickHouse tables consume and its code produces, under its prefix
 # (create_test_kafka_topics.py's list, unsuffixed as TEST unset names them).
 live_topics() {
-    live_py "$_LIVE_POSTHOG_PY" create-topics
+    live_py "$_LIVE_POSTHOG_PY" create-topics "$@"
 }
 
 # Wait until nothing is connected to <db>; CREATE DATABASE ... TEMPLATE and DROP DATABASE fail
@@ -349,10 +387,15 @@ live_start_celery() {
     live_start celery 0 - "${live_run[@]}" uv run --no-sync python manage.py run_autoreload_celery --type=worker --no-reload
 }
 
-live_start_web() { # <workers>
-    LIVE_TRIES=90 live_start server "$live_web_port" "http://127.0.0.1:$live_web_port" \
+live_start_web_async() { # <workers>
+    live_start_async server \
         "${live_run[@]}" uv run --no-sync python -m granian --interface asgi posthog.asgi:application \
         --host 127.0.0.1 --port "$live_web_port" --workers "$1"
+}
+
+live_start_web() { # <workers>
+    live_start_web_async "$1"
+    live_wait_ready server "$LIVE_LAST_PID" "$live_web_port" "http://127.0.0.1:$live_web_port" 90
 }
 
 # Footprints (ENACT_FOOTPRINT_DIR set, live_footprint.py): the Python processes started from

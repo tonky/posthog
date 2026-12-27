@@ -106,6 +106,7 @@ _pyShardedComponents: [
 	"py_posthog_ai",
 	"py_product_analytics",
 	"py_replay_vision",
+	"py_repo_invariants",
 	"py_revenue_endpoints",
 	"py_review_hog",
 	"py_session_replay",
@@ -213,7 +214,7 @@ pipeline: schema.#Pipeline & {
 			slowdown: 1.25
 			alone: [
 				"dagster", "e2e*", "nodejs*", "mcp", "base_core", "base_temporal*", "ee",
-				"py_batch_exports*", "py_warehouse_sources_catalog",
+				"py_batch_exports*", "py_repo_invariants", "py_warehouse_sources_catalog",
 			]
 		}
 		workers: {
@@ -373,6 +374,7 @@ pipeline: schema.#Pipeline & {
 					"py_posthog_ai",
 					"py_product_analytics",
 					"py_replay_vision",
+					"py_repo_invariants",
 					"py_revenue_endpoints",
 					"py_review_hog",
 					"py_session_replay",

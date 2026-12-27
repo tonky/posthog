@@ -807,6 +807,71 @@ def _validate_routed_apps_sql(apps_sql: str) -> str:
     return ",".join(tokens)
 
 
+def prepare_live_persons_only(
+    *,
+    repo: Path,
+    snapshot_root: Path,
+    live_db: str,
+    template_key: str,
+    env: Mapping[str, str] | None = None,
+    runner: Callable[..., subprocess.CompletedProcess[str]] = _run,
+    query_fn: Callable[..., str] | None = None,
+) -> bool:
+    """Restore only ``<live_db>_persons`` directly from a verified v3 template dump when
+    an exact verified ``live-pg`` snapshot (or cluster template) is already present.
+
+    Skips restoring and cloning ``test_posthog`` in ``live_setup`` since ``live_migrate_pg``
+    immediately drops and replaces ``<live_db>`` from ``live-postgres.dump``. Returns ``False``
+    (fail-closed) whenever the exact ``live-pg`` snapshot or v3 ``persons.dump`` is absent,
+    stale, or corrupt so callers fall back to ``with_templates live_clone_databases``.
+    """
+    e = dict(os.environ if env is None else env)
+    q = query_fn or (lambda db, sql, **kw: pg_query(db, sql, env=kw.pop("env", e), runner=runner, **kw))
+    version_num = int(q("postgres", "SHOW server_version_num").split()[0])
+    pg_major = str(version_num // 10000)
+    pg_key = _lmc.compute_pg_key(repo, template_key, pg_major)
+    tpl = f"posthog_live_template_{pg_key[:12]}"
+    fmt = f"{_lmc.PG_FORMAT_PREFIX}:{pg_key}"
+
+    has_live_pg = pg_template_ready(tpl, fmt, env=e, query_fn=q) or (
+        _lmc.resolve_verified_generation(
+            snapshot_root / "live-v1",
+            _lmc.PG_FORMAT_PREFIX,
+            pg_key,
+            _lmc.PG_REQUIRED_FILES,
+            expected_runtime_tag=f"pg{pg_major}",
+        )
+        is not None
+    )
+    if not has_live_pg:
+        return False
+
+    v3_gen: Path | None = None
+    for v3_root in (snapshot_root / "v3", repo / ".enact" / "state" / "pg-templates" / "v3"):
+        candidate = _lmc.verify_v3_template_generation(v3_root, template_key, pg_major)
+        if candidate is not None:
+            v3_gen = candidate
+            break
+    if v3_gen is None:
+        return False
+
+    persons_db = f"{live_db}_persons"
+    q("postgres", f"DROP DATABASE IF EXISTS {persons_db} WITH (FORCE);")
+    q("postgres", f"CREATE DATABASE {persons_db};")
+    if not _pg_restore(persons_db, str(v3_gen / "persons.dump"), e, runner=runner):
+        try:
+            q("postgres", f"DROP DATABASE IF EXISTS {persons_db} WITH (FORCE);")
+        except Exception:
+            pass
+        return False
+
+    print(
+        f"live_posthog: live-pg exact hit (key={pg_key[:12]}) — restored {persons_db} directly from {v3_gen.name} (skipped test_posthog clone)",
+        file=sys.stderr,
+    )
+    return True
+
+
 def migrate_pg(
     *,
     repo: Path,
@@ -1792,7 +1857,7 @@ def merge_prebuilt_rust_footprint(built_path: Path, out_dir: Path, map_paths: Se
         dst.write_text(json.dumps(doc, separators=(",", ":")), encoding="utf-8")
 
 
-def create_kafka_topics() -> int:
+def create_kafka_topics(extra_topics: Sequence[str] = ()) -> int:
     """Create the live stack's prefixed Kafka topics (runs under uv run --no-sync python)."""
     sys.path.insert(0, str(SCRIPTS_DIR))
     import create_test_kafka_topics as topics  # type: ignore[import-not-found]  # noqa: PLC0415 -- only importable in the uv environment
@@ -1804,7 +1869,12 @@ def create_kafka_topics() -> int:
     prefix = os.environ["KAFKA_PREFIX"]
     admin = AdminClient({"bootstrap.servers": os.environ["KAFKA_HOSTS"]})
     existing = set(admin.list_topics(timeout=30).topics)
-    wanted = sorted({prefix + t for t in set(topics.topic_names()) | topics.listed_topics()} - existing)
+    base_names = set(topics.topic_names()) | topics.listed_topics()
+    for extra in extra_topics:
+        cleaned = extra.strip()
+        if cleaned:
+            base_names.add(cleaned)
+    wanted = sorted({prefix + t for t in base_names} - existing)
     if wanted:
         for future in admin.create_topics(
             [NewTopic(t, num_partitions=1, replication_factor=1) for t in wanted]
@@ -1826,7 +1896,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     sub.add_parser("snapshot-root")
     p_port = sub.add_parser("free-port")
     p_port.add_argument("--owner-pid", type=int, default=None)
-    sub.add_parser("create-topics")
+    p_topics = sub.add_parser("create-topics")
+    p_topics.add_argument(
+        "--extra-topics",
+        default="",
+        help="Comma-separated additional unprefixed topic names to create in the same batch",
+    )
 
     p_e2e = sub.add_parser("e2e-workers")
     p_e2e.add_argument("--shell", action="store_true", help="Emit shell assignments to stdout and log line to stderr")
@@ -1854,6 +1929,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_mig_pg.add_argument("--template-key", required=True)
     p_mig_pg.add_argument("--base-env-file", default=None)
     p_mig_pg.add_argument("--live-db-is-base-clone", action="store_true")
+
+    p_prep_persons = sub.add_parser("prepare-live-persons-only")
+    p_prep_persons.add_argument("--repo", default=".")
+    p_prep_persons.add_argument("--snapshot-root", required=True)
+    p_prep_persons.add_argument("--live-db", required=True)
+    p_prep_persons.add_argument("--template-key", required=True)
 
     p_snap_env = sub.add_parser("snapshot-base-env")
     p_snap_env.add_argument("--out", required=True)
@@ -1893,7 +1974,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.cmd == "create-topics":
-        create_kafka_topics()
+        extras = [t.strip() for t in args.extra_topics.split(",") if t.strip()]
+        create_kafka_topics(extra_topics=extras)
         return 0
 
     if args.cmd == "e2e-workers":
@@ -1931,6 +2013,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "pg-template-ready":
         return 0 if pg_template_ready(args.template_db, args.format_comment) else 1
+
+    if args.cmd == "prepare-live-persons-only":
+        ok = prepare_live_persons_only(
+            repo=Path(args.repo).resolve(),
+            snapshot_root=Path(args.snapshot_root),
+            live_db=args.live_db,
+            template_key=args.template_key,
+        )
+        return 0 if ok else 1
 
     if args.cmd == "snapshot-base-env":
         write_private_base_env(Path(args.out), os.environ)

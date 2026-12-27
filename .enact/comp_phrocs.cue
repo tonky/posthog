@@ -7,7 +7,7 @@ pipeline: components: phrocs: {
 	depends_on:  ["root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
-	watch_paths: ["tools/phrocs/**", ".enact/comp_phrocs.cue", ".enact/env/go/**"]
+	watch_paths: ["tools/phrocs/**", ".enact/comp_phrocs.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]
 	workspace_scope: include: ["tools/phrocs", "showcase/scripts", "bin", ".enact/env/go"]
 	recorder: "trace"
 	target_scope: tests: ["tools/phrocs/**/*_test.go"]

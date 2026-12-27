@@ -5,13 +5,10 @@ package replay
 pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"aiokafka": {modules: ["aiokafka"]}
 	"aioresponses": {modules: ["aioresponses"]}
-	"alembic": {modules: ["alembic"], scripts: ["alembic"]}
-	"antlr4-python3-runtime": {modules: ["antlr4"], scripts: ["pygrun"]}
 	"argcomplete": {modules: ["argcomplete"], scripts: ["activate-global-python-argcomplete", "python-argcomplete-check-easy-install-script", "register-python-argcomplete"]}
 	"ast-serialize": {modules: ["ast_serialize"]}
 	"asttokens": {modules: ["asttokens"]}
 	"asyncstdlib": {modules: ["asyncstdlib"]}
-	"autoevals": {modules: ["autoevals"]}
 	"backoff": {modules: ["backoff"]}
 	"bingads": {modules: ["bingads"]}
 	"black": {modules: ["30fcd23745efe32ce681__mypyc", "_black_version", "black", "blackd", "blib2to3"], scripts: ["black", "blackd"]}
@@ -19,8 +16,6 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"boltons": {modules: ["boltons"]}
 	"boto3-stubs": {modules: ["boto3-stubs"]}
 	"botocore-stubs": {modules: ["botocore-stubs"]}
-	"braintrust": {modules: ["braintrust"], scripts: ["braintrust"]}
-	"braintrust-core": {modules: ["braintrust_core"]}
 	"braintrust-langchain": {modules: ["braintrust_langchain", "tests"]}
 	"browser-cookie3": {modules: ["browser_cookie3"], scripts: ["browser-cookie"]}
 	"cachebox": {modules: ["cachebox"]}
@@ -28,13 +23,11 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"celery-redbeat": {modules: ["redbeat"]}
 	"chdb": {modules: ["adbc_driver_chdb", "chdb", "datastore"]}
 	"chdb-core": {modules: ["_chdb", "chdb"]}
-	"chevron": {modules: ["chevron"], scripts: ["chevron"]}
 	"circular-dict": {modules: ["circular_dict"]}
 	"click-aliases": {modules: ["click_aliases"]}
 	"contourpy": {modules: ["contourpy"]}
 	"courlan": {modules: ["courlan"], scripts: ["courlan"]}
 	"cycler": {modules: ["cycler"]}
-	"dagster": {modules: ["dagster"], scripts: ["dagster", "dagster-daemon"]}
 	"dagster-aws": {modules: ["dagster_aws"]}
 	"dagster-celery": {modules: ["dagster_celery"], scripts: ["dagster-celery"]}
 	"dagster-cloud": {modules: ["dagster_cloud"]}
@@ -44,9 +37,7 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"dagster-docker": {modules: ["dagster_docker"]}
 	"dagster-graphql": {modules: ["dagster_graphql"], scripts: ["dagster-graphql"]}
 	"dagster-k8s": {modules: ["dagster_k8s"]}
-	"dagster-pipes": {modules: ["dagster_pipes"]}
 	"dagster-postgres": {modules: ["dagster_postgres"]}
-	"dagster-shared": {modules: ["dagster_shared"]}
 	"dagster-slack": {modules: ["dagster_slack"]}
 	"dagster-webserver": {modules: ["dagster_webserver"], scripts: ["dagster-webserver", "dagster-webserver-debug"]}
 	"databricks-sdk": {modules: ["databricks"]}
@@ -67,7 +58,6 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"elevenlabs": {modules: ["elevenlabs"]}
 	"et-xmlfile": {modules: ["et_xmlfile"]}
 	"eval-type-backport": {modules: ["eval_type_backport"]}
-	"exceptiongroup": {modules: ["exceptiongroup"]}
 	"executing": {modules: ["executing"]}
 	"face": {modules: ["face"]}
 	"fastavro": {modules: ["fastavro"], scripts: ["fastavro"]}
@@ -101,7 +91,6 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"librt": {modules: ["librt"]}
 	"linkedin-api-client": {modules: ["linkedin_api"]}
 	"llvmlite": {modules: ["llvmlite"]}
-	"mako": {modules: ["mako"], scripts: ["mako-render"]}
 	"marshmallow": {modules: ["marshmallow"]}
 	"matplotlib": {modules: ["matplotlib", "mpl_toolkits", "pylab"]}
 	"matplotlib-inline": {modules: ["matplotlib_inline"]}
@@ -123,7 +112,6 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"phonenumbers": {modules: ["phonenumbers"]}
 	"pixelhog": {modules: ["pixelhog"]}
 	"playwright": {modules: ["playwright"], scripts: ["playwright"]}
-	"polyleven": {modules: ["polyleven", "wheelhouse"]}
 	"posthog-hogland": {modules: ["hogland"]}
 	"prance": {modules: ["docs", "prance", "scripts", "tests"], scripts: ["prance"]}
 	"psycopg2-binary": {modules: ["psycopg2"]}
@@ -141,7 +129,6 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"pyod": {modules: ["pyod"], scripts: ["pyod", "pyod-install-skill"]}
 	"pyparsing": {modules: ["pyparsing"]}
 	"pyroscope-io": {modules: ["pyroscope", "pyroscope_io"]}
-	"python-slugify": {modules: ["slugify"], scripts: ["slugify"]}
 	"python-stdnum": {modules: ["stdnum"]}
 	"python-tds": {modules: ["pytds"]}
 	"pytokens": {modules: ["fd7dcdb10166ebd4db98__mypyc", "pytokens"]}
@@ -151,20 +138,14 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"scrubadub": {modules: ["scrubadub"]}
 	"shellingham": {modules: ["shellingham"]}
 	"snowflake-connector-python": {modules: ["snowflake"], scripts: ["snowflake-dump-certs", "snowflake-dump-ocsp-response", "snowflake-dump-ocsp-response-cache"]}
-	"sseclient-py": {modules: ["sseclient"]}
 	"stack-data": {modules: ["stack_data"]}
 	"stpyv8": {modules: ["STPyV8", "_STPyV8"]}
-	"stripe": {modules: ["stripe"]}
 	"suds-community": {modules: ["suds"]}
-	"tabulate": {modules: ["tabulate"], scripts: ["tabulate"]}
 	"termcolor": {modules: ["termcolor"]}
 	"testcontainers": {modules: ["testcontainers"]}
-	"text-unidecode": {modules: ["text_unidecode"]}
 	"textblob": {modules: ["textblob"]}
 	"thrift": {modules: ["thrift"]}
 	"tld": {modules: ["tld"], scripts: ["update-tld-names"]}
-	"tomli": {modules: ["ddc459050edb75a05942__mypyc", "tomli"]}
-	"toposort": {modules: ["toposort"]}
 	"trafilatura": {modules: ["trafilatura"], scripts: ["trafilatura"]}
 	"traitlets": {modules: ["traitlets"]}
 	"ty": {modules: ["ty"]}
@@ -203,10 +184,8 @@ pipeline: components: "py_posthog_ai": jobs: "test": python_skip: {
 	"ua-parser": {modules: ["ua_parser"]}
 	"ua-parser-builtins": {modules: ["ua_parser_builtins"]}
 	"umap-learn": {modules: ["umap"]}
-	"universal-pathlib": {modules: ["upath"]}
 	"user-agents": {modules: ["user_agents"]}
 	"validators": {modules: ["validators"]}
-	"watchdog": {modules: ["_watchdog_fsevents", "watchdog"], scripts: ["watchmedo"]}
 	"websocket-client": {modules: ["websocket"], scripts: ["wsdump"]}
 	"xgboost": {modules: ["xgboost"]}
 	"yaspin": {modules: ["yaspin"]}

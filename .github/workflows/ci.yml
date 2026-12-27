@@ -218,13 +218,24 @@ jobs:
     name: Detect Affected Components [enact-prefer=ax102;wait=15]
     env:
       ENACT_JOB_SPARSE_CONE: |-
+        .agents
+        .claude
+        .depot/workflows/ci-backend.yml
         .enact
         .enact/e2e
         .enact/e2e-frontend-shims
         .enact/env/e2e
         .enact/env/py
+        .enact/env/py-uv
         .enact/vitest
         .github
+        .github/new-events-schema-targets.txt
+        .github/scripts/check-idor-model-coverage.py
+        .github/scripts/check_touched_typing.py
+        .oxfmtrc.json
+        .semgrep
+        AGENTS.md
+        CLAUDE.md
         bin
         bin/download-mmdb
         common
@@ -234,9 +245,12 @@ jobs:
         ee
         enve
         frontend
+        hog
         infra
+        livestream
         manage.py
         nodejs
+        owners.yaml
         package.json
         packages
         packages/owners-yaml
@@ -251,11 +265,17 @@ jobs:
         products
         proto
         pyproject.toml
+        pytest.ini
+        pytest_boot_gc.py
         rust
+        services
         services/mcp
         showcase
+        showcase/pytest_plugins
         showcase/pytest_plugins/pytest_attested_exclusions.py
+        showcase/scripts
         showcase/scripts/collection_identity.py
+        tools
         tools/hogli
         tools/hogli-commands
         tools/openapi-codegen
@@ -325,11 +345,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -692,7 +712,7 @@ jobs:
           ENACT_PR_NUMBER: ${{ github.event.pull_request.number }}
           ENACT_PR_R2_BUCKET: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != github.event.repository.default_branch) && (secrets.R2_PR_BUCKET || env.R2_PR_BUCKET) || '' }}
           ENACT_SAME_REPO_PR: "true"
-          ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_core\":\"any_declared\",\"base_core-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"base_models\":\"any_declared\",\"base_models-test\":\"any_declared\",\"base_temporal\":\"any_declared\",\"base_temporal-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_ai_observability\":\"any_declared\",\"py_ai_observability-test\":\"any_declared\",\"py_analytics_core\":\"any_declared\",\"py_analytics_core-test\":\"any_declared\",\"py_batch_exports\":\"any_declared\",\"py_batch_exports-test\":\"any_declared\",\"py_batch_exports_temporal\":\"any_declared\",\"py_batch_exports_temporal-test\":\"any_declared\",\"py_cdp\":\"any_declared\",\"py_cdp-test\":\"any_declared\",\"py_collab_workspace\":\"any_declared\",\"py_collab_workspace-test\":\"any_declared\",\"py_conversations\":\"any_declared\",\"py_conversations-test\":\"any_declared\",\"py_customer_analytics\":\"any_declared\",\"py_customer_analytics-test\":\"any_declared\",\"py_data_warehouse\":\"any_declared\",\"py_data_warehouse-test\":\"any_declared\",\"py_engineering_analytics\":\"any_declared\",\"py_engineering_analytics-test\":\"any_declared\",\"py_error_tracking\":\"any_declared\",\"py_error_tracking-test\":\"any_declared\",\"py_experiments\":\"any_declared\",\"py_experiments-test\":\"any_declared\",\"py_exports\":\"any_declared\",\"py_exports-test\":\"any_declared\",\"py_feature_flags\":\"any_declared\",\"py_feature_flags-test\":\"any_declared\",\"py_governance_security\":\"any_declared\",\"py_governance_security-test\":\"any_declared\",\"py_growth\":\"any_declared\",\"py_growth-test\":\"any_declared\",\"py_logs\":\"any_declared\",\"py_logs-test\":\"any_declared\",\"py_marketing_analytics\":\"any_declared\",\"py_marketing_analytics-test\":\"any_declared\",\"py_mcp_and_ai\":\"any_declared\",\"py_mcp_and_ai-test\":\"any_declared\",\"py_observability_alerts\":\"any_declared\",\"py_observability_alerts-test\":\"any_declared\",\"py_platform_products\":\"any_declared\",\"py_platform_products-test\":\"any_declared\",\"py_posthog_ai\":\"any_declared\",\"py_posthog_ai-test\":\"any_declared\",\"py_product_analytics\":\"any_declared\",\"py_product_analytics-test\":\"any_declared\",\"py_replay_vision\":\"any_declared\",\"py_replay_vision-test\":\"any_declared\",\"py_revenue_endpoints\":\"any_declared\",\"py_revenue_endpoints-test\":\"any_declared\",\"py_review_hog\":\"any_declared\",\"py_review_hog-test\":\"any_declared\",\"py_session_replay\":\"any_declared\",\"py_session_replay-test\":\"any_declared\",\"py_signals\":\"any_declared\",\"py_signals-test\":\"any_declared\",\"py_slack_app\":\"any_declared\",\"py_slack_app-test\":\"any_declared\",\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"py_tasks\":\"any_declared\",\"py_tasks-test\":\"any_declared\",\"py_visual_review\":\"any_declared\",\"py_visual_review-test\":\"any_declared\",\"py_warehouse_data\":\"any_declared\",\"py_warehouse_data-test\":\"any_declared\",\"py_warehouse_sources\":\"any_declared\",\"py_warehouse_sources-test\":\"any_declared\",\"py_warehouse_sources_catalog\":\"any_declared\",\"py_warehouse_sources_catalog-test\":\"any_declared\",\"py_web_analytics\":\"any_declared\",\"py_web_analytics-test\":\"any_declared\",\"py_wizard\":\"any_declared\",\"py_wizard-test\":\"any_declared\",\"py_workflows\":\"any_declared\",\"py_workflows-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+          ENACT_SCOPE_RECORDERS_JSON: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_core\":\"any_declared\",\"base_core-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"base_models\":\"any_declared\",\"base_models-test\":\"any_declared\",\"base_temporal\":\"any_declared\",\"base_temporal-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_ai_observability\":\"any_declared\",\"py_ai_observability-test\":\"any_declared\",\"py_analytics_core\":\"any_declared\",\"py_analytics_core-test\":\"any_declared\",\"py_batch_exports\":\"any_declared\",\"py_batch_exports-test\":\"any_declared\",\"py_batch_exports_temporal\":\"any_declared\",\"py_batch_exports_temporal-test\":\"any_declared\",\"py_cdp\":\"any_declared\",\"py_cdp-test\":\"any_declared\",\"py_collab_workspace\":\"any_declared\",\"py_collab_workspace-test\":\"any_declared\",\"py_conversations\":\"any_declared\",\"py_conversations-test\":\"any_declared\",\"py_customer_analytics\":\"any_declared\",\"py_customer_analytics-test\":\"any_declared\",\"py_data_warehouse\":\"any_declared\",\"py_data_warehouse-test\":\"any_declared\",\"py_engineering_analytics\":\"any_declared\",\"py_engineering_analytics-test\":\"any_declared\",\"py_error_tracking\":\"any_declared\",\"py_error_tracking-test\":\"any_declared\",\"py_experiments\":\"any_declared\",\"py_experiments-test\":\"any_declared\",\"py_exports\":\"any_declared\",\"py_exports-test\":\"any_declared\",\"py_feature_flags\":\"any_declared\",\"py_feature_flags-test\":\"any_declared\",\"py_governance_security\":\"any_declared\",\"py_governance_security-test\":\"any_declared\",\"py_growth\":\"any_declared\",\"py_growth-test\":\"any_declared\",\"py_logs\":\"any_declared\",\"py_logs-test\":\"any_declared\",\"py_marketing_analytics\":\"any_declared\",\"py_marketing_analytics-test\":\"any_declared\",\"py_mcp_and_ai\":\"any_declared\",\"py_mcp_and_ai-test\":\"any_declared\",\"py_observability_alerts\":\"any_declared\",\"py_observability_alerts-test\":\"any_declared\",\"py_platform_products\":\"any_declared\",\"py_platform_products-test\":\"any_declared\",\"py_posthog_ai\":\"any_declared\",\"py_posthog_ai-test\":\"any_declared\",\"py_product_analytics\":\"any_declared\",\"py_product_analytics-test\":\"any_declared\",\"py_replay_vision\":\"any_declared\",\"py_replay_vision-test\":\"any_declared\",\"py_repo_invariants\":\"any_declared\",\"py_repo_invariants-test\":\"any_declared\",\"py_revenue_endpoints\":\"any_declared\",\"py_revenue_endpoints-test\":\"any_declared\",\"py_review_hog\":\"any_declared\",\"py_review_hog-test\":\"any_declared\",\"py_session_replay\":\"any_declared\",\"py_session_replay-test\":\"any_declared\",\"py_signals\":\"any_declared\",\"py_signals-test\":\"any_declared\",\"py_slack_app\":\"any_declared\",\"py_slack_app-test\":\"any_declared\",\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"py_tasks\":\"any_declared\",\"py_tasks-test\":\"any_declared\",\"py_visual_review\":\"any_declared\",\"py_visual_review-test\":\"any_declared\",\"py_warehouse_data\":\"any_declared\",\"py_warehouse_data-test\":\"any_declared\",\"py_warehouse_sources\":\"any_declared\",\"py_warehouse_sources-test\":\"any_declared\",\"py_warehouse_sources_catalog\":\"any_declared\",\"py_warehouse_sources_catalog-test\":\"any_declared\",\"py_web_analytics\":\"any_declared\",\"py_web_analytics-test\":\"any_declared\",\"py_wizard\":\"any_declared\",\"py_wizard-test\":\"any_declared\",\"py_workflows\":\"any_declared\",\"py_workflows-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
           ENACT_WORKFLOW_ID: .github/workflows/ci.yml
           GH_TOKEN: ${{ github.token }}
     - name: Verify Pinned Cache [GeoLite2 City MMDB database]
@@ -879,7 +899,7 @@ jobs:
         ENACT_EVENT_BEFORE: ${{ github.event.before }}
         ENACT_FORCE_NO_CACHE: ${{ inputs.no_cache == 'true' || vars.ENACT_NO_CACHE == 'true' || contains(github.event.pull_request.title, '[no-cache]') || contains(github.event.pull_request.body, '[no-cache]') || contains(github.event.pull_request.labels.*.name, 'no-cache') }}
         ENACT_FORCE_RERUN: ${{ contains(github.event.pull_request.title, '[rerun]') || contains(github.event.pull_request.body, '[rerun]') || contains(github.event.pull_request.labels.*.name, 'rerun') }}
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7\",\"x86_64-linux\":\"sha256:ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f\",\"x86_64-linux\":\"sha256:3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597\"}"
         ENACT_GATE_HEAD_REPOSITORY_ID: ${{ github.event.pull_request.head.repo.id || github.repository_id }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_INPUT_ALL: ${{ inputs.all }}
@@ -1158,11 +1178,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1549,7 +1569,7 @@ jobs:
         fi
         echo "enact-gate: all required stages passed"
       env:
-        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7\",\"x86_64-linux\":\"sha256:ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095\"}"
+        ENACT_GATE_BINARY_DIGESTS_JSON: "{\"aarch64-linux\":\"sha256:6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f\",\"x86_64-linux\":\"sha256:3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597\"}"
         ENACT_GATE_DETECT_RESULT: ${{ needs.detect.result }}
         ENACT_GATE_EMPTY_PLAN: ${{ needs.detect.outputs.empty_plan }}
         ENACT_GATE_EXPECTED: ${{ needs.detect.outputs.gate_expected }}
@@ -1560,7 +1580,7 @@ jobs:
         ENACT_GATE_PACKED_MEMBERS: ${{ needs.detect.outputs.gate_packed_members }}
         ENACT_GATE_REPOSITORY_ID: ${{ github.repository_id }}
         ENACT_GATE_REQUIRE_FOOTPRINTS: ${{ ((github.event_name == 'push' && github.ref_name == 'onboard' || github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref != 'onboard' || github.event_name == 'workflow_dispatch' && inputs.warm_reach == 'true' && inputs.control_pin_required != 'true' && github.ref_name == 'onboard') && needs.detect.outputs.dev_record_mode != 'off') && 'true' || 'false' }}
-        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_core\":\"any_declared\",\"base_core-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"base_models\":\"any_declared\",\"base_models-test\":\"any_declared\",\"base_temporal\":\"any_declared\",\"base_temporal-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_ai_observability\":\"any_declared\",\"py_ai_observability-test\":\"any_declared\",\"py_analytics_core\":\"any_declared\",\"py_analytics_core-test\":\"any_declared\",\"py_batch_exports\":\"any_declared\",\"py_batch_exports-test\":\"any_declared\",\"py_batch_exports_temporal\":\"any_declared\",\"py_batch_exports_temporal-test\":\"any_declared\",\"py_cdp\":\"any_declared\",\"py_cdp-test\":\"any_declared\",\"py_collab_workspace\":\"any_declared\",\"py_collab_workspace-test\":\"any_declared\",\"py_conversations\":\"any_declared\",\"py_conversations-test\":\"any_declared\",\"py_customer_analytics\":\"any_declared\",\"py_customer_analytics-test\":\"any_declared\",\"py_data_warehouse\":\"any_declared\",\"py_data_warehouse-test\":\"any_declared\",\"py_engineering_analytics\":\"any_declared\",\"py_engineering_analytics-test\":\"any_declared\",\"py_error_tracking\":\"any_declared\",\"py_error_tracking-test\":\"any_declared\",\"py_experiments\":\"any_declared\",\"py_experiments-test\":\"any_declared\",\"py_exports\":\"any_declared\",\"py_exports-test\":\"any_declared\",\"py_feature_flags\":\"any_declared\",\"py_feature_flags-test\":\"any_declared\",\"py_governance_security\":\"any_declared\",\"py_governance_security-test\":\"any_declared\",\"py_growth\":\"any_declared\",\"py_growth-test\":\"any_declared\",\"py_logs\":\"any_declared\",\"py_logs-test\":\"any_declared\",\"py_marketing_analytics\":\"any_declared\",\"py_marketing_analytics-test\":\"any_declared\",\"py_mcp_and_ai\":\"any_declared\",\"py_mcp_and_ai-test\":\"any_declared\",\"py_observability_alerts\":\"any_declared\",\"py_observability_alerts-test\":\"any_declared\",\"py_platform_products\":\"any_declared\",\"py_platform_products-test\":\"any_declared\",\"py_posthog_ai\":\"any_declared\",\"py_posthog_ai-test\":\"any_declared\",\"py_product_analytics\":\"any_declared\",\"py_product_analytics-test\":\"any_declared\",\"py_replay_vision\":\"any_declared\",\"py_replay_vision-test\":\"any_declared\",\"py_revenue_endpoints\":\"any_declared\",\"py_revenue_endpoints-test\":\"any_declared\",\"py_review_hog\":\"any_declared\",\"py_review_hog-test\":\"any_declared\",\"py_session_replay\":\"any_declared\",\"py_session_replay-test\":\"any_declared\",\"py_signals\":\"any_declared\",\"py_signals-test\":\"any_declared\",\"py_slack_app\":\"any_declared\",\"py_slack_app-test\":\"any_declared\",\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"py_tasks\":\"any_declared\",\"py_tasks-test\":\"any_declared\",\"py_visual_review\":\"any_declared\",\"py_visual_review-test\":\"any_declared\",\"py_warehouse_data\":\"any_declared\",\"py_warehouse_data-test\":\"any_declared\",\"py_warehouse_sources\":\"any_declared\",\"py_warehouse_sources-test\":\"any_declared\",\"py_warehouse_sources_catalog\":\"any_declared\",\"py_warehouse_sources_catalog-test\":\"any_declared\",\"py_web_analytics\":\"any_declared\",\"py_web_analytics-test\":\"any_declared\",\"py_wizard\":\"any_declared\",\"py_wizard-test\":\"any_declared\",\"py_workflows\":\"any_declared\",\"py_workflows-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
+        ENACT_GATE_SCOPE_RECORDERS: "{\"agent\":[\"enact-node\",\"enact-trace\"],\"agent-test\":[\"enact-node\",\"enact-trace\"],\"agent_proxy\":[\"enact-trace\"],\"agent_proxy-test\":[\"enact-trace\"],\"base_api\":\"any_declared\",\"base_api-test\":\"any_declared\",\"base_core\":\"any_declared\",\"base_core-test\":\"any_declared\",\"base_hogql\":\"any_declared\",\"base_hogql-test\":\"any_declared\",\"base_models\":\"any_declared\",\"base_models-test\":\"any_declared\",\"base_temporal\":\"any_declared\",\"base_temporal-test\":\"any_declared\",\"credentials_service\":[\"enact-trace\"],\"credentials_service-test\":[\"enact-trace\"],\"dagster\":\"any_declared\",\"dagster-test\":\"any_declared\",\"ee\":\"any_declared\",\"ee-test\":\"any_declared\",\"egress_proxy\":[\"enact-trace\"],\"egress_proxy-test\":[\"enact-trace\"],\"frontend\":[\"enact-node\",\"enact-trace\"],\"frontend-test\":[\"enact-node\",\"enact-trace\"],\"hogvm\":[\"enact-trace\"],\"hogvm-test\":[\"enact-trace\"],\"mcp\":[\"enact-node\",\"enact-trace\"],\"mcp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_base\":[\"enact-node\",\"enact-trace\"],\"nodejs_base-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog\":[\"enact-node\",\"enact-trace\"],\"nodejs_cdp_quarantine_hog-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core\":[\"enact-node\",\"enact-trace\"],\"nodejs_ingestion_core-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs\":[\"enact-node\",\"enact-trace\"],\"nodejs_logs-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay\":[\"enact-node\",\"enact-trace\"],\"nodejs_replay-test\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers\":[\"enact-node\",\"enact-trace\"],\"nodejs_servers-test\":[\"enact-node\",\"enact-trace\"],\"oauth_proxy\":[\"enact-trace\"],\"oauth_proxy-test\":[\"enact-trace\"],\"openapi_codegen\":[\"enact-trace\"],\"openapi_codegen-test\":[\"enact-trace\"],\"phrocs\":[\"enact-trace\"],\"phrocs-test\":[\"enact-trace\"],\"py_ai_observability\":\"any_declared\",\"py_ai_observability-test\":\"any_declared\",\"py_analytics_core\":\"any_declared\",\"py_analytics_core-test\":\"any_declared\",\"py_batch_exports\":\"any_declared\",\"py_batch_exports-test\":\"any_declared\",\"py_batch_exports_temporal\":\"any_declared\",\"py_batch_exports_temporal-test\":\"any_declared\",\"py_cdp\":\"any_declared\",\"py_cdp-test\":\"any_declared\",\"py_collab_workspace\":\"any_declared\",\"py_collab_workspace-test\":\"any_declared\",\"py_conversations\":\"any_declared\",\"py_conversations-test\":\"any_declared\",\"py_customer_analytics\":\"any_declared\",\"py_customer_analytics-test\":\"any_declared\",\"py_data_warehouse\":\"any_declared\",\"py_data_warehouse-test\":\"any_declared\",\"py_engineering_analytics\":\"any_declared\",\"py_engineering_analytics-test\":\"any_declared\",\"py_error_tracking\":\"any_declared\",\"py_error_tracking-test\":\"any_declared\",\"py_experiments\":\"any_declared\",\"py_experiments-test\":\"any_declared\",\"py_exports\":\"any_declared\",\"py_exports-test\":\"any_declared\",\"py_feature_flags\":\"any_declared\",\"py_feature_flags-test\":\"any_declared\",\"py_governance_security\":\"any_declared\",\"py_governance_security-test\":\"any_declared\",\"py_growth\":\"any_declared\",\"py_growth-test\":\"any_declared\",\"py_logs\":\"any_declared\",\"py_logs-test\":\"any_declared\",\"py_marketing_analytics\":\"any_declared\",\"py_marketing_analytics-test\":\"any_declared\",\"py_mcp_and_ai\":\"any_declared\",\"py_mcp_and_ai-test\":\"any_declared\",\"py_observability_alerts\":\"any_declared\",\"py_observability_alerts-test\":\"any_declared\",\"py_platform_products\":\"any_declared\",\"py_platform_products-test\":\"any_declared\",\"py_posthog_ai\":\"any_declared\",\"py_posthog_ai-test\":\"any_declared\",\"py_product_analytics\":\"any_declared\",\"py_product_analytics-test\":\"any_declared\",\"py_replay_vision\":\"any_declared\",\"py_replay_vision-test\":\"any_declared\",\"py_repo_invariants\":\"any_declared\",\"py_repo_invariants-test\":\"any_declared\",\"py_revenue_endpoints\":\"any_declared\",\"py_revenue_endpoints-test\":\"any_declared\",\"py_review_hog\":\"any_declared\",\"py_review_hog-test\":\"any_declared\",\"py_session_replay\":\"any_declared\",\"py_session_replay-test\":\"any_declared\",\"py_signals\":\"any_declared\",\"py_signals-test\":\"any_declared\",\"py_slack_app\":\"any_declared\",\"py_slack_app-test\":\"any_declared\",\"py_surveys\":\"any_declared\",\"py_surveys-test\":\"any_declared\",\"py_tasks\":\"any_declared\",\"py_tasks-test\":\"any_declared\",\"py_visual_review\":\"any_declared\",\"py_visual_review-test\":\"any_declared\",\"py_warehouse_data\":\"any_declared\",\"py_warehouse_data-test\":\"any_declared\",\"py_warehouse_sources\":\"any_declared\",\"py_warehouse_sources-test\":\"any_declared\",\"py_warehouse_sources_catalog\":\"any_declared\",\"py_warehouse_sources_catalog-test\":\"any_declared\",\"py_web_analytics\":\"any_declared\",\"py_web_analytics-test\":\"any_declared\",\"py_wizard\":\"any_declared\",\"py_wizard-test\":\"any_declared\",\"py_workflows\":\"any_declared\",\"py_workflows-test\":\"any_declared\",\"quill\":[\"enact-node\",\"enact-trace\"],\"quill-test\":[\"enact-node\",\"enact-trace\"],\"replay_shared\":[\"enact-trace\"],\"replay_shared-test\":[\"enact-trace\"],\"stripe_mock\":[\"enact-trace\"],\"stripe_mock-test\":[\"enact-trace\"],\"warehouse_sources\":\"any_declared\",\"warehouse_sources-test\":\"any_declared\"}"
         ENACT_GATE_SCOPE_SUITES: ${{ needs.detect.outputs.recording_scope_suites || '{}' }}
         ENACT_GATE_STAGE_0_RESULT: ${{ needs.preflight.result }}
         ENACT_GATE_STAGE_10_RESULT: ${{ needs.test-built-test_db--template.result }}
@@ -1646,11 +1666,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2042,11 +2062,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2210,11 +2230,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2356,11 +2376,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2937,6 +2957,25 @@ jobs:
           .enact/env/py-full
           nodejs/src/logs/parity/fixtures/modules
           services/mcp/src/generated/served-skills.json
+          services/mcp/src/templates/sections
+          services
+          tools
+          livestream
+          hog
+          .agents
+          .claude
+          .semgrep
+          .github/scripts/check_touched_typing.py
+          .github/scripts/check-idor-model-coverage.py
+          .github/new-events-schema-targets.txt
+          .depot/workflows/ci-backend.yml
+          pytest.ini
+          pytest_boot_gc.py
+          AGENTS.md
+          CLAUDE.md
+          .oxfmtrc.json
+          owners.yaml
+          .enact/env/py-uv
           packages/agent/packages/harness/src/extensions/local-tools
           packages/agent/packages/harness/src/extensions/task-system-prompt
           packages/agent/packages/agent/src/server/launch
@@ -2945,15 +2984,13 @@ jobs:
           services/stripe-app/stripe-app.json
           frontend/public
           services/stripe-mock
-          .enact/env/py-uv
           rust/persons_migrations
           products/warehouse_sources
-          pytest_boot_gc.py
           showcase/scripts/setup_python.sh
           products/tasks/services/egress-proxy
           .enact/env/go
           .enact/comp_egress_proxy.cue
-          livestream
+          showcase/scripts/run_go_tests.sh
           .enact/comp_livestream.cue
           tools/phrocs
           .enact/comp_phrocs.cue
@@ -3005,11 +3042,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e5c7ed0880c96b32c41d70c1c849b7227855570bcf7295ccbc19768349783dc7"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
-          *) P=linux-x86_64; S_enact="ec9a9ccc6112800a6e66eb693c6a921ba12d334b1fa8a8da7e833a85e8460095"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="6fbbd2e45a6a5d6c8aa9925bed280728880f22a3110ce1d8382d226140be2e0f"; S_enve="fe216b0ee98cf8c9a8f210f190396acaee69d6800854d405a6aedddac68ba365"; S_loader="6053338c3e92150bc7c3beb7852b6ec5af588cdd184994283bcf79c3af4f591d" ;;
+          *) P=linux-x86_64; S_enact="3e4d07de12f4cb5451e3f547e8a34ed79598135bb1babb8dc752464540b58597"; S_enve="914982c5aeaf561f9a7ef24f08b38b05a762b8c541c7744c7e4100b86708522a"; S_loader="23a9d2bfa1088a90f323d87d28569b515b250ac90bfb48c542fdcc924d041160" ;;
         esac
         C_enact="cd42f80b9a98"
-        tag="v0.1.0-dev.66"
+        tag="v0.1.0-dev.68"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

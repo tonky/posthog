@@ -21,6 +21,10 @@ EXACT_EXCLUDED_NODEIDS: frozenset[str] = frozenset(
         "posthog/clickhouse/test/test_cluster.py::test_lightweight_delete",
         "products/cdp/backend/test/test_destination_debug_logs.py::TestDestinationDebugLogs::test_deletes_from_aux_data_table_on_the_local_node_when_topology_collapses",
         "posthog/clickhouse/test/test_schema.py::test_events_json_table_uses_dedicated_kafka_consumer_group",
+        # Reads upstream .github/workflows/ci-python.yml jobs.changes filter, replaced by Enact workflows on onboard.
+        "posthog/test/repo_invariants/test_generated_files_are_registered.py::test_every_output_reaches_the_drift_check",
+        # Compares import wall time with a 100 ms limit, so a busy shared runner fails it.
+        "posthog/test/repo_invariants/test_startup_import_budget.py::test_no_new_heavy_imports_at_setup",
     }
 )
 

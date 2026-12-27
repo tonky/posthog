@@ -8,7 +8,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"ast-serialize": {modules: ["ast_serialize"]}
 	"asttokens": {modules: ["asttokens"]}
 	"asyncstdlib": {modules: ["asyncstdlib"]}
-	"autoevals": {modules: ["autoevals"]}
 	"backoff": {modules: ["backoff"]}
 	"bingads": {modules: ["bingads"]}
 	"black": {modules: ["30fcd23745efe32ce681__mypyc", "_black_version", "black", "blackd", "blib2to3"], scripts: ["black", "blackd"]}
@@ -16,8 +15,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"boltons": {modules: ["boltons"]}
 	"boto3-stubs": {modules: ["boto3-stubs"]}
 	"botocore-stubs": {modules: ["botocore-stubs"]}
-	"braintrust": {modules: ["braintrust"], scripts: ["braintrust"]}
-	"braintrust-core": {modules: ["braintrust_core"]}
 	"braintrust-langchain": {modules: ["braintrust_langchain", "tests"]}
 	"browser-cookie3": {modules: ["browser_cookie3"], scripts: ["browser-cookie"]}
 	"cachebox": {modules: ["cachebox"]}
@@ -25,7 +22,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"celery-redbeat": {modules: ["redbeat"]}
 	"chdb": {modules: ["adbc_driver_chdb", "chdb", "datastore"]}
 	"chdb-core": {modules: ["_chdb", "chdb"]}
-	"chevron": {modules: ["chevron"], scripts: ["chevron"]}
 	"circular-dict": {modules: ["circular_dict"]}
 	"click-aliases": {modules: ["click_aliases"]}
 	"contourpy": {modules: ["contourpy"]}
@@ -59,7 +55,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"elevenlabs": {modules: ["elevenlabs"]}
 	"et-xmlfile": {modules: ["et_xmlfile"]}
 	"eval-type-backport": {modules: ["eval_type_backport"]}
-	"exceptiongroup": {modules: ["exceptiongroup"]}
 	"executing": {modules: ["executing"]}
 	"face": {modules: ["face"]}
 	"fastavro": {modules: ["fastavro"], scripts: ["fastavro"]}
@@ -113,7 +108,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"phonenumbers": {modules: ["phonenumbers"]}
 	"pixelhog": {modules: ["pixelhog"]}
 	"playwright": {modules: ["playwright"], scripts: ["playwright"]}
-	"polyleven": {modules: ["polyleven", "wheelhouse"]}
 	"posthog-hogland": {modules: ["hogland"]}
 	"prance": {modules: ["docs", "prance", "scripts", "tests"], scripts: ["prance"]}
 	"ptyprocess": {modules: ["ptyprocess"]}
@@ -130,7 +124,6 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"pyod": {modules: ["pyod"], scripts: ["pyod", "pyod-install-skill"]}
 	"pyparsing": {modules: ["pyparsing"]}
 	"pyroscope-io": {modules: ["pyroscope", "pyroscope_io"]}
-	"python-slugify": {modules: ["slugify"], scripts: ["slugify"]}
 	"python-stdnum": {modules: ["stdnum"]}
 	"python-tds": {modules: ["pytds"]}
 	"pytokens": {modules: ["fd7dcdb10166ebd4db98__mypyc", "pytokens"]}
@@ -140,13 +133,11 @@ pipeline: components: "py_warehouse_data": jobs: "test": python_skip: {
 	"scrubadub": {modules: ["scrubadub"]}
 	"shellingham": {modules: ["shellingham"]}
 	"snowflake-connector-python": {modules: ["snowflake"], scripts: ["snowflake-dump-certs", "snowflake-dump-ocsp-response", "snowflake-dump-ocsp-response-cache"]}
-	"sseclient-py": {modules: ["sseclient"]}
 	"stack-data": {modules: ["stack_data"]}
 	"stpyv8": {modules: ["STPyV8", "_STPyV8"]}
 	"suds-community": {modules: ["suds"]}
 	"termcolor": {modules: ["termcolor"]}
 	"testcontainers": {modules: ["testcontainers"]}
-	"text-unidecode": {modules: ["text_unidecode"]}
 	"textblob": {modules: ["textblob"]}
 	"thrift": {modules: ["thrift"]}
 	"tld": {modules: ["tld"], scripts: ["update-tld-names"]}

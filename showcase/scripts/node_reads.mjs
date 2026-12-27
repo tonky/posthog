@@ -13,7 +13,7 @@
 //   served   files read from the n8n server's static cache ($N8N_USER_FOLDER/.cache/n8n/public,
 //            relative to it): the server copies the editor's build there as it starts (a
 //            write) and reads it as the browser requests it, so these are the browser's fetches
-// Paths in node_modules and dot directories are no source of the repository's. A process ended
+// Paths in node_modules, .venv, .git and .enact/state are no source of the repository's. A process ended
 // by a signal writes nothing: e2e-footprint.mjs turns a process that started (its `.started`
 // marker) and left no record into an incomplete footprint.
 //
@@ -84,7 +84,12 @@ if (dir && repo) {
         }
         const rel = absolute.slice(root.length)
         const parts = rel.split(path.sep)
-        if (parts.includes('node_modules') || parts.some((part) => part.startsWith('.'))) {
+        // Any other dot directory may hold sources (`.github`): its reads are recorded, and
+        // enact drops what git ignores as the footprint lands.
+        if (
+            ['node_modules', '.git', '.venv'].some((name) => parts.includes(name)) ||
+            (parts[0] === '.enact' && parts[1] === 'state')
+        ) {
             return null
         }
         return parts.join('/')

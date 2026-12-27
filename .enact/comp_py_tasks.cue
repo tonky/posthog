@@ -15,6 +15,7 @@ pipeline: components: {
 		depends_on:       ["py-root", "base_src", "test_db"]
 		watch_paths: [
 			"products/tasks/backend/**",
+			"products/*/skills/**",
 			"packages/agent/packages/agent/src/server/launch/run-policy-cases.json",
 			"packages/agent/packages/agent/src/utils/gateway-routing-cases.json",
 			"packages/agent/agent-shadow/**",
@@ -47,7 +48,6 @@ pipeline: components: {
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
 			placeholder_files: _pyPlaceholderFiles
-			incidental_reads: ["products/*/skills/**"]
 			default_target: "products/tasks/backend"
 			tests: [
 				"products/tasks/backend/**/test_*.py",
