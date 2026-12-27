@@ -39,6 +39,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			placeholder_files: _pyPlaceholderFiles
 			default_target: "products/revenue_analytics/backend"
 			tests: [
 				"products/revenue_analytics/backend/**/test_*.py",

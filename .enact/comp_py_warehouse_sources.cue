@@ -42,6 +42,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 5120}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			placeholder_files: _pyPlaceholderFiles
 			tests: [
 				"products/warehouse_sources/backend/**/test_*.py",
 				"products/warehouse_sources/backend/**/*_test.py",
@@ -58,6 +59,11 @@ pipeline: components: {
 				"products/warehouse_sources/backend/tests/api/test_external_data_source.py",
 				"products/warehouse_sources/backend/tests/api/test_public_source_configs.py",
 				"products/warehouse_sources/backend/tests/api/test_external_data_source_end_to_end.py",
+				// Also call load_all_sources() via SourceRegistry; isolating them into
+				// py_warehouse_sources_catalog keeps the other 241 tests from inheriting ~6,336 source modules.
+				"products/warehouse_sources/backend/temporal/data_imports/sources/common/test/test_aws_auth.py",
+				"products/warehouse_sources/backend/tests/api/test_external_data_schema.py",
+				"products/warehouse_sources/backend/tests/api/test_schema_discovery_executor.py",
 			]
 			not_run: [
 				{

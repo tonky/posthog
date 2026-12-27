@@ -19,6 +19,8 @@ targets relative to that directory). Core's runs are from `.` with `-v`.
     product_pytest.py <target>...
 """
 
+from __future__ import annotations
+
 import json
 import shlex
 import sys
@@ -79,9 +81,11 @@ RETRY_FLAGS = ["--force-reruns", "1", "--reruns-delay", "1"]
 # the repo invariants' job runs its guards once.
 GROUP_FLAGS = {
     "core": RETRY_FLAGS,
+    "core_load_all_sources": RETRY_FLAGS,
     "temporal": RETRY_FLAGS,
     "dags": ["--reruns", "2", "--reruns-delay", "1"],
     "products": ["--tb=short", *RETRY_FLAGS],
+    "products_load_all_sources": ["--tb=short", *RETRY_FLAGS],
 }
 
 # Products that must stay in their own isolated pytest processes from their product directory
@@ -127,6 +131,27 @@ WAREHOUSE_SOURCES_CATALOG_FILES = frozenset(
         "products/warehouse_sources/backend/tests/api/test_external_data_source.py",
         "products/warehouse_sources/backend/tests/api/test_public_source_configs.py",
         "products/warehouse_sources/backend/tests/api/test_external_data_source_end_to_end.py",
+        # Also call load_all_sources() via SourceRegistry; isolating them here keeps the
+        # other 241 py_warehouse_sources tests from inheriting ~6,336 source modules.
+        "products/warehouse_sources/backend/temporal/data_imports/sources/common/test/test_aws_auth.py",
+        "products/warehouse_sources/backend/tests/api/test_external_data_schema.py",
+        "products/warehouse_sources/backend/tests/api/test_schema_discovery_executor.py",
+    }
+)
+
+# Non-warehouse_sources tests that invoke `load_all_sources()` / `load_all_sources_or_raise()`
+# (directly or via `SourceRegistry` / `wizard.tool_catalog.catalog.tool_catalog_json`), importing
+# all ~6,401 `products/warehouse_sources/**` source modules into Python's shared session footprint.
+# Partitioning them into a separate pytest process (`<group>_load_all_sources`) on every run —
+# including whole-directory `@` fallbacks — keeps their ~207 shard neighbours across base_core,
+# py_data_warehouse, and py_wizard free of warehouse-source bleed while keeping every caller's
+# full catalog footprint intact.
+LOAD_ALL_SOURCES_ISOLATED_FILES = frozenset(
+    {
+        "posthog/management/commands/test/test_sync_hog_function_templates.py",
+        "products/data_warehouse/backend/test/test_sql_warehouse_migration.py",
+        "products/data_warehouse/backend/tests/api/test_postgres_warehouse_migration.py",
+        "products/wizard/backend/tests/test_tool_catalog_presentation.py",
     }
 )
 
@@ -143,13 +168,18 @@ def missing_warehouse_sources_catalog_paths(repo_root: Path) -> list[str]:
     return missing
 
 
+def missing_load_all_sources_isolated_paths(repo_root: Path) -> list[str]:
+    """Return any `LOAD_ALL_SOURCES_ISOLATED_FILES` entry missing under `repo_root`."""
+    return [rel_file for rel_file in sorted(LOAD_ALL_SOURCES_ISOLATED_FILES) if not (repo_root / rel_file).is_file()]
+
+
 def _is_warehouse_sources_catalog(target: str) -> bool:
     file_path = target.split("::", 1)[0]
     return file_path in WAREHOUSE_SOURCES_CATALOG_FILES or file_path.startswith(WAREHOUSE_SOURCES_CATALOG_PREFIXES)
 
 
-def group_of(target: str) -> tuple[str, str]:
-    """The target's (group, directory)."""
+def _base_group_of(target: str) -> tuple[str, str]:
+    """The target's unpartitioned `(group, directory)` before `load_all_sources()` isolation."""
     parts = target.split("/")
     if parts[0] == "products" and len(parts) > 3 and parts[2] == "dags":
         return "dags", "."  # ci-dagster.yml: `pytest posthog/dags products/*/dags` from the root
@@ -171,6 +201,14 @@ def group_of(target: str) -> tuple[str, str]:
     if target.split("::", 1)[0] == "posthog/api/test/test_event_definition_python.py":
         return "core_subprocess", "."
     return "core", "."
+
+
+def group_of(target: str) -> tuple[str, str]:
+    """The target's `(group, directory)`, isolating `load_all_sources()` callers into their own process."""
+    group, directory = _base_group_of(target)
+    if target.split("::", 1)[0] in LOAD_ALL_SOURCES_ISOLATED_FILES:
+        return f"{group}_load_all_sources", directory
+    return group, directory
 
 
 def _operand_sort_key(target: str) -> tuple[tuple[str, ...], str, str]:
@@ -269,22 +307,71 @@ def _partition_collision_free(ordered: list[str]) -> list[list[str]]:
     return batches
 
 
-def runs(targets: list[str]) -> list[tuple[str, str, list[str]]]:
+def _isolated_files_under_directory(target: str, repo_root: Path | None) -> list[str]:
+    """Return `LOAD_ALL_SOURCES_ISOLATED_FILES` matched by a whole-directory operand (e.g. `@` fallback)."""
+    if "::" in target:
+        return []
+    norm = target.rstrip("/")
+    if norm.endswith(".py"):
+        return []
+    prefix = "" if norm in ("", ".") else norm + "/"
+    matched = [f for f in sorted(LOAD_ALL_SOURCES_ISOLATED_FILES) if not prefix or f.startswith(prefix)]
+    if repo_root is not None:
+        matched = [f for f in matched if (repo_root / f).is_file()]
+    return matched
+
+
+def _relative_to_dir(path: str, directory: str) -> str:
+    if directory == ".":
+        return path
+    prefix = directory + "/"
+    return path[len(prefix) :] if path.startswith(prefix) else path
+
+
+def runs(targets: list[str], *, repo_root: Path | None = Path(".")) -> list[tuple[str, str, list[str]]]:
     groups: dict[tuple[str, str], list[str]] = {}
+    group_ignores: dict[tuple[str, str], set[str]] = {}
+    # Precompute isolated files covered by any directory operand so operand order (`[d, n]` vs `[n, d]`)
+    # never emits both a whole isolated file and a redundant `file::nodeid` selector.
+    dir_covered_isolated: set[str] = set()
+    dir_isolated_by_target: list[tuple[str, list[str]]] = []
     for target in targets:
-        groups.setdefault(group_of(target), []).append(target)
+        matched = _isolated_files_under_directory(target, repo_root)
+        dir_isolated_by_target.append((target, matched))
+        dir_covered_isolated.update(matched)
+
+    for target, matched in dir_isolated_by_target:
+        file_part = target.split("::", 1)[0]
+        if file_part in dir_covered_isolated:
+            # Covered as a whole file by an ancestor directory operand below; skip redundant file/nodeid.
+            continue
+        key = group_of(target)
+        groups.setdefault(key, []).append(target)
+        for iso in matched:
+            group_ignores.setdefault(key, set()).add(iso)
+
+    for iso in sorted(dir_covered_isolated):
+        iso_key = group_of(iso)
+        groups.setdefault(iso_key, []).append(iso)
     out = []
     for (group, directory), members in groups.items():
         ordered = sorted(members, key=_operand_sort_key)
+        ignores = [f"--ignore={_relative_to_dir(f, directory)}" for f in sorted(group_ignores.get((group, directory), ()))]
+        base_group = group.removesuffix("_load_all_sources")
         if directory == ".":
-            prefix = ["-v", *GROUP_FLAGS.get(group, [])]
-            batches = _partition_collision_free(ordered) if group == "products" else [ordered]
+            prefix = ["-v", *GROUP_FLAGS.get(group, GROUP_FLAGS.get(base_group, [])), *ignores]
+            batches = _partition_collision_free(ordered) if base_group == "products" else [ordered]
             for batch in batches:
                 for chunk in _chunk_targets(batch):
                     out.append((group, directory, [*prefix, *chunk]))
         else:
-            relative = [t[len(directory) + 1 :] for t in ordered]
-            flags = [*script_flags(Path(directory)), *OVERLAY_FLAGS.get(group, []), *RETRY_FLAGS]
+            relative = [_relative_to_dir(t, directory) for t in ordered]
+            flags = [
+                *script_flags(Path(directory)),
+                *OVERLAY_FLAGS.get(group, OVERLAY_FLAGS.get(base_group, [])),
+                *RETRY_FLAGS,
+                *ignores,
+            ]
             for chunk in _chunk_targets(relative):
                 out.append((group, directory, [*flags, *chunk]))
     return out

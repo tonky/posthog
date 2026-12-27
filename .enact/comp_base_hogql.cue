@@ -41,6 +41,7 @@ pipeline: components: {
 		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			placeholder_files: _pyPlaceholderFiles
 			tests: [
 				"posthog/hogql/**/test_*.py",
 				"posthog/hogql/**/*_test.py",

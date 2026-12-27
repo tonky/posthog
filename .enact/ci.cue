@@ -66,6 +66,14 @@ _pyFullComponentPaths: [
 	"showcase/scripts/product_pytest.py",
 ]
 
+// The build's pages that `ensure_needed_files` (run_sharded_pytest.py) creates empty when
+// missing, before pytest starts: a test that read one empty did not read the build.
+_pyPlaceholderFiles: [
+	"frontend/dist/index.html",
+	"frontend/dist/layout.html",
+	"frontend/dist/exporter.html",
+]
+
 _pyShardedComponents: [
 	"base_api",
 	"base_core",
