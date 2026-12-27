@@ -7,7 +7,9 @@ step retries. The plan lives here and not in `product_pytest.py`, whose edits re
 Django suite; execution, recording and reports are `run_sharded_pytest.py`'s. It isn't in
 `showcase/scripts` because hundreds of product tests list that folder.
 
-    tool_pytest.py @<targets file> | <target>...
+    tool_pytest.py [--default-targets '<glob> ...'] @<targets file> | <target>...
+
+A run of the whole suite gets no targets file (a bare `@`): it runs what the globs match.
 """
 
 from __future__ import annotations
@@ -51,6 +53,22 @@ def plan(targets: Sequence[str]) -> list[shared.PlannedRun]:
     return runs
 
 
+def with_default(argv: Sequence[str], root: Path) -> list[str]:
+    """`argv` without `--default-targets`, whose matches replace a bare `@`."""
+    if not argv or argv[0] != "--default-targets":
+        return list(argv)
+    globs, rest = argv[1].split(), list(argv[2:])
+    if rest not in ([], [""], ["@"]):
+        return rest
+    found: set[str] = set()
+    for glob in globs:
+        matches = {p.relative_to(root).as_posix() for p in root.glob(glob)}
+        if not matches:
+            raise ValueError(f"no test matches {glob}")
+        found |= matches
+    return sorted(found)
+
+
 def plugins(env: dict[str, str]) -> list[str]:
     """The shared plugins, with the tools' own exclusion list."""
     return ["tool_exclusions" if p == "pytest_attested_exclusions" else p for p in shared.build_plugins(env)]
@@ -69,7 +87,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if tzdir:
         env["TZDIR"] = tzdir
     try:
-        targets = shared.resolve_targets(list(sys.argv[1:] if argv is None else argv), env, env.get("ENACT_SHARD_INDEX") or "1")
+        args = with_default(sys.argv[1:] if argv is None else argv, root)
+        targets = shared.resolve_targets(args, env, env.get("ENACT_SHARD_INDEX") or "1")
         runs = plan(targets)
     except (shared.TargetResolutionError, ValueError) as exc:
         print(f"✗ tool_pytest.py: {exc}", file=sys.stderr)

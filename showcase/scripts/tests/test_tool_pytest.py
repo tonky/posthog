@@ -1,6 +1,7 @@
 """Unit tests for tool_pytest.py and its exclusion list."""
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -42,6 +43,20 @@ class ToolPytestTests(unittest.TestCase):
     def test_a_target_of_no_tool_is_an_error(self) -> None:
         with self.assertRaisesRegex(ValueError, "posthog/test/test_x.py"):
             tool_pytest.plan(["tools/hogli/tests/test_cli.py", "posthog/test/test_x.py"])
+
+    def test_a_run_of_the_whole_suite_takes_the_default_globs(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("t/test_a.py", "t/sub/test_b.py", "t/helper.py", "bin/test_c.py", "bin/test_not_ours.py"):
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).touch()
+            default = ["--default-targets", "t/**/test_*.py bin/test_c.py"]
+            whole = ["bin/test_c.py", "t/sub/test_b.py", "t/test_a.py"]
+            self.assertEqual(tool_pytest.with_default([*default, "@"], root), whole)
+            self.assertEqual(tool_pytest.with_default([*default, "@list"], root), ["@list"])
+            self.assertEqual(tool_pytest.with_default(["t/test_a.py"], root), ["t/test_a.py"])
+            with self.assertRaisesRegex(ValueError, "gone/test_"):
+                tool_pytest.with_default(["--default-targets", "gone/test_*.py", "@"], root)
 
     def test_the_tools_list_replaces_the_shared_one_and_leaves_it_alone(self) -> None:
         plugins = tool_pytest.plugins({})

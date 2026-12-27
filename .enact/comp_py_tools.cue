@@ -1,5 +1,22 @@
 package replay
 
+import "strings"
+
+// The suite's test files; the runner takes them as its default when the whole suite runs.
+_pyToolsTests: [
+	"tools/hogli/tests/test_*.py",
+	"tools/hogli-commands/hogli_commands/tests/**/test_*.py",
+	"tools/query-performance-ai/query_performance_ai/**/test_*.py",
+	"packages/owners-yaml/tests/test_*.py",
+	"products/stamphog/packages/pr-approval-agent/test_*.py",
+	"common/hogvm/python/test/test_*.py",
+	// The four files upstream names; tests_not_run.cue has the others.
+	"bin/test/test_find_python_dependencies.py",
+	"bin/test/test_semgrep_ratchet.py",
+	"bin/test/test_granian_shared_socket.py",
+	"bin/test/test_granian_preload.py",
+]
+
 // Tests of the repository's own Python tools, one pytest step each in upstream's
 // ci-python.yml (code-quality) and ci-hoglang.yml. They need no service.
 pipeline: components: {
@@ -73,19 +90,7 @@ pipeline: components: {
 				"showcase/scripts/run_sharded_pytest.py",
 			]
 			default_target: "tools/hogli/tests"
-			tests: [
-				"tools/hogli/tests/test_*.py",
-				"tools/hogli-commands/hogli_commands/tests/**/test_*.py",
-				"tools/query-performance-ai/query_performance_ai/**/test_*.py",
-				"packages/owners-yaml/tests/test_*.py",
-				"products/stamphog/packages/pr-approval-agent/test_*.py",
-				"common/hogvm/python/test/test_*.py",
-				// The four files upstream names; tests_not_run.cue has the others.
-				"bin/test/test_find_python_dependencies.py",
-				"bin/test/test_semgrep_ratchet.py",
-				"bin/test/test_granian_shared_socket.py",
-				"bin/test/test_granian_preload.py",
-			]
+			tests: _pyToolsTests
 			not_run: [{
 				tests: ["tools/hogli-commands/hogli_commands/tests/test_preflight_checks.py::TestSemgrepDevex::test_the_scan_runs_the_semgrep_version_ci_pins"]
 				reason: "Reads upstream .github/workflows/ci-security.yaml, which onboard replaces by Enact workflows (attested via tool_exclusions.py)."
@@ -102,7 +107,7 @@ pipeline: components: {
 				]
 			}
 			tasks: [{
-				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py --default-targets '\(strings.Join(_pyToolsTests, " "))' @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services: []
