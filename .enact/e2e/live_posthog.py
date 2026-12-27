@@ -72,6 +72,43 @@ def resolve_snapshot_root(env: Mapping[str, str] | None = None) -> Path:
     return Path(home) / ".cache" / "enact" / "snapshots"
 
 
+def adopt_restored_snapshots(snapshot_root: Path, restored_root: Path) -> list[str]:
+    """Copy the generations CI restored under ``restored_root`` into a host-owned root.
+
+    actions/cache always restores to ``$HOME/.cache/enact/snapshots``. A managed host reads its
+    own ``pg-templates`` instead, so without this a key the host lacks is migrated from zero
+    although its verified copy was just downloaded. Existing keys are never touched, and readers
+    verify the manifest as for any other generation, so a bad copy only falls back to migrating.
+    """
+    adopted: list[str] = []
+    if not restored_root.is_dir() or restored_root.resolve() == snapshot_root.resolve():
+        return adopted
+    for store in ("live-v1", "ch-v1"):
+        source_store = restored_root / store
+        for source in sorted(source_store.iterdir()) if source_store.is_dir() else ():
+            generation = _lmc._parse_pointer(source) if source.is_dir() else None
+            target = snapshot_root / store / source.name
+            if generation is None or target.exists():
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Staged beside the stores, where no reader looks for keys; the rename publishes it whole.
+            stage = Path(tempfile.mkdtemp(prefix=".adopt-", dir=snapshot_root))
+            try:
+                stage.chmod(0o755)
+                shutil.copytree(generation, stage / generation.name)
+                shutil.copyfile(source / _lmc._POINTER_NAME, stage / _lmc._POINTER_NAME)
+                stage.rename(target)
+            except OSError as error:
+                # Another job published the key first, or the copy failed: migrating still works.
+                print(f"live-snapshots: did not adopt {store}/{source.name}: {error}", file=sys.stderr)
+                continue
+            finally:
+                shutil.rmtree(stage, ignore_errors=True)
+            _lmc.touch_generation_activity(target / generation.name)
+            adopted.append(f"{store}/{source.name}")
+    return adopted
+
+
 @contextlib.contextmanager
 def exclusive_file_lock(lock_path: Path) -> Iterator[int]:
     """Acquire an exclusive flock on lock_path with O_CLOEXEC set.
@@ -1958,6 +1995,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_geoip = sub.add_parser("ensure-geoip")
     p_geoip.add_argument("--repo", default=".")
 
+    p_adopt = sub.add_parser("adopt-restored")
+    p_adopt.add_argument("--snapshot-root", required=True)
+    p_adopt.add_argument("--restored-root", default=None)
+
     p_seed = sub.add_parser("seed-snapshots")
     p_seed.add_argument("--repo", default=".")
     p_seed.add_argument("--snapshot-root", default=None)
@@ -2070,6 +2111,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "ensure-geoip":
         ensure_geoip(Path(args.repo).resolve())
+        return 0
+
+    if args.cmd == "adopt-restored":
+        home = os.environ.get("HOME") or os.path.expanduser("~")
+        restored = Path(args.restored_root or Path(home) / ".cache" / "enact" / "snapshots")
+        for name in adopt_restored_snapshots(Path(args.snapshot_root), restored):
+            print(f"live-snapshots: adopted the restored {name}", file=sys.stderr)
         return 0
 
     if args.cmd == "seed-snapshots":

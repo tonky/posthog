@@ -132,6 +132,8 @@ live_setup() { # [--skip-db-clone] <component> <job> <redis db> <log dir>
     # cold fallback never drifts the v3 template key or triggers a duplicate pytest bootstrap.
     live_base_env_file="$(mktemp "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/enact-live-base-env.XXXXXX")"
     python3 "$_LIVE_POSTHOG_PY" snapshot-base-env --out "$live_base_env_file"
+    # A managed host reads its own snapshot root, not the one actions/cache restores to.
+    python3 "$_LIVE_POSTHOG_PY" adopt-restored --snapshot-root "$SNAPSHOT_ROOT" || true
     live_db_is_base_clone=0
     if [ "$skip_db_clone" -eq 0 ]; then
         local _live_tpl_key=""
