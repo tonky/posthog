@@ -2,17 +2,18 @@
 
 import sys
 import tempfile
-import unittest
 from pathlib import Path
 from types import SimpleNamespace
+
+import unittest
 
 SHOWCASE = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(SHOWCASE / d) for d in ("tools", "scripts", "pytest_plugins")]
 
+import tool_pytest  # noqa: E402
+import tool_exclusions  # noqa: E402
 import collection_identity  # noqa: E402
 import pytest_attested_exclusions as shared_exclusions  # noqa: E402
-import tool_exclusions  # noqa: E402
-import tool_pytest  # noqa: E402
 
 
 class ToolPytestTests(unittest.TestCase):
@@ -52,11 +53,23 @@ class ToolPytestTests(unittest.TestCase):
                 (root / name).touch()
             default = ["--default-targets", "t/**/test_*.py bin/test_c.py"]
             whole = ["bin/test_c.py", "t/sub/test_b.py", "t/test_a.py"]
-            self.assertEqual(tool_pytest.with_default([*default, "@"], root), whole)
-            self.assertEqual(tool_pytest.with_default([*default, "@list"], root), ["@list"])
-            self.assertEqual(tool_pytest.with_default(["t/test_a.py"], root), ["t/test_a.py"])
+            self.assertEqual(tool_pytest.with_default([*default, "@"], root, {}), whole)
+            self.assertEqual(tool_pytest.with_default([*default, "@list"], root, {}), ["@list"])
+            self.assertEqual(tool_pytest.with_default(["t/test_a.py"], root, {}), ["t/test_a.py"])
+            listed = root / "list"
+            for env, want in (
+                ({"ENACT_TARGETS_FILE": str(listed)}, ["t/test_a.py"]),
+                ({"ENACT_TARGETS_FILE": "gone"}, None),
+            ):
+                listed.write_text("t/test_a.py\n")
+                args = tool_pytest.with_default([*default, "@"], root, env)
+                if want:
+                    self.assertEqual(tool_pytest.shared.resolve_targets(args, env, "1"), want)
+                else:
+                    with self.assertRaises(tool_pytest.shared.TargetResolutionError):
+                        tool_pytest.shared.resolve_targets(args, env, "1")
             with self.assertRaisesRegex(ValueError, "gone/test_"):
-                tool_pytest.with_default(["--default-targets", "gone/test_*.py", "@"], root)
+                tool_pytest.with_default(["--default-targets", "gone/test_*.py", "@"], root, {})
 
     def test_the_tools_list_replaces_the_shared_one_and_leaves_it_alone(self) -> None:
         plugins = tool_pytest.plugins({})

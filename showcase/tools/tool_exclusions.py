@@ -9,11 +9,11 @@ these tests never load.
 
 from __future__ import annotations
 
-import hashlib
-import importlib.util
-import json
 import os
 import sys
+import json
+import hashlib
+import importlib.util
 from pathlib import Path
 
 POLICY_ID = "posthog-developer-tools"
@@ -51,4 +51,4 @@ def collection_identity() -> str:
 if __name__ == "__main__":
     if os.environ.get("GITHUB_ACTIONS") is None:
         sys.exit("tool_exclusions: GITHUB_ACTIONS is unset, so the recorded identity would differ")
-    print(collection_identity())
+    print(collection_identity())  # noqa: T201

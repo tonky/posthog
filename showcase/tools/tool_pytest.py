@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -53,12 +53,13 @@ def plan(targets: Sequence[str]) -> list[shared.PlannedRun]:
     return runs
 
 
-def with_default(argv: Sequence[str], root: Path) -> list[str]:
-    """`argv` without `--default-targets`, whose matches replace a bare `@`."""
+def with_default(argv: Sequence[str], root: Path, env: Mapping[str, str]) -> list[str]:
+    """`argv` without `--default-targets`, whose matches replace a bare `@` that no
+    `ENACT_TARGETS_FILE` stands for: a shard given a list never runs the whole suite."""
     if not argv or argv[0] != "--default-targets":
         return list(argv)
     globs, rest = argv[1].split(), list(argv[2:])
-    if rest not in ([], [""], ["@"]):
+    if rest not in ([], [""], ["@"]) or env.get("ENACT_TARGETS_FILE"):
         return rest
     found: set[str] = set()
     for glob in globs:
@@ -67,6 +68,17 @@ def with_default(argv: Sequence[str], root: Path) -> list[str]:
             raise ValueError(f"no test matches {glob}")
         found |= matches
     return sorted(found)
+
+
+def system_cp_dir(root: Path) -> Path:
+    """A folder holding only macOS's own `cp`: hogli's tests clone files with `cp -c`, which
+    the GNU `cp` of our environment lacks."""
+    folder = root / ".enact" / "state" / "macos-bin"
+    folder.mkdir(parents=True, exist_ok=True)
+    link = folder / "cp"
+    if not link.is_symlink():
+        link.symlink_to("/bin/cp")
+    return folder
 
 
 def plugins(env: dict[str, str]) -> list[str]:
@@ -79,6 +91,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     env = dict(os.environ)
     env.pop("LD_PRELOAD", None)
     env["PATH"] = f"{root / 'bin'}:{env.get('PATH', '')}"
+    if sys.platform == "darwin":
+        env["PATH"] = f"{system_cp_dir(root)}:{env['PATH']}"
     env["PYTHONPATH"] = f"{shared.build_pythonpath(root, env)}:{root / 'showcase' / 'tools'}"
     env["POSTHOG_REPO_ROOT"] = str(root)
     env.setdefault("ENACT_REPLAY_RESULTS", str(root / ".enact" / "state" / "pytest"))
@@ -87,11 +101,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if tzdir:
         env["TZDIR"] = tzdir
     try:
-        args = with_default(sys.argv[1:] if argv is None else argv, root)
+        args = with_default(sys.argv[1:] if argv is None else argv, root, env)
         targets = shared.resolve_targets(args, env, env.get("ENACT_SHARD_INDEX") or "1")
         runs = plan(targets)
     except (shared.TargetResolutionError, ValueError) as exc:
-        print(f"✗ tool_pytest.py: {exc}", file=sys.stderr)
+        print(f"✗ tool_pytest.py: {exc}", file=sys.stderr)  # noqa: T201
         return 1
     shared.clamp_stack_rlimit()
     return shared.execute_planned_runs(
