@@ -42,6 +42,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 5120}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
+			placeholder_files: _pyPlaceholderFiles
 			tests: [
 				"products/warehouse_sources/backend/**/test_*.py",
 				"products/warehouse_sources/backend/**/*_test.py",

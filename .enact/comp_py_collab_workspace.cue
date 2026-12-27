@@ -49,6 +49,7 @@ pipeline: components: {
 		record_resources: {cpus: 2, memory_mb: 6144}
 		target_scope: {
 			full_component_paths: list.Concat([_pyFullComponentPaths, ["products/canvas/packages/canvas_builder/**", "showcase/scripts/run_collab_pytest.sh"]])
+			placeholder_files: _pyPlaceholderFiles
 			default_target: "products/messaging/backend"
 			tests: [
 				"products/messaging/backend/**/test_*.py",

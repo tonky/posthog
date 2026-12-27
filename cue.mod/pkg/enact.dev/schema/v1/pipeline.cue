@@ -733,6 +733,12 @@ package schema
 	// the read as REACH_UNDECLARED_INPUT and a change to it alone doesn't select the
 	// suite's untraced tests.
 	incidental_reads?: [...string]
+	// Literal paths of files in other jobs' `outputs` that the suite's setup creates empty
+	// when missing, before any test starts, and that nothing in the suite writes again
+	// (`touch frontend/dist/index.html`). A test that read one empty saw that placeholder,
+	// not the build: edits to the build's sources don't select it by that read. Declare a
+	// file only when the setup is fixed; any content found there still selects.
+	placeholder_files?: [...string]
 	// Shard partitioning order: "balanced" (LPT greedy bin-packing) or "contiguous"
 	// (contiguous min-max block partitioning that preserves test declaration order).
 	shard_order?: #ShardOrder
