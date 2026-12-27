@@ -134,6 +134,26 @@ package schema
 	// dependencies only they need) out of the install, and the `pytest_py_skip_guard`
 	// recorder fails a run that imports, probes or executes one.
 	python_skip?: [string]: #PythonSkip
+	// Optional alternative placement shape evaluated after the baseline fleet schedule is
+	// computed (leaf jobs only). Adopted only when it fits on `worker` without displacing
+	// other jobs, finishes no later than the baseline plan, and strictly reduces allocated
+	// vCPU-minutes.
+	alternative_shape?: #AlternativeShape
+}
+
+// Opt-in alternative execution shape for a leaf job evaluated against the finished
+// baseline schedule without pinning or displacing other jobs.
+#AlternativeShape: {
+	worker:    string & !=""
+	shards:    int & >0
+	resources: #ResourceSpec
+	// Measured full-suite execution duration (seconds, excluding CI runner setup overhead,
+	// which is charged once per shard from `worker.setup_overhead_sec`). Required unless
+	// enough own-shape history runs exist; omitted with no history refuses the alternative.
+	duration_sec?: number & >0
+	// Optional fixed in-job startup (seconds, e.g. service boot) kept unscaled when a
+	// partial selection scales `duration_sec` by known per-target weights.
+	startup_sec?: number & >=0
 }
 
 // What a skipped Python distribution provides, so a run can recognize a use of it.
