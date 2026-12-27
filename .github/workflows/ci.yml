@@ -2957,6 +2957,7 @@ jobs:
           .enact/env/py-full
           nodejs/src/logs/parity/fixtures/modules
           services/mcp/src/generated/served-skills.json
+          services/mcp/src/templates/sections
           services
           tools
           livestream

@@ -18,6 +18,8 @@ pipeline: components: {
 		watch_paths: [
 			"products/posthog_ai/backend/**",
 			"products/*/skills/**",
+			// test_schema_columns.py checks the field names this document teaches.
+			"services/mcp/src/templates/sections/schema-discovery.md",
 			"showcase/scripts/run_sharded_pytest.sh",
 			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_sharded_pytest.py",
@@ -31,6 +33,7 @@ pipeline: components: {
 			"tools/hogli", "tools/hogli-commands",
 			"frontend/src/products.json", "frontend/src/queries/schema.json",
 			"services/mcp/schema",
+			"services/mcp/src/templates/sections",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"docker", "infra", "showcase/scripts", "showcase/pytest_plugins", "bin",
 			".enact/env/py", ".enact/env/py-temporal",
