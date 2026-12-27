@@ -44,10 +44,9 @@ pipeline: components: {
 			".github/actions/semgrep-ci/action.yml",
 			"products/desktop/AGENT_APPROVALS.md",
 			"products/visual_review/AGENT_APPROVALS.md",
-			"showcase/scripts/run_sharded_pytest.sh",
-			"showcase/scripts/compiled_modules.py",
+			"showcase/tools/tool_pytest.py",
+			"showcase/tools/tool_exclusions.py",
 			"showcase/scripts/run_sharded_pytest.py",
-			"showcase/scripts/product_pytest.py",
 			"showcase/pytest_plugins/**",
 			".enact/comp_py_tools.cue",
 		]
@@ -60,7 +59,7 @@ pipeline: components: {
 			"hogli.yaml", "owners.yaml",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"pytest.ini", "pytest_boot_gc.py",
-			"showcase/scripts", "showcase/pytest_plugins", ".enact/env/py-uv",
+			"showcase/scripts", "showcase/tools", "showcase/pytest_plugins", ".enact/env/py-uv",
 		]
 		recorder:   "own"
 		shards:     1
@@ -68,9 +67,12 @@ pipeline: components: {
 		resources: {cpus: 2.0, memory_mb: 4096}
 		record_resources: {cpus: 2.0, memory_mb: 4096}
 		target_scope: {
-			full_component_paths: _pyFullComponentPaths
-			placeholder_files:    _pyPlaceholderFiles
-			default_target:       "tools/hogli/tests"
+			full_component_paths: [
+				"showcase/tools/tool_pytest.py",
+				"showcase/tools/tool_exclusions.py",
+				"showcase/scripts/run_sharded_pytest.py",
+			]
+			default_target: "tools/hogli/tests"
 			tests: [
 				"tools/hogli/tests/test_*.py",
 				"tools/hogli-commands/hogli_commands/tests/**/test_*.py",
@@ -86,14 +88,24 @@ pipeline: components: {
 			]
 			not_run: [{
 				tests: ["tools/hogli-commands/hogli_commands/tests/test_preflight_checks.py::TestSemgrepDevex::test_the_scan_runs_the_semgrep_version_ci_pins"]
-				reason: "Reads upstream .github/workflows/ci-security.yaml, which onboard replaces by Enact workflows (attested via pytest_attested_exclusions.py)."
+				reason: "Reads upstream .github/workflows/ci-security.yaml, which onboard replaces by Enact workflows (attested via tool_exclusions.py)."
 			}]
 			fallback: "none"
 		}
 		jobs: test: {
 			pr_pass_reuse: true
+			collection_identity: {
+				command: "python3 showcase/scripts/collection_identity.py --exclusions showcase/tools/tool_exclusions.py"
+				inputs: [
+					"posthog/conftest.py",
+					"posthog/cloud_utils.py",
+					"showcase/scripts/collection_identity.py",
+					"showcase/tools/tool_exclusions.py",
+					"showcase/pytest_plugins/pytest_attested_exclusions.py",
+				]
+			}
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 bash showcase/scripts/run_sharded_pytest.sh tools/hogli/tests; else exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services: []

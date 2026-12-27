@@ -103,7 +103,7 @@ class GeoipPinTests(unittest.TestCase):
         found = 0
         for comp_file in sorted(enact_dir.glob("comp_*.cue")):
             text = comp_file.read_text()
-            if "run_sharded_pytest" not in text:
+            if "run_sharded_pytest.sh " not in text:
                 continue
             found += 1
             name_m = re.search(r'^\s*name:\s*"([^"]+)"', text, re.M)

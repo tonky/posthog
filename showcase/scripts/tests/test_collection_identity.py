@@ -153,7 +153,7 @@ class TestCollectionIdentity(unittest.TestCase):
         expected = set()
         for comp_file in sorted(ENACT_DIR.glob("comp_*.cue")):
             text = comp_file.read_text(encoding="utf-8")
-            if "run_sharded_pytest" in text:
+            if "run_sharded_pytest.sh " in text:
                 expected.add(comp_file.stem.removeprefix("comp_"))
 
         self.assertEqual(

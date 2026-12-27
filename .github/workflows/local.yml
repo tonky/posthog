@@ -275,6 +275,7 @@ jobs:
         showcase/pytest_plugins/pytest_attested_exclusions.py
         showcase/scripts
         showcase/scripts/collection_identity.py
+        showcase/tools/tool_exclusions.py
         tools
         tools/hogli
         tools/hogli-commands
@@ -2984,6 +2985,7 @@ jobs:
           devenv
           .stamphog
           hogli.yaml
+          showcase/tools
           services/stripe-app/stripe-app.json
           frontend/public
           services/stripe-mock
