@@ -223,6 +223,13 @@ pipeline: components: {
 				max_shards:       12
 				resources:        {cpus: 4, memory_mb: 12288}
 				worker:           "github"
+				alternative_shape: {
+					worker:       "ax102"
+					shards:       1
+					resources:    {cpus: 8, memory_mb: 24576}
+					duration_sec: 227
+					startup_sec:  28
+				}
 				record_resources: resources
 				needs:            ["frontend:build", "plugin_transpiler:build", "nodejs_addons:build", "e2e_build:build", "test_db:template"]
 				tasks: [
