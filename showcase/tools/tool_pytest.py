@@ -23,8 +23,9 @@ import run_sharded_pytest as shared  # noqa: E402
 
 # Settings pytest finds by itself when run on that tool alone; the root stays the repository,
 # so a test keeps the path the recorder and the exclusions know.
-HOGLI_FLAGS = ["-c", "tools/hogli/pyproject.toml", "--rootdir", "."]
-OWNERS_FLAGS = ["-c", "packages/owners-yaml/pyproject.toml", "--rootdir", "."]
+# `--flag=value`, or the failure report takes the values for test files.
+HOGLI_FLAGS = ["--config-file=tools/hogli/pyproject.toml", "--rootdir=."]
+OWNERS_FLAGS = ["--config-file=packages/owners-yaml/pyproject.toml", "--rootdir=."]
 
 TOOLS: list[tuple[str, str, list[str]]] = [
     ("tools/hogli/", "tool_hogli", HOGLI_FLAGS),

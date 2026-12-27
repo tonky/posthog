@@ -62,7 +62,8 @@ class ToolPytestTests(unittest.TestCase):
         self.assertEqual(attested, {left_out.nodeid: policy})
         self.assertEqual(config._enact_active_collection_policies, dict([policy]))
         self.assertEqual(
-            collection_identity.load_attested_exclusions_policy(SHOWCASE / "tools" / "tool_exclusions.py"), policy
+            tool_exclusions.collection_identity(),
+            collection_identity._digest_json({"schema": 1, "ci": True, "markexpr": "", "policies": [list(policy)]}),
         )
 
 

@@ -95,11 +95,8 @@ pipeline: components: {
 		jobs: test: {
 			pr_pass_reuse: true
 			collection_identity: {
-				command: "python3 showcase/scripts/collection_identity.py --exclusions showcase/tools/tool_exclusions.py"
+				command: "python3 showcase/tools/tool_exclusions.py"
 				inputs: [
-					"posthog/conftest.py",
-					"posthog/cloud_utils.py",
-					"showcase/scripts/collection_identity.py",
 					"showcase/tools/tool_exclusions.py",
 					"showcase/pytest_plugins/pytest_attested_exclusions.py",
 				]
