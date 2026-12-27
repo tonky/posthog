@@ -2986,6 +2986,7 @@ jobs:
           .stamphog
           hogli.yaml
           showcase/tools
+          .enact/env/py-tools
           services/stripe-app/stripe-app.json
           frontend/public
           services/stripe-mock

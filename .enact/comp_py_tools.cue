@@ -25,7 +25,7 @@ pipeline: components: {
 		title:            "PostHog developer tools (pytest, service-free)"
 		kind:             "service"
 		technology:       "python"
-		environment_file: ".enact/env/py-uv/enve.cue"
+		environment_file: ".enact/env/py-tools/enve.cue"
 		root:             "."
 		depends_on: ["py-root", "base_src"]
 		watch_paths: [
@@ -76,7 +76,7 @@ pipeline: components: {
 			"hogli.yaml", "owners.yaml",
 			"conftest.py", "manage.py", "pyproject.toml", "uv.lock",
 			"pytest.ini", "pytest_boot_gc.py",
-			"showcase/scripts", "showcase/tools", "showcase/pytest_plugins", ".enact/env/py-uv",
+			"showcase/scripts", "showcase/tools", "showcase/pytest_plugins", ".enact/env/py-tools",
 		]
 		recorder:   "own"
 		shards:     1
