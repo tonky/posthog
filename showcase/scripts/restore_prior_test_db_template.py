@@ -3,10 +3,16 @@
 
 Replaces the removed `backend-templates` cache-pack path in `build_test_db_template.sh`.
 On a hosted runner miss (no local `$SNAPSHOT_ROOT/v3/$TEMPLATE_KEY/current-v3`), this helper:
-  1. Lists published `test_db--template` outputs in the configured R2/S3 bucket under
-     `<prefix>/outputs/enact-outputs-test_db--template-<Platform>-` (newest `LastModified` first).
-  2. Downloads each candidate into a disposable staging directory (preferring verified
-     `.publish.json` records when present and never reading `pr-outputs/`).
+  1. Lists published `test_db--template` outputs at bucket root in the configured R2/S3
+     bucket under `outputs/enact-outputs-test_db--template-<Platform>-` (newest
+     `LastModified` first; ignores `ENACT_CACHE_S3_PREFIX`, which applies to task results
+     only, matching `S3CacheConfig::try_artifact_url`).
+  2. Downloads each candidate into a disposable staging directory: canonical
+     `outputs/enact-outputs-test_db--template-<Platform>-<hex>.tar.zst` archives without a
+     `.publish.json` are accepted (same trust model as normal restore when
+     `ENACT_OUTPUTS_PUBLISHER_RECORDS` is unset), while `pr-outputs/` and raw immutable blobs
+     are ignored and a present-but-malformed `.publish.json` is rejected fail-closed without
+     falling back to any sibling `.tar.zst`.
   3. Extracts `.tar.zst` fail-closed (no symlinks, hardlinks, absolute paths, or `..`).
   4. Runs `enact ci host-outputs verify` against the disposable staging directory.
   5. Runs `template_inputs.py base` (`enact helper pg-template base`) AND verifies the
@@ -81,7 +87,6 @@ def default_gha_platform() -> str:
 class R2Config:
     endpoint: str
     bucket: str
-    prefix: str
     region: str
     access_key_id: str
     secret_access_key: str
@@ -119,24 +124,18 @@ class R2Config:
         if not access_key or not secret_key:
             return None
 
-        prefix = (src.get("ENACT_CACHE_S3_PREFIX") if "ENACT_CACHE_S3_PREFIX" in src else "enact-cache")
-        prefix = (prefix or "").strip().strip("/")
+        # Built outputs live at bucket root (`outputs/...`), ignoring `ENACT_CACHE_S3_PREFIX`.
         region = get("ENACT_CACHE_S3_REGION") or get("AWS_REGION") or "auto"
         token = get("ENACT_CACHE_TOKEN") or get("AWS_SESSION_TOKEN") or None
 
         return cls(
             endpoint=endpoint.rstrip("/"),
             bucket=bucket,
-            prefix=prefix,
             region=region,
             access_key_id=access_key,
             secret_access_key=secret_key,
             session_token=token,
         )
-
-    def full_key(self, rel_path: str) -> str:
-        rel = rel_path.lstrip("/")
-        return f"{self.prefix}/{rel}" if self.prefix else rel
 
 
 @dataclass(frozen=True)
@@ -338,11 +337,10 @@ def sha256_file(path: Path) -> tuple[str, int]:
 def discover_candidates(
     objects: list[S3Object],
     *,
-    s3_prefix: str,
     platform_name: str,
 ) -> list[PublishedCandidate]:
-    """Extract canonical published `test_db--template` candidates sorted newest-first."""
-    base_dir = f"{s3_prefix}/outputs/" if s3_prefix else "outputs/"
+    """Extract canonical bucket-root published `test_db--template` candidates sorted newest-first."""
+    base_dir = "outputs/"
     key_prefix = f"enact-outputs-{OUTPUT_SLUG}-{platform_name}-"
     rec_re = re.compile(rf"^{re.escape(key_prefix)}([0-9a-f]+)\.publish\.json$")
     arc_re = re.compile(rf"^{re.escape(key_prefix)}([0-9a-f]+)\.tar\.zst$")
@@ -383,16 +381,29 @@ def discover_candidates(
     return candidates
 
 
+def _is_strict_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for k, v in pairs:
+        if k in out:
+            raise ValueError(f"publisher record has duplicate field: {k!r}")
+        out[k] = v
+    return out
+
+
 def verify_publisher_record(
     raw: bytes,
     *,
     expected_cache_key: str,
     expected_platform: str,
 ) -> tuple[str, str, int]:
-    """Validate PublisherRecord JSON strictly (matching enact-core's PublisherRecord::verify_for)."""
+    """Validate PublisherRecord JSON strictly (matching enact-core's PublisherRecord::parse + verify_for)."""
     if len(raw) > PUBLISHER_RECORD_MAX_BYTES:
         raise ValueError("publisher record exceeds max bytes")
-    data = json.loads(raw.decode("utf-8"))
+    data = json.loads(raw.decode("utf-8"), object_pairs_hook=_reject_duplicate_json_keys)
     if not isinstance(data, dict):
         raise ValueError("publisher record is not a JSON object")
     expected_fields = {
@@ -407,25 +418,40 @@ def verify_publisher_record(
         "run_id",
         "run_attempt",
     }
-    unknown = set(data) - expected_fields
+    keys = set(data)
+    unknown = keys - expected_fields
     if unknown:
         raise ValueError(f"publisher record has unknown field(s): {sorted(unknown)}")
-    if data.get("schema_version") != 1:
-        raise ValueError(f"unsupported publisher record schema_version={data.get('schema_version')!r}")
-    if data.get("cache_key") != expected_cache_key:
+    missing = expected_fields - keys
+    if missing:
+        raise ValueError(f"publisher record missing required field(s): {sorted(missing)}")
+
+    schema_version = data["schema_version"]
+    if not _is_strict_int(schema_version) or schema_version != 1:
+        raise ValueError(f"unsupported publisher record schema_version={schema_version!r}")
+    if data["cache_key"] != expected_cache_key:
         raise ValueError("publisher record cache_key mismatch")
-    if data.get("producer_scope") != "test_db":
-        raise ValueError(f"unexpected publisher record producer_scope={data.get('producer_scope')!r}")
-    if data.get("platform") != expected_platform:
-        raise ValueError(f"publisher record platform mismatch: {data.get('platform')!r} != {expected_platform!r}")
-    digest = data.get("sha256")
+    if data["producer_scope"] != "test_db":
+        raise ValueError(f"unexpected publisher record producer_scope={data['producer_scope']!r}")
+    if data["platform"] != expected_platform:
+        raise ValueError(f"publisher record platform mismatch: {data['platform']!r} != {expected_platform!r}")
+    digest = data["sha256"]
     if not isinstance(digest, str) or not HEX64_RE.match(digest):
         raise ValueError("publisher record has invalid sha256")
-    size_bytes = data.get("size_bytes")
-    if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0 or size_bytes > ARCHIVE_MAX_BYTES:
+    size_bytes = data["size_bytes"]
+    if not _is_strict_int(size_bytes) or size_bytes <= 0 or size_bytes > ARCHIVE_MAX_BYTES:
         raise ValueError("publisher record has invalid size_bytes")
+    source_revision = data["source_revision"]
+    if not isinstance(source_revision, str):
+        raise ValueError("publisher record source_revision must be a string")
+    run_id = data["run_id"]
+    if not _is_strict_int(run_id) or run_id < 0 or run_id > (1 << 64) - 1:
+        raise ValueError("publisher record run_id must be a u64 integer")
+    run_attempt = data["run_attempt"]
+    if not _is_strict_int(run_attempt) or run_attempt < 0 or run_attempt > (1 << 32) - 1:
+        raise ValueError("publisher record run_attempt must be a u32 integer")
     expected_archive_path = f"outputs/{expected_cache_key}.{digest}.tar.zst"
-    if data.get("archive_path") != expected_archive_path:
+    if data["archive_path"] != expected_archive_path:
         raise ValueError("publisher record archive_path does not match immutable path")
     return expected_archive_path, digest, size_bytes
 
@@ -614,23 +640,28 @@ def restore_prior_template(
     max_candidates: int = DEFAULT_MAX_CANDIDATES,
 ) -> tuple[str, str] | None:
     """Try the newest verified published `test_db--template` outputs and promote the first exact/ancestor match."""
-    list_prefix = client.cfg.full_key(f"outputs/enact-outputs-{OUTPUT_SLUG}-{platform_name}-")
+    list_prefix = f"outputs/enact-outputs-{OUTPUT_SLUG}-{platform_name}-"
     try:
         objects = client.list_objects(list_prefix)
     except Exception as exc:  # noqa: BLE001
         print(
-            f"build_test_db_template.sh: prior test_db--template R2 list failed ({exc}); falling back to cold rebuild",
+            f"build_test_db_template.sh: prior test_db--template R2 list failed (prefix={list_prefix}, {exc}); falling back to cold rebuild",
             file=sys.stderr,
         )
         return None
 
-    candidates = discover_candidates(objects, s3_prefix=client.cfg.prefix, platform_name=platform_name)
+    candidates = discover_candidates(objects, platform_name=platform_name)
     if not candidates:
         print(
-            f"build_test_db_template.sh: no published test_db--template R2 outputs found for {platform_name}; falling back to cold rebuild",
+            f"build_test_db_template.sh: no published test_db--template R2 outputs found (prefix={list_prefix}, listed={len(objects)}, candidates=0); falling back to cold rebuild",
             file=sys.stderr,
         )
         return None
+
+    print(
+        f"build_test_db_template.sh: prior test_db--template R2 scan (prefix={list_prefix}, listed={len(objects)}, candidates={len(candidates)})",
+        file=sys.stderr,
+    )
 
     for cand in candidates[:max_candidates]:
         with tempfile.TemporaryDirectory(prefix="enact-pg-prior-") as td:
@@ -648,7 +679,7 @@ def restore_prior_template(
                         expected_cache_key=cand.cache_key,
                         expected_platform=platform_name,
                     )
-                    if not client.download_file(client.cfg.full_key(archive_rel), archive_file, max_bytes=want_size):
+                    if not client.download_file(archive_rel, archive_file, max_bytes=want_size):
                         raise ValueError("record-referenced immutable archive missing")
                     got_sha, got_size = sha256_file(archive_file)
                     if got_sha != want_sha or got_size != want_size:

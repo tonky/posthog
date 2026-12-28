@@ -320,7 +320,6 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
         assert cfg_ok is not None
         self.assertEqual(cfg_ok.endpoint, "https://acct.r2.cloudflarestorage.com")
         self.assertEqual(cfg_ok.bucket, "posthog-bucket")
-        self.assertEqual(cfg_ok.prefix, "enact-cache")
         self.assertEqual(cfg_ok.region, "auto")
 
         cfg_url = MOD.R2Config.from_env(
@@ -328,13 +327,12 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                 "ENACT_R2_BUCKET": "https://acct.r2.cloudflarestorage.com/posthog-bucket",
                 "AWS_ACCESS_KEY_ID": "akia",
                 "AWS_SECRET_ACCESS_KEY": "secret",
-                "ENACT_CACHE_S3_PREFIX": "",
+                "ENACT_CACHE_S3_PREFIX": "enact-cache",
             }
         )
         assert cfg_url is not None
         self.assertEqual(cfg_url.endpoint, "https://acct.r2.cloudflarestorage.com")
         self.assertEqual(cfg_url.bucket, "posthog-bucket")
-        self.assertEqual(cfg_url.prefix, "")
 
     def test_four_mandatory_cases_with_sigv4_http_s3_and_disposable_staging(self) -> None:
         plat = MOD.default_gha_platform()
@@ -412,12 +410,12 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                         "run_attempt": 1,
                     }
                 ).encode("utf-8")
-                srv.put(f"enact-cache/outputs/{ck_exact}.publish.json", rec_exact, "2026-12-28T10:00:00Z")
-                srv.put(f"enact-cache/outputs/{ck_exact}.{exact_sha}.tar.zst", exact_arc, "2026-12-28T10:00:00Z")
+                srv.put(f"outputs/{ck_exact}.publish.json", rec_exact, "2026-12-28T10:00:00Z")
+                srv.put(f"outputs/{ck_exact}.{exact_sha}.tar.zst", exact_arc, "2026-12-28T10:00:00Z")
 
                 snap1 = root / "snap-case1"
                 client = MOD.S3ReadClient(
-                    MOD.R2Config(srv.endpoint, "test-bkt", "enact-cache", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
+                    MOD.R2Config(srv.endpoint, "test-bkt", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
                 )
                 res1 = MOD.restore_prior_template(
                     repo_root=repo,
@@ -444,13 +442,13 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                     out_anc,
                     plat,
                 )
-                srv.put(f"enact-cache/outputs/{ck_anc}.tar.zst", _make_tar_zst(anc_files), "2026-12-28T09:00:00Z")
+                srv.put(f"outputs/{ck_anc}.tar.zst", _make_tar_zst(anc_files), "2026-12-28T09:00:00Z")
                 # Also inject an unrelated pr-outputs object that must be ignored.
-                srv.put(f"enact-cache/pr-outputs/{'f'*40}/{ck_anc}.tar.zst", b"untrusted", "2026-12-28T12:00:00Z")
+                srv.put(f"pr-outputs/{'f'*40}/{ck_anc}.tar.zst", b"untrusted", "2026-12-28T12:00:00Z")
 
                 snap2 = root / "snap-case2"
                 client = MOD.S3ReadClient(
-                    MOD.R2Config(srv.endpoint, "test-bkt", "enact-cache", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
+                    MOD.R2Config(srv.endpoint, "test-bkt", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
                 )
                 res2 = MOD.restore_prior_template(
                     repo_root=repo,
@@ -476,7 +474,7 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                     out_div,
                     plat,
                 )
-                srv.put(f"enact-cache/outputs/{ck_div}.tar.zst", _make_tar_zst(div_files), "2026-12-28T11:00:00Z")
+                srv.put(f"outputs/{ck_div}.tar.zst", _make_tar_zst(div_files), "2026-12-28T11:00:00Z")
 
                 ck_seed = f"enact-outputs-test_db--template-{plat}-{out_seed}"
                 seed_files = _with_stub_manifest(
@@ -484,11 +482,11 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                     out_seed,
                     plat,
                 )
-                srv.put(f"enact-cache/outputs/{ck_seed}.tar.zst", _make_tar_zst(seed_files), "2026-12-28T10:30:00Z")
+                srv.put(f"outputs/{ck_seed}.tar.zst", _make_tar_zst(seed_files), "2026-12-28T10:30:00Z")
 
                 snap3 = root / "snap-case3"
                 client = MOD.S3ReadClient(
-                    MOD.R2Config(srv.endpoint, "test-bkt", "enact-cache", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
+                    MOD.R2Config(srv.endpoint, "test-bkt", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
                 )
                 res3 = MOD.restore_prior_template(
                     repo_root=repo,
@@ -509,7 +507,7 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
             ck_bad = f"enact-outputs-test_db--template-{plat}-{out_bad}"
 
             # 4a. Corrupt zstd bytes
-            bad_cases.append(("corrupt_zstd", {f"enact-cache/outputs/{ck_bad}.tar.zst": b"not-valid-zstd"}))
+            bad_cases.append(("corrupt_zstd", {f"outputs/{ck_bad}.tar.zst": b"not-valid-zstd"}))
 
             # 4b. Tampered file fails enact host-outputs verify
             tampered_files = _with_stub_manifest(
@@ -518,11 +516,11 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                 plat,
             )
             tampered_files[f".enact/state/pg-templates/v3/{key_ancestor}/v3.TaMpEr01/postgres.dump"] = b"TAMPERED"
-            bad_cases.append(("tampered_output", {f"enact-cache/outputs/{ck_bad}.tar.zst": _make_tar_zst(tampered_files)}))
+            bad_cases.append(("tampered_output", {f"outputs/{ck_bad}.tar.zst": _make_tar_zst(tampered_files)}))
 
             # 4c. Missing producer manifest (unverified output)
             unverified_files = _build_snapshot_files(key_ancestor, "v3.UnVeR001", json.dumps(anc_manifest).encode())
-            bad_cases.append(("missing_manifest", {f"enact-cache/outputs/{ck_bad}.tar.zst": _make_tar_zst(unverified_files)}))
+            bad_cases.append(("missing_manifest", {f"outputs/{ck_bad}.tar.zst": _make_tar_zst(unverified_files)}))
 
             # 4d. Corrupt .publish.json record must NOT downgrade to sibling legacy .tar.zst
             good_anc_arc = _make_tar_zst(
@@ -550,8 +548,8 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                 (
                     "bad_record_no_downgrade",
                     {
-                        f"enact-cache/outputs/{ck_bad}.publish.json": bad_rec,
-                        f"enact-cache/outputs/{ck_bad}.tar.zst": good_anc_arc,
+                        f"outputs/{ck_bad}.publish.json": bad_rec,
+                        f"outputs/{ck_bad}.tar.zst": good_anc_arc,
                     },
                 )
             )
@@ -565,7 +563,7 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                 ),
                 extra_symlink=(".enact/state/pg-templates/v3/evil-link", "/etc/passwd"),
             )
-            bad_cases.append(("symlink_in_archive", {f"enact-cache/outputs/{ck_bad}.tar.zst": sym_arc}))
+            bad_cases.append(("symlink_in_archive", {f"outputs/{ck_bad}.tar.zst": sym_arc}))
 
             # 4f. Wrong Postgres major version in snapshot manifest (pg14 vs server pg15)
             pg14_files = _with_stub_manifest(
@@ -573,7 +571,7 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                 out_bad,
                 plat,
             )
-            bad_cases.append(("pg_major_mismatch", {f"enact-cache/outputs/{ck_bad}.tar.zst": _make_tar_zst(pg14_files)}))
+            bad_cases.append(("pg_major_mismatch", {f"outputs/{ck_bad}.tar.zst": _make_tar_zst(pg14_files)}))
 
             for label, objs in bad_cases:
                 with self.subTest(bad_case=label):
@@ -583,7 +581,7 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
                             srv.put(k, v, "2026-12-28T11:00:00Z")
                         snap_bad = root / f"snap-bad-{label}"
                         client = MOD.S3ReadClient(
-                            MOD.R2Config(srv.endpoint, "test-bkt", "enact-cache", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
+                            MOD.R2Config(srv.endpoint, "test-bkt", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
                         )
                         res_bad = MOD.restore_prior_template(
                             repo_root=repo,
@@ -625,6 +623,290 @@ class RestorePriorTestDbTemplateTest(unittest.TestCase):
             self.assertNotIn("AKIA_SUPER_SECRET_KEY", combined)
             self.assertNotIn("VERY_SECRET_VALUE_999", combined)
             self.assertNotIn("secret-bucket-name", combined)
+
+    def test_verify_publisher_record_matches_rust_exact_schema_and_types(self) -> None:
+        """verify_publisher_record must enforce Rust PublisherRecord::parse exact field set & types."""
+        plat = MOD.default_gha_platform()
+        ck = f"enact-outputs-test_db--template-{plat}-{'1' * 32}"
+        sha = "a" * 64
+        valid = {
+            "schema_version": 1,
+            "cache_key": ck,
+            "producer_scope": "test_db",
+            "platform": plat,
+            "archive_path": f"outputs/{ck}.{sha}.tar.zst",
+            "sha256": sha,
+            "size_bytes": 1234,
+            "source_revision": "deadbeef" * 5,
+            "run_id": 42,
+            "run_attempt": 1,
+        }
+        # Baseline valid + u64/u32 boundary values pass.
+        self.assertEqual(
+            MOD.verify_publisher_record(json.dumps(valid).encode(), expected_cache_key=ck, expected_platform=plat),
+            (f"outputs/{ck}.{sha}.tar.zst", sha, 1234),
+        )
+        bounds = dict(valid, run_id=(1 << 64) - 1, run_attempt=(1 << 32) - 1)
+        self.assertEqual(
+            MOD.verify_publisher_record(json.dumps(bounds).encode(), expected_cache_key=ck, expected_platform=plat),
+            (f"outputs/{ck}.{sha}.tar.zst", sha, 1234),
+        )
+
+        bad_cases: list[tuple[str, dict[str, object]]] = [
+            ("omit_all_provenance", {k: v for k, v in valid.items() if k not in ("source_revision", "run_id", "run_attempt")}),
+            ("omit_source_revision", {k: v for k, v in valid.items() if k != "source_revision"}),
+            ("omit_run_id", {k: v for k, v in valid.items() if k != "run_id"}),
+            ("omit_run_attempt", {k: v for k, v in valid.items() if k != "run_attempt"}),
+            ("unknown_extra_field", {**valid, "extra": 1}),
+            ("schema_version_bool_true", {**valid, "schema_version": True}),
+            ("schema_version_float", {**valid, "schema_version": 1.0}),
+            ("schema_version_str", {**valid, "schema_version": "1"}),
+            ("source_revision_none", {**valid, "source_revision": None}),
+            ("source_revision_int", {**valid, "source_revision": 123}),
+            ("run_id_bool", {**valid, "run_id": True}),
+            ("run_id_float", {**valid, "run_id": 42.0}),
+            ("run_id_negative", {**valid, "run_id": -1}),
+            ("run_id_u64_overflow", {**valid, "run_id": 1 << 64}),
+            ("run_id_str", {**valid, "run_id": "42"}),
+            ("run_attempt_bool", {**valid, "run_attempt": True}),
+            ("run_attempt_float", {**valid, "run_attempt": 1.0}),
+            ("run_attempt_negative", {**valid, "run_attempt": -1}),
+            ("run_attempt_u32_overflow", {**valid, "run_attempt": 1 << 32}),
+            ("run_attempt_str", {**valid, "run_attempt": "1"}),
+            ("size_bytes_bool", {**valid, "size_bytes": True}),
+            ("size_bytes_float", {**valid, "size_bytes": 1234.0}),
+            ("size_bytes_zero", {**valid, "size_bytes": 0}),
+            ("size_bytes_negative", {**valid, "size_bytes": -1}),
+        ]
+        for label, payload in bad_cases:
+            with self.subTest(bad_record=label):
+                with self.assertRaises(ValueError, msg=f"expected ValueError for {label}"):
+                    MOD.verify_publisher_record(
+                        json.dumps(payload).encode("utf-8"),
+                        expected_cache_key=ck,
+                        expected_platform=plat,
+                    )
+
+        # Duplicate JSON key (matches Rust serde derived struct rejecting duplicate fields).
+        dup_raw = (
+            '{"schema_version":1,'
+            f'"cache_key":"{ck}",'
+            '"producer_scope":"test_db",'
+            f'"platform":"{plat}",'
+            f'"archive_path":"outputs/{ck}.{sha}.tar.zst",'
+            f'"sha256":"{sha}",'
+            '"size_bytes":1234,'
+            f'"source_revision":"{"deadbeef" * 5}",'
+            '"run_id":0,"run_id":42,'
+            '"run_attempt":1}'
+        ).encode("utf-8")
+        with self.assertRaises(ValueError, msg="expected ValueError for duplicate JSON key"):
+            MOD.verify_publisher_record(dup_raw, expected_cache_key=ck, expected_platform=plat)
+
+    def test_malformed_record_never_falls_back_to_valid_legacy_archive(self) -> None:
+        """A malformed .publish.json alongside a valid legacy .tar.zst must neither fall back nor promote."""
+        plat = MOD.default_gha_platform()
+        key_exact = "a" * 64
+        out_key = "7" * 32
+        ck = f"enact-outputs-test_db--template-{plat}-{out_key}"
+        seed_fp = "f" * 64
+        cur_manifest = {"format": 2, "seed_fingerprint": seed_fp, "migrations": {"posthog/migrations/0001_initial.py": "1" * 64}}
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            (repo / "showcase/scripts").mkdir(parents=True)
+            shutil.copy2(SCRIPTS_DIR / "template_inputs.py", repo / "showcase/scripts/template_inputs.py")
+            cur_manifest_file = repo / ".test-current-migrations.json"
+            cur_manifest_file.write_text(json.dumps(cur_manifest), encoding="utf-8")
+            stub_enact = _make_stub_enact(root / "stub-enact")
+
+            valid_legacy_arc = _make_tar_zst(
+                _with_stub_manifest(
+                    _build_snapshot_files(key_exact, "v3.LeGaCy01", json.dumps(cur_manifest).encode()),
+                    out_key,
+                    plat,
+                )
+            )
+            valid_sha = hashlib.sha256(valid_legacy_arc).hexdigest()
+
+            malformed_records = [
+                (
+                    "omitted_provenance_fields",
+                    {
+                        "schema_version": 1,
+                        "cache_key": ck,
+                        "producer_scope": "test_db",
+                        "platform": plat,
+                        "archive_path": f"outputs/{ck}.{valid_sha}.tar.zst",
+                        "sha256": valid_sha,
+                        "size_bytes": len(valid_legacy_arc),
+                    },
+                ),
+                (
+                    "bool_schema_version",
+                    {
+                        "schema_version": True,
+                        "cache_key": ck,
+                        "producer_scope": "test_db",
+                        "platform": plat,
+                        "archive_path": f"outputs/{ck}.{valid_sha}.tar.zst",
+                        "sha256": valid_sha,
+                        "size_bytes": len(valid_legacy_arc),
+                        "source_revision": "deadbeef" * 5,
+                        "run_id": 1,
+                        "run_attempt": 1,
+                    },
+                ),
+            ]
+            for label, rec in malformed_records:
+                with self.subTest(malformed_record=label):
+                    srv = _FakeS3Server("test-bkt", "AKIA_TEST", "SECRET_TEST_VALUE")
+                    try:
+                        srv.put(f"outputs/{ck}.publish.json", json.dumps(rec).encode("utf-8"), "2026-12-28T12:00:00Z")
+                        # Place BOTH valid immutable AND valid legacy archives alongside the malformed record.
+                        srv.put(f"outputs/{ck}.{valid_sha}.tar.zst", valid_legacy_arc, "2026-12-28T12:00:00Z")
+                        srv.put(f"outputs/{ck}.tar.zst", valid_legacy_arc, "2026-12-28T12:00:00Z")
+
+                        snap = root / f"snap-{label}"
+                        client = MOD.S3ReadClient(
+                            MOD.R2Config(srv.endpoint, "test-bkt", "auto", "AKIA_TEST", "SECRET_TEST_VALUE")
+                        )
+                        res = MOD.restore_prior_template(
+                            repo_root=repo,
+                            snapshot_root=snap,
+                            template_key=key_exact,
+                            client=client,
+                            enact_bin=str(stub_enact),
+                            platform_name=plat,
+                            expected_pg_major=15,
+                        )
+                        self.assertIsNone(res, f"malformed record ({label}) must not promote")
+                        self.assertFalse(snap.exists(), f"snapshot_root must remain untouched ({label})")
+                        requested_paths = [p for _, p, _ in srv.requests]
+                        self.assertFalse(
+                            any(p.endswith(".tar.zst") for p in requested_paths),
+                            f"malformed record must reject before fetching any archive ({label}): {requested_paths}",
+                        )
+                    finally:
+                        srv.close()
+
+    def test_bucket_root_outputs_ignores_s3_prefix_and_logs_counts(self) -> None:
+        """Built outputs live at bucket root `outputs/...` (ignoring ENACT_CACHE_S3_PREFIX) and log prefix/listed/candidates."""
+        import contextlib
+
+        plat = "Linux"
+        key_exact = "e" * 64
+        out_key = "4b7e4811f8e2438517cb806b97750878"
+        ck = f"enact-outputs-test_db--template-{plat}-{out_key}"
+        seed_fp = "9" * 64
+        cur_manifest = {"format": 2, "seed_fingerprint": seed_fp, "migrations": {"posthog/migrations/0001_initial.py": "1" * 64}}
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            repo = root / "repo"
+            (repo / "showcase/scripts").mkdir(parents=True)
+            shutil.copy2(SCRIPTS_DIR / "template_inputs.py", repo / "showcase/scripts/template_inputs.py")
+            (repo / ".test-current-migrations.json").write_text(json.dumps(cur_manifest), encoding="utf-8")
+            stub_enact = _make_stub_enact(root / "stub-enact")
+
+            arc = _make_tar_zst(
+                _with_stub_manifest(
+                    _build_snapshot_files(key_exact, "v3.RoOt0001", json.dumps(cur_manifest).encode()),
+                    out_key,
+                    plat,
+                )
+            )
+            arc_sha = hashlib.sha256(arc).hexdigest()
+            rec = json.dumps(
+                {
+                    "schema_version": 1,
+                    "cache_key": ck,
+                    "producer_scope": "test_db",
+                    "platform": plat,
+                    "archive_path": f"outputs/{ck}.{arc_sha}.tar.zst",
+                    "sha256": arc_sha,
+                    "size_bytes": len(arc),
+                    "source_revision": "deadbeef" * 5,
+                    "run_id": 77,
+                    "run_attempt": 1,
+                }
+            ).encode("utf-8")
+
+            # 1. Bucket-root hit even when ENACT_CACHE_S3_PREFIX="enact-cache" is set in env.
+            srv_hit = _FakeS3Server("test-bkt", "AKIA_TEST", "SECRET_TEST_VALUE")
+            try:
+                srv_hit.put(f"outputs/{ck}.publish.json", rec, "2026-12-28T21:00:00Z")
+                srv_hit.put(f"outputs/{ck}.{arc_sha}.tar.zst", arc, "2026-12-28T21:00:00Z")
+                srv_hit.put(f"pr-outputs/{'a' * 40}/{ck}.tar.zst", b"untrusted-pr", "2026-12-28T21:30:00Z")
+                srv_hit.put(f"enact-cache/outputs/{ck}.tar.zst", arc, "2026-12-28T21:30:00Z")
+                cfg = MOD.R2Config.from_env(
+                    {
+                        "ENACT_R2_BUCKET": "test-bkt",
+                        "ENACT_CACHE_S3_ENDPOINT": srv_hit.endpoint,
+                        "ENACT_CACHE_S3_PREFIX": "enact-cache",
+                        "AWS_ACCESS_KEY_ID": "AKIA_TEST",
+                        "AWS_SECRET_ACCESS_KEY": "SECRET_TEST_VALUE",
+                    }
+                )
+                assert cfg is not None
+                snap_hit = root / "snap-hit"
+                err_buf = io.StringIO()
+                with contextlib.redirect_stderr(err_buf):
+                    res = MOD.restore_prior_template(
+                        repo_root=repo,
+                        snapshot_root=snap_hit,
+                        template_key=key_exact,
+                        client=MOD.S3ReadClient(cfg),
+                        enact_bin=str(stub_enact),
+                        platform_name=plat,
+                        expected_pg_major=15,
+                    )
+                self.assertEqual(res, ("exact", key_exact))
+                err_text = err_buf.getvalue()
+                self.assertIn("prefix=outputs/enact-outputs-test_db--template-Linux-", err_text)
+                self.assertIn("listed=2", err_text)
+                self.assertIn("candidates=1", err_text)
+                self.assertNotIn("test-bkt", err_text)
+                self.assertNotIn("AKIA_TEST", err_text)
+            finally:
+                srv_hit.close()
+
+            # 2. Negative test: valid archive ONLY under `enact-cache/outputs/...` + `pr-outputs/...` is ignored.
+            srv_miss = _FakeS3Server("test-bkt", "AKIA_TEST", "SECRET_TEST_VALUE")
+            try:
+                srv_miss.put(f"enact-cache/outputs/{ck}.tar.zst", arc, "2026-12-28T21:00:00Z")
+                srv_miss.put(f"pr-outputs/{'b' * 40}/{ck}.tar.zst", arc, "2026-12-28T21:00:00Z")
+                cfg_miss = MOD.R2Config.from_env(
+                    {
+                        "ENACT_R2_BUCKET": "test-bkt",
+                        "ENACT_CACHE_S3_ENDPOINT": srv_miss.endpoint,
+                        "ENACT_CACHE_S3_PREFIX": "enact-cache",
+                        "AWS_ACCESS_KEY_ID": "AKIA_TEST",
+                        "AWS_SECRET_ACCESS_KEY": "SECRET_TEST_VALUE",
+                    }
+                )
+                assert cfg_miss is not None
+                snap_miss = root / "snap-miss"
+                err_buf2 = io.StringIO()
+                with contextlib.redirect_stderr(err_buf2):
+                    res_miss = MOD.restore_prior_template(
+                        repo_root=repo,
+                        snapshot_root=snap_miss,
+                        template_key=key_exact,
+                        client=MOD.S3ReadClient(cfg_miss),
+                        enact_bin=str(stub_enact),
+                        platform_name=plat,
+                        expected_pg_major=15,
+                    )
+                self.assertIsNone(res_miss)
+                self.assertFalse(snap_miss.exists())
+                err_text2 = err_buf2.getvalue()
+                self.assertIn("prefix=outputs/enact-outputs-test_db--template-Linux-", err_text2)
+                self.assertIn("listed=0", err_text2)
+                self.assertIn("candidates=0", err_text2)
+            finally:
+                srv_miss.close()
 
     def test_extract_tar_zst_preserves_directory_modes_for_host_outputs_verify(self) -> None:
         """Directory mode bits (e.g. 0o700 from mktemp -d on v3.<rand>) must survive extraction."""
