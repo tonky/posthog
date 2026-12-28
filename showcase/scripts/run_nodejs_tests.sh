@@ -126,6 +126,238 @@ else
     export SHARD_INDEX="$shard_index" SHARD_COUNT="${ENACT_SHARD_TOTAL:-${SHARD_COUNT:-1}}"
 fi
 
+set_now_ms() {
+    local _var="$1"
+    if [ -n "${EPOCHREALTIME:-}" ]; then
+        local _s _u
+        IFS='.,' read -r _s _u <<< "$EPOCHREALTIME"
+        _u="${_u}000"
+        printf -v "$_var" '%s%s' "$_s" "${_u:0:3}"
+    else
+        printf -v "$_var" '%s' "$(node -e 'console.log(Date.now())')"
+    fi
+}
+
+# Load Jest lane flags directly from nodejs/package.json once per shard so direct
+# `./node_modules/.bin/jest` invocations stay in lockstep with upstream scripts and fall back
+# cleanly to `pnpm run test:<lane>` if upstream changes the script shape.
+JEST_PARALLEL_ARGS=()
+JEST_SERIAL_ARGS=()
+JEST_DIRECT_READY=false
+JEST_EXPECTED_IGNORE_PATTERN='postgres-parity|service-e2e|<rootDir>/(src|tests)(/.*)?/dev/'
+
+load_jest_lane_args() {
+    local nodejs_dir="$1"
+    JEST_PARALLEL_ARGS=()
+    JEST_SERIAL_ARGS=()
+    JEST_DIRECT_READY=false
+    if [ ! -x "$nodejs_dir/node_modules/.bin/jest" ] || [ ! -f "$nodejs_dir/package.json" ] || ! command -v node >/dev/null 2>&1; then
+        return 0
+    fi
+    local parsed
+    if ! parsed="$(node - "$nodejs_dir/package.json" <<'NODE'
+const fs = require('node:fs');
+const pkg = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const scripts = pkg && pkg.scripts ? pkg.scripts : {};
+
+function tokenizeArgs(input) {
+  const args = [];
+  let cur = '';
+  let quote = null;
+  let inTok = false;
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quote === "'") {
+      if (ch === "'") {
+        quote = null;
+      } else {
+        cur += ch;
+      }
+      continue;
+    }
+    if (quote === '"') {
+      if (ch === '"') {
+        quote = null;
+      } else if (ch === '\\' && i + 1 < input.length && ['"', '\\', '$', '`'].includes(input[i + 1])) {
+        cur += input[++i];
+      } else {
+        cur += ch;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      inTok = true;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (inTok) {
+        args.push(cur);
+        cur = '';
+        inTok = false;
+      }
+      continue;
+    }
+    if (';&|`<>()'.includes(ch) || (ch === '$' && input[i + 1] === '(')) {
+      process.exit(2);
+    }
+    cur += ch;
+    inTok = true;
+  }
+  if (quote !== null) process.exit(2);
+  if (inTok) args.push(cur);
+  return args;
+}
+
+function parseLane(lane) {
+  const raw = scripts[`test:${lane}`];
+  if (typeof raw !== 'string') process.exit(3);
+  const prefix =
+    `SHARD_IDX=\${SHARD_INDEX:-1}; SHARD_TOTAL=\${SHARD_COUNT:-1}; ` +
+    `echo ${lane} $SHARD_IDX/$SHARD_TOTAL; ` +
+    `JEST_JUNIT_OUTPUT_NAME=\${JEST_JUNIT_OUTPUT_NAME%.xml}-${lane}.xml jest `;
+  if (!raw.startsWith(prefix)) process.exit(4);
+  const rest = raw.slice(prefix.length);
+  const tokens = tokenizeArgs(rest);
+  if (!tokens.includes('--forceExit')) process.exit(5);
+  return tokens.map((tok) =>
+    tok === '--shard=$SHARD_IDX/$SHARD_TOTAL' ? '--shard=__ENACT_SHARD__' : tok
+  );
+}
+
+const out = {
+  parallel: parseLane('parallel'),
+  serial: parseLane('serial'),
+};
+for (const lane of ['parallel', 'serial']) {
+  for (const tok of out[lane]) {
+    if (tok.includes('\n') || tok.includes('\0')) process.exit(6);
+    process.stdout.write(`${lane}\t${tok}\n`);
+  }
+}
+NODE
+)"; then
+        return 0
+    fi
+    local line lane tok
+    while IFS= read -r line; do
+        lane="${line%%$'\t'*}"
+        tok="${line#*$'\t'}"
+        if [ "$lane" = parallel ]; then
+            JEST_PARALLEL_ARGS+=("$tok")
+        elif [ "$lane" = serial ]; then
+            JEST_SERIAL_ARGS+=("$tok")
+        fi
+    done <<< "$parsed"
+    if [ "${#JEST_PARALLEL_ARGS[@]}" -gt 0 ] && [ "${#JEST_SERIAL_ARGS[@]}" -gt 0 ]; then
+        JEST_DIRECT_READY=true
+    fi
+}
+
+# Build expanded Jest args for a lane into JEST_LANE_CMD (substituting current SHARD_INDEX/SHARD_COUNT).
+# When drop_pass_with_no_tests=true (explicit 1/1 test runs), strip --passWithNoTests so a lane
+# given explicit files fails closed if Jest matches zero tests.
+build_jest_lane_cmd() {
+    local lane="$1"
+    local drop_pass_with_no_tests="${2:-false}"
+    local shard_spec="${SHARD_INDEX:-1}/${SHARD_COUNT:-1}"
+    JEST_LANE_CMD=()
+    local -a src=()
+    if [ "$lane" = parallel ]; then
+        src=("${JEST_PARALLEL_ARGS[@]}")
+    else
+        src=("${JEST_SERIAL_ARGS[@]}")
+    fi
+    local tok
+    for tok in "${src[@]}"; do
+        if [ "$tok" = "--shard=__ENACT_SHARD__" ]; then
+            JEST_LANE_CMD+=("--shard=${shard_spec}")
+        elif [ "$drop_pass_with_no_tests" = true ] && [ "$tok" = "--passWithNoTests" ]; then
+            continue
+        else
+            JEST_LANE_CMD+=("$tok")
+        fi
+    done
+}
+
+run_jest_lane() {
+    local lane="$1"
+    shift
+    local silent=false
+    if [ "${1:-}" = "--silent" ]; then
+        silent=true
+        shift
+    fi
+    if [ "$JEST_DIRECT_READY" = true ]; then
+        local shard_idx="${SHARD_INDEX:-1}"
+        local shard_total="${SHARD_COUNT:-1}"
+        local junit_name="${JEST_JUNIT_OUTPUT_NAME:-}"
+        junit_name="${junit_name%.xml}-${lane}.xml"
+        local drop_no_tests=false
+        if [ "$silent" = false ] && [ "${explicit_files:-false}" = true ]; then
+            drop_no_tests=true
+        fi
+        build_jest_lane_cmd "$lane" "$drop_no_tests"
+        [ "$silent" = true ] || echo "$lane ${shard_idx}/${shard_total}"
+        JEST_JUNIT_OUTPUT_NAME="$junit_name" \
+            ./node_modules/.bin/jest "${JEST_LANE_CMD[@]}" "$@"
+    elif [ "$silent" = true ]; then
+        pnpm --silent run "test:$lane" "$@"
+    else
+        pnpm run "test:$lane" "$@"
+    fi
+}
+
+# Classify explicit 1/1 .test.ts paths into parallel/serial lanes without spawning two
+# `jest --listTests` processes. Mirrors jest.config.js, jest.serial.config.js,
+# jest.config.shared.js (modulePathIgnorePatterns) and package.json (--testPathIgnorePatterns).
+# Returns 0 and sets `lanes` when classification is authoritative; returns 1 to fall back to
+# `jest --listTests` if package.json or jest config drifted.
+classify_explicit_lanes() {
+    local nodejs_root="$1"
+    shift
+    lanes=""
+    [ "$JEST_DIRECT_READY" = true ] || return 1
+    [ -f "$nodejs_root/jest.config.js" ] && [ -f "$nodejs_root/jest.serial.config.js" ] || return 1
+    grep -qF "!(*.serial).test.ts" "$nodejs_root/jest.config.js" || return 1
+    grep -qF "*.serial.test.ts" "$nodejs_root/jest.serial.config.js" || return 1
+    local expected_flag="--testPathIgnorePatterns=${JEST_EXPECTED_IGNORE_PATTERN}"
+    local ok_p=false ok_s=false tok
+    for tok in "${JEST_PARALLEL_ARGS[@]}"; do
+        [ "$tok" = "$expected_flag" ] && ok_p=true
+    done
+    for tok in "${JEST_SERIAL_ARGS[@]}"; do
+        [ "$tok" = "$expected_flag" ] && ok_s=true
+    done
+    [ "$ok_p" = true ] && [ "$ok_s" = true ] || return 1
+
+    local target rel
+    for target in "$@"; do
+        [ -f "$target" ] || continue
+        case "$target" in
+            "$nodejs_root/src/"*.test.ts | "$nodejs_root/tests/"*.test.ts) ;;
+            *) continue ;;
+        esac
+        rel="${target#"$nodejs_root/"}"
+        case "$target" in
+            */node_modules/* | "$nodejs_root/.tmp/"* | "$nodejs_root/src/ingestion/pipelines/sessionreplay/ml-mirror-image-scrub-sidecar/"*)
+                continue
+                ;;
+        esac
+        case "$rel" in
+            *postgres-parity* | *service-e2e* | src/dev/* | src/*/dev/* | tests/dev/* | tests/*/dev/*)
+                continue
+                ;;
+        esac
+        if [[ "$target" == *.serial.test.ts ]]; then
+            [[ " $lanes " == *" serial "* ]] || lanes="$lanes serial"
+        else
+            [[ " $lanes " == *" parallel "* ]] || lanes="$lanes parallel"
+        fi
+    done
+    return 0
+}
+
 # The broker list settings the plugin server reads from env: every *_METADATA_BROKER_LIST name
 # its sources hold, and KAFKA_<target>_METADATA_BROKER_LIST for each getKafkaConfigFromEnv
 # target (common/kafka/config.ts's KafkaConfigTarget).
@@ -226,6 +458,11 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     done
 
     cd nodejs
+    repo_root="$(cd .. && pwd -P)"
+    load_jest_lane_args "$PWD"
+    if [ "$JEST_DIRECT_READY" = true ]; then
+        export PATH="$PWD/node_modules/.bin:$repo_root/node_modules/.bin:$PATH"
+    fi
     if [ "$suite" = rust-ingestion-e2e ]; then
         # ci-nodejs.yml's step env.
         export LOG_LEVEL="${LOG_LEVEL:-error}"
@@ -258,7 +495,7 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         [ -n "${ENACT_FOOTPRINT_DIR:-}" ] && [ "$(uname -s)" = Linux ]; then
         selected=()
         for lane in parallel serial; do
-            listed=$(pnpm --silent run "test:$lane" --ci --listTests "$@") || {
+            listed=$(run_jest_lane "$lane" --silent --ci --listTests "$@") || {
                 echo "✗ run_nodejs_tests.sh: jest couldn't list the $lane lane's tests for: $*" >&2
                 exit 1
             }
@@ -276,7 +513,6 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # Collect a per-invocation clean-attempt report for every Jest execution in this shard, then
     # emit __ENACT_CLEAN_FIRST_ATTEMPT__ once at the shard boundary only if every expected
     # invocation wrote a valid single-attempt report with >0 passed tests and no all-skipped files.
-    repo_root="$(cd .. && pwd -P)"
     clean_attempt_reporter="$repo_root/showcase/scripts/jest_clean_attempt_reporter.cjs"
     attempt_report_dir="$(mktemp -d)"
     cleanup_dirs=("$attempt_report_dir")
@@ -350,12 +586,24 @@ JEST_REPORTER
             echo "🎙️  tracing $test (the $lane lane) for enact's reach map"
             # The lane's script ends in an array option (--testPathIgnorePatterns): --reporters
             # is one too, and --ci ends it.
-            _t0_ms=$(node -e 'console.log(Date.now())')
-            ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-                "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
-                --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
-                pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
-            _t1_ms=$(node -e 'console.log(Date.now())')
+            set_now_ms _t0_ms
+            if [ "$JEST_DIRECT_READY" = true ]; then
+                junit_name="${JEST_JUNIT_OUTPUT_NAME:-}"
+                junit_name="${junit_name%.xml}-${lane}.xml"
+                build_jest_lane_cmd "$lane" true
+                echo "$lane ${SHARD_INDEX:-1}/${SHARD_COUNT:-1}"
+                ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
+                JEST_JUNIT_OUTPUT_NAME="$junit_name" \
+                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+                    --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
+                    ./node_modules/.bin/jest "${JEST_LANE_CMD[@]}" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
+            else
+                ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
+                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+                    --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
+                    pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
+            fi
+            set_now_ms _t1_ms
             printf '__ENACT_TARGET_MS__\t%s\t%d\n' "$test" "$((_t1_ms - _t0_ms))"
         done
         if [ "${#rest[@]}" -eq 0 ]; then
@@ -381,7 +629,7 @@ JEST_REPORTER
         attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
         attempt_reports+=("$attempt_report")
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-            pnpm run test:parallel "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+            run_jest_lane parallel "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
     # Both lanes run; the first failure is the status. No --passWithNoTests: a lane that runs
     # has files (every shard of the suite draws some, and a targeted run lists them).
@@ -390,7 +638,7 @@ JEST_REPORTER
         attempt_report="$attempt_report_dir/invocation-${expected_invocations}.json"
         attempt_reports+=("$attempt_report")
         ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-            pnpm run test:serial "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
+            run_jest_lane serial "${base_reporters[@]}" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$@" || { rc=$?; [ "$status" -ne 0 ] || status=$rc; }
     fi
     emit_clean_attempt_marker_if_verified
     exit "$status"
@@ -489,13 +737,20 @@ if [ "$suite" = rust-ingestion-e2e ]; then
     (cd rust && cargo build -p ingestion-consumer)
 elif [ "$#" -gt 0 ]; then
     lanes=""
-    for lane in parallel serial; do
-        listed=$(cd nodejs && pnpm --silent run "test:$lane" --ci --listTests "$@") || {
-            echo "✗ run_nodejs_tests.sh: jest couldn't list the $lane lane's tests for: $*" >&2
-            exit 1
-        }
-        [[ "$listed" == *.test.ts* ]] && lanes="$lanes $lane"
-    done
+    nodejs_root="$(cd nodejs && pwd -P)"
+    load_jest_lane_args "$nodejs_root"
+    if [ "$explicit_files" = true ] && classify_explicit_lanes "$nodejs_root" "$@"; then
+        :
+    else
+        lanes=""
+        for lane in parallel serial; do
+            listed=$(cd nodejs && run_jest_lane "$lane" --silent --ci --listTests "$@") || {
+                echo "✗ run_nodejs_tests.sh: jest couldn't list the $lane lane's tests for: $*" >&2
+                exit 1
+            }
+            [[ "$listed" == *.test.ts* ]] && lanes="$lanes $lane"
+        done
+    fi
     if [ -z "$lanes" ]; then
         echo "✗ run_nodejs_tests.sh: no test of either lane matches: $*" >&2
         exit 1

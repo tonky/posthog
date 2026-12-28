@@ -61,6 +61,27 @@ _nodeTemplatePaths: list.Concat([_clickhouseSchemaPaths, [
 	"products/**/migrations/**",
 ]])
 
+// Start script and helpers run_nodejs_tests.sh sources or executes before/around
+// recording (enact trace run starts inside run_nodejs_tests.sh, so recorded footprints
+// never contain them).
+_nodeRunnerPaths: [
+	"showcase/scripts/run_nodejs_tests.sh",
+	"showcase/scripts/create_test_kafka_topics.mjs",
+	"showcase/scripts/snapshot_root.sh",
+	"showcase/scripts/test_databases.sh",
+	"showcase/scripts/template_lock.sh",
+	"showcase/scripts/exclusive.sh",
+	"showcase/scripts/build_once.sh",
+	"showcase/scripts/build_hogvm.sh",
+	"showcase/scripts/jest_clean_attempt_reporter.cjs",
+]
+
+_nodeFullComponentPaths: list.Concat([_nodeTemplatePaths, _nodeRunnerPaths])
+
+_nodeAddonFullComponentPaths: list.Concat([_nodeFullComponentPaths, [
+	"showcase/scripts/native_addon_cache.py",
+]])
+
 pipeline: components: {
 	"test_db": {
 		let _testDbKey = list.Concat([_nodeTemplatePaths, [
@@ -185,7 +206,7 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 2560}
 		record_resources: {cpus: 3, memory_mb: 3072}
 		target_scope: {
-			full_component_paths: _nodeTemplatePaths
+			full_component_paths: _nodeFullComponentPaths
 			tests: [
 				"nodejs/src/common/**/*.test.ts",
 				"nodejs/tests/{config,utils}.test.ts",

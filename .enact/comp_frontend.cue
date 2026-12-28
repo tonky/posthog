@@ -69,6 +69,7 @@ pipeline: components: frontend: {
 		"services/mcp/schema/generated-tool-definitions.json",
 		"bin/lint-complexity.mjs",
 		"showcase/scripts/build_once.sh",
+		"showcase/scripts/exclusive.sh",
 		"showcase/scripts/jest_clean_attempt_reporter.cjs",
 		"showcase/scripts/run_frontend_tests.sh",
 		"showcase/scripts/build_products.sh",
@@ -98,6 +99,11 @@ pipeline: components: frontend: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	target_scope: {
+		full_component_paths: [
+			"showcase/scripts/run_frontend_tests.sh",
+			"showcase/scripts/exclusive.sh",
+			"showcase/scripts/jest_clean_attempt_reporter.cjs",
+		]
 		tests: [
 			"frontend/src/**/*.test.ts",
 			"frontend/src/**/*.test.tsx",

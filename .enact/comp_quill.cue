@@ -23,7 +23,7 @@ pipeline: components: quill: {
 	depends_on:  ["js-root"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
-	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", "showcase/scripts/build_once.sh", "showcase/scripts/build_quill.sh", ".enact/comp_quill.cue"]
+	watch_paths: ["packages/quill/**", "frontend/public/geo/ne_10m_admin_1_states_provinces.json", "showcase/scripts/run_frontend_tests.sh", "showcase/scripts/jest_clean_attempt_reporter.cjs", "showcase/scripts/build_once.sh", "showcase/scripts/build_quill.sh", ".enact/comp_quill.cue"]
 	workspace_scope: include: [
 		"packages/quill",
 		"frontend",
@@ -36,6 +36,10 @@ pipeline: components: quill: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	target_scope: {
+		full_component_paths: [
+			"showcase/scripts/run_frontend_tests.sh",
+			"showcase/scripts/jest_clean_attempt_reporter.cjs",
+		]
 		tests:            ["packages/quill/packages/*/src/**/*.test.ts", "packages/quill/packages/*/src/**/*.test.tsx"]
 		incidental_reads: ["products/desktop/**", "products/mobile/**", "products/canvas/packages/canvas_builder/package.json", "frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx"]
 	}
