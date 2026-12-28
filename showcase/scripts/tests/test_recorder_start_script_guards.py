@@ -32,6 +32,10 @@ START_SCRIPT_HELPERS: dict[str, tuple[str, ...]] = {
     "showcase/scripts/agent_vitest.sh": (
         ".enact/vitest/vitest.sh",
     ),
+    ".enact/vitest/run_mcp_unit_tests.sh": (
+        ".enact/vitest/vitest.sh",
+        ".enact/vitest/mcp.noglobal.config.mts",
+    ),
     "showcase/scripts/run_collab_pytest.sh": (
         "showcase/scripts/run_sharded_pytest.sh",
     ),
