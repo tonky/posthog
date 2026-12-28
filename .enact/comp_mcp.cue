@@ -31,6 +31,9 @@ pipeline: components: mcp: {
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
 	target_scope: {
+		full_component_paths: [
+			".enact/vitest/vitest.sh",
+		]
 		tests: ["services/mcp/tests/unit/**/*.test.ts"]
 	}
 	shards: 4

@@ -13,12 +13,18 @@ pipeline: components: agent: {
 	workspace_scope: include: ["packages/agent", "showcase/scripts", "patches", "bin"]
 	recorder:    "own_linux"
 	recorded_by: ["enact-node"]
-	target_scope: tests: [
-		"packages/agent/packages/*/src/**/*.test.ts",
-		"packages/agent/packages/*/src/**/*.test.tsx",
-		"packages/agent/apps/*/src/**/*.test.ts",
-		"packages/agent/apps/*/src/**/*.test.tsx",
-	]
+	target_scope: {
+		full_component_paths: [
+			"showcase/scripts/agent_vitest.sh",
+			".enact/vitest/vitest.sh",
+		]
+		tests: [
+			"packages/agent/packages/*/src/**/*.test.ts",
+			"packages/agent/packages/*/src/**/*.test.tsx",
+			"packages/agent/apps/*/src/**/*.test.ts",
+			"packages/agent/apps/*/src/**/*.test.tsx",
+		]
+	}
 	shards: 1
 	record_resources: {cpus: 3, memory_mb: 4096}
 	resources: {cpus: 3, memory_mb: 2560}

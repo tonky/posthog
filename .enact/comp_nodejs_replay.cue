@@ -1,6 +1,7 @@
 package replay
 
 import (
+	"list"
 	"enact.dev/schema"
 )
 
@@ -55,7 +56,9 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 3072}
 		record_resources: {cpus: 3, memory_mb: 3584}
 		target_scope: {
-			full_component_paths: _nodeTemplatePaths
+			full_component_paths: list.Concat([_nodeAddonFullComponentPaths, [
+				"showcase/scripts/build_replay_headless.sh",
+			]])
 			tests: [
 				"nodejs/src/common/utils/request-http2.test.ts",
 				"nodejs/src/session-replay/**/*.test.ts",
