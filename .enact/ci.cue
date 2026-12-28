@@ -351,10 +351,12 @@ pipeline: schema.#Pipeline & {
 			optional:         true
 			key:              ["bin/download-mmdb"]
 			pin_sha256: "share/GeoLite2-City.mmdb": "818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa"
-			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded manually on `onboard`.
+			// Private GHA L1 only (NOT public R2, per MaxMind EULA); seeded on `ax102` from the
+			// pin-verified `$ENACT_HOST_CACHE/shared` copy via `ensure-geoip` (zero network download
+			// on host-cache hit; fails closed on pin mismatch before Actions cache save).
 			seed: {
-				worker:  "github"
-				command: "bash bin/download-mmdb && sha256sum share/GeoLite2-City.mmdb"
+				worker:  "ax102"
+				command: "python3 .enact/e2e/live_posthog.py ensure-geoip && sha256sum share/GeoLite2-City.mmdb"
 			}
 			used_by: {
 				components: [

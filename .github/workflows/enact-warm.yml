@@ -213,7 +213,12 @@ jobs:
       actions: write
       contents: read
     if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && (github.event_name == 'push' && (github.ref_name == 'onboard' || github.ref_name == 'onboard') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' && (github.ref_name == 'onboard' || github.ref_name == 'onboard')) && (github.event_name != 'workflow_dispatch' || inputs.target == '' || contains(format(',{0},', inputs.target), ',geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',warm-cache-geolite2-mmdb,') || contains(format(',{0},', inputs.target), ',live-ch-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-ch-migrations,') || contains(format(',{0},', inputs.target), ',live-pg-migrations,') || contains(format(',{0},', inputs.target), ',warm-cache-live-pg-migrations,')) && (github.event_name != 'workflow_dispatch' || inputs.producers == '') }}
-    runs-on: ubuntu-26.04
+    runs-on:
+    - self-hosted
+    - Linux
+    - X64
+    - tonky-ci
+    - tonky-ci-c8m15g
     timeout-minutes: 60
     concurrency:
       group: warm-cache-geolite2-mmdb
@@ -312,18 +317,188 @@ jobs:
         fi
         printf 'host=%s\n' "$host" >> "$GITHUB_OUTPUT"
         printf 'Host cache: %s\n' "${host:-none}"
-    - name: Checkout
+    - name: Checkout from the Host Mirror
+      id: host_checkout
       if: ${{ steps.warm_select.outputs.needed == 'true' }}
-      uses: actions/checkout@v7
-      with:
-        fetch-depth: "1"
-        fetch-tags: "false"
-        filter: blob:none
-        lfs: "false"
-        show-progress: "false"
-        sparse-checkout: /bin/download-mmdb
-        sparse-checkout-cone-mode: "false"
-        submodules: "false"
+      run: |
+        set -euo pipefail
+        url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+        mirror="$ENACT_GIT_MIRROR"
+        target_sha="$GITHUB_SHA"
+        scored_control=0
+        if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${ENACT_CONTROL_PIN_REQUIRED:-}" = "true" ]; then
+        scored_control=1
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        if [ "$scored_control" -ne 1 ]; then
+        echo "::error::control_checkout_sha override is refused outside scored-control workflow_dispatch (control_pin_required=true)" >&2
+        exit 1
+        fi
+        case "$ENACT_CONTROL_CHECKOUT_SHA" in
+        *[!0-9a-fA-F]*)
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        ;;
+        esac
+        if [ "${#ENACT_CONTROL_CHECKOUT_SHA}" -ne 40 ]; then
+        echo "::error::ENACT_CONTROL_CHECKOUT_SHA must be 40-char hex, got '$ENACT_CONTROL_CHECKOUT_SHA'" >&2
+        exit 1
+        fi
+        target_sha="$ENACT_CONTROL_CHECKOUT_SHA"
+        elif [ "$scored_control" -eq 1 ]; then
+        echo "::error::scored-control dispatch requires non-empty control_checkout_sha" >&2
+        exit 1
+        fi
+        export GIT_CONFIG_COUNT=2
+        export GIT_CONFIG_KEY_0=safe.directory
+        export GIT_CONFIG_VALUE_0="$GITHUB_WORKSPACE"
+        export GIT_CONFIG_KEY_1=safe.directory
+        export GIT_CONFIG_VALUE_1="$mirror"
+        is_sha1_hex() {
+        [ "${#1}" -eq 40 ] || return 1
+        case "$1" in
+        *[!0-9a-fA-F]*) return 1 ;;
+        esac
+        }
+        header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$ENACT_GIT_TOKEN" | base64 | tr -d '\n')"
+        base_ref="${GITHUB_BASE_REF:-${ENACT_BASE_REF:-}}"
+        pr_base_sha="${ENACT_PR_BASE_SHA:-}"
+        if [ -z "$pr_base_sha" ] && is_sha1_hex "$base_ref"; then
+        pr_base_sha="$base_ref"
+        fi
+        depth="${ENACT_HOST_FETCH_DEPTH:-50}"
+        fetch_args=(--no-tags)
+        if [ "$depth" != "0" ]; then
+        fetch_args+=("--depth=$depth")
+        fi
+        refs=()
+        case "${GITHUB_REF:-}" in
+        refs/heads/*|refs/pull/*|refs/tags/*) refs+=("+$GITHUB_REF:$GITHUB_REF") ;;
+        esac
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        refs+=("+refs/heads/$base_ref:refs/heads/$base_ref")
+        fi
+        (
+        flock 9
+        if [ ! -f "$mirror/HEAD" ]; then
+        git init -q --bare "$mirror"
+        git -C "$mirror" config uploadpack.allowAnySHA1InWant true
+        git -C "$mirror" config gc.auto 0
+        fi
+        ref_current=""
+        case "${GITHUB_REF:-}" in
+        refs/heads/*|refs/pull/*|refs/tags/*) ref_current=$(git -C "$mirror" rev-parse --verify -q "$GITHUB_REF^{commit}" 2>/dev/null || true) ;;
+        *) ref_current="$target_sha" ;;
+        esac
+        base_missing=0
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && ! git -C "$mirror" rev-parse --verify -q "refs/heads/$base_ref^{commit}" >/dev/null 2>&1; then
+        base_missing=1
+        fi
+        if [ -z "$(find "$mirror/HEAD" -mmin -1 2>/dev/null || true)" ] || [ "$ref_current" != "$target_sha" ] || [ "$base_missing" = 1 ] || ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+        if [ "${#refs[@]}" -gt 0 ]; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "${refs[@]}" \
+        || git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        else
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        fi
+        if ! git -C "$mirror" cat-file -e "$target_sha^{commit}" 2>/dev/null; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q "${fetch_args[@]}" "$url" "$target_sha"
+        fi
+        fi
+        if is_sha1_hex "$pr_base_sha" && ! git -C "$mirror" cat-file -e "$pr_base_sha^{commit}" 2>/dev/null; then
+        git -C "$mirror" -c "http.extraheader=$header" fetch -q --no-tags --depth=1 "$url" "$pr_base_sha" 2>/dev/null || true
+        fi
+        touch "$mirror" "$mirror/HEAD" 2>/dev/null || true
+        ) 9>"$mirror.lock"
+        cd "$GITHUB_WORKSPACE"
+        trap 'rm -rf "$GITHUB_WORKSPACE/.git"' ERR
+        find . -mindepth 1 -maxdepth 1 -exec rm -rf {} +
+        git init -q .
+        echo "$mirror/objects" > .git/objects/info/alternates
+        [ ! -f "$mirror/shallow" ] || cp "$mirror/shallow" .git/shallow
+        git remote add origin "$url"
+        git config --local "http.$GITHUB_SERVER_URL/.extraheader" "$header"
+        git config --local gc.auto 0
+        mirror_branches=()
+        case "${GITHUB_REF:-}" in
+        refs/heads/*) mirror_branches+=("${GITHUB_REF#refs/heads/}") ;;
+        esac
+        if [ -n "$base_ref" ] && ! is_sha1_hex "$base_ref" && [ "refs/heads/$base_ref" != "${GITHUB_REF:-}" ]; then
+        mirror_branches+=("$base_ref")
+        fi
+        if [ "${#mirror_branches[@]}" -gt 0 ]; then
+        for ref_branch in "${mirror_branches[@]}"; do
+        ref_sha=$(git -C "$mirror" rev-parse --verify -q "refs/heads/$ref_branch^{commit}" 2>/dev/null || true)
+        if [ -n "$ref_sha" ]; then
+        git update-ref "refs/remotes/origin/$ref_branch" "$ref_sha"
+        fi
+        done
+        fi
+        if [ -n "${ENACT_SPARSE_CONE:-}" ]; then
+        raw_cone=()
+        for _cone_src in "$ENACT_SPARSE_CONE" "${ENACT_SPARSE_CONE_EXTRA:-}"; do
+        [ -n "$_cone_src" ] || continue
+        while IFS= read -r entry; do
+        entry="${entry#"${entry%%[![:space:]]*}"}"
+        entry="${entry%"${entry##*[![:space:]]}"}"
+        [ -n "$entry" ] && raw_cone+=("$entry")
+        done <<<"$_cone_src"
+        done
+        cone=()
+        to_check=()
+        if [ "${#raw_cone[@]}" -gt 0 ]; then
+        for entry in "${raw_cone[@]}"; do
+        case "$entry" in
+        */.enact-direct-files)
+        cone+=("$entry")
+        ;;
+        *)
+        to_check+=("$entry")
+        ;;
+        esac
+        done
+        fi
+        if [ "${#to_check[@]}" -gt 0 ]; then
+        idx=0
+        while IFS= read -r kind; do
+        entry="${to_check[$idx]}"
+        idx=$((idx + 1))
+        if [ "$kind" = "blob" ]; then
+        case "$entry" in
+        */*) cone+=("${entry%/*}/.enact-direct-files") ;;
+        esac
+        else
+        cone+=("$entry")
+        fi
+        done < <(
+        for entry in "${to_check[@]}"; do
+        printf '%s:%s\n' "${target_sha:-$GITHUB_SHA}" "$entry"
+        done | git cat-file --batch-check='%(objecttype)'
+        )
+        fi
+        if [ "${#cone[@]}" -gt 0 ]; then
+        git sparse-checkout set --cone "${cone[@]}"
+        fi
+        fi
+        if [ -n "${ENACT_CONTROL_CHECKOUT_SHA:-}" ]; then
+        git checkout -q --force --detach "$target_sha"
+        else
+        case "${GITHUB_REF:-}" in
+        refs/heads/*) git checkout -q --force -B "${GITHUB_REF#refs/heads/}" "$target_sha" ;;
+        *) git checkout -q --force --detach "$target_sha" ;;
+        esac
+        fi
+        checked_commit=$(git rev-parse HEAD)
+        checked_tree=$(git rev-parse "HEAD^{tree}")
+        if [ "$checked_commit" != "$target_sha" ]; then
+        echo "::error::host checkout commit mismatch: expected $target_sha, got $checked_commit" >&2
+        exit 1
+        fi
+        echo "Checked out $checked_commit (tree $checked_tree) through the host mirror"
+      env:
+        ENACT_GIT_TOKEN: ${{ github.token }}
+        ENACT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        ENACT_SPARSE_CONE: ""
     - name: Probe Cache [GeoLite2 City MMDB database]
       id: cache_geolite2_mmdb_lookup
       if: ${{ steps.warm_select.outputs.needed == 'true' }}
@@ -335,10 +510,6 @@ jobs:
         path: |-
           share/GeoLite2-City.mmdb
           share/GeoLite2-City.json
-    - name: Expand repository checkout
-      id: expand-checkout
-      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
-      run: git sparse-checkout disable
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
@@ -472,7 +643,7 @@ jobs:
           fi
           RUN_PREFIX="enve run --locked -f $ENACT_ENV_FILE -- "
         fi
-        $RUN_PREFIX bash bin/download-mmdb && sha256sum share/GeoLite2-City.mmdb
+        $RUN_PREFIX python3 .enact/e2e/live_posthog.py ensure-geoip && sha256sum share/GeoLite2-City.mmdb
     - name: Verify Pinned Cache [GeoLite2 City MMDB database]
       id: verify_cache_geolite2_mmdb
       if: steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' && steps.seed_cache_geolite2_mmdb.outcome == 'success'

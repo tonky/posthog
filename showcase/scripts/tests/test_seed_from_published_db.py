@@ -536,6 +536,140 @@ class SeedGeoipCacheAndPinTests(unittest.TestCase):
             self.assertEqual(calls, [["bash", "bin/download-mmdb"]])
             self.assertEqual(mmdb.read_bytes(), payload)
 
+    def test_geoip_seed_host_cache_hit_uses_zero_downloads_and_stages_both_files(self) -> None:
+        """Actions miss + valid $ENACT_HOST_CACHE/shared copy stages both files with 0 downloads."""
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo = tmp / "repo"
+            (repo / "bin").mkdir(parents=True)
+            # Fail loudly if ensure-geoip ever tries to invoke bin/download-mmdb.
+            dl = repo / "bin" / "download-mmdb"
+            dl.write_text("#!/usr/bin/env bash\necho 'UNEXPECTED NETWORK DOWNLOAD' >&2\nexit 99\n", encoding="utf-8")
+            dl.chmod(0o755)
+
+            payload = b"verified-ax102-geolite2-mmdb-bytes"
+            expected_sha = _sha256_bytes(payload)
+            host_cache = tmp / "host-cache"
+            shared = host_cache / "shared"
+            shared.mkdir(parents=True)
+            (shared / f"GeoLite2-City-{expected_sha[:16]}.mmdb").write_bytes(payload)
+
+            env = os.environ.copy()
+            env["ENACT_HOST_CACHE"] = str(host_cache)
+            env["ENACT_GEOIP_SHA256"] = expected_sha
+            proc = subprocess.run(
+                [sys.executable, str(_OVERLAY / ".enact" / "e2e" / "live_posthog.py"), "ensure-geoip", "--repo", str(repo)],
+                cwd=str(repo),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("geoip host-cache hit", proc.stderr)
+            self.assertNotIn("UNEXPECTED NETWORK DOWNLOAD", proc.stderr)
+            mmdb = repo / "share" / "GeoLite2-City.mmdb"
+            meta = repo / "share" / "GeoLite2-City.json"
+            self.assertTrue(mmdb.is_file() and not mmdb.is_symlink())
+            self.assertEqual(mmdb.read_bytes(), payload)
+            self.assertTrue(meta.is_file() and meta.stat().st_size > 0)
+
+    def test_geoip_seed_missing_or_corrupt_host_copy_fails_loudly_without_leaving_files(self) -> None:
+        """Actions miss + missing/corrupted host copy fails closed on pin mismatch (no save)."""
+        payload = b"expected-pinned-mmdb-bytes"
+        expected_sha = _sha256_bytes(payload)
+        for scenario in ("corrupt_host_copy", "missing_host_copy"):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory() as d:
+                tmp = Path(d)
+                repo = tmp / "repo"
+                (repo / "bin").mkdir(parents=True)
+                # Simulate upstream drifting away from the pinned SHA-256.
+                dl = repo / "bin" / "download-mmdb"
+                dl.write_text(
+                    "#!/usr/bin/env bash\n"
+                    "mkdir -p share\n"
+                    "printf 'drifted-upstream-mmdb' > share/GeoLite2-City.mmdb\n"
+                    "printf '{\"date\":\"drifted\"}\\n' > share/GeoLite2-City.json\n",
+                    encoding="utf-8",
+                )
+                dl.chmod(0o755)
+
+                host_cache = tmp / "host-cache"
+                shared = host_cache / "shared"
+                shared.mkdir(parents=True)
+                cached_mmdb = shared / f"GeoLite2-City-{expected_sha[:16]}.mmdb"
+                if scenario == "corrupt_host_copy":
+                    cached_mmdb.write_bytes(b"corrupted-host-mmdb-bytes")
+
+                env = os.environ.copy()
+                env["ENACT_HOST_CACHE"] = str(host_cache)
+                env["ENACT_GEOIP_SHA256"] = expected_sha
+                proc = subprocess.run(
+                    [sys.executable, str(_OVERLAY / ".enact" / "e2e" / "live_posthog.py"), "ensure-geoip", "--repo", str(repo)],
+                    cwd=str(repo),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertNotEqual(proc.returncode, 0, f"{scenario} must fail loudly")
+                self.assertIn("failed pin verification", proc.stderr)
+                self.assertFalse((repo / "share" / "GeoLite2-City.mmdb").exists())
+                self.assertFalse((repo / "share" / "GeoLite2-City.json").exists())
+                if scenario == "corrupt_host_copy":
+                    self.assertFalse(cached_mmdb.exists(), "corrupt host cache copy must be unlinked")
+
+    def test_geoip_seed_workflow_routes_to_ax102_preserves_key_and_passes_host_cache(self) -> None:
+        """U57: warm-cache-geolite2-mmdb runs on ax102 with ENACT_HOST_CACHE, full mirror checkout, unchanged consumer key, no R2 upload."""
+        expected_key = "geolite2-mmdb-3-${{ runner.os }}-pin-d8a2c5c43c13cc86-${{ hashFiles('bin/download-mmdb') }}"
+        warm_text = (_OVERLAY / ".github" / "workflows" / "enact-warm.yml").read_text(encoding="utf-8")
+        m = re.search(
+            r"^  warm-cache-geolite2-mmdb:\n(.*?)(?=^  [a-z0-9_-]+:\n|\Z)",
+            warm_text,
+            re.MULTILINE | re.DOTALL,
+        )
+        self.assertIsNotNone(m, "missing warm-cache-geolite2-mmdb job")
+        assert m is not None
+        job = m.group(1)
+
+        # Runs on self-hosted ax102 (tonky-ci) without root enve wrapper scrubbing ENACT_HOST_CACHE.
+        self.assertIn("- self-hosted", job)
+        self.assertIn("- tonky-ci", job)
+        self.assertNotIn("ENACT_ENVIRONMENT_FILE: ", job)
+        self.assertFalse((_OVERLAY / "enve.cue").exists(), "root enve.cue would wrap Seed Cache in enve run")
+
+        # Probe Runner Caches exports ENACT_HOST_CACHE before Seed Cache runs ensure-geoip.
+        probe_idx = job.index("ENACT_HOST_CACHE=$host")
+        seed_idx = job.index("python3 .enact/e2e/live_posthog.py ensure-geoip && sha256sum share/GeoLite2-City.mmdb")
+        self.assertLess(probe_idx, seed_idx)
+        self.assertNotIn("$RUN_PREFIX bash bin/download-mmdb", job)
+
+        # Self-hosted host mirror checkout checks out the full tree (ENACT_SPARSE_CONE: ""),
+        # so bin/download-mmdb, .enact/e2e/live_posthog.py, and .enact/e2e/live_migrate_cache.py are present.
+        self.assertIn("name: Checkout from the Host Mirror", job)
+        self.assertIn('ENACT_SPARSE_CONE: ""', job)
+        self.assertTrue((_OVERLAY / ".enact" / "e2e" / "live_posthog.py").is_file())
+        self.assertTrue((_OVERLAY / ".enact" / "e2e" / "live_migrate_cache.py").is_file())
+        self.assertIn("+^bin/download-mmdb$", job)
+        self.assertIn(r"+^\.enact(/.*)?$", job)
+
+        # Lookup-only fast path skips Seed/Verify/Save on Actions cache hit.
+        self.assertIn('lookup-only: "true"', job)
+        self.assertIn("steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true'", job)
+        self.assertIn("steps.seed_cache_geolite2_mmdb.outcome == 'success'", job)
+        self.assertIn("steps.cache_geolite2_mmdb.outputs.cache-hit != 'true'", job)
+
+        # Private GHA L1 cache only (no public R2 upload).
+        self.assertIn("uses: actions/cache/save@v6", job)
+        self.assertNotIn("cache-pack", job)
+        self.assertNotIn("s3://", job)
+
+        # Consumer cache key & paths are byte-for-byte identical across warm + CI + local workflows.
+        self.assertIn(f"key: {expected_key}", job)
+        for wf_name in ("ci.yml", "ci-matrix.yml", "local.yml", "local-matrix.yml"):
+            wf_text = (_OVERLAY / ".github" / "workflows" / wf_name).read_text(encoding="utf-8")
+            self.assertIn(f"key: {expected_key}", wf_text, f"{wf_name} consumer key drifted")
+            self.assertIn("share/GeoLite2-City.mmdb", wf_text)
+            self.assertIn("share/GeoLite2-City.json", wf_text)
+
 
 if __name__ == "__main__":
     unittest.main()
