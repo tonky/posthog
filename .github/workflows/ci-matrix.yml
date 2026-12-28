@@ -100,11 +100,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="600e18083bbd54a3b81bd3198972d9387e00c506706b31718195c29c73fea61b"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="b9ecc3381cd1c5a9b3c02e42d84c13807f8201dbdbe92b980a6853851a1300d1" ;;
-          *) P=linux-x86_64; S_enact="9947589962ecfb32261c5aa95150810329d42426369911ad36c72b973163b271"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="1cbdc63dabb303788b105aa553b5598e86fbd9cd54b38bfadd9413b6674ac9d7" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="3ccb88bce52f73804fa8de8c36fae207bf605531339b84d8be4276038ec19fea"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="14bacc6309fda0e5945953f3120536fd0b3ba7aa75ae02fb47206424f38d6c8c" ;;
+          *) P=linux-x86_64; S_enact="9ab252b7ce4854edcc28a958bf293add4da0ba2eaa750fcc43a5597a55f60e53"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4" ;;
         esac
-        C_enact="f5ca5d8ac0b4"
-        tag="v0.1.0-dev.77"
+        C_enact="50578bcc231e"
+        tag="v0.1.0-dev.79"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -470,7 +470,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         cat > "$ENACT_OUTPUTS_PRODUCERS_FILE" <<'PRODUCERS_JSON'
-        {"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
+        {"e2e_build--build":{"job":"e2e_build:build","paths":"nodejs/dist\nnodejs/dist/.enact-build-key\ncommon/replay-headless/dist\n.enact/state/live-bin/e2e\n.enact/state/outputs/e2e_build--build.key\n.enact/state/outputs/e2e_build--build.manifest-v1.json"},"frontend--build":{"job":"frontend:build","paths":"frontend/dist\n.enact/state/outputs/frontend--build.key\n.enact/state/outputs/frontend--build.manifest-v1.json","arch_independent":true},"hogvm--build":{"job":"hogvm:build","paths":"common/hogvm/typescript/dist\ncommon/hogvm/typescript/dist/.enact-build-key\n.enact/state/outputs/hogvm--build.key\n.enact/state/outputs/hogvm--build.manifest-v1.json","arch_independent":true},"nodejs_addons--build":{"job":"nodejs_addons:build","paths":"rust/common/hogvm/node/index.node\nrust/replay-anonymizer-node/index.node\nrust/replay-anonymizer-node/dist\nrust/ai-research/replay-core-v4-node/index.node\nrust/ai-research/replay-core-v4-node/dist\n.enact/state/outputs/nodejs_addons--build.key\n.enact/state/outputs/nodejs_addons--build.manifest-v1.json"},"plugin_transpiler--build":{"job":"plugin_transpiler:build","paths":"common/plugin_transpiler/dist\ncommon/plugin_transpiler/dist/.enact-build-key\n.enact/state/outputs/plugin_transpiler--build.key\n.enact/state/outputs/plugin_transpiler--build.manifest-v1.json","arch_independent":true},"quill--build":{"job":"quill:build","paths":"packages/quill/packages/quill/dist\npackages/quill/packages/tokens/dist\npackages/quill/packages/primitives/dist\npackages/quill/packages/components/dist\npackages/quill/packages/charts/dist\npackages/quill/packages/blocks/dist\npackages/quill/packages/quill/dist/.enact-build-key\n.enact/state/outputs/quill--build.key\n.enact/state/outputs/quill--build.manifest-v1.json","arch_independent":true},"test_db--template":{"job":"test_db:template","paths":".enact/state/pg-templates/v3\n.enact/state/outputs/test_db--template.key\n.enact/state/outputs/test_db--template.manifest-v1.json","arch_independent":true}}
         PRODUCERS_JSON
       env:
         ENACT_OUTPUTS_PRODUCERS_FILE: ${{ runner.temp }}/enact-outputs-producers.json
@@ -765,6 +765,18 @@ jobs:
             frontend/dist
             .enact/state/outputs/frontend--build.key
             .enact/state/outputs/frontend--build.manifest-v1.json
+      - name: Restore Built Outputs (hogvm:build)
+        id: outputs-hogvm--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['hogvm--build'] != '' && steps.outputs-host.outputs['hogvm--build'] != 'true' && steps.outputs-remote.outputs['hogvm--build'] != 'true' }}
+        continue-on-error: true
+        uses: actions/cache/restore@v6
+        with:
+          key: enact-outputs-hogvm--build-${{ runner.os }}-${{ fromJson(steps.plan.outputs.output_keys)['hogvm--build'] }}
+          path: |-
+            common/hogvm/typescript/dist
+            common/hogvm/typescript/dist/.enact-build-key
+            .enact/state/outputs/hogvm--build.key
+            .enact/state/outputs/hogvm--build.manifest-v1.json
       - name: Restore Built Outputs (nodejs_addons:build)
         id: outputs-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' }}
@@ -834,7 +846,7 @@ jobs:
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: |-
         set -eu
-        for slug in e2e_build--build frontend--build nodejs_addons--build plugin_transpiler--build quill--build test_db--template; do
+        for slug in e2e_build--build frontend--build hogvm--build nodejs_addons--build plugin_transpiler--build quill--build test_db--template; do
           rm -rf "$RUNNER_TEMP/enact-outputs-$slug" "$RUNNER_TEMP/enact-outputs-retry-$slug"
         done
     - parallel:
@@ -854,6 +866,14 @@ jobs:
         with:
           name: enact-outputs-frontend--build-${{ runner.os }}
           path: ${{ runner.temp }}/enact-outputs-frontend--build
+      - name: Restore Built Outputs Artifact (hogvm:build)
+        id: outputs-artifact-hogvm--build
+        if: ${{ fromJson(steps.plan.outputs.output_keys)['hogvm--build'] != '' && steps.outputs-host.outputs['hogvm--build'] != 'true' && steps.outputs-remote.outputs['hogvm--build'] != 'true' && (steps.outputs-hogvm--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['hogvm--build'] != 'true') }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: enact-outputs-hogvm--build-${{ runner.os }}
+          path: ${{ runner.temp }}/enact-outputs-hogvm--build
       - name: Restore Built Outputs Artifact (nodejs_addons:build)
         id: outputs-artifact-nodejs_addons--build
         if: ${{ fromJson(steps.plan.outputs.output_keys)['nodejs_addons--build'] != '' && steps.outputs-host.outputs['nodejs_addons--build'] != 'true' && steps.outputs-remote.outputs['nodejs_addons--build'] != 'true' && (steps.outputs-nodejs_addons--build.outputs.cache-hit != 'true' || steps.outputs-github-verify.outputs['nodejs_addons--build'] != 'true') }}
@@ -902,6 +922,14 @@ jobs:
       with:
         name: enact-outputs-frontend--build-${{ runner.os }}
         path: ${{ runner.temp }}/enact-outputs-retry-frontend--build
+    - name: Retry Built Outputs Artifact (hogvm:build)
+      id: outputs-artifact-retry-hogvm--build
+      if: ${{ steps.outputs-artifact-hogvm--build.outcome == 'failure' }}
+      continue-on-error: true
+      uses: actions/download-artifact@v8
+      with:
+        name: enact-outputs-hogvm--build-${{ runner.os }}
+        path: ${{ runner.temp }}/enact-outputs-retry-hogvm--build
     - name: Retry Built Outputs Artifact (nodejs_addons:build)
       id: outputs-artifact-retry-nodejs_addons--build
       if: ${{ steps.outputs-artifact-nodejs_addons--build.outcome == 'failure' }}
@@ -941,23 +969,26 @@ jobs:
         _i(){ s="$RUNNER_TEMP/enact-outputs-$1"; r="$RUNNER_TEMP/enact-outputs-retry-$1"; if [ "$2" = success ]; then [ -d "$s" ] && [ -n "$(ls -A "$s" 2>/dev/null)" ] && cp -a "$s"/. .; elif [ "$3" = success ]; then [ -d "$r" ] && [ -n "$(ls -A "$r" 2>/dev/null)" ] && cp -a "$r"/. .; fi; rm -rf "$s" "$r"; }
         _i e2e_build--build "${ENACT_ARTIFACT_OUTCOME_0:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_0:-}"
         _i frontend--build "${ENACT_ARTIFACT_OUTCOME_1:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_1:-}"
-        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
-        _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
-        _i quill--build "${ENACT_ARTIFACT_OUTCOME_4:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_4:-}"
-        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
+        _i hogvm--build "${ENACT_ARTIFACT_OUTCOME_2:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_2:-}"
+        _i nodejs_addons--build "${ENACT_ARTIFACT_OUTCOME_3:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_3:-}"
+        _i plugin_transpiler--build "${ENACT_ARTIFACT_OUTCOME_4:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_4:-}"
+        _i quill--build "${ENACT_ARTIFACT_OUTCOME_5:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_5:-}"
+        _i test_db--template "${ENACT_ARTIFACT_OUTCOME_6:-}" "${ENACT_ARTIFACT_RETRY_OUTCOME_6:-}"
       env:
         ENACT_ARTIFACT_OUTCOME_0: ${{ steps.outputs-artifact-e2e_build--build.outcome }}
         ENACT_ARTIFACT_OUTCOME_1: ${{ steps.outputs-artifact-frontend--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-quill--build.outcome }}
-        ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-test_db--template.outcome }}
+        ENACT_ARTIFACT_OUTCOME_2: ${{ steps.outputs-artifact-hogvm--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_3: ${{ steps.outputs-artifact-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_4: ${{ steps.outputs-artifact-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_5: ${{ steps.outputs-artifact-quill--build.outcome }}
+        ENACT_ARTIFACT_OUTCOME_6: ${{ steps.outputs-artifact-test_db--template.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_0: ${{ steps.outputs-artifact-retry-e2e_build--build.outcome }}
         ENACT_ARTIFACT_RETRY_OUTCOME_1: ${{ steps.outputs-artifact-retry-frontend--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
-        ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_2: ${{ steps.outputs-artifact-retry-hogvm--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_3: ${{ steps.outputs-artifact-retry-nodejs_addons--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_4: ${{ steps.outputs-artifact-retry-plugin_transpiler--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_5: ${{ steps.outputs-artifact-retry-quill--build.outcome }}
+        ENACT_ARTIFACT_RETRY_OUTCOME_6: ${{ steps.outputs-artifact-retry-test_db--template.outcome }}
     - name: Require Built Outputs
       if: ${{ (steps.plan.outputs.output_keys != '' && steps.plan.outputs.output_keys != 'null' && steps.plan.outputs.output_keys != '{}') }}
       run: enact ci host-outputs require

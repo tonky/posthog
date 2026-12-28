@@ -3,15 +3,15 @@ package replay
 pipeline: ci: binaries: {
 	dest:   "job_local"
 	inputs: []
-	semantics_version: 20
+	semantics_version: 21
 	fetch: """
 		set -euo pipefail
 		case "$(uname -m)" in
-		  aarch64|arm64) P=linux-aarch64; S_enact="600e18083bbd54a3b81bd3198972d9387e00c506706b31718195c29c73fea61b"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="b9ecc3381cd1c5a9b3c02e42d84c13807f8201dbdbe92b980a6853851a1300d1" ;;
-		  *) P=linux-x86_64; S_enact="9947589962ecfb32261c5aa95150810329d42426369911ad36c72b973163b271"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="1cbdc63dabb303788b105aa553b5598e86fbd9cd54b38bfadd9413b6674ac9d7" ;;
+		  aarch64|arm64) P=linux-aarch64; S_enact="3ccb88bce52f73804fa8de8c36fae207bf605531339b84d8be4276038ec19fea"; S_enve="6cc0c6cca8e4404c35476921079b537ffbeb77ec91c63f0b000e5b9af20fc978"; S_loader="14bacc6309fda0e5945953f3120536fd0b3ba7aa75ae02fb47206424f38d6c8c" ;;
+		  *) P=linux-x86_64; S_enact="9ab252b7ce4854edcc28a958bf293add4da0ba2eaa750fcc43a5597a55f60e53"; S_enve="1d169f60262b41fd3340562f51cda41bb8a12d2f147389aa36c097f2beeeaed1"; S_loader="9dc8942ad52a512fec24dd7c0556c1de207733b9cd03af7c74d0f299754934c4" ;;
 		esac
-		C_enact="f5ca5d8ac0b4"
-		tag="v0.1.0-dev.77"
+		C_enact="50578bcc231e"
+		tag="v0.1.0-dev.79"
 		base="https://github.com/tonky/posthog/releases/download/$tag"
 		dest="${ENACT_BINARIES_DIR:?}/$P"
 		mkdir -p "$dest"

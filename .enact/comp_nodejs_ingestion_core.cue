@@ -62,7 +62,7 @@ pipeline: components: {
 			default_target: "nodejs/src/ingestion/framework nodejs/src/ingestion/common nodejs/tests/ingestion/framework nodejs/tests/ingestion/common"
 		}
 		jobs: test: {
-			needs:         ["test_db:template"]
+			needs:         ["test_db:template", "hogvm:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/framework nodejs/src/ingestion/common nodejs/tests/ingestion/framework nodejs/tests/ingestion/common' @{targets_file}"

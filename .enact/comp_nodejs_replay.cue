@@ -26,13 +26,15 @@ pipeline: components: {
 		}
 		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "nodejs"
-		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons"]
+		depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons", "replay_shared"]
 		watch_paths: [
 			"nodejs/src/common/utils/request-http2.test.ts",
 			"nodejs/src/session-replay/**",
 			"nodejs/src/ingestion/pipelines/sessionreplay/**",
 			"nodejs/tests/session-replay/**",
 			"nodejs/tests/ingestion/pipelines/sessionreplay/**",
+			"common/replay-headless/**",
+			"showcase/scripts/build_replay_headless.sh",
 			".enact/comp_nodejs_replay.cue",
 			".enact/env/nodejs-dynamodb/**",
 		]
@@ -68,7 +70,7 @@ pipeline: components: {
 			default_target: "nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay nodejs/src/common/utils/request-http2.test.ts"
 		}
 		jobs: test: {
-			needs:         ["test_db:template", "nodejs_addons:build"]
+			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay nodejs/src/common/utils/request-http2.test.ts' @{targets_file}"

@@ -78,7 +78,7 @@ pipeline: components: {
 			default_target: "nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check"
 		}
 		jobs: test: {
-			needs:         ["test_db:template", "nodejs_addons:build"]
+			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/servers nodejs/src/messaging nodejs/src/schema-check' @{targets_file}"

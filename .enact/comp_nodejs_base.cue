@@ -147,7 +147,7 @@ pipeline: components: {
 		technology:       "typescript"
 		environment_file: ".enact/env/nodejs-dynamodb/enve.cue"
 		root:             "nodejs"
-		depends_on:       ["js-root", "test_db"]
+		depends_on:       ["js-root", "test_db", "hogvm"]
 		watch_paths: [
 			"nodejs/*",
 			"nodejs/{assets,bin,sql}/**",
@@ -164,7 +164,6 @@ pipeline: components: {
 			"showcase/scripts/exclusive.sh",
 			"showcase/scripts/native_addon_cache.py",
 			"common/plugin_transpiler/**",
-			"common/replay-headless/**",
 			"proto/**",
 			".enact/comp_nodejs_base.cue",
 			".enact/env/nodejs-dynamodb/**",
@@ -206,7 +205,7 @@ pipeline: components: {
 			]
 		}
 		jobs: test: {
-			needs:         ["test_db:template"]
+			needs:         ["test_db:template", "hogvm:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh @{targets_file}"

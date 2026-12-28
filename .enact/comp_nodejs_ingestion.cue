@@ -73,7 +73,7 @@ pipeline: components: {
 			default_target: "nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps"
 		}
 		jobs: test: {
-			needs:         ["test_db:template"]
+			needs:         ["test_db:template", "hogvm:build"]
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/ingestion/api nodejs/src/ingestion/doctor nodejs/src/ingestion/pipelines/ai nodejs/src/ingestion/pipelines/analytics nodejs/src/ingestion/pipelines/clientwarnings nodejs/src/ingestion/pipelines/errortracking nodejs/src/ingestion/pipelines/heatmaps nodejs/src/ingestion/pipelines/metrics nodejs/tests/ingestion/pipelines/clientwarnings nodejs/tests/ingestion/pipelines/heatmaps' @{targets_file}"

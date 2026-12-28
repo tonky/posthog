@@ -56,6 +56,7 @@ pipeline: components: frontend: {
 		"common/storybook/**",
 		"common/tailwind/**",
 		"packages/llm-normalizer/**",
+		"packages/agent/packages/agent-contracts/**",
 		"products/*/mcp/**",
 		".kearc",
 		"posthog.json",

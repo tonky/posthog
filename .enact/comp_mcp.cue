@@ -7,7 +7,13 @@ pipeline: components: mcp: {
 	depends_on:  ["js-root", "quill", "frontend"]
 	technology:       "typescript"
 	environment_file: ".enact/env/node/enve.cue"
-	watch_paths: ["services/mcp/**", ".enact/comp_mcp.cue", ".enact/vitest/**"]
+	watch_paths: [
+		"services/mcp/**",
+		"products/posthog_ai/skills/querying-posthog-data/references/guidelines.md",
+		"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
+		".enact/comp_mcp.cue",
+		".enact/vitest/**",
+	]
 	workspace_scope: include: [
 		"services/mcp",
 		"frontend/package.json",
@@ -15,6 +21,8 @@ pipeline: components: mcp: {
 		"products/*/package.json",
 		"products/*/mcp",
 		"products/product_analytics/frontend/insights/funnels/shared",
+		"products/posthog_ai/skills/querying-posthog-data/references/guidelines.md",
+		"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
 		"packages/quill",
 		"packages/llm-normalizer",
 		"patches",
@@ -24,7 +32,6 @@ pipeline: components: mcp: {
 	recorded_by: ["enact-node"]
 	target_scope: {
 		tests: ["services/mcp/tests/unit/**/*.test.ts"]
-		incidental_reads: ["products/*/skills/**"]
 	}
 	shards: 4
 	record_resources: {cpus: 4, memory_mb: 8192}

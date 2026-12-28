@@ -28,6 +28,7 @@ pipeline: components: {
 			".enact/comp_plugin_transpiler.cue",
 			".enact/env/node/**",
 			"common/plugin_transpiler/**",
+			"common/esbuilder/**",
 			"showcase/scripts/build_once.sh",
 			"showcase/scripts/build_plugin_transpiler.sh",
 		]
