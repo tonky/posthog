@@ -259,6 +259,31 @@ class TestStageRustStrip(unittest.TestCase):
         self.assertLess(script.index('cp -f "$src_bin/$bin" "$stage_dir/$bin"'), script.index('strip --strip-unneeded "$stage_dir/$bin"'))
 
 
+class TestFastCollectstatic(unittest.TestCase):
+    """Verify E2E StaticFilesStorage settings shim + e2e_asgi entrypoint + collectstatic --link."""
+
+    def test_e2e_staticfiles_settings_and_asgi_wiring(self) -> None:
+        settings_py = (E2E_DIR / "e2e_staticfiles_settings.py").read_text(encoding="utf-8")
+        self.assertIn("from posthog.settings import *", settings_py)
+        self.assertIn("django.contrib.staticfiles.storage.StaticFilesStorage", settings_py)
+
+        asgi_py = (E2E_DIR / "e2e_asgi.py").read_text(encoding="utf-8")
+        self.assertLess(
+            asgi_py.index("_ = _dj_settings.STORAGES"),
+            asgi_py.index("from posthog.asgi import application"),
+            "Django settings must be initialized from e2e_staticfiles_settings before posthog.asgi overwrites DJANGO_SETTINGS_MODULE",
+        )
+
+        run_sh = (OVERLAY_DIR / "showcase" / "scripts" / "run_e2e_tests.sh").read_text(encoding="utf-8")
+        self.assertIn('export PYTHONPATH="$root/.enact/e2e${PYTHONPATH:+:$PYTHONPATH}"', run_sh)
+        self.assertIn('LIVE_ASGI_APP="e2e_asgi:application"', run_sh)
+        self.assertIn("DJANGO_SETTINGS_MODULE=e2e_staticfiles_settings", run_sh)
+        self.assertIn("manage.py collectstatic --noinput --link --ignore '.enact-*'", run_sh)
+
+        live_sh = LIVE_POSTHOG_SH.read_text(encoding="utf-8")
+        self.assertIn('${LIVE_ASGI_APP:-posthog.asgi:application}', live_sh)
+
+
 class TestE2EStartupWiring(unittest.TestCase):
     """Verify Commit 5 wiring: no serial JVM kafka-topics.sh calls, collectstatic overlaps
     Phase 1 using the postgres DB URL, and capture/proxy/ingestion wait overlaps granian boot.
