@@ -10,8 +10,17 @@
 # `@posthog/quill*` adds quill's storybook and workspace builds). Runs from anywhere.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+if [ -f packages/quill/packages/quill/dist/.enact-build-key ]; then
+    for pkg in quill tokens primitives components charts blocks; do
+        if [ ! -d "packages/quill/packages/$pkg/dist" ]; then
+            rm -f packages/quill/packages/quill/dist/.enact-build-key
+            break
+        fi
+    done
+fi
 exec showcase/scripts/build_once.sh quill-dist packages/quill/packages/quill/dist/.enact-build-key \
-    packages/quill package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
-    bin/turbo run build --filter=@posthog/quill --filter=@posthog/quill-tokens \
+    packages/quill showcase/scripts/build_quill.sh showcase/scripts/build_once.sh \
+    package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
+    pnpm -r --filter=@posthog/quill --filter=@posthog/quill-tokens \
     --filter=@posthog/quill-primitives --filter=@posthog/quill-components \
-    --filter=@posthog/quill-charts --filter=@posthog/quill-blocks
+    --filter=@posthog/quill-charts --filter=@posthog/quill-blocks build

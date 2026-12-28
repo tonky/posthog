@@ -7,10 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 export CI=true
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
-showcase/scripts/build_once.sh plugin-transpiler common/plugin_transpiler/dist/.enact-build-key \
-    common/plugin_transpiler common/esbuilder package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json -- \
-    showcase/scripts/exclusive.sh node-modules bash -c \
-    'CI=true COREPACK_ENABLE_DOWNLOAD_PROMPT=0 pnpm --filter=@posthog/plugin-transpiler... install --frozen-lockfile --config.confirmModulesPurge=false && bin/turbo --filter=@posthog/plugin-transpiler build'
+showcase/scripts/build_plugin_transpiler.sh
 
 if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then
     mkdir -p common/hogvm/typescript/dist
@@ -41,9 +38,9 @@ fi
 # companion JS/types first and run Turbo with `--only` on the JS/TS packages so Cargo is
 # skipped completely on an exact verified hit.
 if [ -f showcase/scripts/native_addon_cache.py ]; then
-    e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && bin/turbo --filter=@posthog/nodejs --only build')
+    e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && pnpm --filter=@posthog/nodejs build')
 else
-    e2e_nodejs_cmd=(bash -c 'bin/turbo --filter=@posthog/nodejs build && rm -f common/replay-headless/dist/.enact-build-key && showcase/scripts/build_replay_headless.sh')
+    e2e_nodejs_cmd=(bash -c 'bin/turbo --filter=@posthog/nodejs build --force && rm -f common/replay-headless/dist/.enact-build-key && showcase/scripts/build_replay_headless.sh')
 fi
 showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     nodejs/src nodejs/assets nodejs/package.json nodejs/tsconfig.json \
@@ -54,6 +51,7 @@ showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     common/replay-headless/tsconfig.json common/replay-headless/build.mjs \
     common/replay-shared/src common/replay-shared/package.json \
     rust/common/hogvm rust/replay-anonymizer rust/replay-anonymizer-node \
+    showcase/scripts/build_e2e.sh showcase/scripts/build_once.sh \
     package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
     showcase/scripts/exclusive.sh nodejs-build "${e2e_nodejs_cmd[@]}"
 

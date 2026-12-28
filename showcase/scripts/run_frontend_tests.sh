@@ -365,7 +365,7 @@ EOF
             echo "🎙️  tracing $test for enact's reach map"
             (cd "$frontend_dir" && PATH="$jest_path" CI=true \
                 ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-                "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+                "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --require-skips-report --shared-tmpdir --no-fingerprint \
                 --reach-file "$ENACT_FOOTPRINT_DIR/frontend-traced-$n.json" -t "$test" -- \
                 "${jest_cmd[@]}" "${jest_ignore[@]}" --runInBand --forceExit \
                 "${base_reporters[@]}" "--reporters=$reporter" \

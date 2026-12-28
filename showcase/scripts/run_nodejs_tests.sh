@@ -358,6 +358,43 @@ classify_explicit_lanes() {
     return 0
 }
 
+# Warm Jest's haste-map cache untraced once per active lane before entering the
+# `enact trace run` loop. `jest.serial.config.js` declares a custom testSequencer
+# (`jest.serial.sequencer.js`), so enact's preload intentionally does not mute
+# `_buildHasteMap` content reads; without an untraced warm on a cold Jest cache,
+# the first traced serial-lane test crawls all ~2,200 files across `nodejs/`
+# (including `service-e2e/**`). Called only in recording mode, never on plain shards.
+warm_jest_haste_indexes() {
+    [ "${ENACT_JEST_INDEX_WARMED:-0}" != "1" ] || return 0
+    local warm_parallel_target="" warm_serial_target="" target test warm_lane warm_target
+    for target in "$@"; do
+        test=$(realpath -ms --relative-to=.. "$target")
+        if [ -n "${ENACT_FOOTPRINT_TARGETS:-}" ] && ! rg -qxF -- "$test" "$ENACT_FOOTPRINT_TARGETS"; then
+            continue
+        fi
+        if [[ "$target" == *.serial.test.ts ]]; then
+            [ -n "$warm_serial_target" ] || warm_serial_target="$target"
+        else
+            [ -n "$warm_parallel_target" ] || warm_parallel_target="$target"
+        fi
+        [ -n "$warm_parallel_target" ] && [ -n "$warm_serial_target" ] && break
+    done
+    for warm_lane in parallel serial; do
+        warm_target=""
+        if [ "$warm_lane" = parallel ]; then
+            warm_target="$warm_parallel_target"
+        else
+            warm_target="$warm_serial_target"
+        fi
+        [ -n "$warm_target" ] || continue
+        run_jest_lane "$warm_lane" --silent --ci --listTests "$warm_target" || {
+            echo "✗ run_nodejs_tests.sh: jest couldn't warm $warm_lane haste-map index for: $warm_target" >&2
+            exit 1
+        }
+    done
+    ENACT_JEST_INDEX_WARMED=1
+}
+
 # The broker list settings the plugin server reads from env: every *_METADATA_BROKER_LIST name
 # its sources hold, and KAFKA_<target>_METADATA_BROKER_LIST for each getKafkaConfigFromEnv
 # target (common/kafka/config.ts's KafkaConfigTarget).
@@ -509,6 +546,7 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
         set -- "${selected[@]}"
         export SHARD_INDEX=1 SHARD_COUNT=1
+        ENACT_JEST_INDEX_WARMED=1
     fi
     # Collect a per-invocation clean-attempt report for every Jest execution in this shard, then
     # emit __ENACT_CLEAN_FIRST_ATTEMPT__ once at the shard boundary only if every expected
@@ -545,6 +583,7 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # Service setup is shared by the whole shard rather than repeated per recorded file.
     if [ "$suite" = jest ] && [ "$#" -gt 0 ] && [ -n "${ENACT_FOOTPRINT_DIR:-}" ] &&
         [ "$(uname -s)" = Linux ]; then
+        warm_jest_haste_indexes "$@" >/dev/null
         status=0 n=0 rest=()
         # jest's reporter saying, in enact's attribution record ($ENACT_SKIPS_FILE: `enact handbook
         # scoping`, "Recorder contract"), whether the run skipped tests of its file (a
@@ -594,12 +633,12 @@ JEST_REPORTER
                 echo "$lane ${SHARD_INDEX:-1}/${SHARD_COUNT:-1}"
                 ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
                 JEST_JUNIT_OUTPUT_NAME="$junit_name" \
-                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --require-skips-report --shared-tmpdir --no-fingerprint \
                     --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
                     ./node_modules/.bin/jest "${JEST_LANE_CMD[@]}" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
             else
                 ENACT_JEST_ATTEMPT_REPORT="$attempt_report" \
-                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --shared-tmpdir --no-fingerprint \
+                    "${ENACT_EXE:-enact}" trace run --node-functions --outcomes --require-skips-report --shared-tmpdir --no-fingerprint \
                     --reach-file "$ENACT_FOOTPRINT_DIR/nodejs-traced-$n.json" -t "$test" -- \
                     pnpm run "test:$lane" "${base_reporters[@]}" "--reporters=$reporter" --ci ${ENACT_TEST_VERBOSE:+--verbose} "${test_name_args[@]}" "$target" || status=1
             fi
@@ -750,6 +789,7 @@ elif [ "$#" -gt 0 ]; then
             }
             [[ "$listed" == *.test.ts* ]] && lanes="$lanes $lane"
         done
+        export ENACT_JEST_INDEX_WARMED=1
     fi
     if [ -z "$lanes" ]; then
         echo "✗ run_nodejs_tests.sh: no test of either lane matches: $*" >&2

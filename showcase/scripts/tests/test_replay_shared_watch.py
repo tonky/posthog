@@ -107,6 +107,7 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             shutil.copy2(BUILD_E2E, scripts / "build_e2e.sh")
             shutil.copy2(BUILD_REPLAY_HEADLESS, scripts / "build_replay_headless.sh")
             _write_exec(scripts / "build_hogvm.sh", "#!/usr/bin/env bash\nexit 0\n")
+            _write_exec(scripts / "build_plugin_transpiler.sh", "#!/usr/bin/env bash\nexit 0\n")
             _write_exec(scripts / "exclusive.sh", '#!/usr/bin/env bash\nshift\nexec "$@"\n')
             _write_exec(
                 scripts / "native_addon_cache.py",
@@ -149,17 +150,17 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
                 "if '--filter=@posthog/replay-headless' in sys.argv and 'build' in sys.argv:\n"
                 "    d = Path('common/replay-headless/dist'); d.mkdir(parents=True, exist_ok=True)\n"
                 "    (d / 'player.html').write_text('PLAYER:' + Path('common/replay-headless/build.mjs').read_text())\n"
-                "    (d / 'protocol.js').write_text('ok')\n",
+                "    (d / 'protocol.js').write_text('ok')\n"
+                "elif '--filter=@posthog/nodejs' in sys.argv and 'build' in sys.argv:\n"
+                "    d = Path('nodejs/dist'); d.mkdir(parents=True, exist_ok=True)\n"
+                "    (d / 'index.js').write_text('ok')\n"
+                "    with open('turbo-nodejs.count', 'a') as f: f.write('1\\n')\n",
             )
             _write_exec(
                 root / "bin" / "turbo",
                 "#!/usr/bin/env python3\n"
                 "import sys\n"
-                "from pathlib import Path\n"
-                "if '--filter=@posthog/nodejs' in sys.argv:\n"
-                "    d = Path('nodejs/dist'); d.mkdir(parents=True, exist_ok=True)\n"
-                "    (d / 'index.js').write_text('ok')\n"
-                "    with open('turbo-nodejs.count', 'a') as f: f.write('1\\n')\n",
+                "raise SystemExit('unexpected bin/turbo call: ' + ' '.join(sys.argv))\n",
             )
             for rel, body in (
                 ("common/replay-headless/build.mjs", "STATE_A"),
