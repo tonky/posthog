@@ -69,6 +69,7 @@ ADDONS: dict[str, AddonSpec] = {
         optional_outputs=("index.js", "index.d.ts", "dist"),
         inputs=(
             ".enact/env/nodejs/enve.lock",
+            ".enact/env/nodejs-rust/enve.lock",
             ".enact/env/rust/enve.lock",
             "rust/Cargo.toml",
             ".cargo/config*",
@@ -98,6 +99,7 @@ ADDONS: dict[str, AddonSpec] = {
         optional_outputs=("index.js", "index.d.ts", "dist"),
         inputs=(
             ".enact/env/nodejs/enve.lock",
+            ".enact/env/nodejs-rust/enve.lock",
             ".enact/env/rust/enve.lock",
             "rust/Cargo.toml",
             "rust/Cargo.lock",
@@ -123,6 +125,7 @@ ADDONS: dict[str, AddonSpec] = {
         optional_outputs=("index.js", "index.d.ts", "dist"),
         inputs=(
             ".enact/env/nodejs/enve.lock",
+            ".enact/env/nodejs-rust/enve.lock",
             ".enact/env/rust/enve.lock",
             "rust/Cargo.toml",
             "rust/Cargo.lock",

@@ -32,6 +32,16 @@ pipeline: components: {
 			"showcase/scripts/native_addon_cache.py",
 			".enact/env/nodejs-rust/enve.cue",
 			".enact/env/nodejs-rust/enve.lock",
+			"rust/common/hogvm/Cargo.toml",
+			"rust/common/hogvm/build.rs",
+			"rust/common/hogvm/src/**",
+			"rust/common/hogvm/node/**",
+			"rust/replay-anonymizer/Cargo.toml",
+			"rust/replay-anonymizer/src/**",
+			"rust/replay-anonymizer-node/**",
+			"rust/ai-research/replay-core-v4/Cargo.toml",
+			"rust/ai-research/replay-core-v4/src/**",
+			"rust/ai-research/replay-core-v4-node/**",
 		]
 		depends_on: ["js-root"]
 		workspace_scope: include: [

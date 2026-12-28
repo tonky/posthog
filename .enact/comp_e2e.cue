@@ -32,6 +32,7 @@ let _e2eRustPaths = [
 	"rust/capture/**",
 	"rust/ingestion-consumer/**",
 	"rust/ingestion-worker-proto/**",
+	"rust/ingestion/worker-routing/**",
 	"rust/personhog-changelog-relay/**",
 	"rust/personhog-common/**",
 	"rust/personhog-coordination/**",
@@ -86,6 +87,7 @@ pipeline: components: {
 				"common/plugin_transpiler/**",
 				"showcase/scripts/build_e2e.sh",
 				"showcase/scripts/build_hogvm.sh",
+				"showcase/scripts/build_replay_headless.sh",
 				"showcase/scripts/e2e_npm_native_cache.py",
 				"showcase/scripts/pnpm_policy_receipt.py",
 				"showcase/scripts/native_addon_cache.py",
@@ -119,6 +121,7 @@ pipeline: components: {
 						"common/plugin_transpiler/**",
 						"showcase/scripts/build_e2e.sh",
 						"showcase/scripts/build_hogvm.sh",
+						"showcase/scripts/build_replay_headless.sh",
 						"showcase/scripts/e2e_npm_native_cache.py",
 						"showcase/scripts/pnpm_policy_receipt.py",
 						"showcase/scripts/native_addon_cache.py",
@@ -130,7 +133,7 @@ pipeline: components: {
 			}
 			tasks: [{
 				name:    "Build E2E Node & Rust services"
-				command: "bash -euo pipefail -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -euo pipefail -c 'stage=.enact/state/live-bin/e2e; if [ -f \"$stage/.enact-rust-build-key\" ]; then for b in capture ingestion-consumer personhog-replica personhog-router personhog-leader personhog-identity personhog-publisher personhog-writer personhog-changelog-relay built-from.json; do [ -e \"$stage/$b\" ] || { rm -f \"$stage/.enact-rust-build-key\"; break; }; done; fi; showcase/scripts/build_once.sh e2e-rust-bins \"$stage/.enact-rust-build-key\" rust/Cargo.toml rust/Cargo.lock rust/capture rust/ingestion-consumer rust/ingestion-worker-proto rust/personhog-changelog-relay rust/personhog-common rust/personhog-coordination rust/personhog-identity rust/personhog-leader rust/personhog-proto rust/personhog-replica rust/personhog-router rust/personhog-writer rust/common proto .enact/env/nodejs-rust/enve.cue .enact/env/nodejs-rust/enve.lock showcase/scripts/live_stage_rust.sh showcase/scripts/rust_ci_env.sh .enact/recorders/rust_footprint.py -- bash -euo pipefail -c \"source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e \(_e2eRustBins)\"'"
+				command: "bash -euo pipefail -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -euo pipefail -c 'stage=.enact/state/live-bin/e2e; if [ -f \"$stage/.enact-rust-build-key\" ]; then for b in capture ingestion-consumer personhog-replica personhog-router personhog-leader personhog-identity personhog-publisher personhog-writer personhog-changelog-relay built-from.json; do [ -e \"$stage/$b\" ] || { rm -f \"$stage/.enact-rust-build-key\"; break; }; done; fi; showcase/scripts/build_once.sh e2e-rust-bins \"$stage/.enact-rust-build-key\" rust/Cargo.toml rust/Cargo.lock rust/capture rust/ingestion-consumer rust/ingestion-worker-proto rust/ingestion/worker-routing rust/personhog-changelog-relay rust/personhog-common rust/personhog-coordination rust/personhog-identity rust/personhog-leader rust/personhog-proto rust/personhog-replica rust/personhog-router rust/personhog-writer rust/common proto .enact/env/nodejs-rust/enve.cue .enact/env/nodejs-rust/enve.lock showcase/scripts/live_stage_rust.sh showcase/scripts/rust_ci_env.sh .enact/recorders/rust_footprint.py -- bash -euo pipefail -c \"source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e \(_e2eRustBins)\"'"
 				timeout: "30m"
 			}]
 		}

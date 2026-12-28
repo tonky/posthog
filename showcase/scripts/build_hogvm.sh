@@ -11,6 +11,14 @@
 # others find it built. Runs from anywhere.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+if [ -f common/hogvm/typescript/dist/.enact-build-key ] && {
+    [ ! -e common/hogvm/typescript/dist/index.js ] ||
+    [ ! -e common/hogvm/typescript/dist/module.js ] ||
+    [ ! -e common/hogvm/typescript/dist/index.d.ts ] ||
+    [ ! -e common/hogvm/typescript/dist/cli.js ]
+}; then
+    rm -f common/hogvm/typescript/dist/.enact-build-key
+fi
 exec showcase/scripts/build_once.sh hogvm-dist common/hogvm/typescript/dist/.enact-build-key \
     common/hogvm/typescript package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
     env -u SHARD_INDEX -u SHARD_COUNT bin/turbo run build --filter=@posthog/hogvm

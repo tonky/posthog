@@ -17,6 +17,7 @@ if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/l
     cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/
 fi
 showcase/scripts/build_hogvm.sh
+showcase/scripts/build_replay_headless.sh
 
 # Fail closed if the restored stamp is present without its required built outputs.
 if [ -f nodejs/dist/.enact-build-key ]; then
@@ -40,9 +41,9 @@ fi
 # companion JS/types first and run Turbo with `--only` on the JS/TS packages so Cargo is
 # skipped completely on an exact verified hit.
 if [ -f showcase/scripts/native_addon_cache.py ]; then
-    e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && bin/turbo --filter=@posthog/replay-headless --filter=@posthog/nodejs --only build')
+    e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && bin/turbo --filter=@posthog/nodejs --only build')
 else
-    e2e_nodejs_cmd=(bin/turbo --filter=@posthog/nodejs build)
+    e2e_nodejs_cmd=(bash -c 'bin/turbo --filter=@posthog/nodejs build && rm -f common/replay-headless/dist/.enact-build-key && showcase/scripts/build_replay_headless.sh')
 fi
 showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     nodejs/src nodejs/assets nodejs/package.json nodejs/tsconfig.json \
