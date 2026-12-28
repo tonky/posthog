@@ -142,11 +142,17 @@ pipeline: schema.#Pipeline & {
 		derived: [
 			{
 				outputs: ["services/mcp/shared/guidelines.md"]
-				inputs: ["products/posthog_ai/skills/querying-posthog-data/references/guidelines.md"]
+				inputs: [
+					"products/posthog_ai/skills/querying-posthog-data/references/guidelines.md",
+					"services/mcp/scripts/copy-instructions.ts",
+				]
 			},
 			{
 				outputs: ["services/mcp/shared/parser_recipe_examples.yaml"]
-				inputs: ["products/ai_observability/backend/prompts/parser_recipe_examples.yaml"]
+				inputs: [
+					"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
+					"services/mcp/scripts/copy-instructions.ts",
+				]
 			},
 		]
 	}

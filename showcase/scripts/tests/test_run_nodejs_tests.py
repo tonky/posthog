@@ -270,6 +270,75 @@ class RunNodejsTestsHelpersTest(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stdout.strip(), "FALLBACK")
 
+    def test_warm_jest_haste_indexes_warms_active_recording_lanes_untraced(self) -> None:
+        script_text = SCRIPT_PATH.read_text(encoding="utf-8")
+        # Must call warm_jest_haste_indexes inside the recording branch before the trace loop,
+        # and never outside recording mode.
+        self.assertIn("warm_jest_haste_indexes", script_text)
+        rec_start = script_text.index('if [ "$suite" = jest ] && [ "$#" -gt 0 ] && [ -n "${ENACT_FOOTPRINT_DIR:-}" ]')
+        trace_call = script_text.index('trace run --node-functions', rec_start)
+        warm_call = script_text.index('warm_jest_haste_indexes "$@"', rec_start)
+        self.assertLess(warm_call, trace_call)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            nodejs = make_fake_nodejs(root)
+            nodejs_real = nodejs.resolve()
+            p1 = nodejs_real / "src" / "cdp" / "a.test.ts"
+            p2 = nodejs_real / "src" / "cdp" / "b.test.ts"
+            s1 = nodejs_real / "src" / "cdp" / "c.serial.test.ts"
+            s2 = nodejs_real / "src" / "cdp" / "d.serial.test.ts"
+            for f in (p1, p2, s1, s2):
+                f.write_text("", encoding="utf-8")
+
+            # Case 1: both parallel and serial wanted -> exactly 1 --listTests per active lane
+            proc_both = run_bash(
+                self.helpers,
+                'load_jest_lane_args "$PWD"\n'
+                f'warm_jest_haste_indexes "{p1}" "{p2}" "{s1}" "{s2}"\n',
+                cwd=nodejs_real,
+            )
+            self.assertEqual(proc_both.returncode, 0, proc_both.stderr)
+            self.assertEqual(proc_both.stdout.count("INVOKED=jest"), 2)
+            self.assertEqual(proc_both.stdout.count("ARG=--listTests"), 2)
+            self.assertIn("ARG=jest.config.js", proc_both.stdout)
+            self.assertIn("ARG=jest.serial.config.js", proc_both.stdout)
+
+            # Case 2: ENACT_FOOTPRINT_TARGETS selects only a serial target -> only serial warms
+            wanted = root / "wanted.txt"
+            wanted.write_text("nodejs/src/cdp/c.serial.test.ts\n", encoding="utf-8")
+            proc_serial = run_bash(
+                self.helpers,
+                'load_jest_lane_args "$PWD"\n'
+                f'ENACT_FOOTPRINT_TARGETS="{wanted}" warm_jest_haste_indexes "{p1}" "{s1}" "{s2}"\n',
+                cwd=nodejs_real,
+            )
+            self.assertEqual(proc_serial.returncode, 0, proc_serial.stderr)
+            self.assertEqual(proc_serial.stdout.count("INVOKED=jest"), 1)
+            self.assertNotIn("ARG=jest.config.js", proc_serial.stdout)
+            self.assertIn("ARG=jest.serial.config.js", proc_serial.stdout)
+
+            # Case 3: ENACT_FOOTPRINT_TARGETS matches none -> 0 warm invocations
+            wanted.write_text("nodejs/src/cdp/other.serial.test.ts\n", encoding="utf-8")
+            proc_none = run_bash(
+                self.helpers,
+                'load_jest_lane_args "$PWD"\n'
+                f'ENACT_FOOTPRINT_TARGETS="{wanted}" warm_jest_haste_indexes "{p1}" "{s1}"\n',
+                cwd=nodejs_real,
+            )
+            self.assertEqual(proc_none.returncode, 0, proc_none.stderr)
+            self.assertEqual(proc_none.stdout.count("INVOKED=jest"), 0)
+
+            # Case 4: already warmed by outer fallback -> 0 extra warm invocations
+            proc_already = run_bash(
+                self.helpers,
+                'load_jest_lane_args "$PWD"\n'
+                f'ENACT_JEST_INDEX_WARMED=1 warm_jest_haste_indexes "{p1}" "{s1}"\n',
+                cwd=nodejs_real,
+            )
+            self.assertEqual(proc_already.returncode, 0, proc_already.stderr)
+            self.assertEqual(proc_already.stdout.count("INVOKED=jest"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

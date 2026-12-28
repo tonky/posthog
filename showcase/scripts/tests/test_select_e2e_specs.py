@@ -111,8 +111,12 @@ def test_enact_own_files_force_full_suite(tmp_path: Path) -> None:
         ".enact/comp_e2e.cue",
         ".enact/env/e2e/enve.lock",
         ".enact/e2e/live_posthog.py",
+        ".enact/vitest/node_env_preload.cjs",
         "showcase/scripts/run_e2e_tests.sh",
         "showcase/scripts/build_e2e.sh",
+        "showcase/scripts/build_replay_headless.sh",
+        "showcase/scripts/snapshot_root.sh",
+        "showcase/scripts/template_lock.sh",
         "infra/clickhouse/config.xml",
     ]:
         res = _run_cli(repo, "--", own_file)

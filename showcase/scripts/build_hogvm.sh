@@ -20,5 +20,6 @@ if [ -f common/hogvm/typescript/dist/.enact-build-key ] && {
     rm -f common/hogvm/typescript/dist/.enact-build-key
 fi
 exec showcase/scripts/build_once.sh hogvm-dist common/hogvm/typescript/dist/.enact-build-key \
-    common/hogvm/typescript package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
-    env -u SHARD_INDEX -u SHARD_COUNT bin/turbo run build --filter=@posthog/hogvm
+    common/hogvm/typescript showcase/scripts/build_hogvm.sh showcase/scripts/build_once.sh \
+    package.json pnpm-lock.yaml pnpm-workspace.yaml turbo.json tsconfig.json patches -- \
+    pnpm --filter=@posthog/hogvm build

@@ -674,11 +674,9 @@ def build_addon_via_cargo(
     if build_cmd:
         subprocess.run(["bash", "-euo", "pipefail", "-c", build_cmd], cwd=repo, env=env, check=True)
         return
-    turbo = repo / "bin" / "turbo"
-    if turbo.is_file() and os.access(turbo, os.X_OK):
-        cmd = [str(turbo), "run", "build", f"--filter={pkg_name}"]
-    else:
-        cmd = ["pnpm", f"--filter={pkg_name}", "build"]
+    # Invoke pnpm directly so Turborepo's task cache (whose root turbo.json omits
+    # tsconfig.json) can never replay stale dist/index.js after a cache miss here.
+    cmd = ["pnpm", f"--filter={pkg_name}", "build"]
     subprocess.run(cmd, cwd=repo, env=env, check=True)
 
 
