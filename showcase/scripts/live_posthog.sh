@@ -391,7 +391,7 @@ live_start_celery() {
 
 live_start_web_async() { # <workers>
     live_start_async server \
-        "${live_run[@]}" uv run --no-sync python -m granian --interface asgi posthog.asgi:application \
+        "${live_run[@]}" uv run --no-sync python -m granian --interface asgi "${LIVE_ASGI_APP:-posthog.asgi:application}" \
         --host 127.0.0.1 --port "$live_web_port" --workers "$1"
 }
 

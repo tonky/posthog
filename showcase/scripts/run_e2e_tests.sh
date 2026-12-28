@@ -88,8 +88,16 @@ ingestion_port=$(live_free_port) ingestion_grpc_port=$(live_free_port) ingestion
 ingestion_ai_port=$(live_free_port) cdp_api_port=$(live_free_port) temporal_metrics_port=$(live_free_port) temporal_health_port=$(live_free_port)
 site="http://localhost:$live_web_port"
 # ci-e2e-playwright.yml's own environment.
+# Use `.enact/e2e/e2e_staticfiles_settings.py` + `e2e_asgi:application` (StaticFilesStorage
+# instead of ManifestStaticFilesStorage) so `collectstatic --link` avoids hashing/rewriting
+# 10,800+ already esbuild-hashed frontend chunks on every shard without editing
+# `posthog/settings/web.py` (preserving all Python test recordings). Export PYTHONPATH so
+# `live_record` preserves `.enact/e2e` ahead of its boot shim.
+export PYTHONPATH="$root/.enact/e2e${PYTHONPATH:+:$PYTHONPATH}"
+LIVE_ASGI_APP="e2e_asgi:application"
 live_run+=(E2E_TESTING=1 OPT_OUT_CAPTURE=0 CLOUD_DEPLOYMENT=E2E SITE_URL="$site" SECURE_COOKIES=0
-    EMAIL_HOST=email.test.posthog.net OBJECT_STORAGE_ENABLED=1)
+    EMAIL_HOST=email.test.posthog.net OBJECT_STORAGE_ENABLED=1
+    DJANGO_SETTINGS_MODULE=e2e_staticfiles_settings)
 # Django's capture_internal (a person property's edit and delete, ...) and capture_ai_internal
 # post to upstream's localhost:8010, compose's proxy in front of capture and capture-ai; here
 # the job's proxy (below).
@@ -121,7 +129,7 @@ live_start_async collectstatic bash -c '
     exit "$rc"
 ' _ "$cs_done_file" showcase/scripts/exclusive.sh collectstatic \
     "${collectstatic_env[@]}" STATIC_PRECOMPRESS=0 STATIC_COLLECTION=1 \
-    uv run --no-sync python manage.py collectstatic --noinput --ignore '.enact-*'
+    uv run --no-sync python manage.py collectstatic --noinput --link --ignore '.enact-*'
 collectstatic_pid="$LIVE_LAST_PID"
 
 # Overlap GeoIP validation/download, Kafka topic creation (including personhog topics in the

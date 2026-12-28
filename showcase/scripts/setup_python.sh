@@ -43,9 +43,85 @@ case "${1:-frontend}" in
             done < "$PY_SKIP_DISTS_FILE"
         fi
         prune_venv_cache() {
-            { ls -1dt "$UV_CACHE_DIR"/"${VENV_CACHE_PREFIX}"* 2>/dev/null || true; } | tail -n +6 | while IFS= read -r stale_venv; do
-                rm -rf -- "$stale_venv" 2>/dev/null || true
-            done
+            mkdir -p "$UV_CACHE_DIR/locks" 2>/dev/null || true
+            "$PY_BIN" - "$UV_CACHE_DIR" "$VENV_CACHE_PREFIX" "${VENV_CACHE:-}" <<'PY' 2>/dev/null || true
+import fcntl, os, re, shutil, sys
+from pathlib import Path
+
+cache_dir = Path(sys.argv[1])
+prefix = sys.argv[2]
+keep_self = os.path.basename(sys.argv[3]) if sys.argv[3] else ""
+locks_dir = cache_dir / "locks"
+locks_dir.mkdir(parents=True, exist_ok=True)
+legacy_re = re.compile(r"^venv-[0-9a-f]{16}$")
+
+
+def try_remove_locked(name, expected_id, recheck_newest):
+    lock_path = locks_dir / f"{name}.lock"
+    try:
+        lf = open(lock_path, "a+")
+    except OSError:
+        return
+    try:
+        try:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        target = cache_dir / name
+        try:
+            st = target.stat()
+        except OSError:
+            return
+        if (st.st_dev, st.st_ino) != expected_id:
+            return
+        if recheck_newest:
+            newest_five = {n for _, n, _ in list_entries()[:5]}
+            if name in newest_five:
+                return
+        shutil.rmtree(target, ignore_errors=True)
+    finally:
+        try:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+        except OSError:
+            pass
+        lf.close()
+
+
+def list_entries():
+    out = []
+    for p in cache_dir.iterdir():
+        if not p.name.startswith(prefix) or not p.is_dir() or p.is_symlink():
+            continue
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        out.append((st.st_mtime_ns, p.name, (st.st_dev, st.st_ino)))
+    out.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return out
+
+
+# Clean exact legacy `venv-<16-hex>` entries (never matching `venv-e2e-v1-*`).
+for p in list(cache_dir.iterdir()):
+    if p.is_symlink() or not p.is_dir():
+        continue
+    if not legacy_re.match(p.name) or p.name == keep_self:
+        continue
+    try:
+        st = p.stat()
+    except OSError:
+        continue
+    try_remove_locked(p.name, (st.st_dev, st.st_ino), recheck_newest=False)
+
+initial = list_entries()
+if len(initial) <= 5:
+    sys.exit(0)
+
+for _mtime, name, expected_id in initial[5:]:
+    if name == keep_self:
+        continue
+    try_remove_locked(name, expected_id, recheck_newest=True)
+PY
         }
         if [ -n "${UV_CACHE_DIR:-}" ] && { [ "${GITHUB_ACTIONS:-}" != "true" ] || [ -n "${ENACT_HOST_CACHE:-}" ]; }; then
             VENV_KEY="$({ printf '%s\n%s\n' "$SETUP_MODE" "$PY_BIN"; sha256sum uv.lock pyproject.toml 2>/dev/null || shasum -a 256 uv.lock pyproject.toml; if [ -s "$PY_SKIP_DISTS_FILE" ]; then sha256sum "$PY_SKIP_DISTS_FILE" 2>/dev/null || shasum -a 256 "$PY_SKIP_DISTS_FILE"; fi; } | { sha256sum 2>/dev/null || shasum -a 256; } | cut -c1-16)"
@@ -53,7 +129,6 @@ case "${1:-frontend}" in
             CACHE_VENV_WRITE=1
             UV_WORK_BASE="${ENACT_UV_WORK_DIR:-$UV_CACHE_DIR/work}"
             mkdir -p "$UV_WORK_BASE"
-            rm -rf "$UV_CACHE_DIR"/venv-[0-9a-f]* 2>/dev/null || true
             prune_venv_cache
             # On managed workers (`ENACT_HOST_CACHE`), lease-aware `cache-gc.sh` + entrypoint
             # own `uv/work/venv.*` cleanup; when `ENACT_UV_WORK_DIR` is set, the caller owns
@@ -70,7 +145,8 @@ case "${1:-frontend}" in
                     || { rm -rf "$2"; cp -al "$1" "$2" 2>/dev/null; } \
                     || { rm -rf "$2"; cp -a "$1" "$2"; }
             else
-                cp -a --reflink=auto "$1" "$2"
+                cp -a --reflink=auto "$1" "$2" 2>/dev/null \
+                    || { rm -rf "$2"; cp -a "$1" "$2"; }
             fi
         }
         restore_venv_seed() {
@@ -237,15 +313,31 @@ tmp.replace(out)
             stat -c '%d:%i' "$1" 2>/dev/null || stat -f '%d:%i' "$1" 2>/dev/null || true
         }
         run_under_venv_lock() {
+            local lock_mode="$1"
+            shift
             mkdir -p "$UV_CACHE_DIR/locks" 2>/dev/null || true
             local lock_file="$UV_CACHE_DIR/locks/${VENV_CACHE##*/}.lock"
+            local timing_out="${VENV_LOCK_TIMING_OUT:-}"
             "$PY_BIN" -c '
-import fcntl, subprocess, sys
-with open(sys.argv[1], "a+") as f:
-    fcntl.flock(f.fileno(), fcntl.LOCK_EX)
-    rc = subprocess.call(sys.argv[2:], close_fds=True)
+import fcntl, subprocess, sys, time
+lock_file, mode, timing_out = sys.argv[1], sys.argv[2], sys.argv[3]
+if mode == "sh":
+    flag = fcntl.LOCK_SH
+elif mode == "ex":
+    flag = fcntl.LOCK_EX
+else:
+    raise ValueError(f"unsupported venv lock mode: {mode!r}")
+t0 = time.monotonic()
+with open(lock_file, "a+") as f:
+    fcntl.flock(f.fileno(), flag)
+    t1 = time.monotonic()
+    rc = subprocess.call(sys.argv[4:], close_fds=True)
+    t2 = time.monotonic()
+if timing_out:
+    with open(timing_out, "w", encoding="utf-8") as tf:
+        tf.write(f"lock_wait_ms={int((t1 - t0) * 1000)}\nclone_ms={int((t2 - t1) * 1000)}\n")
 sys.exit(rc)
-' "$lock_file" "$@"
+' "$lock_file" "$lock_mode" "$timing_out" "$@"
         }
         # python-build-standalone records CC=clang in _sysconfigdata; point Linux sdist builds
         # (e.g. pywatchman on cold uv caches) at enve's gcc/g++.
@@ -345,7 +437,7 @@ PY
                     done < <(find_relocated_editables "$WORK_VENV")
                     rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
                     ln -sfn "$WORK_VENV" .venv
-                    if uv sync "${UV_SYNC_WARM_FLAGS[@]}" "${RELOC_ARGS[@]}" --python "$PY_BIN" && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                    if uv sync "${UV_SYNC_WARM_FLAGS[@]}" ${RELOC_ARGS[@]+"${RELOC_ARGS[@]}"} --python "$PY_BIN" && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
                         echo "setup.sh: seeded .venv from Btrfs warm-base $ENACT_WARM_BASE/repo/.venv" >&2
                         RESTORED=1
                     else
@@ -359,22 +451,27 @@ PY
         if [ "$RESTORED" -eq 0 ] && [ -n "$VENV_CACHE" ] && [ ! -e .venv ]; then
             WORK_VENV="$(mktemp -d "$UV_WORK_BASE/venv.XXXXXX")"
             CLONE_OK=0
-            if run_under_venv_lock bash -c '
+            CLONE_TIMING="$WORK_VENV.timing"
+            if VENV_LOCK_TIMING_OUT="$CLONE_TIMING" run_under_venv_lock sh bash -c '
                 set -euo pipefail
                 cache="$1"; dest="$2"; ino_file="$3"
-                if [ -d "$cache" ] && [ ! -f "$cache/pyvenv.cfg" ]; then
-                    rm -rf "$cache" 2>/dev/null || true
-                fi
+                # Reader lock (LOCK_SH): never delete a broken cache here; treat missing
+                # pyvenv.cfg as a clean miss and leave cleanup to the exclusive publish block.
                 [ -f "$cache/pyvenv.cfg" ] || exit 1
                 (stat -c "%d:%i" "$cache" 2>/dev/null || stat -f "%d:%i" "$cache" 2>/dev/null || true) > "$ino_file"
                 rm -rf "$dest"
                 cp -a --reflink=auto "$cache" "$dest" 2>/dev/null \
-                    || { rm -rf "$dest"; cp -al "$cache" "$dest" 2>/dev/null; } \
                     || { rm -rf "$dest"; cp -a "$cache" "$dest"; }
                 touch "$cache" "$dest" 2>/dev/null || true
             ' _ "$VENV_CACHE" "$WORK_VENV" "$WORK_VENV.ino"; then
                 CLONE_OK=1
                 CLONED_CACHE_INO="$(cat "$WORK_VENV.ino" 2>/dev/null || true)"
+            fi
+            if [ -f "$CLONE_TIMING" ]; then
+                _lock_wait_ms="$(awk -F= '$1=="lock_wait_ms"{print $2}' "$CLONE_TIMING" 2>/dev/null || true)"
+                _clone_ms="$(awk -F= '$1=="clone_ms"{print $2}' "$CLONE_TIMING" 2>/dev/null || true)"
+                echo "setup.sh: venv cache clone hit=$CLONE_OK lock_mode=sh lock_wait_ms=${_lock_wait_ms:-0} clone_ms=${_clone_ms:-0}" >&2
+                rm -f "$CLONE_TIMING"
             fi
             rm -f "$WORK_VENV.ino"
             if [ "$CLONE_OK" -eq 1 ]; then
@@ -388,12 +485,12 @@ PY
                 # unchanged third-party scripts such as `bin/pytest`) so they invoke this checkout.
                 rewrite_venv_shebangs "$WORK_VENV" "$PWD/.venv/bin/python3"
                 ln -sfn "$WORK_VENV" .venv
-                if uv sync "${UV_SYNC_WARM_FLAGS[@]}" "${RELOC_ARGS[@]}" --python "$PY_BIN" && { [ "$SETUP_MODE" != "backend-e2e" ] || { _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1)"; [ -z "$_tm" ] || uv pip install --python "$PWD/.venv/bin/python3" "$_tm"; }; } && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
+                if uv sync "${UV_SYNC_WARM_FLAGS[@]}" ${RELOC_ARGS[@]+"${RELOC_ARGS[@]}"} --python "$PY_BIN" && { [ "$SETUP_MODE" != "backend-e2e" ] || { _tm="$(grep -oE '"time-machine[^"]*"' pyproject.toml | tr -d '"' | head -1)"; [ -z "$_tm" ] || uv pip install --python "$PWD/.venv/bin/python3" "$_tm"; }; } && uv run --no-sync python -c 'import grpc; from grpc._cython import cygrpc'; then
                     RESTORED=1
                 else
                     # Recheck cache identity under the per-key lock before evicting so a fresh
                     # replacement published by another worker is never deleted.
-                    run_under_venv_lock bash -c '
+                    run_under_venv_lock ex bash -c '
                         cache="$1"; expected_ino="$2"
                         cur_ino="$(stat -c "%d:%i" "$cache" 2>/dev/null || stat -f "%d:%i" "$cache" 2>/dev/null || true)"
                         if [ -n "$expected_ino" ] && [ "$cur_ino" = "$expected_ino" ]; then
@@ -430,7 +527,7 @@ PY
                 SRC_VENV="$(realpath .venv)"
                 if clone_tree "$SRC_VENV" "$TMP_CACHE"; then
                     rm -f "$TMP_CACHE/.gha-job-lease"
-                    run_under_venv_lock bash -c '
+                    run_under_venv_lock ex bash -c '
                         cache="$1"; staged="$2"
                         if [ -d "$cache" ] && [ ! -f "$cache/pyvenv.cfg" ]; then
                             rm -rf "$cache" 2>/dev/null || true
