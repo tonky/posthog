@@ -101,7 +101,7 @@ pipeline: components: {
 			builds:     true
 			worker:     "ax102"
 			technology: ["typescript", "rust"]
-			resources:  {cpus: 8, memory_mb: 8192}
+			resources:  {cpus: 4, memory_mb: 8192}
 			needs:      ["plugin_transpiler:build", "nodejs_addons:build"]
 			outputs: {
 				arch_independent: false
@@ -229,7 +229,7 @@ pipeline: components: {
 				alternative_shape: {
 					worker:       "ax102"
 					shards:       1
-					resources:    {cpus: 8, memory_mb: 24576}
+					resources:    {cpus: 4, memory_mb: 14336}
 					duration_sec: 227
 					startup_sec:  28
 				}
