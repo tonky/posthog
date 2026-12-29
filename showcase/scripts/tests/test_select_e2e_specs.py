@@ -128,6 +128,22 @@ def test_enact_own_files_force_full_suite(tmp_path: Path) -> None:
         ], own_file
 
 
+def test_prior_template_helper_selects_the_same_specs_as_the_template_build(tmp_path: Path) -> None:
+    """`build_test_db_template.sh` runs the helper, so an edit to either changes the template."""
+    repo = _make_repo(tmp_path)
+    answers = []
+    for own_file in [
+        "showcase/scripts/build_test_db_template.sh",
+        "showcase/scripts/restore_prior_test_db_template.py",
+    ]:
+        assert (OVERLAY_ROOT / own_file).is_file(), own_file
+        res = _run_cli(repo, "--", own_file)
+        assert res.returncode == 0, res.stderr
+        answers.append(_answer(res))
+    assert len(answers[0]) == 3
+    assert answers[1] == answers[0]
+
+
 def test_non_should_run_paths_return_explicit_zero_specs(tmp_path: Path) -> None:
     repo = _make_repo(tmp_path)
     for skipped_files in [

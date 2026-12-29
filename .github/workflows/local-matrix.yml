@@ -100,11 +100,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="e587d6ec194b0b68e0f711450c41cc9b480a386095b5d8d3e82deb40a643cecd"; S_enve="3b3f4428fc782ebabad8bfd5b3ff4c60de5b4ed910406aeacb9ceb8037179d2f"; S_loader="0831da36e76b6f98a11650b76150ba393749cba61635835be8a9ea7a8510f07b" ;;
-          *) P=linux-x86_64; S_enact="c308f0d2b216cfb289c8a3939e629cead72ed975d1725eec2914d17a95d9a871"; S_enve="f991cfb06d5e9d4e534fa037c0aff50192d2f534c7207692b223fcfe17a7c20d"; S_loader="4b3943f5935b2b7924255143a6dbf9f505af8a2dc2c5ee401b908d578c3ea693" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="56521edf97293b5d6a6bdaabf12d98e11107766530abb1f698ac0784fd42c132"; S_enve="3b3f4428fc782ebabad8bfd5b3ff4c60de5b4ed910406aeacb9ceb8037179d2f"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="becf368ed3cc79263cf24a1ab0783eb86bf274528c25e08ff8d4bdbe8b570dc5"; S_enve="f991cfb06d5e9d4e534fa037c0aff50192d2f534c7207692b223fcfe17a7c20d"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
-        C_enact="b5d657c4805d"
-        tag="v0.1.0-dev.83"
+        C_enact="7219bbf55f48"
+        tag="v0.1.0-dev.85"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -660,7 +660,7 @@ jobs:
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
-          key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
+          key: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.enact/env/py/enve.lock', 'uv.lock', '.enact/e2e/live_migrate_cache.py', 'showcase/scripts/test_databases.sh', 'showcase/scripts/template_inputs.py', 'showcase/scripts/build_test_db_template.sh', 'showcase/scripts/restore_prior_test_db_template.py', 'products/db_routing.yaml', 'posthog/product_db_config.py', 'posthog/product_db_router.py', 'posthog/management/commands/migrate.py', 'posthog/management/commands/ensure_migration_defaults.py', 'posthog/management/commands/setup_test_environment.py', 'posthog/management/migration_autodetector.py', 'posthog/management/migration_profiling/**', 'posthog/migration_helpers/**', 'posthog/admin/console/**', 'products/*/backend/console.py', 'posthog/models/oauth.py', 'posthog/models/data_color_theme.py', 'posthog/models/utils.py', 'products/demo/backend/facade/dashboard_templates.py', 'products/demo/backend/logic/dashboard_template_seeds/**', 'products/dashboards/backend/facade/api.py', 'products/dashboards/backend/facade/contracts.py', 'products/dashboards/backend/facade/enums.py', 'products/dashboards/backend/logic/template*.py', 'products/dashboards/backend/models/dashboard_templates.py', 'products/growth/backend/models.py', 'common/migration_utils/**', 'rust/persons_migrations/**', 'posthog/**/migrations/*.py', '!posthog/clickhouse/migrations/**', '!posthog/async_migrations/migrations/**', 'ee/**/migrations/*.py', '!ee/clickhouse/migrations/**', 'products/**/migrations/*.py', '!products/*/clickhouse/**') }}
           path: ~/.cache/enact/snapshots/live-v1
           restore-keys: live-pg-migrations-2-${{ runner.os }}-${{ runner.arch }}-
       - name: Download the Selected CI History

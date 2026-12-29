@@ -16,40 +16,26 @@ source showcase/scripts/test_databases.sh
 source showcase/scripts/template_lock.sh
 
 # On hosted runners where `$SNAPSHOT_ROOT/v3/$TEMPLATE_KEY` missed (e.g. a new PG migration
-# landed), best-effort restore the newest verified protected R2 `backend-templates` pack into
-# disposable staging and promote only a strict migration ancestor (`pg_template base`) so
-# `bootstrap_templates` tops up only the new migration instead of running a ~14m cold rebuild.
+# landed or `ax102` is unavailable), best-effort restore the newest verified published
+# `test_db--template` R2 output into disposable staging and promote only an exact key or
+# strict migration ancestor (`pg_template base`) so `bootstrap_templates` tops up only the
+# new migrations instead of running an ~18m cold rebuild.
 _prior_staged_key=""
-if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ] \
-    && [ -n "${ENACT_CACHE_PUBLIC_URL:-}" ]; then
-    if configure_template_cache 2>/dev/null && [ -n "${SNAPSHOT_DIR:-}" ] && [ ! -f "$SNAPSHOT_DIR/current-v3" ]; then
-        _prior_dir="$(mktemp -d "${TMPDIR:-/tmp}/enact-pg-prior.XXXXXXXX")"
-        trap 'rm -rf "$_prior_dir"' EXIT
-        if "${ENACT_EXE:-${ENACT_BIN:-enact}}" ci cache-pack restore \
-            --scope backend-templates \
-            --short-os-arch \
-            --require-inheritance-eligible \
-            --expected-git-ref "refs/heads/${ENACT_DEFAULT_BRANCH:-enact}" \
-            --expected-workflow "${ENACT_WARM_WORKFLOW:-posthog-platform - Warm Hosted Caches}" \
-            --symlinks deny \
-            --version "${ENACT_BACKEND_TEMPLATES_VERSION:-4}" \
-            --link-target "$_prior_dir" >/dev/null 2>&1; then
-            if _prior_base="$(pg_template base "$_prior_dir" 2>/dev/null)" && [ -d "$_prior_base" ]; then
-                _prior_key="$(basename "$(dirname "$_prior_base")")"
-                if [ -n "$_prior_key" ] && [ ! -e "$SNAPSHOT_ROOT/v3/$_prior_key" ]; then
-                    mkdir -p "$SNAPSHOT_ROOT/v3"
-                    mv "$(dirname "$_prior_base")" "$SNAPSHOT_ROOT/v3/$_prior_key"
-                    if [ "$_prior_key" = "$TEMPLATE_KEY" ]; then
-                        echo "build_test_db_template.sh: promoted exact-key prior R2 backend-templates snapshot $_prior_key (skipping cold rebuild)" >&2
-                    else
-                        _prior_staged_key="$_prior_key"
-                        echo "build_test_db_template.sh: staged verified prior R2 backend-templates ancestor $_prior_key for incremental top-up" >&2
-                    fi
-                fi
+if [ "${GITHUB_ACTIONS:-}" = "true" ] && [ -z "${ENACT_HOST_CACHE:-}" ]; then
+    if configure_template_cache && [ -n "${SNAPSHOT_DIR:-}" ] && [ ! -f "$SNAPSHOT_DIR/current-v3" ]; then
+        _pg_major=""
+        if _pg_ver="$(pg -d postgres -c 'SHOW server_version_num' 2>/dev/null)" && [[ "$_pg_ver" =~ ^[0-9]+$ ]]; then
+            _pg_major="$((_pg_ver / 10000))"
+        fi
+        if _prior_out="$(python3 showcase/scripts/restore_prior_test_db_template.py \
+            --snapshot-root "$SNAPSHOT_ROOT" \
+            --template-key "$TEMPLATE_KEY" \
+            ${_pg_major:+--pg-major "$_pg_major"})"; then
+            read -r _prior_kind _prior_key <<< "$_prior_out"
+            if [ "$_prior_kind" = "ancestor" ] && [ -n "$_prior_key" ]; then
+                _prior_staged_key="$_prior_key"
             fi
         fi
-        rm -rf "$_prior_dir"
-        trap - EXIT
     fi
 fi
 
