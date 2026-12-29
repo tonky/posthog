@@ -122,7 +122,10 @@ pipeline: components: {
 		resources:        {cpus: 3, memory_mb: 5120}
 		jobs: test: {
 			pr_pass_reuse: true
-			tasks: [{command: "../../.enact/vitest/vitest.sh run --config vitest.hono.config.mts {relative_targets}"}]
+			// Vitest's default is one worker per CPU the container may burst to, less one: 11 on
+			// a 4-CPU row, where the tool catalog's 10 s beforeAll hooks time out. This is the
+			// count enact derives from the job's CPUs and memory.
+			tasks: [{command: #"bash -c 'exec ../../.enact/vitest/vitest.sh run --config vitest.hono.config.mts --maxWorkers="${ENACT_SHARD_WORKERS:-2}" "$@"' _ {relative_targets}"#}]
 		}
 	}
 

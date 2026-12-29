@@ -64,6 +64,7 @@ class McpCoverageWiringTest(unittest.TestCase):
             }.issubset(set(hono["target_scope"]["full_component_paths"]))
         )
         self.assertIn("--config vitest.hono.config.mts", hono["jobs"]["test"]["tasks"][0]["command"])
+        self.assertIn('--maxWorkers="${ENACT_SHARD_WORKERS:-2}"', hono["jobs"]["test"]["tasks"][0]["command"])
 
         # 3. mcp_workers covers tests/workers/**/*.test.ts via trace recorder (workerd runs outside
         #    Node's V8 coverage) without depending on frontend/quill.
