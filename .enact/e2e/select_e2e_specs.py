@@ -69,6 +69,7 @@ ENACT_FORCE_FULL_PATTERNS = (
     "showcase/scripts/template_lock.sh",
     "showcase/scripts/test_databases.sh",
     "showcase/scripts/build_test_db_template.sh",
+    "showcase/scripts/restore_prior_test_db_template.py",
     "infra/clickhouse/**",
 )
 

@@ -377,6 +377,11 @@ class LiveMigrateSeedGuardTests(unittest.TestCase):
             f"template_inputs.py entries missing from outer live-pg-migrations key in ci.cue: {missing}",
         )
 
+        # The snapshots are taken from the template these two build, so both rotate the key.
+        for script in ("build_test_db_template.sh", "restore_prior_test_db_template.py"):
+            self.assertTrue((_SCRIPTS / script).is_file(), script)
+            self.assertIn(f"showcase/scripts/{script}", outer_patterns)
+
         # e2e workspace_scope.include must contain .enact/env/py so outer hashFiles('.enact/env/py/enve.lock', ...)
         # matches between warm-cache-live-*-migrations and e2e:test shards.
         self.assertIn('".enact/env/py"', e2e_text)
