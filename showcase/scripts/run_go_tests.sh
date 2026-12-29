@@ -13,6 +13,11 @@
 #
 # Always `-count=1`: CI's runners start without Go's test cache, and a cached result reads
 # none of the test's files, so a traced run (`recorder: "trace"`) would hold none of them.
+#
+# A package that passed all of its tests is named in a `# [enact:go-whole-package] <dir>` line
+# (relative to the repository): that run stands for each of its test files, so enact, which
+# traces one target at a time, does not run it again for the next. A failed package or one
+# run by test name (`-run`) is never named. `--all` names none either: it has no targets.
 set -euo pipefail
 if [ -n "${ENACT_WARM_BASE:-}" ] && [ -d "$ENACT_WARM_BASE/go/pkg/mod" ] && [ -d "$ENACT_WARM_BASE/go-build" ]; then
     export GOPATH="$ENACT_WARM_BASE/go"
@@ -64,7 +69,11 @@ status=0
 for i in "${!packages[@]}"; do
     run=()
     [ "${tests[$i]}" = '*' ] || run=(-run "^(${tests[$i]})\$")
-    go test -count=1 -v ${run[@]+"${run[@]}"} "${packages[$i]}" || status=1
+    if ! go test -count=1 -v ${run[@]+"${run[@]}"} "${packages[$i]}"; then
+        status=1
+    elif [ "${#run[@]}" -eq 0 ] && [ "${packages[$i]#"$root"/}" != "${packages[$i]}" ]; then
+        echo "# [enact:go-whole-package] ${packages[$i]#"$root"/}"
+    fi
 done
 if [ "$bench" -eq 1 ]; then
     go test -count=1 -run '^$' -bench=. -benchtime=1x "${packages[@]}" || status=1
