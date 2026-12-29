@@ -181,6 +181,18 @@ pipeline: schema.#Pipeline & {
 
 	ci: {
 		gate:                true
+		// PRs run a smoke selection of the Python suites. The label below, or a change
+		// one of the bypasses names, runs everything the change selects.
+		smoke_budget: {
+			pinned_core_suites: ["base_core:test", "base_api:test", "base_models:test", "base_hogql:test", "py_repo_invariants:test"]
+			bypass_path_segments: ["migrations"]
+			bypass_path_prefixes: ["posthog/settings", ".enact/", "showcase/scripts/run_sharded_pytest", "showcase/tools/pytest_plugins"]
+			bypass_basenames: ["conftest.py", "enve.lock", "enve.cue", "pyproject.toml", "uv.lock"]
+			bypass_owner_threshold: 10
+			full_run_label:         "enact:full"
+			// The sharded suites and the two that run in one piece.
+			python_suites: list.Concat([_pyShardedComponents, ["py_tools", "stripe_mock"]])
+		}
 		dev_mode:            true
 		plan_artifact:       true
 		git_seed:            true
