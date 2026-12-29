@@ -173,12 +173,23 @@ func TestSessionStats_Concurrency(t *testing.T) {
 }
 
 func TestSessionStats_CleanupEmptyCounters(t *testing.T) {
-	ss := NewSessionStatsKeeper(0, 100*time.Millisecond)
+	ss := NewSessionStatsKeeper(0, 0)
 	ss.Add("token", "session1")
 	ss.Add("token2", "session2")
 	assert.Equal(t, 2, ss.TokenCount())
-	time.Sleep(200 * time.Millisecond)
+
+	assert.True(t, ss.store.Remove("token:session1"))
+	assert.True(t, ss.store.Remove("token2:session2"))
 	assert.Equal(t, 0, ss.TokenCount())
+}
+
+func TestSessionStats_ExpiryCleansUpCounters(t *testing.T) {
+	ss := NewSessionStatsKeeper(0, 100*time.Millisecond)
+	ss.Add("token", "session1")
+	ss.Add("token2", "session2")
+
+	// The store sweeps one of 100 buckets per tick and new entries land in the last one, so removal can lag well behind the TTL.
+	assert.Eventually(t, func() bool { return ss.TokenCount() == 0 }, 5*time.Second, 10*time.Millisecond)
 }
 
 func TestSessionStats_TokenCount(t *testing.T) {
