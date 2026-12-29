@@ -634,14 +634,77 @@ def cleanup_clickhouse_via_cli(ch_db: str, baseline_file: str) -> int:
     return len(dropped)
 
 
+def normalize_product_test_db_names(databases: dict, product_names: list[str] | tuple[str, ...]) -> list[str]:
+    """Set canonical `<default-test-name>_<product>` `TEST.NAME` on configured product DB aliases.
+
+    Under pytest-xdist, pytest-django appends `_gwN` to each alias's `test_<NAME>` before
+    `django_db_setup`, turning `${PG_DATABASE}_<product>` into `test_<PG_DATABASE>_<product>_gwN`
+    while `posthog/conftest.py` and `test_databases.sh` use `test_<PG_DATABASE>_gwN_<product>`.
+    Re-deriving from the default alias's final `TEST.NAME` after xdist suffixing keeps both in sync
+    and is idempotent across repeated calls.
+    """
+    default_cfg = databases.get("default")
+    if not isinstance(default_cfg, dict):
+        return []
+    default_test = default_cfg.get("TEST")
+    default_test_name = default_test.get("NAME") if isinstance(default_test, dict) else None
+    if not default_test_name:
+        default_name = default_cfg.get("NAME")
+        if not default_name:
+            return []
+        default_test_name = f"test_{default_name}"
+
+    updated: list[str] = []
+    for product in product_names:
+        canonical_name = f"{default_test_name}_{product}"
+        writer_alias = f"{product}_db_writer"
+        writer_cfg = databases.get(writer_alias)
+        if not isinstance(writer_cfg, dict):
+            continue
+        writer_cfg.setdefault("TEST", {})["NAME"] = canonical_name
+        updated.append(writer_alias)
+        for suffix in ("_db_reader", "_db_direct"):
+            alias = f"{product}{suffix}"
+            cfg = databases.get(alias)
+            if isinstance(cfg, dict):
+                cfg.setdefault("TEST", {})["NAME"] = canonical_name
+                updated.append(alias)
+    return updated
+
+
+def _normalize_product_test_db_names_via_django() -> None:
+    try:
+        from django.conf import settings
+    except ModuleNotFoundError as exc:
+        if exc.name in {"django", "django.conf"}:
+            return
+        raise
+    if not getattr(settings, "configured", False):
+        return
+    databases = getattr(settings, "DATABASES", None)
+    base_dir = getattr(settings, "BASE_DIR", None)
+    if not isinstance(databases, dict) or base_dir is None:
+        return
+    from posthog.product_db_config import load_product_db_routes
+
+    product_names = [route.database for route in load_product_db_routes(base_dir)]
+    if product_names:
+        normalize_product_test_db_names(databases, product_names)
+
+
 @_hookwrapper
 def pytest_fixture_setup(fixturedef, request):
-    """Suffix the Postgres batch-export test database per xdist worker so concurrent shards
-    sharing one Postgres server do not drop each other's `exports_test_database` schema, and
-    capture or enforce the per-worker ClickHouse materialized-column baseline right after
-    `django_db_setup` finishes (surviving prior SIGKILL/OOM writers)."""
+    """Normalize product DB `TEST.NAME` right after pytest-django applies xdist suffixes, suffix
+    the Postgres batch-export test database per xdist worker so concurrent shards sharing one
+    Postgres server do not drop each other's `exports_test_database` schema, and capture or enforce
+    the per-worker ClickHouse materialized-column baseline right after `django_db_setup` finishes
+    (surviving prior SIGKILL/OOM writers)."""
     outcome = yield
     argname = getattr(fixturedef, "argname", None)
+    if argname == "django_db_modify_db_settings":
+        if getattr(outcome, "excinfo", None) is None:
+            _normalize_product_test_db_names_via_django()
+        return
     if argname == "django_db_setup":
         _sync_materialized_columns_via_django("start")
         return
