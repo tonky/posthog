@@ -17,12 +17,6 @@ pipeline: tests_not_run: [
 		]
 	},
 	{
-		reason: "upstream's ci-mcp.yml: comp_mcp runs the unit tests only, the Hono, worker and integration tests are still to come"
-		tests: [
-			"services/mcp/**",
-		]
-	},
-	{
 		reason: "upstream's ci-credentials-service.yml, not part of this pipeline"
 		tests: [
 			"services/credentials-service/tests/integration/**",
@@ -87,6 +81,7 @@ pipeline: tests_not_run: [
 			"products/experiments/stats/frequentist/tests.py",
 			"ee/hogai/utils/tests.py",
 			"nodejs/src/cdp/services/hogflows/actions/ab_test.ts",
+			"services/mcp/scripts/load-test.ts",
 		]
 	},
 ]
