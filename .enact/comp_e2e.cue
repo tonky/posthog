@@ -272,6 +272,7 @@ pipeline: components: {
 							match:               ["**"]
 							argv:                ["python3", ".enact/e2e/select_e2e_specs.py", "--base={diff_base}", "--", "{changed_files}"]
 							authoritative_empty: true
+							handles_deleted:     true
 						},
 					]
 				}
