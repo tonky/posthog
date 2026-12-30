@@ -289,6 +289,9 @@ pipeline: schema.#Pipeline & {
 			repo:          "tonky/posthog"
 			branch:        "onboard"
 			indexed_packs: true
+			// 6/6 Board 326/346 CI samples logged 0 hits and 0 rejections across 5,143 probes;
+			// keep exact-tree PR receipts and build-output reuse while disabling direct primary 404 probes.
+			primary_result_reads: false
 			pnpm_max_concurrency: 16
 			pr: {
 				secrets: {
