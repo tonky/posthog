@@ -4,10 +4,9 @@ from unittest.mock import MagicMock, patch
 from posthog.schema import AlertConditionType, AlertState, InsightThresholdType
 
 from posthog.api.test.dashboards import DashboardAPI
-from posthog.tasks.alerts.test.alert_check_helpers import run_alert_check
+from posthog.tasks.alerts.test.alert_check_helpers import keep_team_alerts_on_insight, run_alert_check
 from posthog.tasks.alerts.utils import AlertEvaluationResult, add_alert_check, record_alert_delivery
 
-from products.alerts.backend.facade.testing import create_insight_owned_alert
 from products.alerts.backend.models import AlertCheck, AlertConfiguration
 from products.alerts_platform.backend.facade.contracts import AlertDelivery
 
@@ -31,6 +30,7 @@ class TestRunAlertCheck(APIBaseTest):
 
     def setUp(self) -> None:
         super().setUp()
+        keep_team_alerts_on_insight(self.team)
         self.dashboard_api = DashboardAPI(self.client, self.team, self.assertEqual)
 
         insight = self.dashboard_api.create_insight(
@@ -43,11 +43,9 @@ class TestRunAlertCheck(APIBaseTest):
             }
         )[1]
 
-        alert = create_insight_owned_alert(
-            self.client,
-            team=self.team,
-            user=self.user,
-            request={
+        alert = self.client.post(
+            f"/api/projects/{self.team.id}/alerts",
+            data={
                 "name": "alert name",
                 "insight": insight["id"],
                 "subscribed_users": [self.user.id],
@@ -56,7 +54,7 @@ class TestRunAlertCheck(APIBaseTest):
                 "calculation_interval": "daily",
                 "threshold": {"configuration": {"type": InsightThresholdType.ABSOLUTE, "bounds": {"upper": 1}}},
             },
-        )
+        ).json()
         self.alert_id = alert["id"]
 
     @patch(

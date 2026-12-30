@@ -1,7 +1,6 @@
 """Test-support facade for alerts.
 
-Suites outside this product fake the AI judge's model through here instead of importing the judge internals,
-and build the insight alert rows the evaluation stack checks.
+Suites outside this product fake the AI judge's model through here instead of importing the judge internals.
 """
 
 from collections.abc import Iterator
@@ -13,9 +12,8 @@ from unittest.mock import patch
 from products.alerts.backend.judge.contract import AnomalyKind
 from products.alerts.backend.judge.llm import LLM_DETECTOR_DEFAULT_MODEL, LLM_DETECTOR_MODELS
 from products.alerts.backend.judge.verdict import LLMDetectionVerdict
-from products.alerts.backend.test.insight_owned_alerts import create_insight_owned_alert
 
-__all__ = ["create_insight_owned_alert", "fake_judge_model"]
+__all__ = ["fake_judge_model"]
 
 
 @contextmanager
