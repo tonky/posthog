@@ -596,16 +596,64 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
 const fs = require('node:fs');
 // A test result's statuses that ran nothing: skipped, todo, or left out (`.only` elsewhere).
 const SKIPPED = new Set(['pending', 'todo', 'skipped', 'disabled']);
+function compileTestNamePattern(globalConfig) {
+  const raw =
+    globalConfig && typeof globalConfig.testNamePattern === 'string'
+      ? globalConfig.testNamePattern
+      : '';
+  if (!raw) return null;
+  try {
+    return new RegExp(raw, 'i');
+  } catch {
+    return null;
+  }
+}
+function isFilteredOutPending(test, pattern) {
+  if (!pattern || !test || test.status !== 'pending') return false;
+  if (typeof test.fullName !== 'string' || test.fullName.length === 0) return false;
+  return !pattern.test(test.fullName);
+}
 module.exports = class EnactAttribution {
+  constructor(globalConfig) {
+    this.testNamePattern = compileTestNamePattern(globalConfig);
+    this.zeroMatchFiles = [];
+  }
   onTestResult(_test, result) {
     const out = process.env.ENACT_SKIPS_FILE;
     if (!out) return;
-    const statuses = (result.testResults ?? []).map((test) => test.status);
-    const someSkipped = result.skipped === true || statuses.some((status) => SKIPPED.has(status));
-    const allSkipped = result.skipped === true || (statuses.length > 0 && statuses.every((status) => SKIPPED.has(status)));
+    const tests = Array.isArray(result.testResults) ? result.testResults : [];
+    const statuses = tests.map((test) => test.status);
     const failed = result.testExecError != null || result.numFailingTests > 0 || statuses.includes('failed');
+    const emptyResults = tests.length === 0;
+    const inScopeTests = this.testNamePattern
+      ? tests.filter((test) => !isFilteredOutPending(test, this.testNamePattern))
+      : tests;
+    const inScopeStatuses = inScopeTests.map((test) => test.status);
+    const hasInScopeSkipped = inScopeStatuses.some((status) => SKIPPED.has(status));
+    const hasInScopePassed = inScopeStatuses.some((status) => status === 'passed');
+    const allFilteredOut =
+      this.testNamePattern !== null && !emptyResults && inScopeTests.length === 0;
+    if (!failed && this.testNamePattern !== null && (allFilteredOut || (emptyResults && result.skipped !== true))) {
+      this.zeroMatchFiles.push(result.testFilePath);
+    }
+    const someSkipped =
+      result.skipped === true || emptyResults || hasInScopeSkipped || allFilteredOut;
+    const allSkipped =
+      result.skipped === true ||
+      emptyResults ||
+      allFilteredOut ||
+      (inScopeStatuses.length > 0 && inScopeStatuses.every((status) => SKIPPED.has(status))) ||
+      (this.testNamePattern !== null && !hasInScopePassed && !emptyResults && !statuses.includes('failed'));
     const outcome = failed ? 'failed' : allSkipped ? 'skipped' : 'passed';
     fs.appendFileSync(out, `${JSON.stringify({ target: result.testFilePath, outcome, skipped: someSkipped, reads: [] })}\n`);
+  }
+  getLastError() {
+    if (this.zeroMatchFiles.length > 0) {
+      return new Error(
+        `EnactAttribution: testNamePattern matched zero in-scope tests in: ${this.zeroMatchFiles.join(', ')}`
+      );
+    }
+    return undefined;
   }
 };
 JEST_REPORTER
