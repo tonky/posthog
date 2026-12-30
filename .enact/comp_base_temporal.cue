@@ -65,7 +65,7 @@ pipeline: components: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
+				command:          "MEASURE_ARM=1 ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         ["postgres", "redis", "clickhouse", "seaweedfs", "kafka", "temporal"]
