@@ -26,11 +26,11 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
-      ENACT_BIN_TAG: v0.1.0-dev.90
-      ENACT_BIN_SHA256: 51738464426390e8e4fdf5b0967ff50da95d6a900003b02c4441525330fb20a7
+      ENACT_BIN_TAG: v0.1.0-dev.91
+      ENACT_BIN_SHA256: 270a3084b4fc748423bfb84e2dc5c4841d63483ac40e5ed99176c4878f43c217
       ENVE_BIN_SHA256: 5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4
       TARGET_SHA: ${{ github.event.inputs.merge_sha || github.sha }}
-      ENACT_WORKFLOW_SHA256: sha256:3e49864100f1dbe3ae8cae46f42b4ea208c8237f67db4fe0cc9faee9c7d8dc6c
+      ENACT_WORKFLOW_SHA256: sha256:b94033c3d99bc54be7324dfddb122e820309c0c4b82660301557ba69909d305b
     steps:
       - name: Fetch and verify enact binary
         timeout-minutes: 5
