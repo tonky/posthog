@@ -3077,6 +3077,8 @@ jobs:
           owners.yaml
           .enact/env/py-uv
           .enact/timings/py_repo_invariants.json
+          .enact/session_replay
+          .enact/timings/py_session_replay.json
           packages/agent/packages/harness/src/extensions/local-tools
           packages/agent/packages/harness/src/extensions/task-system-prompt
           packages/agent/packages/agent/src/server/launch
