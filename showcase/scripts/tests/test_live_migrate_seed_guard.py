@@ -58,6 +58,10 @@ def _make_fake_pg_repo(root: Path) -> None:
 
 def _publish_pg_snapshot(store_root: Path, repo_root: Path, template_key: str, pg_major: str = "15") -> tuple[str, Path]:
     applied = [["posthog", "0001_initial"], ["surveys", "0001_initial"]]
+    if (repo_root / "posthog/session/migrations/0001_initial.py").exists():
+        applied.append(["posthog_session", "0001_initial"])
+    if (repo_root / "products/session_replay/backend/migrations/0001_initial.py").exists():
+        applied.append(["replay", "0001_initial"])
     key = _LMC.compute_pg_key(repo_root, template_key, pg_major)
     meta = {
         "template_key": template_key,
@@ -80,6 +84,26 @@ def _publish_pg_snapshot(store_root: Path, repo_root: Path, template_key: str, p
 
 
 class LiveMigrateSeedGuardTests(unittest.TestCase):
+    def test_session_migration_base_checks_applied_bytes(self) -> None:
+        for directory in ("posthog/session", "products/session_replay/backend"):
+            with self.subTest(directory=directory):
+                self._check_migration_base(directory)
+
+    def _check_migration_base(self, directory: str) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            repo, store = Path(d) / "repo", Path(d) / "live-v1"
+            _make_fake_pg_repo(repo)
+            first = repo / directory / "migrations/0001_initial.py"
+            _write(first, "# session v1")
+            _, generation = _publish_pg_snapshot(store, repo, "a" * 64)
+            _write(first.with_name("0002_next.py"), "# append")
+            self.assertEqual(_LMC.select_pg_base(store, repo, "b" * 64, "15"), generation)
+            _write(first, "# session v2")
+            self.assertIsNone(_LMC.select_pg_base(store, repo, "c" * 64, "15"))
+            first.unlink()
+            first.with_name("0002_next.py").unlink()
+            self.assertIsNone(_LMC.select_pg_base(store, repo, "d" * 64, "15"))
+
     def test_seed_edit_rejects_pg_base_while_unchanged_and_migration_append_accept(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
