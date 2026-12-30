@@ -95,6 +95,7 @@ pipeline: components: {
 			"rust/{property-defs-rs,property-vals-rs,replay-anonymizer-node,usage-ingestion}/**",
 			"tools/snob_backend_test_selection_shadow.py",
 			".enact/comp_py_repo_invariants.cue",
+			".enact/timings/py_repo_invariants.json",
 		]
 		// Repo invariants scan Python/TS/Rust/docs across the repository on disk (not just
 		// via `git ls-files`), so the cone includes every top-level tree any invariant reads.
@@ -111,12 +112,13 @@ pipeline: components: {
 			"pytest.ini", "pytest_boot_gc.py",
 			"AGENTS.md", "CLAUDE.md", ".oxfmtrc.json", "owners.yaml",
 			"showcase/scripts", "showcase/pytest_plugins", ".enact/env/py-uv",
+			".enact/timings/py_repo_invariants.json",
 		]
 		recorder:         "own"
 		shards:           2
 		max_shards:       4
-		resources:        {cpus: 2.0, memory_mb: 4096}
-		record_resources: {cpus: 2.0, memory_mb: 4096}
+		resources:        {cpus: 2.0, memory_mb: 5120}
+		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
 			full_component_paths: _pyFullComponentPaths
 			placeholder_files:    _pyPlaceholderFiles
@@ -179,7 +181,7 @@ pipeline: components: {
 		jobs: test: {
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh posthog/test/repo_invariants; else exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh posthog/test/repo_invariants; else exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         []

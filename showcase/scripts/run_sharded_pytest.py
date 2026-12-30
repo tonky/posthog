@@ -13,12 +13,14 @@ Core Python orchestration for `run_sharded_pytest.sh`:
 
 from __future__ import annotations
 
+import ast
 import concurrent.futures
 import dataclasses
 import fcntl
 import glob
 import hashlib
 import json
+import math
 import os
 import platform
 import re
@@ -1205,13 +1207,227 @@ _PYTEST_FLAG_TAKES_VALUE = frozenset(
 )
 
 
-def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) -> list[tuple[str, ...]]:
-    """Partition pytest operands into `<= num_workers` disjoint file-grouped buckets for parallel recording."""
+_FORBIDDEN_CLASS_SPLIT_METHODS = frozenset(
+    {"setUpClass", "tearDownClass", "setUpTestData", "setUpModule", "tearDownModule"}
+)
+_SHARED_FIXTURE_SCOPES = frozenset({"class", "module", "package", "session"})
+
+
+def _fixture_has_shared_scope(decorator: ast.expr) -> bool:
+    """Return True if a decorator is a pytest fixture with class/module/package/session scope."""
+    if not isinstance(decorator, ast.Call):
+        return False
+    func = decorator.func
+    is_fixture = (isinstance(func, ast.Name) and func.id == "fixture") or (
+        isinstance(func, ast.Attribute) and func.attr == "fixture"
+    )
+    if not is_fixture:
+        return False
+    for kw in decorator.keywords:
+        if kw.arg == "scope" and isinstance(kw.value, ast.Constant) and kw.value.value in _SHARED_FIXTURE_SCOPES:
+            return True
+    if decorator.args and isinstance(decorator.args[0], ast.Constant) and decorator.args[0].value in _SHARED_FIXTURE_SCOPES:
+        return True
+    return False
+
+
+def _file_allows_class_split(path: Path) -> bool:
+    """Return True only when a test file's AST shows no class/module shared setup or fixtures."""
+    try:
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name in _FORBIDDEN_CLASS_SPLIT_METHODS:
+                return False
+            if any(_fixture_has_shared_scope(dec) for dec in node.decorator_list):
+                return False
+    return True
+
+
+def _require_per_worker_ch_dbs(worker_envs: Sequence[Mapping[str, str]]) -> None:
+    """Fail closed if parallel workers would share a ClickHouse database."""
+    seen: dict[str, int] = {}
+    for idx, env in enumerate(worker_envs):
+        db = (env.get("CLICKHOUSE_DATABASE") or "").strip()
+        if not db:
+            raise ValueError(f"worker gw{idx} is missing CLICKHOUSE_DATABASE; refusing parallel class split")
+        if db in seen:
+            raise ValueError(
+                f"workers gw{seen[db]} and gw{idx} share CLICKHOUSE_DATABASE={db!r}; refusing parallel class split"
+            )
+        seen[db] = idx
+
+
+_CLASS_SPLIT_ALLOWED_FILES = frozenset(
+    {
+        "posthog/session_recordings/queries/test/listing_recordings/test_session_recording_list_from_query.py",
+        "products/session_replay/backend/queries/test/listing_recordings/test_session_recording_list_from_query.py",
+    }
+)
+
+
+def _load_duration_cache_status(cache_path: Path) -> tuple[dict[str, int], str]:
+    """Load read-only operand durations (ms) and return `(durations, status)`.
+
+    `status` is one of `"ok"`, `"missing"`, `"unreadable"`, or `"invalid"`.
+    """
+    if not cache_path.is_file():
+        return {}, "missing"
+    try:
+        text = cache_path.read_text(encoding="utf-8")
+    except OSError:
+        return {}, "unreadable"
+    try:
+        raw = json.loads(text)
+    except (ValueError, TypeError):
+        return {}, "invalid"
+    if not isinstance(raw, Mapping):
+        return {}, "invalid"
+    out: dict[str, int] = {}
+    for k, v in raw.items():
+        if (
+            isinstance(k, str)
+            and isinstance(v, (int, float))
+            and not isinstance(v, bool)
+            and math.isfinite(v)
+            and v > 0
+        ):
+            out[k] = int(round(v))
+    return out, "ok"
+
+
+def _load_duration_cache(cache_path: Path | None) -> dict[str, int]:
+    """Load read-only operand durations (ms); missing, corrupt, or non-finite entries are ignored."""
+    if cache_path is None:
+        return {}
+    return _load_duration_cache_status(cache_path)[0]
+
+
+def _resolve_duration_cache_path(env: Mapping[str, str]) -> Path | None:
+    """Resolve an explicit read-only durations JSON path (never writes to shared host cache)."""
+    explicit = (env.get("ENACT_PYTEST_TIMINGS_CACHE") or "").strip()
+    if explicit:
+        return Path(explicit)
+    return None
+
+
+def _unit_duration_ms(unit_key: str, operands: Sequence[str], durations_ms: Mapping[str, int]) -> int:
+    """Look up duration (ms) for a partition unit, falling back from exact operands to file key."""
+    if unit_key in durations_ms:
+        return durations_ms[unit_key]
+    total = 0
+    for op in operands:
+        if op in durations_ms:
+            total += durations_ms[op]
+    return total
+
+
+def _group_operands_by_unit(
+    operands: Sequence[str],
+    *,
+    group_by_class: bool = False,
+    root: Path | None = None,
+    allowed_class_split_files: frozenset[str] = _CLASS_SPLIT_ALLOWED_FILES,
+) -> tuple[dict[str, list[str]], list[str]]:
+    by_file_ops: dict[str, list[str]] = {}
+    for op in operands:
+        file_key = op.split("::", 1)[0]
+        by_file_ops.setdefault(file_key, []).append(op)
+
+    admitted_class_files: set[str] = set()
+    if group_by_class:
+        for file_key, ops in by_file_ops.items():
+            if file_key not in allowed_class_split_files:
+                continue
+            if not all("::" in op for op in ops):
+                continue
+            if root is not None and not _file_allows_class_split(root / file_key):
+                continue
+            admitted_class_files.add(file_key)
+
+    by_unit: dict[str, list[str]] = {}
+    unit_order: list[str] = []
+    for op in operands:
+        parts = op.split("::")
+        file_key = parts[0]
+        if file_key in admitted_class_files and len(parts) >= 2:
+            unit_key = f"{parts[0]}::{parts[1]}"
+        else:
+            unit_key = file_key
+        if unit_key not in by_unit:
+            by_unit[unit_key] = []
+            unit_order.append(unit_key)
+        by_unit[unit_key].append(op)
+    return by_unit, unit_order
+
+
+def _format_timings_cache_summary(
+    cache_path: Path,
+    status: str,
+    durations_ms: Mapping[str, int],
+    args: Sequence[str],
+    *,
+    group_by_class: bool = False,
+    root: Path | None = None,
+    allowed_class_split_files: frozenset[str] = _CLASS_SPLIT_ALLOWED_FILES,
+) -> tuple[str, bool]:
+    """Return `(message, is_warning)` describing timings cache load/match status for selected units."""
+    if status != "ok":
+        return (
+            f"⚠ timings cache {cache_path}: {status}; falling back to input-order round-robin",
+            True,
+        )
+    operands: list[str] = []
+    value_next = False
+    for arg in args:
+        if value_next:
+            value_next = False
+        elif arg.startswith("-"):
+            value_next = arg in _PYTEST_FLAG_TAKES_VALUE
+        else:
+            operands.append(arg)
+    by_unit, unit_order = _group_operands_by_unit(
+        operands,
+        group_by_class=group_by_class,
+        root=root,
+        allowed_class_split_files=allowed_class_split_files,
+    )
+    total = len(unit_order)
+    matched = sum(1 for k in unit_order if _unit_duration_ms(k, by_unit[k], durations_ms) > 0)
+    if matched == 0:
+        return (
+            f"⚠ timings cache {cache_path}: 0/{total} selected units matched; falling back to input-order round-robin",
+            True,
+        )
+    return (
+        f"ℹ timings cache {cache_path}: {matched}/{total} selected units matched (LPT)",
+        False,
+    )
+
+
+MIN_PARALLEL_BUCKET_ESTIMATED_MS = 4000
+
+
+def _partition_args_with_loads(
+    args: Sequence[str],
+    num_workers: int,
+    file_durations_ms: Mapping[str, int] | None = None,
+    *,
+    group_by_class: bool = False,
+    root: Path | None = None,
+    allowed_class_split_files: frozenset[str] = _CLASS_SPLIT_ALLOWED_FILES,
+) -> tuple[list[tuple[str, ...]], list[int] | None]:
+    """Partition pytest operands into `<= num_workers` disjoint buckets and estimated loads (ms).
+
+    Returns `(buckets, bucket_loads_ms)`. `bucket_loads_ms` is `None` when no operands matched
+    `file_durations_ms` (input-order round-robin fallback) or when partitioning is skipped.
+    """
     if num_workers <= 1:
-        return [tuple(args)]
+        return [tuple(args)], None
     flags: list[str] = []
-    by_file: dict[str, list[str]] = {}
-    file_order: list[str] = []
+    operands: list[str] = []
     value_next = False
     for arg in args:
         if value_next:
@@ -1221,18 +1437,81 @@ def _partition_args_for_parallel_workers(args: Sequence[str], num_workers: int) 
             flags.append(arg)
             value_next = arg in _PYTEST_FLAG_TAKES_VALUE
         else:
-            file_key = arg.split("::", 1)[0]
-            if file_key not in by_file:
-                by_file[file_key] = []
-                file_order.append(file_key)
-            by_file[file_key].append(arg)
-    if len(file_order) <= 1:
-        return [tuple(args)]
-    bucket_count = min(num_workers, len(file_order))
+            operands.append(arg)
+
+    by_unit, unit_order = _group_operands_by_unit(
+        operands,
+        group_by_class=group_by_class,
+        root=root,
+        allowed_class_split_files=allowed_class_split_files,
+    )
+
+    if len(unit_order) <= 1:
+        return [tuple(args)], None
+    bucket_count = min(num_workers, len(unit_order))
+    durations = file_durations_ms or {}
+    known_values = {
+        k: _unit_duration_ms(k, by_unit[k], durations)
+        for k in unit_order
+    }
+    matched = sorted(v for v in known_values.values() if v > 0)
     buckets: list[list[str]] = [[] for _ in range(bucket_count)]
-    for i, file_key in enumerate(file_order):
-        buckets[i % bucket_count].extend(by_file[file_key])
-    return [(*flags, *bucket) for bucket in buckets if bucket]
+    if not matched:
+        for i, unit_key in enumerate(unit_order):
+            buckets[i % bucket_count].extend(by_unit[unit_key])
+        return [(*flags, *bucket) for bucket in buckets if bucket], None
+
+    median_ms = matched[len(matched) // 2]
+    # Sort descending by duration (median for unmatched when history exists), then by unit key.
+    ranked = sorted(
+        ((known_values[k] if known_values[k] > 0 else median_ms, k) for k in unit_order),
+        key=lambda item: (-item[0], item[1]),
+    )
+    bucket_load: list[int] = [0] * bucket_count
+    bucket_units: list[int] = [0] * bucket_count
+    for dur_ms, unit_key in ranked:
+        target = min(range(bucket_count), key=lambda i: (bucket_load[i], bucket_units[i], i))
+        buckets[target].extend(by_unit[unit_key])
+        bucket_load[target] += dur_ms
+        bucket_units[target] += 1
+    out_buckets: list[tuple[str, ...]] = []
+    out_loads: list[int] = []
+    for bucket, load in zip(buckets, bucket_load):
+        if bucket:
+            out_buckets.append((*flags, *bucket))
+            out_loads.append(load)
+    return out_buckets, out_loads
+
+
+def _partition_args_for_parallel_workers(
+    args: Sequence[str],
+    num_workers: int,
+    file_durations_ms: Mapping[str, int] | None = None,
+    *,
+    group_by_class: bool = False,
+    root: Path | None = None,
+    allowed_class_split_files: frozenset[str] = _CLASS_SPLIT_ALLOWED_FILES,
+) -> list[tuple[str, ...]]:
+    """Partition pytest operands into `<= num_workers` disjoint buckets using deterministic LPT.
+
+    When `file_durations_ms` is empty/None (or no operands match history), units are assigned
+    deterministically in input order across balanced buckets. When some operands match history,
+    unmatched units receive the median of matched durations.
+
+    When `group_by_class=True`, class-level splitting is admitted only for files in
+    `allowed_class_split_files`, only when every operand for that file includes a `::Class`
+    component (no mixed whole-file + class operands), and (when `root` is provided) only when
+    `_file_allows_class_split(root / file_key)` passes.
+    """
+    buckets, _ = _partition_args_with_loads(
+        args,
+        num_workers,
+        file_durations_ms,
+        group_by_class=group_by_class,
+        root=root,
+        allowed_class_split_files=allowed_class_split_files,
+    )
+    return buckets
 
 
 def execute_planned_runs(
@@ -1375,16 +1654,54 @@ def execute_planned_runs(
                 if (run.directory != "." or run.group in ("products", "products_load_all_sources")) and product_endpoint:
                     run_env["OBJECT_STORAGE_ENDPOINT"] = product_endpoint
 
-                # Parallel recording fan-out: when ENACT_FOOTPRINT_DIR is set and xdist_workers > 1,
-                # run N standalone single-process pytest workers (gw0..gw{N-1}) over disjoint file
-                # partitions instead of `pytest -n N`. Each worker records complete per-file footprints
-                # into ENACT_FOOTPRINT_DIR under a distinct ENACT_PYTEST_GROUP without xdist controller
-                # suppression or split-file incomplete marks.
-                if xdist_workers > 1 and run.group != "signals" and run_env.get("ENACT_FOOTPRINT_DIR"):
-                    buckets = _partition_args_for_parallel_workers(run.args, xdist_workers)
-                    if len(buckets) > 1:
+                # Controller-less parallel bucket split: when xdist_workers > 1 (non-signals) and
+                # either ENACT_FOOTPRINT_DIR is set (recording fan-out) or ENACT_PYTEST_TIMINGS_CACHE
+                # is set (non-recording LPT split avoiding xdist controller RSS overhead), run N
+                # standalone single-process pytest workers (gw0..gw{N-1}) over disjoint partitions.
+                is_recording = bool(run_env.get("ENACT_FOOTPRINT_DIR"))
+                timings_cache_path = _resolve_duration_cache_path(run_env)
+                if xdist_workers > 1 and run.group != "signals" and (is_recording or timings_cache_path is not None):
+                    class_split = run_env.get("ENACT_PYTEST_CLASS_SPLIT") == "1"
+                    durations_ms: dict[str, int] = {}
+                    if timings_cache_path is not None:
+                        resolved_cache = (
+                            timings_cache_path if timings_cache_path.is_absolute() else root / timings_cache_path
+                        )
+                        durations_ms, cache_status = _load_duration_cache_status(resolved_cache)
+                        msg, is_warning = _format_timings_cache_summary(
+                            timings_cache_path,
+                            cache_status,
+                            durations_ms,
+                            run.args,
+                            group_by_class=class_split,
+                            root=root,
+                        )
+                        print(msg, file=sys.stderr if is_warning else sys.stdout, flush=True)
+                    buckets, bucket_loads_ms = _partition_args_with_loads(
+                        run.args,
+                        xdist_workers,
+                        durations_ms,
+                        group_by_class=class_split,
+                        root=root,
+                    )
+                    if (
+                        len(buckets) > 1
+                        and bucket_loads_ms is not None
+                        and min(bucket_loads_ms) < MIN_PARALLEL_BUCKET_ESTIMATED_MS
+                    ):
+                        min_load_ms = min(bucket_loads_ms)
                         print(
-                            f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments across {len(buckets)} parallel recording workers (gw0..gw{len(buckets) - 1})",
+                            f"ℹ pytest [{run.group}] in {run.directory}: lighter bucket estimated at "
+                            f"{min_load_ms}ms (< {MIN_PARALLEL_BUCKET_ESTIMATED_MS}ms boot overhead); "
+                            f"running with 1 worker",
+                            flush=True,
+                        )
+                        buckets = [tuple(run.args)]
+                    if len(buckets) > 1:
+                        worker_kind = "parallel recording workers" if is_recording else "parallel workers"
+                        print(
+                            f"▶ pytest [{run.group}] in {run.directory}: {len(run.args)} arguments across "
+                            f"{len(buckets)} {worker_kind} (gw0..gw{len(buckets) - 1})",
                             flush=True,
                         )
                         worker_specs: list[tuple[PlannedRun, list[str], dict[str, str], Path, Path | None, str, Path, Path]] = []
@@ -1415,6 +1732,8 @@ def execute_planned_runs(
                             w_err = Path(disp_dir) / f"group-{idx}-{worker_name}.stderr"
                             worker_specs.append((w_run, w_cmd, w_cwd, w_env, w_disp, w_timings, w_tid, w_out, w_err))
 
+                        if class_split:
+                            _require_per_worker_ch_dbs([spec[3] for spec in worker_specs])
                         fatal_code = 0
                         with concurrent.futures.ThreadPoolExecutor(max_workers=len(worker_specs)) as pool:
                             futures = {}
@@ -1445,8 +1764,9 @@ def execute_planned_runs(
                         if fatal_code:
                             return fatal_code
                         continue
-                    # Single-file shard in recording mode: run standalone on pre-provisioned gw0 DBs.
-                    _configure_worker_db_env(run_env, "gw0")
+                    # Single-worker fallback (single-file shard or lighter bucket < boot overhead).
+                    if is_recording or services_active:
+                        _configure_worker_db_env(run_env, "gw0")
                     effective_xdist = 0
                 else:
                     effective_xdist = xdist_workers
