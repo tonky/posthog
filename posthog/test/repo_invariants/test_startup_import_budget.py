@@ -539,3 +539,5 @@ def test_celery_finalize_in_a_web_worker_imports_no_first_party_module(entrypoin
         "finalizes on its first `.delay()`, and an import there can deadlock with a lazy task import. Keep "
         "imports out of `on_after_finalize` receivers: periodic tasks register on `import_modules` in posthog/celery.py."
     )
+
+# throwaway marker for Board 314 timing check (do not merge)
