@@ -181,7 +181,7 @@ pipeline: components: {
 		jobs: test: {
 			pr_pass_reuse: true
 			tasks: [{
-				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh posthog/test/repo_invariants; else exec env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
+				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec env -u ENACT_FOOTPRINT_DIR -u ENACT_FOOTPRINT_CORE -u ENACT_RECORDERS_DIR -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh posthog/test/repo_invariants; else exec env -u ENACT_FOOTPRINT_DIR -u ENACT_FOOTPRINT_CORE -u ENACT_RECORDERS_DIR -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 ENACT_PYTEST_XDIST_WORKERS=2 ENACT_PYTEST_TIMINGS_CACHE=.enact/timings/py_repo_invariants.json bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services:         []
