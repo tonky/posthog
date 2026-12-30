@@ -143,7 +143,6 @@ func main() {
 
 	// Echo instance
 	e := echo.New()
-	e.HTTPErrorHandler = auth.HTTPErrorHandler(e.DefaultHTTPErrorHandler)
 
 	// Middleware
 	e.Use(middleware.RequestID())
