@@ -193,3 +193,4 @@ test.describe('Funnel insights', () => {
         })
     })
 })
+// canary: verify dev.92 browser-only promote-pr empty roster
