@@ -35,10 +35,10 @@ pipeline: components: {
 			".enact/env/py-temporal",
 		]
 		recorder:         "own"
-		shards:           8
+		shards:           1
 		// Its command needs a list of tests, which a suite run whole does not get.
-		min_shards:       2
-		max_shards:       10
+		min_shards:       1
+		max_shards:       1
 		resources:        {cpus: 2.0, memory_mb: 5120}
 		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {
