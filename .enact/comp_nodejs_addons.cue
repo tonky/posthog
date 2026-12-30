@@ -50,10 +50,11 @@ pipeline: components: {
 			".enact/env/nodejs-rust",
 		]
 		jobs: build: {
-			name:      "Build Native Addons"
-			builds:    true
-			worker:    "ax102"
-			resources: {cpus: 4.0, memory_mb: 3584}
+			name:       "Build Native Addons"
+			builds:     true
+			worker:     "ax102"
+			technology: ["typescript", "rust"]
+			resources:  {cpus: 4.0, memory_mb: 3584}
 			outputs: {
 				arch_independent: false
 				paths: [
