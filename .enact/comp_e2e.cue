@@ -266,11 +266,12 @@ pipeline: components: {
 							match:  [".enact/e2e/**", ".enact/comp_e2e.cue"]
 							action: "full_component"
 						},
-						// It always prints an answer, `"targets": []` for no specs: silence is a
-						// failure, which runs every spec.
+						// It always prints an explicit JSON answer (`{"targets": []}` for no specs);
+						// blank, invalid, or missing-base responses fail closed and run every spec.
 						{
-							match:   ["**"]
-							command: "answer=$(python3 .enact/e2e/select_e2e_specs.py --base={diff_base} -- {changed_files}) && test -n \"$answer\" && printf '%s\\n' \"$answer\""
+							match:               ["**"]
+							argv:                ["python3", ".enact/e2e/select_e2e_specs.py", "--base={diff_base}", "--", "{changed_files}"]
+							authoritative_empty: true
 						},
 					]
 				}
