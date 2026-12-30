@@ -4,7 +4,7 @@ pipeline: components: egress_proxy: {
 	name:        "egress_proxy"
 	kind:        "service"
 	root:        "products/tasks/services/egress-proxy"
-	depends_on:  ["root"]
+	depends_on:  ["go-root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
 	watch_paths: ["products/tasks/services/egress-proxy/**", ".enact/comp_egress_proxy.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]

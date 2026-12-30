@@ -4,7 +4,7 @@ pipeline: components: phrocs: {
 	name:        "phrocs"
 	kind:        "service"
 	root:        "tools/phrocs"
-	depends_on:  ["root"]
+	depends_on:  ["go-root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
 	watch_paths: ["tools/phrocs/**", ".enact/comp_phrocs.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]

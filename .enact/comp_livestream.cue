@@ -4,7 +4,7 @@ pipeline: components: livestream: {
 	name:        "livestream"
 	kind:        "service"
 	root:        "livestream"
-	depends_on:  ["root"]
+	depends_on:  ["go-root"]
 	technology:       "go"
 	environment_file: ".enact/env/go/enve.cue"
 	watch_paths: ["livestream/**", ".enact/comp_livestream.cue", ".enact/env/go/**", "showcase/scripts/run_go_tests.sh"]

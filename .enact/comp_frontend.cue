@@ -94,6 +94,7 @@ pipeline: components: frontend: {
 		"services/mcp/schema/generated-tool-definitions.json",
 		"patches",
 		"showcase/scripts",
+		"tools/openapi-codegen",
 		"bin",
 	]
 	recorder:    "own_linux"

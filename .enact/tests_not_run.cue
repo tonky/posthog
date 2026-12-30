@@ -82,6 +82,7 @@ pipeline: tests_not_run: [
 			"ee/hogai/utils/tests.py",
 			"nodejs/src/cdp/services/hogflows/actions/ab_test.ts",
 			"services/mcp/scripts/load-test.ts",
+			"tools/hogli-commands/hogli_commands/test_runner.py",
 		]
 	},
 ]
