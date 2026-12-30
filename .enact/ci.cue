@@ -157,6 +157,76 @@ pipeline: schema.#Pipeline & {
 					"services/mcp/scripts/copy-instructions.ts",
 				]
 			},
+			{
+				outputs: ["services/mcp/shared"]
+				inputs: [
+					"products/posthog_ai/skills/querying-posthog-data/references/guidelines.md",
+					"products/ai_observability/backend/prompts/parser_recipe_examples.yaml",
+					"services/mcp/scripts/copy-instructions.ts",
+				]
+			},
+			{
+				outputs: ["frontend/tmp", "frontend/tmp/**"]
+				inputs: [
+					"frontend/build-products.mjs",
+					"frontend/src/queries/schema/schema-general.ts",
+					"products/*/manifest.tsx",
+					"showcase/scripts/build_products.sh",
+				]
+			},
+			{
+				outputs: ["nodejs/.tmp/**"]
+				inputs: [
+					"nodejs/jest.setup-env.ts",
+					"nodejs/tests/assets/GeoLite2-City-Test.mmdb.br",
+				]
+			},
+			{
+				outputs: ["packages/agent/packages/agent-contracts/dist/**"]
+				inputs: [
+					"packages/agent/packages/agent-contracts/src/**",
+					"packages/agent/packages/agent-contracts/package.json",
+					"packages/agent/packages/agent-contracts/tsconfig.json",
+					"packages/agent/packages/agent-contracts/tsup.config.ts",
+				]
+			},
+			{
+				outputs: [
+					"packages/agent/packages/enricher/dist/**",
+					"packages/agent/packages/enricher/.turbo/**",
+				]
+				inputs: [
+					"packages/agent/packages/enricher/src/**",
+					"packages/agent/packages/enricher/package.json",
+					"packages/agent/packages/enricher/tsconfig.json",
+					"packages/agent/packages/enricher/tsup.config.ts",
+					"packages/agent/packages/agent-contracts/src/**",
+				]
+			},
+			{
+				outputs: ["packages/agent/packages/git/dist/**"]
+				inputs: [
+					"packages/agent/packages/git/src/**",
+					"packages/agent/packages/git/package.json",
+					"packages/agent/packages/git/tsconfig.json",
+					"packages/agent/packages/agent-contracts/src/**",
+				]
+			},
+			{
+				outputs: [
+					"packages/agent/packages/harness/dist/**",
+					"packages/agent/packages/harness/.turbo/**",
+				]
+				inputs: [
+					"packages/agent/packages/harness/src/**",
+					"packages/agent/packages/harness/package.json",
+					"packages/agent/packages/harness/tsconfig.json",
+					"packages/agent/packages/harness/tsup.config.ts",
+					"packages/agent/packages/agent-contracts/src/**",
+					"packages/agent/packages/enricher/src/**",
+					"packages/agent/packages/git/src/**",
+				]
+			},
 		]
 	}
 

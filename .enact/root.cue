@@ -33,4 +33,13 @@ pipeline: components: {
 		watch_paths: ["pyproject.toml", "uv.lock", "pytest_boot_gc.py", "showcase/scripts/setup_python.sh", "tools/hogli/**", "tools/hogli-commands/**", "packages/owners-yaml/**", "packages/personhog-proto/**"]
 		workspace_scope: include: ["bin", "showcase/scripts", "tools/hogli", "tools/hogli-commands", "packages/owners-yaml", "packages/personhog-proto"]
 	}
+	"go-root": {
+		name:             "go-root"
+		kind:             "toolchain"
+		root:             "."
+		environment_file: ".enact/env/go/enve.cue"
+		depends_on:       ["root"]
+		watch_paths:      [".enact/env/go/**"]
+		workspace_scope: include: [".enact/env/go"]
+	}
 }

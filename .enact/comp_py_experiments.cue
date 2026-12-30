@@ -45,6 +45,12 @@ pipeline: components: {
 			exclude: [
 				"products/experiments/backend/temporal/recalculation/test_helpers.py",
 			]
+			not_run: [
+				{
+					tests:  ["products/experiments/backend/temporal/recalculation/test_helpers.py"]
+					reason: "Shared helper module declaring zero test functions or classes; imported by adjacent test_activities.py, test_progress.py, and test_run_state.py."
+				},
+			]
 			fallback: "none"
 		}
 		jobs: test: {

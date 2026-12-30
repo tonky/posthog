@@ -29,6 +29,14 @@ pipeline: components: {
 			include_dependencies: false
 			include: ["rust", "proto", "common/log-scrubbing", "common/hogvm", ".github", "posthog/security/crosslang", "showcase/scripts", ".enact/env/rust", "cue.mod", "enve"]
 		}
+		target_scope: not_run: [{
+			tests: [
+				"rust/common/k8s-awareness/tests/k3s_integration.rs",
+				"rust/feature-flags/tests/stall_recovery/pgbouncer.rs",
+				"rust/kafka-assigner/tests/k3s_integration.rs",
+			]
+			reason: "Upstream testcontainers integration tests require a Docker daemon; not compiled or run by this daemonless pure-unit Rust suite."
+		}]
 		jobs: test: {
 			environment_file: ".enact/env/rust/enve.cue"
 			technology:       "rust"
