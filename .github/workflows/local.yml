@@ -243,6 +243,7 @@ jobs:
         .enact/env/e2e
         .enact/env/py
         .enact/env/py-uv
+        .enact/timings/py_repo_invariants.json
         .enact/vitest
         .github
         .github/new-events-schema-targets.txt
@@ -3073,6 +3074,7 @@ jobs:
           .oxfmtrc.json
           owners.yaml
           .enact/env/py-uv
+          .enact/timings/py_repo_invariants.json
           packages/agent/packages/harness/src/extensions/local-tools
           packages/agent/packages/harness/src/extensions/task-system-prompt
           packages/agent/packages/agent/src/server/launch
