@@ -221,11 +221,11 @@ pipeline: components: {
 		jobs: {
 			test: {
 				pr_pass_reuse:    true
-				shards:           4
+				shards:           1
 				min_shards:       1
 				max_shards:       12
 				resources:        {cpus: 4, memory_mb: 12288}
-				worker:           "github"
+				worker:           "ax102"
 				alternative_shape: {
 					worker:       "ax102"
 					shards:       1
