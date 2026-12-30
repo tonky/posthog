@@ -35,6 +35,8 @@ pipeline: components: {
 		]
 		recorder:         "own"
 		shards:           2
+		// Keep 2 shards so subcritical-collapse never serializes ~258s of vision tests into 1 shard (#675).
+		min_shards:       2
 		resources:        {cpus: 2, memory_mb: 4096}
 		record_resources: {cpus: 2, memory_mb: 4096}
 		target_scope: {
