@@ -7,12 +7,15 @@ import (
 
 _pgMigrationKeyGlobs: [
 	"rust/persons_migrations/**",
-	"posthog/**/migrations/*.py",
+	"posthog/migrations/*.py",
+	"posthog/*/migrations/*.py",
 	"!posthog/clickhouse/migrations/**",
 	"!posthog/async_migrations/migrations/**",
-	"ee/**/migrations/*.py",
+	"ee/migrations/*.py",
+	"ee/*/migrations/*.py",
 	"!ee/clickhouse/migrations/**",
-	"products/**/migrations/*.py",
+	"products/*/migrations/*.py",
+	"products/*/backend/migrations/*.py",
 	"!products/*/clickhouse/**",
 ]
 

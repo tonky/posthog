@@ -1,5 +1,14 @@
 package replay
 
+import "list"
+
+_livePgGuardInputs: [
+	".enact/e2e/live_migrate_cache.py",
+	".enact/ci.cue",
+	"posthog/**/apps.py", "ee/**/apps.py", "products/**/apps.py",
+	"posthog/**/migrations/*.py", "ee/**/migrations/*.py", "products/**/migrations/*.py",
+]
+
 pipeline: components: {
 	"py_repo_invariants": {
 		name:             "py_repo_invariants"
@@ -9,7 +18,7 @@ pipeline: components: {
 		environment_file: ".enact/env/py-uv/enve.cue"
 		root:             "."
 		depends_on:       ["py-root", "base_src"]
-		watch_paths: [
+		watch_paths: list.Concat([_livePgGuardInputs, [
 			"posthog/test/repo_invariants/**",
 			".agents/**",
 			".claude/**",
@@ -96,10 +105,11 @@ pipeline: components: {
 			"tools/snob_backend_test_selection_shadow.py",
 			".enact/comp_py_repo_invariants.cue",
 			".enact/timings/py_repo_invariants.json",
-		]
+		]])
 		// Repo invariants scan Python/TS/Rust/docs across the repository on disk (not just
 		// via `git ls-files`), so the cone includes every top-level tree any invariant reads.
 		workspace_scope: include: [
+			".enact/e2e", ".enact/ci.cue",
 			"posthog", "ee", "products", "common", "rust", "nodejs", "frontend",
 			"services", "packages", "tools", "bin", "docker", "infra", "livestream",
 			"proto", "hog",
@@ -147,6 +157,10 @@ pipeline: components: {
 			// `.depot/workflows`, `.oxfmtrc.json`), so static rules route edits to those
 			// paths directly to their invariant tests without waking narrow siblings.
 			rules: [
+				{
+					match:   _livePgGuardInputs
+					command: "printf '%s\\n' posthog/test/repo_invariants/test_live_pg_migrations.py"
+				},
 				{
 					match:   [".agents/**", ".claude/**", "**/.agents/**", "**/.claude/**"]
 					command: "printf '%s\\n' posthog/test/repo_invariants/test_agent_instruction_paths.py posthog/test/repo_invariants/test_agents_md_enforcement_tags.py"

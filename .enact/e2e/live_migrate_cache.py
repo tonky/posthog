@@ -541,10 +541,18 @@ def format_routed_apps_sql(labels: list[str]) -> str:
     return ",".join(f"'{app}'" for app in labels)
 
 
+# Product directories whose Django ``AppConfig.label`` differs from the directory name.
+_PRODUCT_APP_LABELS = {"session_replay": "replay"}
+
+
 def repo_pg_migration_files(repo_root: Path) -> list[Path]:
     """Collect Django migration files under ``posthog/``, ``ee/``, and ``products/``."""
     files: list[Path] = []
-    for base in (repo_root / "posthog" / "migrations", repo_root / "ee" / "migrations"):
+    for base in (
+        repo_root / "posthog" / "migrations",
+        repo_root / "posthog" / "session" / "migrations",
+        repo_root / "ee" / "migrations",
+    ):
         if base.is_dir():
             files.extend(p for p in base.rglob("*.py") if "__pycache__" not in p.parts)
     products_dir = repo_root / "products"
@@ -564,10 +572,12 @@ def repo_pg_migration_paths(repo_root: Path) -> tuple[set[str], dict[tuple[str, 
         if path.name == "__init__.py":
             continue
         rel_parts = path.relative_to(repo_root).parts
-        if rel_parts[0] in {"posthog", "ee"}:
+        if rel_parts[:3] == ("posthog", "session", "migrations"):
+            app = "posthog_session"
+        elif rel_parts[0] in {"posthog", "ee"}:
             app = rel_parts[0]
         elif rel_parts[0] == "products" and len(rel_parts) >= 3:
-            app = rel_parts[1]
+            app = _PRODUCT_APP_LABELS.get(rel_parts[1], rel_parts[1])
         else:
             continue
         apps.add(app)
@@ -713,7 +723,13 @@ def select_pg_base(
                 compatible = False
                 break
             app, name = row[0], row[1]
-            if app in repo_apps:
+            # Keep checking the app even if the entire migrations directory was removed.
+            if (
+                app in repo_apps
+                or app == "posthog_session"
+                or app in _PRODUCT_APP_LABELS.values()
+                or f"{app}:{name}" in applied_hashes
+            ):
                 disk_hash = current_hashes.get((app, name))
                 witness_hash = applied_hashes.get(f"{app}:{name}")
                 if disk_hash is None or not isinstance(witness_hash, str) or witness_hash != disk_hash:
