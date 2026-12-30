@@ -71,6 +71,9 @@ def agent_ready_immediately(monkeypatch: pytest.MonkeyPatch) -> None:
 @pytest.fixture(autouse=True)
 def isolated_worktree_boxes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(devbox_config, "get_worktree_boxes_path", lambda: tmp_path / "worktree-boxes.json")
+    # worktree.py imports get_worktree_boxes_path by name, so forward it to devbox_config so both
+    # this autouse fixture and per-test overrides redirect _prune_in_background() away from HOME.
+    monkeypatch.setattr(devbox_worktree, "get_worktree_boxes_path", lambda: devbox_config.get_worktree_boxes_path())
 
 
 @pytest.fixture
