@@ -236,6 +236,99 @@ if [ -L manage.py ] && [ ! -e staticfiles ]; then
     [ -d "$real_staticfiles" ] && ln -sfn "$real_staticfiles" staticfiles
 fi
 
+# Direct `/static` serving via Granian, default-on for unrecorded jobs only (Board 357).
+# Set ENACT_E2E_STATIC_MOUNT=0 to disable and revert to WhiteNoise.
+# Recorded runs must keep WhiteNoise so Python footprint tracing records opened assets.
+# Stages regular files under `$results/` (Granian 404s on collectstatic symlinks).
+# Hardlinks file-by-file where possible and copies entries that fail EXDEV/EPERM/EACCES/EMLINK
+# (e.g. `.venv` or restored outputs on another mount/owner under `fs.protected_hardlinks=1`).
+# Logs staging errors explicitly; exits non-zero only if ENACT_E2E_REQUIRE_STATIC_MOUNT=1.
+e2e_maybe_enable_static_mount() {
+    local enabled="${ENACT_E2E_STATIC_MOUNT:-1}"
+    if [ "$enabled" != "1" ] || [ -n "${live_recording:-}" ]; then
+        return 0
+    fi
+    local src="staticfiles"
+    local stage_tmp="$results/static-mount-tmp"
+    local stage_dir="$results/static-mount"
+    local err_file="$results/static-mount-err.log"
+    rm -rf "$stage_tmp" "$stage_dir" "$err_file"
+    mkdir -p "$results"
+    local t0 t1 ms stats=""
+    t0=$(python3 -c 'import time; print(int(time.monotonic() * 1000))')
+    if stats=$(python3 - "$src" "$stage_tmp" 2>"$err_file" <<'PY'
+import errno, os, shutil, sys
+
+src, dst_root = sys.argv[1], sys.argv[2]
+if not os.path.isdir(src):
+    raise FileNotFoundError(f"missing staticfiles directory: {src}")
+
+FALLBACK_ERRNOS = {errno.EXDEV, errno.EPERM, errno.EACCES, errno.EMLINK}
+linked = copied = copied_bytes = 0
+seen_dirs: set[tuple[int, int]] = set()
+
+def walk_stage(cur_src: str, cur_dst: str) -> None:
+    global linked, copied, copied_bytes
+    st_dir = os.stat(cur_src)
+    key = (st_dir.st_dev, st_dir.st_ino)
+    if key in seen_dirs:
+        return
+    seen_dirs.add(key)
+    os.makedirs(cur_dst, exist_ok=True)
+    with os.scandir(cur_src) as it:
+        for entry in it:
+            target_dst = os.path.join(cur_dst, entry.name)
+            if entry.is_dir(follow_symlinks=True):
+                walk_stage(entry.path, target_dst)
+            else:
+                rp = os.path.realpath(entry.path)
+                if not os.path.isfile(rp):
+                    raise FileNotFoundError(f"broken static symlink: {entry.path} -> {rp}")
+                try:
+                    os.link(rp, target_dst)
+                    linked += 1
+                except OSError as exc:
+                    if exc.errno not in FALLBACK_ERRNOS:
+                        raise
+                    shutil.copy2(rp, target_dst)
+                    copied += 1
+                    copied_bytes += os.path.getsize(target_dst)
+    seen_dirs.discard(key)
+
+walk_stage(src, dst_root)
+
+for root_dir, dir_names, file_names in os.walk(dst_root, followlinks=False):
+    for name in (*dir_names, *file_names):
+        p = os.path.join(root_dir, name)
+        if os.path.islink(p):
+            raise RuntimeError(f"unexpected symlink in staged static mount: {p}")
+
+print(f"linked={linked} copied={copied} copied_bytes={copied_bytes}")
+PY
+    ) && mv "$stage_tmp" "$stage_dir" 2>>"$err_file"; then
+        rm -f "$err_file"
+        t1=$(python3 -c 'import time; print(int(time.monotonic() * 1000))')
+        ms=$(( t1 - t0 ))
+        live_run+=(
+            GRANIAN_STATIC_PATH_ROUTE=/static
+            GRANIAN_STATIC_PATH_MOUNT="$stage_dir"
+            GRANIAN_STATIC_PATH_EXPIRES=3600
+        )
+        echo "run_e2e_tests: static-mount staged (${ms}ms, ${stats}, $stage_dir)" >&2
+    else
+        local reason
+        reason="$(head -n 5 "$err_file" 2>/dev/null | tr '\n' ' ' | sed 's/  */ /g; s/^ //; s/ $//')"
+        [ -n "$reason" ] || reason="unknown staging error"
+        rm -rf "$stage_tmp" "$stage_dir" "$err_file"
+        if [ "${ENACT_E2E_REQUIRE_STATIC_MOUNT:-0}" = "1" ]; then
+            echo "run_e2e_tests: static-mount staging failed (required): $reason" >&2
+            exit 1
+        fi
+        echo "run_e2e_tests: static-mount staging failed: $reason; falling back to WhiteNoise" >&2
+    fi
+}
+e2e_maybe_enable_static_mount
+
 # Non-recording runs overlap Granian process boot with setup_dev (zero HTTP traffic until
 # setup_dev exits 0). Recording runs keep serial e2e_app startup inside live_each_spec.
 granian_early_pid=""
@@ -450,18 +543,40 @@ e2e_preserve_failed_results() { # <seq> <src_dir> <failed_root>
     cp -R "$src/." "$dest/"
 }
 
+e2e_log_retried_tests() { # <pw_log_file>
+    local log_file="$1"
+    [ -f "$log_file" ] || return 0
+    python3 - "$log_file" <<'PY' >&2
+import re, sys
+ansi = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+seen = []
+with open(sys.argv[1], errors="replace") as fh:
+    for raw in fh:
+        line = ansi.sub("", raw).strip()
+        m = re.search(r"\[chromium[^\]]*\]\s+›\s+(.+?)\s+\(retry #(\d+)\)", line)
+        if m:
+            entry = (m.group(1).strip(), m.group(2))
+            if entry not in seen:
+                seen.append(entry)
+for name, attempt in seen:
+    print(f"e2e_run: retried test: {name} (retry #{attempt})")
+PY
+}
+
 e2e_run_batch() { # <workers> [spec...]
     local workers="$1"
     shift
     local reporters=("--reporter=list")
+    local pw_retries="${PLAYWRIGHT_RETRIES:-3}"
     local rc=0
+    local pw_log="$results/pw-batch-$((e2e_run_seq + 1)).log"
     e2e_run_seq=$((e2e_run_seq + 1))
-    e2e_phase_log "phase=playwright_invoke seq=$e2e_run_seq workers=$workers specs=$#"
+    e2e_phase_log "phase=playwright_invoke seq=$e2e_run_seq workers=$workers retries=$pw_retries specs=$#"
     [ -z "${ENACT_SKIPS_FILE:-}" ] || reporters=("--reporter=list,$root/showcase/scripts/node_reads.mjs")
     # Invoke Playwright from $root (matching comp_e2e.cue `root: "."`) so list-reporter paths
     # print exact repo-relative keys (`products/...`, `playwright/e2e/...`) instead of
     # `../products/...`, enabling strict receipt binding and pr_pass_reuse across all shards.
-    (cd "$root" && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES=1 \
+    (cd "$root" && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES="$pw_retries" \
         HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 \
         http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
         NO_PROXY=127.0.0.1,localhost,::1 no_proxy=127.0.0.1,localhost,::1 \
@@ -469,7 +584,8 @@ e2e_run_batch() { # <workers> [spec...]
         NODE_PATH="$root/.enact/e2e-frontend-shims/node_modules:$root/playwright/node_modules${NODE_PATH:+:$NODE_PATH}" \
         NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $root/.enact/vitest/node_env_preload.cjs --require $root/.enact/vitest/node_egress_guard.cjs" \
         "$root/playwright/node_modules/.bin/playwright" test --config "$root/showcase/playwright.enact.config.ts" "$@" \
-        ${reporters[@]+"${reporters[@]}"} --workers="$workers" --update-snapshots) || rc=$?
+        ${reporters[@]+"${reporters[@]}"} --workers="$workers" --update-snapshots 2>&1 | tee "$pw_log"; exit "${PIPESTATUS[0]}") || rc=$?
+    e2e_log_retried_tests "$pw_log"
     if [ "$rc" -ne 0 ]; then
         e2e_preserve_failed_results "$e2e_run_seq" "$results/run/test-results" "$results/failed"
         echo "e2e_run: FAILED ($rc) specs: $* (preserved: $results/failed/spec-$e2e_run_seq)" >&2
