@@ -10,6 +10,20 @@ import upstreamConfig from '../playwright/playwright.config'
 const playwrightDir = path.resolve(__dirname, '../playwright')
 const productsDir = path.resolve(__dirname, '../products')
 const baseProject = upstreamConfig.projects?.[0] ?? { name: 'chromium' }
+const baseLaunchArgs = baseProject.use?.launchOptions?.args ?? []
+// Block all non-loopback browser egress immediately (Board 358): prevents
+// E2E Chromium from contacting `internal-cf.posthog.com` or other external hosts.
+const blockedEgressArgs = [
+    ...baseLaunchArgs,
+    '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1',
+]
+const isolatedProjectUse = {
+    ...baseProject.use,
+    launchOptions: {
+        ...baseProject.use?.launchOptions,
+        args: blockedEgressArgs,
+    },
+}
 
 function resolveReporterPath(entry: unknown): unknown {
     if (typeof entry === 'string' && (entry.startsWith('./') || entry.startsWith('../'))) {
@@ -58,12 +72,14 @@ export default defineConfig({
             name: 'chromium-products',
             testDir: productsDir,
             testMatch: '*/frontend/e2e/**/*.spec.ts',
+            use: isolatedProjectUse,
         },
         {
             ...baseProject,
             name: 'chromium',
             testDir: path.join(playwrightDir, 'e2e'),
             testMatch: '**/*.spec.ts',
+            use: isolatedProjectUse,
         },
     ],
 })

@@ -200,3 +200,7 @@ rm -rf "$store_dir"/v*/projects
 if [ ! -e "$root/frontend/node_modules" ]; then
     ln -sfn "$shim_dir/node_modules" "$root/frontend/node_modules"
 fi
+
+# Pre-warm pin-verified tiktoken encodings (o200k_base, cl100k_base) before entering
+# run_e2e_tests.sh's egress-blocked runtime (matches upstream Dockerfile:212-214, Board 358).
+python3 "$root/.enact/e2e/live_posthog.py" ensure-tiktoken --repo "$root"
