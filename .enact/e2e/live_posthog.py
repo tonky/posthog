@@ -72,13 +72,24 @@ def resolve_snapshot_root(env: Mapping[str, str] | None = None) -> Path:
     return Path(home) / ".cache" / "enact" / "snapshots"
 
 
+def _count_pointer_keys(root: Path, store: str) -> int:
+    store_dir = root / store
+    if not store_dir.is_dir():
+        return 0
+    return sum(
+        1
+        for entry in store_dir.iterdir()
+        if entry.is_dir() and _lmc._parse_pointer(entry) is not None
+    )
+
+
 def adopt_restored_snapshots(snapshot_root: Path, restored_root: Path) -> list[str]:
     """Copy the generations CI restored under ``restored_root`` into a host-owned root.
 
-    actions/cache always restores to ``$HOME/.cache/enact/snapshots``. A managed host reads its
-    own ``pg-templates`` instead, so without this a key the host lacks is migrated from zero
-    although its verified copy was just downloaded. Existing keys are never touched, and readers
-    verify the manifest as for any other generation, so a bad copy only falls back to migrating.
+    actions/cache restores ``.enact/state/restored-live-snapshots`` relative to the checkout so
+    both hosted and self-hosted runners unpack to the same checkout-relative path regardless of
+    checkout depth (Board 353). Existing keys are never touched, and readers verify the manifest
+    as for any other generation, so a bad copy only falls back to migrating.
     """
     adopted: list[str] = []
     if not restored_root.is_dir() or restored_root.resolve() == snapshot_root.resolve():
@@ -2114,10 +2125,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     if args.cmd == "adopt-restored":
-        home = os.environ.get("HOME") or os.path.expanduser("~")
-        restored = Path(args.restored_root or Path(home) / ".cache" / "enact" / "snapshots")
-        for name in adopt_restored_snapshots(Path(args.snapshot_root), restored):
-            print(f"live-snapshots: adopted the restored {name}", file=sys.stderr)
+        snap = Path(args.snapshot_root)
+        restored = Path(args.restored_root or Path.cwd() / ".enact" / "state" / "restored-live-snapshots")
+        adopted = adopt_restored_snapshots(snap, restored)
+        if adopted:
+            for name in adopted:
+                print(f"live-snapshots: adopted the restored {name}", file=sys.stderr)
+        elif not (restored.is_dir() and snap.exists() and restored.resolve() == snap.resolve()):
+            print(
+                f"live-snapshots: nothing adopted "
+                f"(snapshot_root={snap} [live-v1:{_count_pointer_keys(snap, 'live-v1')}, ch-v1:{_count_pointer_keys(snap, 'ch-v1')}], "
+                f"restored_root={restored} [exists={restored.is_dir()}, "
+                f"live-v1:{_count_pointer_keys(restored, 'live-v1')}, ch-v1:{_count_pointer_keys(restored, 'ch-v1')}])",
+                file=sys.stderr,
+            )
         return 0
 
     if args.cmd == "seed-snapshots":

@@ -189,7 +189,7 @@ eval "$(python3 "$root/.enact/e2e/live_posthog.py" e2e-workers --shell)"
 # gated behind setup_dev exit 0; a failed seed immediately kills and reaps Granian and
 # fails the job (board 218-codex-setup-dev-barrier / 218-opus-granian-only).
 setup_dev_t0=$SECONDS
-live_start_async setup_dev "${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python manage.py setup_dev
+live_start_async setup_dev "${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync python .enact/e2e/profile_setup_dev.py
 setup_dev_pid="$LIVE_LAST_PID"
 
 # Join collectstatic before spawning Granian so WhiteNoise sees the complete staticfiles/
@@ -240,9 +240,11 @@ if [ "$setup_dev_rc" -ne 0 ]; then
         live_forget_pid "$granian_early_pid"
     fi
     echo "run_e2e_tests.sh: setup_dev failed ($setup_dev_rc)" >&2
+    grep -F '[setup_dev_profile]' "$live_logs/setup_dev.log" >&2 || true
     tail -n 60 "$live_logs/setup_dev.log" >&2 || true
     exit "$setup_dev_rc"
 fi
+grep -F '[setup_dev_profile]' "$live_logs/setup_dev.log" >&2 || true
 e2e_phase_log "phase=setup_dev_done setup_dev=$(( SECONDS - setup_dev_t0 ))s"
 svc_t0=$SECONDS
 e2e_phase_log "phase=services_launch"
@@ -401,18 +403,21 @@ e2e_wait_services_ready() {
     e2e_phase_log "phase=services_ready services_wait=$(( SECONDS - wait_t0 ))s services_total=$(( SECONDS - svc_t0 ))s"
 }
 e2e_app() {
-    local app_t0=$SECONDS
+    local app_t0=$SECONDS worker_t0=$SECONDS granian_wait_t0
     e2e_phase_log "phase=e2e_app_start granian_workers=${GRANIAN_WORKERS:-2}"
     live_start_celery
     live_start temporal-worker 0 - "${live_run[@]}" uv run --no-sync python manage.py start_temporal_worker \
         --task-queue analytics-platform-task-queue \
         --metrics-port "$temporal_metrics_port" --health-port "$temporal_health_port"
+    e2e_phase_log "phase=celery_temporal_launched celery_temporal_launch=$(( SECONDS - worker_t0 ))s"
+    granian_wait_t0=$SECONDS
     if [ -n "${granian_early_pid:-}" ]; then
         live_wait_ready server "$granian_early_pid" "$live_web_port" "http://127.0.0.1:$live_web_port" 90
         granian_early_pid=""
     else
         live_start_web "${GRANIAN_WORKERS:-2}"
     fi
+    e2e_phase_log "phase=granian_ready granian_ready_wait=$(( SECONDS - granian_wait_t0 ))s app_boot=$(( SECONDS - app_t0 ))s"
     e2e_phase_log "phase=web_ready app_boot=$(( SECONDS - app_t0 ))s"
     e2e_wait_services_ready
 }
