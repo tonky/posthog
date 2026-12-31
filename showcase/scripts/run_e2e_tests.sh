@@ -208,7 +208,8 @@ live_start_async setup_dev "${live_run[@]}" DISABLE_MMDB=1 uv run --no-sync pyth
 setup_dev_pid="$LIVE_LAST_PID"
 
 # Join collectstatic before spawning Granian so WhiteNoise sees the complete staticfiles/
-# directory during ASGI init. If collectstatic fails, kill and reap setup_dev immediately.
+# directory during ASGI init. If collectstatic fails, exiting lets the EXIT trap drain
+# setup_dev's dedicated process group while preserving collectstatic's exit code and log.
 cs_wait_t0=$SECONDS
 collectstatic_rc=0
 wait "$collectstatic_pid" || collectstatic_rc=$?
@@ -220,9 +221,6 @@ if [ -s "$cs_done_file" ]; then
 fi
 e2e_phase_log "phase=collectstatic_done collectstatic_done_at=$cs_done_ts collectstatic_total=${cs_total_s}s collectstatic_wait=$(( SECONDS - cs_wait_t0 ))s"
 if [ "$collectstatic_rc" -ne 0 ]; then
-    kill -KILL "$setup_dev_pid" 2>/dev/null || true
-    wait "$setup_dev_pid" 2>/dev/null || true
-    live_forget_pid "$setup_dev_pid"
     echo "run_e2e_tests.sh: collectstatic failed ($collectstatic_rc)" >&2
     tail -n 60 "$live_logs/collectstatic.log" >&2 || true
     exit "$collectstatic_rc"
@@ -342,11 +340,7 @@ setup_dev_rc=0
 wait "$setup_dev_pid" || setup_dev_rc=$?
 live_forget_pid "$setup_dev_pid"
 if [ "$setup_dev_rc" -ne 0 ]; then
-    if [ -n "$granian_early_pid" ]; then
-        kill -KILL "$granian_early_pid" 2>/dev/null || true
-        wait "$granian_early_pid" 2>/dev/null || true
-        live_forget_pid "$granian_early_pid"
-    fi
+    # Leave granian_early_pid registered so exit triggers the EXIT trap and drains its group.
     echo "run_e2e_tests.sh: setup_dev failed ($setup_dev_rc)" >&2
     grep -F '[setup_dev_profile]' "$live_logs/setup_dev.log" >&2 || true
     tail -n 60 "$live_logs/setup_dev.log" >&2 || true
