@@ -146,10 +146,11 @@ _live_signal_at() { # <sig> <idx> [quiet]
     fi
 }
 
+# Returns: 0 = alive, 1 = not alive / empty, 2 = unverified (_live_entry_mode refused).
 _live_alive_at() { # <idx>
     local idx="$1"
     local _live_mode="" _live_pid="" _live_pgid=""
-    _live_entry_mode "$idx" 1 || return 1
+    _live_entry_mode "$idx" 1 || return 2
     if [ "$_live_mode" = "group" ]; then
         _live_pgid_alive "$_live_pgid"
         return $?
@@ -157,17 +158,27 @@ _live_alive_at() { # <idx>
         kill -0 "$_live_pid" 2>/dev/null
         return $?
     fi
-    return 1
+    return 2
 }
 
+# Returns: 0 = drained, 1 = still alive after max_ticks, 2 = unverified.
 _live_wait_drained() { # <idx> [max_ticks]
-    local idx="$1" max_ticks="${2:-20}" tick
+    local idx="$1" max_ticks="${2:-20}" tick state
     for (( tick = 0; tick < max_ticks; tick++ )); do
-        _live_alive_at "$idx" || return 0
+        state=0
+        _live_alive_at "$idx" || state=$?
+        if [ "$state" -eq 1 ]; then
+            return 0
+        elif [ "$state" -eq 2 ]; then
+            return 2
+        fi
         sleep 0.1
     done
-    _live_alive_at "$idx" && return 1
-    return 0
+    state=0
+    _live_alive_at "$idx" || state=$?
+    [ "$state" -eq 1 ] && return 0
+    [ "$state" -eq 2 ] && return 2
+    return 1
 }
 
 live_forget_pid() { # <pid>
@@ -656,6 +667,9 @@ live_stop_from() { # <count>
         local _live_mode="" _live_pid="" _live_pgid=""
         if ! _live_entry_mode "$idx" 1; then
             outcome="skipped"
+            retain+="$idx "
+            rc=1
+            echo "live_stop_from: service=$name pid=$pid pgid=${_live_pgid:-none} unverified; refusing to signal and keeping tracked" >&2
         else
             outcome="exit"
             if _live_alive_at "$idx"; then
@@ -665,7 +679,14 @@ live_stop_from() { # <count>
             wait "$_live_pid" 2>/dev/null || true
             # Reaping an already-dead leader does not prove the group is empty; confirm
             # drain before forgetting so the next recording spec cannot overlap a dying worker.
-            if ! _live_wait_drained "$idx" 20; then
+            local drain_rc=0
+            _live_wait_drained "$idx" 20 || drain_rc=$?
+            if [ "$drain_rc" -eq 2 ]; then
+                outcome="KILL-UNVERIFIED"
+                retain+="$idx "
+                rc=1
+                echo "live_stop_from: service=$name pid=$pid pgid=${_live_pgid:-none} drain unverified after KILL; keeping tracked" >&2
+            elif [ "$drain_rc" -ne 0 ]; then
                 outcome="KILL-STILL-ALIVE"
                 retain+="$idx "
                 rc=1
