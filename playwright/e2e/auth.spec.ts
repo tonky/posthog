@@ -96,6 +96,7 @@ test.describe('Auth', () => {
     })
 
     test('Redirect to appropriate place after login with complex URL', async ({ page, context }) => {
+        await page.goto('about:blank')
         await context.clearCookies()
         await page.goto('/insights?search=testString', { waitUntil: 'commit' })
         await expect(page).toHaveURL(/\/login/)
@@ -114,6 +115,7 @@ test.describe('Auth', () => {
         const insightShortId = workspace!.created_insights![0].short_id
         const insightUrl = `/project/${workspace!.team_id}/insights/${insightShortId}`
 
+        await page.goto('about:blank')
         await context.clearCookies()
         await page.goto(insightUrl, { waitUntil: 'commit' })
         await expect(page).toHaveURL(/\/login/)
