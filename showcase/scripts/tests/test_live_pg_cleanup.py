@@ -276,6 +276,74 @@ echo "RC2=$rc2 FORGOTTEN=${{#live_pids[@]}}:${{live_pids[*]}}:${{live_pid_names[
         self.assertIn("RC2=0 FORGOTTEN=1:1001:keep:1001", res.stdout)
         self.assertIn("outcome=KILL", res.stderr)
 
+    def test_live_stop_from_fails_closed_on_unverified_entry_and_unverified_drain(self) -> None:
+        """No-signal stubbed check: refused _live_entry_mode and post-KILL unverified drain retain + return 1."""
+        script = f"""
+set -euo pipefail
+source "{LIVE_POSTHOG_SH}"
+
+sleep() {{ :; }}
+wait() {{ :; }}
+kill() {{
+    echo "KILL_CALLED:$*"
+    return 0
+}}
+
+# Case A: _live_entry_mode refuses (e.g. ps cannot read launcher PGID) -> zero signals, retained, rc=1.
+_live_entry_mode() {{
+    _live_mode="skip"
+    _live_pid="${{live_pids[$1]:-}}"
+    _live_pgid="${{live_pgids[$1]:-}}"
+    return 1
+}}
+live_pids=("1001" "2002")
+live_pid_names=("keep" "unverified")
+live_pgids=("1001" "2002")
+rc_a=0
+live_stop_from 1 || rc_a=$?
+echo "RC_A=$rc_a RETAINED_A=${{#live_pids[@]}}:${{live_pids[*]}}:${{live_pid_names[*]}}:${{live_pgids[*]}}"
+
+# Case B: post-KILL drain becomes unverified (_live_entry_mode flips to 1 after KILL) -> retained, rc=1.
+kill_sent=0
+_live_signal_at() {{
+    [ "$1" = "KILL" ] && kill_sent=1
+    return 0
+}}
+_live_entry_mode() {{
+    _live_pid="${{live_pids[$1]:-}}"
+    _live_pgid="${{live_pgids[$1]:-}}"
+    if [ "$kill_sent" -eq 0 ]; then
+        _live_mode="group"
+        return 0
+    fi
+    _live_mode="skip"
+    return 1
+}}
+_live_pgid_alive() {{ return 0; }}
+live_pids=("1001" "3003")
+live_pid_names=("keep" "postkill_unverified")
+live_pgids=("1001" "3003")
+rc_b=0
+live_stop_from 1 || rc_b=$?
+echo "RC_B=$rc_b RETAINED_B=${{#live_pids[@]}}:${{live_pids[*]}}:${{live_pid_names[*]}}:${{live_pgids[*]}}"
+"""
+        res = subprocess.run(
+            ["bash", "-c", script],
+            env=_base_env(),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        self.assertEqual(res.returncode, 0, f"stdout={res.stdout}\nstderr={res.stderr}")
+        self.assertNotIn("KILL_CALLED:-TERM -- -2002", res.stdout)
+        self.assertNotIn("KILL_CALLED:-KILL -- -2002", res.stdout)
+        self.assertIn("RC_A=1 RETAINED_A=2:1001 2002:keep unverified:1001 2002", res.stdout)
+        self.assertIn("outcome=skipped", res.stderr)
+        self.assertIn("unverified; refusing to signal and keeping tracked", res.stderr)
+        self.assertIn("RC_B=1 RETAINED_B=2:1001 3003:keep postkill_unverified:1001 3003", res.stdout)
+        self.assertIn("outcome=KILL-UNVERIFIED", res.stderr)
+        self.assertIn("drain unverified after KILL; keeping tracked", res.stderr)
+
 
 class TestLiveProcessGroupCleanup(unittest.TestCase):
     """Group-signal tests: run inside a throwaway PID namespace on Linux

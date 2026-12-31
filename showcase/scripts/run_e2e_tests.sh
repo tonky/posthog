@@ -83,6 +83,69 @@ redis_db=$(( 5 + (shard_idx - 1) % 10 ))
 results="$root/.enact/state/e2e/shard-$shard_idx"
 live_setup "${ENACT_COMPONENT:-e2e}" "${ENACT_JOB:-test}" "$redis_db" "$results/logs"
 e2e_phase_log "phase=live_setup_done"
+
+# Opt-in (ENACT_E2E_OVERLAP_NODE=1) unrecorded runs overlap `setup_e2e_runner.sh` with
+# DB/topic/collectstatic/personhog/setup_dev startup (Board 323) and join before
+# services launch. Uses live_start_async directly (dedicated PGID + EXIT trap drain).
+node_setup_pid=""
+node_setup_t0=0
+node_setup_log=""
+node_setup_done_file=""
+
+e2e_should_overlap_node_setup() {
+    [ "${ENACT_E2E_OVERLAP_NODE:-1}" = "1" ] \
+        && [ -z "${live_recording:-}" ] \
+        && [ -z "${ENACT_FOOTPRINT_DIR:-}" ]
+}
+
+e2e_node_setup_launch() {
+    e2e_should_overlap_node_setup || return 0
+    local setup_cmd="${ENACT_E2E_NODE_SETUP_CMD:-$root/showcase/scripts/setup_e2e_runner.sh}"
+    local timeout_cmd=()
+    command -v timeout >/dev/null 2>&1 && timeout_cmd=(timeout -k 10 10m)
+    node_setup_t0=$SECONDS
+    node_setup_log="$live_logs/node_setup.log"
+    node_setup_done_file="$live_logs/node_setup.done_s"
+    rm -f "$node_setup_done_file"
+    e2e_phase_log "phase=node_setup_launch"
+    live_start_async node_setup ${timeout_cmd[@]+"${timeout_cmd[@]}"} \
+        bash -c '
+            done_file="$1"; shift
+            t0=$SECONDS
+            "$@"
+            rc=$?
+            printf "%s %s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(( SECONDS - t0 ))" > "$done_file"
+            exit "$rc"
+        ' _ "$node_setup_done_file" "$setup_cmd"
+    node_setup_pid="$LIVE_LAST_PID"
+}
+
+e2e_node_setup_join() {
+    [ -n "${node_setup_pid:-}" ] || return 0
+    local wait_t0=$SECONDS rc=0 done_ts="-" total_s
+    wait "$node_setup_pid" || rc=$?
+    total_s="$(( SECONDS - node_setup_t0 ))"
+    if [ -s "$node_setup_done_file" ]; then
+        read -r done_ts total_s < "$node_setup_done_file" || true
+    fi
+    e2e_phase_log "phase=node_setup_done node_setup_total=${total_s}s node_setup_wait=$(( SECONDS - wait_t0 ))s node_setup_done_at=$done_ts"
+    if [ "$rc" -ne 0 ]; then
+        # Leave registered peers (setup_dev, collectstatic, granian_early, node_setup) so EXIT drains their groups.
+        echo "run_e2e_tests.sh: node_setup failed ($rc)" >&2
+        tail -n 60 "$node_setup_log" >&2 || true
+        exit "$rc"
+    fi
+    if [ -s "$node_setup_log" ]; then
+        # Bounded success summary so native restore/compile and pnpm root/shim results stay readable in CI logs.
+        grep -E 'e2e_npm_native_cache:|Progress: resolved [0-9]+,.*done|compiling native|fallback|cold native|warning:' "$node_setup_log" \
+            | tail -n 8 \
+            | sed 's/^/node_setup_summary: /' >&2 || true
+    fi
+    live_forget_pid "$node_setup_pid"
+    node_setup_pid=""
+}
+
+e2e_node_setup_launch
 capture_port=$(live_free_port) capture_ai_port=$(live_free_port) proxy_port=$(live_free_port)
 ingestion_port=$(live_free_port) ingestion_grpc_port=$(live_free_port) ingestion_consumer_port=$(live_free_port)
 ingestion_ai_port=$(live_free_port) cdp_api_port=$(live_free_port) temporal_metrics_port=$(live_free_port) temporal_health_port=$(live_free_port)
@@ -348,6 +411,7 @@ if [ "$setup_dev_rc" -ne 0 ]; then
 fi
 grep -F '[setup_dev_profile]' "$live_logs/setup_dev.log" >&2 || true
 e2e_phase_log "phase=setup_dev_done setup_dev=$(( SECONDS - setup_dev_t0 ))s"
+e2e_node_setup_join
 svc_t0=$SECONDS
 e2e_phase_log "phase=services_launch"
 

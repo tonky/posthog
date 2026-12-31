@@ -241,8 +241,16 @@ pipeline: components: {
 						command: "bash -euo pipefail -c 'if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/live-bin/e2e/hogvm-ts-dist/.enact-build-key ]; then mkdir -p common/hogvm/typescript/dist && cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/; fi; for out in frontend/dist frontend/dist/exporter.html frontend/dist/toolbar.js common/plugin_transpiler/dist nodejs/dist/index.js common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js rust/replay-anonymizer-node/dist/index.js rust/replay-anonymizer-node/index.node rust/common/hogvm/node/index.node .enact/state/live-bin/e2e/capture .enact/state/live-bin/e2e/ingestion-consumer .enact/state/live-bin/e2e/personhog-replica .enact/state/live-bin/e2e/personhog-router .enact/state/live-bin/e2e/personhog-leader .enact/state/live-bin/e2e/personhog-identity .enact/state/live-bin/e2e/personhog-publisher .enact/state/live-bin/e2e/personhog-writer .enact/state/live-bin/e2e/personhog-changelog-relay; do test -e \"$out\" || { echo \"missing required E2E output: $out\" >&2; exit 1; }; done'"
 						timeout: "2m"
 					},
-					{name: "Setup E2E Node Dependencies", command: "showcase/scripts/setup_e2e_runner.sh", timeout: "10m"},
-					{name: "Run Tests", command: "ENACT_RECORD=off showcase/scripts/run_e2e_tests.sh @{targets_file}", timeout: "60m"},
+					{
+						name:    "Setup E2E Node Dependencies"
+						command: "bash -euo pipefail -c 'if [ -n \"${ENACT_FOOTPRINT_DIR:-}\" ] || [ \"${ENACT_E2E_OVERLAP_NODE:-1}\" != \"1\" ]; then exec showcase/scripts/setup_e2e_runner.sh; fi; echo \"setup_e2e_runner.sh: deferred for overlapped launch in run_e2e_tests.sh (Board 323)\" >&2'"
+						timeout: "10m"
+					},
+					{
+						name:    "Run Tests"
+						command: "ENACT_RECORD=off showcase/scripts/run_e2e_tests.sh @{targets_file}"
+						timeout: "60m"
+					},
 				]
 				target_scope: {
 					fallback: "none"
