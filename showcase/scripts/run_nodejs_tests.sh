@@ -863,20 +863,81 @@ elif [ "$#" -gt 0 ]; then
     fi
 fi
 
+# Resolve the environment CUE file for both primary-lock scoping and nested service fallback.
+resolve_env_file() {
+    if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+        printf '%s\n' "$ENACT_ENVIRONMENT_FILE"
+    elif [ -f ".enact/env/nodejs/enve.cue" ]; then
+        printf '%s\n' ".enact/env/nodejs/enve.cue"
+    elif [ -f ".enact/env/nodejs-rust/enve.cue" ]; then
+        printf '%s\n' ".enact/env/nodejs-rust/enve.cue"
+    fi
+}
+
+# Resolve the primary-instance lock path scoped by ENVE_INSTANCE and resolved env_dir.
+# Never unlink an flock file; the kernel releases LOCK_EX when the holder exits or dies.
+primary_lock_path() {
+    local lock_root="$1"
+    local instance="$2"
+    local env_file="$3"
+    python3 - "$lock_root" "$instance" "$env_file" <<'PY'
+import hashlib, os, sys
+lock_root, instance, env_file = sys.argv[1:4]
+env_dir = os.path.realpath(os.path.dirname(env_file) if env_file else "unknown")
+safe_inst = "".join(c if c.isalnum() or c in "._-" else "_" for c in instance)
+digest = hashlib.sha256(env_dir.encode("utf-8")).hexdigest()[:12]
+tag = os.path.basename(env_dir) or "root"
+safe_tag = "".join(c if c.isalnum() or c in "._-" else "_" for c in tag)
+print(os.path.join(lock_root, f"{safe_inst}.{safe_tag}-{digest}.primary.lock"))
+PY
+}
+
+# Acquire a non-blocking process-lifetime flock on <lock_path> (works on both macOS and Linux
+# without relying on GNU flock(1)). When acquired, marks <acquired_marker>, clears O_CLOEXEC
+# on the lock fd, and execs <cmd...> directly so the kernel keeps LOCK_EX held across <cmd>
+# and any surviving child/descendant (no wrapper process, no signal-forwarding race).
+# When busy, closes the fd, leaves <acquired_marker> absent, and exits 0 so the fallback
+# `enve run` never inherits the lock fd or collides on exit codes.
+try_run_with_primary_lock() {
+    local lock_path="$1"
+    local acquired_marker="$2"
+    shift 2
+    mkdir -p "$(dirname "$lock_path")"
+    python3 - "$lock_path" "$acquired_marker" "$@" <<'PY'
+import fcntl, os, sys
+lock_path, marker = sys.argv[1], sys.argv[2]
+cmd = sys.argv[3:]
+fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+try:
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    os.close(fd)
+    sys.exit(0)
+with open(marker, "w") as mf:
+    mf.write(str(os.getpid()))
+os.set_inheritable(fd, True)
+os.execvp(cmd[0], cmd)
+PY
+}
+
 # Reuse enact's already-booted service stack when available (always true on single-job CI
-# containers, and for the first concurrent Node shard locally). A non-blocking mkdir lock
-# ensures that if a second local Node shard runs concurrently in the same enact instance,
-# it falls back to its own isolated nested enve service instance instead of colliding on
-# posthog_test / test_cyclotron_node / Kafka group1.
+# containers, and for the first concurrent Node shard locally). A non-blocking process-lifetime
+# flock scoped by (ENVE_INSTANCE, env_dir) ensures distinct env_dirs (e.g. nodejs vs
+# nodejs-dynamodb) do not contend, live holders (and their surviving children) cannot be
+# displaced, and dead/crashed holders release automatically; a second concurrent shard falls
+# back to its own isolated nested enve service instance instead of colliding on posthog_test /
+# test_cyclotron_node / Kafka group1.
 if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
-    primary_lock="$PWD/.enact/state/nodejs/${ENVE_INSTANCE}.primary.lock"
-    mkdir -p "$(dirname "$primary_lock")"
-    if mkdir "$primary_lock" 2>/dev/null; then
-        trap 'rmdir "$primary_lock" 2>/dev/null || true' EXIT
-        echo "[$shard] reusing enact service instance $ENVE_INSTANCE (0s nested service boot)" >&2
-        status=0
-        NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
-            bash showcase/scripts/run_nodejs_tests.sh "$@" || status=$?
+    lock_env_file="$(resolve_env_file)"
+    primary_lock="$(primary_lock_path "$PWD/.enact/state/nodejs" "$ENVE_INSTANCE" "$lock_env_file")"
+    acquired_marker="$(mktemp)"
+    rm -f "$acquired_marker"
+    status=0
+    try_run_with_primary_lock "$primary_lock" "$acquired_marker" \
+        env NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
+        bash -c 'echo "[$1] reusing enact service instance $2 (0s nested service boot)" >&2; shift 2; exec bash showcase/scripts/run_nodejs_tests.sh "$@"' _ "$shard" "$ENVE_INSTANCE" "$@" || status=$?
+    if [ -f "$acquired_marker" ]; then
+        rm -f "$acquired_marker"
         exit "$status"
     fi
 fi
@@ -897,12 +958,9 @@ if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n
     isolation_flag=(--isolation=host)
 fi
 env_flag=()
-if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
-    env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
-elif [ -f ".enact/env/nodejs/enve.cue" ]; then
-    env_flag=(-f ".enact/env/nodejs/enve.cue")
-elif [ -f ".enact/env/nodejs-rust/enve.cue" ]; then
-    env_flag=(-f ".enact/env/nodejs-rust/enve.cue")
+resolved_env_file="$(resolve_env_file)"
+if [ -n "$resolved_env_file" ]; then
+    env_flag=(-f "$resolved_env_file")
 fi
 case "${ENACT_COMPONENT:-}" in
     nodejs_ingestion)
