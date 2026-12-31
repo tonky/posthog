@@ -257,6 +257,8 @@ pipeline: schema.#Pipeline & {
 		// PRs run a smoke selection of the Python suites. The label below, or a change
 		// one of the bypasses names, runs everything the change selects.
 		smoke_budget: {
+			max_total_suites:   8
+			suite_budget_sec:   120
 			pinned_core_suites: ["base_core:test", "base_api:test", "base_models:test", "base_hogql:test", "py_repo_invariants:test"]
 			bypass_path_segments: ["migrations"]
 			bypass_path_prefixes: ["posthog/settings", ".enact/", "showcase/scripts/run_sharded_pytest", "showcase/tools/pytest_plugins"]
