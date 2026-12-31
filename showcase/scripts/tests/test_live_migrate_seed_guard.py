@@ -172,6 +172,104 @@ class LiveMigrateSeedGuardTests(unittest.TestCase):
             self.assertEqual(_LP.adopt_restored_snapshots(restored, restored), [])
             self.assertEqual(_LP.adopt_restored_snapshots(host, tmp / "absent"), [])
 
+    def test_adopt_restored_checkout_depth_parity_and_nothing_adopted_diagnostic(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            fake_repo = tmp / "fake_repo"
+            _make_fake_pg_repo(fake_repo)
+            tpl_key = "a" * 64
+            ch_key = "c" * 64
+            cases = [
+                (
+                    "gh-hosted",
+                    tmp / "home" / "runner" / "work" / "posthog" / "posthog",
+                    tmp / "home" / "runner" / ".cache" / "enact" / "snapshots",
+                ),
+                (
+                    "ax102",
+                    tmp / "cache" / "repo" / "_work" / "current" / "posthog" / "posthog",
+                    tmp / "cache" / "repo" / "pg-templates",
+                ),
+            ]
+            for label, checkout, snap_root in cases:
+                with self.subTest(runner=label):
+                    restored = checkout / ".enact" / "state" / "restored-live-snapshots"
+                    pg_key, pg_gen = _publish_pg_snapshot(restored / "live-v1", fake_repo, tpl_key)
+                    _LMC.publish_generation(restored / "ch-v1", _LMC.CH_FORMAT_PREFIX, ch_key, "ch26.9", {"ddl.json": b"[]"})
+
+                    # 1. Fresh checkout adopts both stores regardless of checkout depth.
+                    buf = io.StringIO()
+                    with contextlib.redirect_stderr(buf):
+                        rc = _LP.main(
+                            ["adopt-restored", "--snapshot-root", str(snap_root), "--restored-root", str(restored)]
+                        )
+                    self.assertEqual(rc, 0)
+                    err = buf.getvalue()
+                    self.assertIn(f"adopted the restored live-v1/{pg_key}", err)
+                    self.assertIn(f"adopted the restored ch-v1/{ch_key}", err)
+                    self.assertNotIn("nothing adopted", err)
+                    self.assertEqual(_LMC.select_pg_base(snap_root / "live-v1", fake_repo, tpl_key, "15"), snap_root / "live-v1" / pg_key / pg_gen.name)
+                    self.assertIsNotNone(
+                        _LMC.resolve_verified_generation(
+                            snap_root / "ch-v1", _LMC.CH_FORMAT_PREFIX, ch_key, ("ddl.json",), expected_runtime_tag="ch26.9"
+                        )
+                    )
+
+                    # 2. Re-running when keys already exist logs explicit diagnostic with counts.
+                    buf2 = io.StringIO()
+                    with contextlib.redirect_stderr(buf2):
+                        rc2 = _LP.main(
+                            ["adopt-restored", "--snapshot-root", str(snap_root), "--restored-root", str(restored)]
+                        )
+                    self.assertEqual(rc2, 0)
+                    err2 = buf2.getvalue()
+                    self.assertIn("live-snapshots: nothing adopted", err2)
+                    self.assertIn(f"snapshot_root={snap_root}", err2)
+                    self.assertIn(f"restored_root={restored}", err2)
+                    self.assertIn("exists=True", err2)
+
+                    # 3. Missing restored_root logs exists=False explicitly.
+                    missing = checkout / ".enact" / "state" / "missing-live-snapshots"
+                    buf3 = io.StringIO()
+                    with contextlib.redirect_stderr(buf3):
+                        rc3 = _LP.main(
+                            ["adopt-restored", "--snapshot-root", str(snap_root), "--restored-root", str(missing)]
+                        )
+                    self.assertEqual(rc3, 0)
+                    err3 = buf3.getvalue()
+                    self.assertIn("live-snapshots: nothing adopted", err3)
+                    self.assertIn(f"restored_root={missing}", err3)
+                    self.assertIn("exists=False", err3)
+
+    def test_ci_cue_live_snapshot_caches_use_checkout_relative_transport_path(self) -> None:
+        ci_text = (_OVERLAY / ".enact" / "ci.cue").read_text(encoding="utf-8")
+
+        def _extract_block(label: str) -> str:
+            start = ci_text.find(f'"{label}":')
+            assert start != -1, f"{label} block not found"
+            open_idx = ci_text.find("{", start)
+            depth = 0
+            for idx in range(open_idx, len(ci_text)):
+                if ci_text[idx] == "{":
+                    depth += 1
+                elif ci_text[idx] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        return ci_text[open_idx : idx + 1]
+            raise AssertionError(f"unterminated block for {label}")
+
+        for label, version, store in (
+            ("live-pg-migrations", "3", "live-v1"),
+            ("live-ch-migrations", "4", "ch-v1"),
+        ):
+            block = _extract_block(label)
+            self.assertIn(f'version:    "{version}"', block)
+            self.assertIn(f'paths:      [".enact/state/restored-live-snapshots/{store}"]', block)
+            self.assertIn('--snapshot-root .enact/state/restored-live-snapshots', block)
+            self.assertIn('\\".enact/state/restored-live-snapshots\\"', block)
+            self.assertNotIn("~/.cache/enact/snapshots", block)
+            self.assertNotIn("$HOME/.cache/enact/snapshots", block)
+
     def test_legacy_v1_non_migration_hash_snapshot_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d)
@@ -928,9 +1026,15 @@ class ProductDbRoutingParserTests(unittest.TestCase):
         live_sh = (_OVERLAY / "showcase" / "scripts" / "live_posthog.sh").read_text(encoding="utf-8")
         self.assertIn('uv run --no-sync python "$_LIVE_POSTHOG_PY" migrate-pg', live_sh)
         ci_cue = (_OVERLAY / ".enact" / "ci.cue").read_text(encoding="utf-8")
-        self.assertIn('"uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg"', ci_cue)
+        self.assertIn(
+            '"uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --snapshot-root .enact/state/restored-live-snapshots --only pg"',
+            ci_cue,
+        )
         warm_yml = (_OVERLAY / ".github" / "workflows" / "enact-warm.yml").read_text(encoding="utf-8")
-        self.assertIn("uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg", warm_yml)
+        self.assertIn(
+            "uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --snapshot-root .enact/state/restored-live-snapshots --only pg",
+            warm_yml,
+        )
 
 
 if __name__ == "__main__":

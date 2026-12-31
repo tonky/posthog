@@ -505,10 +505,10 @@ pipeline: schema.#Pipeline & {
 			name: "Live Postgres migration snapshots"
 			save: {
 				when:    "validated_failure"
-				command: "python3 .enact/e2e/live_migrate_cache.py verify --only pg \"$HOME/.cache/enact/snapshots\""
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only pg \".enact/state/restored-live-snapshots\""
 			}
-			paths:      ["~/.cache/enact/snapshots/live-v1"]
-			version:    "2"
+			paths:      [".enact/state/restored-live-snapshots/live-v1"]
+			version:    "3"
 			scope:      "shared"
 			cache_pack: false
 			key: list.Concat([[
@@ -527,7 +527,7 @@ pipeline: schema.#Pipeline & {
 				services:         ["postgres", "clickhouse", "redis"]
 				restore_caches:   ["geolite2-mmdb"]
 				needs_outputs:    ["test_db:template"]
-				command:          "uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --only pg"
+				command:          "uv run --no-sync python .enact/e2e/live_posthog.py seed-snapshots --snapshot-root .enact/state/restored-live-snapshots --only pg"
 			}
 			used_by: {
 				components: ["e2e"]
@@ -538,10 +538,10 @@ pipeline: schema.#Pipeline & {
 			name: "Live ClickHouse migration snapshots"
 			save: {
 				when:    "validated_failure"
-				command: "python3 .enact/e2e/live_migrate_cache.py verify --only ch \"$HOME/.cache/enact/snapshots\""
+				command: "python3 .enact/e2e/live_migrate_cache.py verify --only ch \".enact/state/restored-live-snapshots\""
 			}
-			paths:      ["~/.cache/enact/snapshots/ch-v1"]
-			version:    "3"
+			paths:      [".enact/state/restored-live-snapshots/ch-v1"]
+			version:    "4"
 			scope:      "shared"
 			cache_pack: false
 			key: [
@@ -597,7 +597,7 @@ pipeline: schema.#Pipeline & {
 				services:         ["postgres", "clickhouse", "redis"]
 				restore_caches:   ["geolite2-mmdb"]
 				needs_outputs:    ["test_db:template"]
-				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --only ch"
+				command:          "python3 .enact/e2e/live_posthog.py seed-snapshots --snapshot-root .enact/state/restored-live-snapshots --only ch"
 			}
 			used_by: {
 				components: ["e2e"]
