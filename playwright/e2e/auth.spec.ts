@@ -135,3 +135,5 @@ test.describe('Auth', () => {
         await expect(page).toHaveURL(/\/project\/\d+/)
     })
 })
+
+// G1 ax102 placement canary (DO NOT MERGE)
