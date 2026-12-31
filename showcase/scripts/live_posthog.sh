@@ -104,7 +104,20 @@ live_stop() {
         done
         if [ -n "$_newest_svc_dir" ]; then
             [ -f "$live_logs/setup_dev.log" ] && cp "$live_logs/setup_dev.log" "$_newest_svc_dir/e2e-setup_dev-s${_shard_idx}.log" 2>/dev/null || true
-            [ -f "$live_logs/server.log" ] && cp "$live_logs/server.log" "$_newest_svc_dir/e2e-granian-s${_shard_idx}.log" 2>/dev/null || true
+            if [ -f "$live_logs/server.log" ]; then
+                local _srv_dst="$_newest_svc_dir/e2e-granian-s${_shard_idx}.log"
+                local _srv_bytes=0
+                _srv_bytes="$(wc -c < "$live_logs/server.log" 2>/dev/null | tr -d ' ' || echo 0)"
+                if [ "$status" -ne 0 ] || [ "${_srv_bytes:-0}" -le 1572864 ]; then
+                    cp "$live_logs/server.log" "$_srv_dst" 2>/dev/null || true
+                else
+                    {
+                        head -c 65536 "$live_logs/server.log"
+                        printf '\n... [truncated middle of green server.log (%s bytes); keeping first 64 KiB + last 1 MiB] ...\n' "$_srv_bytes"
+                        tail -c 1048576 "$live_logs/server.log"
+                    } > "$_srv_dst" 2>/dev/null || true
+                fi
+            fi
         fi
     fi
     if [ "$status" -ne 0 ] && [ -n "${live_logs:-}" ]; then
