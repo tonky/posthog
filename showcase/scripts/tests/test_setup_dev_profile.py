@@ -349,5 +349,57 @@ class SetupDevProfileTests(unittest.TestCase):
                 self.assertEqual((svc_dir / "e2e-setup_dev-s1.log").read_text(encoding="utf-8"), "seed ok\n")
 
 
+class InstallCompiledModulesTests(unittest.TestCase):
+    @staticmethod
+    def _load_live_posthog():
+        lp_path = _OVERLAY / ".enact" / "e2e" / "live_posthog.py"
+        spec = importlib.util.spec_from_file_location("live_posthog_cm_test", lp_path)
+        assert spec and spec.loader
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules["live_posthog_cm_test"] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_missing_valid_idempotent_and_corrupt_archive(self) -> None:
+        lp = self._load_live_posthog()
+        sys.path.insert(0, str(_OVERLAY / "showcase" / "scripts"))
+        import compiled_modules as cm
+
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            # 1. Missing archive logs absent and exits 0.
+            buf = io.StringIO()
+            with contextlib.redirect_stderr(buf):
+                self.assertEqual(lp.main(["install-compiled-modules", "--repo", str(repo)]), 0)
+            self.assertIn("e2e_compiled_modules: archive absent", buf.getvalue())
+
+            # 2. Valid packed tar unpacks once, second call is idempotent.
+            src = repo / "pkg" / "hello.py"
+            src.parent.mkdir(parents=True)
+            src.write_text("VALUE = 42\n", encoding="utf-8")
+            tpl_dir = repo / cm.TEMPLATES / "key1"
+            tpl_dir.mkdir(parents=True)
+            cm.pack([Path("pkg/hello.py")], repo, tpl_dir / cm.ARCHIVE_NAME)
+
+            buf2 = io.StringIO()
+            with contextlib.redirect_stderr(buf2):
+                self.assertEqual(lp.main(["install-compiled-modules", "--repo", str(repo)]), 0)
+            self.assertIn("e2e_compiled_modules: unpacked 1 compiled modules in ", buf2.getvalue())
+            self.assertTrue((repo / cm.cached_name(Path("pkg/hello.py"))).is_file())
+
+            buf3 = io.StringIO()
+            with contextlib.redirect_stderr(buf3):
+                self.assertEqual(lp.main(["install-compiled-modules", "--repo", str(repo)]), 0)
+            self.assertIn("e2e_compiled_modules: already installed", buf3.getvalue())
+
+            # 3. Corrupt archive skips cleanly and returns 0.
+            (repo / ".enact" / "state" / "compiled-modules").unlink()
+            (tpl_dir / cm.ARCHIVE_NAME).write_bytes(b"not-a-tar-archive")
+            buf4 = io.StringIO()
+            with contextlib.redirect_stderr(buf4):
+                self.assertEqual(lp.main(["install-compiled-modules", "--repo", str(repo)]), 0)
+            self.assertIn("e2e_compiled_modules: skipped (", buf4.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

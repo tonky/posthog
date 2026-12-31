@@ -223,7 +223,7 @@ class LiveMigrateSeedGuardTests(unittest.TestCase):
                         )
                     self.assertEqual(rc2, 0)
                     err2 = buf2.getvalue()
-                    self.assertIn("live-snapshots: nothing adopted", err2)
+                    self.assertIn("live-snapshots: already present", err2)
                     self.assertIn(f"snapshot_root={snap_root}", err2)
                     self.assertIn(f"restored_root={restored}", err2)
                     self.assertIn("exists=True", err2)
