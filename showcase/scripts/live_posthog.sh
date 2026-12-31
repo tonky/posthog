@@ -41,20 +41,174 @@ live_free_port() { python3 "$_LIVE_POSTHOG_PY" free-port --owner-pid "$$"; }
 
 live_pids=()
 live_pid_names=()
+live_pgids=()
+_live_stopping=0
+
+_live_is_uint() { # <value>
+    [[ "${1:-}" =~ ^[0-9]+$ ]]
+}
+
+_live_get_pgid() { # <pid>
+    local target="$1" raw=""
+    _live_is_uint "$target" || return 1
+    raw="$(ps -o pgid= -p "$target" 2>/dev/null || true)"
+    raw="${raw//[[:space:]]/}"
+    _live_is_uint "$raw" || return 1
+    printf '%s\n' "$raw"
+}
+
+# Validate that <recorded_pgid> is safe to signal as a dedicated process group for <pid>:
+#   - numeric and > 1 (never 0 = caller's group, never 1 = init)
+#   - equals <pid> (exact match; no arbitrary group IDs)
+#   - never the launcher script's own process group (self_pgid)
+#   - never the launcher script's parent process group (parent_pgid)
+#   - if <pid> is still present, its live PGID must also match <recorded_pgid>
+#     (guards against the tiny startup window before os.setpgrp() finishes).
+# Returns:
+#   0 -> safe to signal -<recorded_pgid>
+#   2 -> <pid> is still alive with a different live PGID (only direct <pid> may be signalled)
+#   1 -> refused (invalid / mismatched / self / parent PGID)
+_live_check_pgid() { # <pid> <recorded_pgid>
+    local pid="$1" pgid="$2" self_pgid="" parent_pgid="" live_pgid=""
+    _live_is_uint "$pid" && [ "$pid" -gt 1 ] || return 1
+    _live_is_uint "$pgid" && [ "$pgid" -gt 1 ] || return 1
+    [ "$pgid" = "$pid" ] || return 1
+
+    self_pgid="$(_live_get_pgid "$$" || true)"
+    # Fail closed if we cannot determine our own process group.
+    _live_is_uint "$self_pgid" || return 1
+    [ "$pgid" != "$self_pgid" ] || return 1
+
+    if _live_is_uint "${PPID:-}" && [ "${PPID:-0}" -gt 1 ]; then
+        parent_pgid="$(_live_get_pgid "$PPID" || true)"
+        if _live_is_uint "$parent_pgid" && [ "$pgid" = "$parent_pgid" ]; then
+            return 1
+        fi
+    fi
+
+    live_pgid="$(_live_get_pgid "$pid" || true)"
+    if _live_is_uint "$live_pgid" && [ "$live_pgid" != "$pgid" ]; then
+        return 2
+    fi
+    return 0
+}
+
+# Sets caller locals _live_mode ("group"|"pid"|"skip"), _live_pid, _live_pgid.
+_live_entry_mode() { # <idx> [quiet]
+    local idx="$1" quiet="${2:-0}" rc=0
+    _live_pid="${live_pids[$idx]:-}"
+    _live_pgid=""
+    _live_mode="skip"
+    _live_is_uint "$_live_pid" && [ "$_live_pid" -gt 1 ] || return 1
+    if [ "$_live_pid" = "$$" ] || [ "$_live_pid" = "${PPID:-0}" ]; then
+        return 1
+    fi
+    # Legacy direct live_pids=() mutation without live_pgids populated (e.g. unit stubs):
+    # never signal a process group; only allow direct single-PID signalling.
+    if [ -z "${live_pgids[$idx]+set}" ]; then
+        _live_mode="pid"
+        return 0
+    fi
+    _live_pgid="${live_pgids[$idx]}"
+    _live_check_pgid "$_live_pid" "$_live_pgid" || rc=$?
+    if [ "$rc" -eq 0 ]; then
+        _live_mode="group"
+        return 0
+    elif [ "$rc" -eq 2 ]; then
+        _live_mode="pid"
+        return 0
+    fi
+    [ "$quiet" -eq 1 ] || echo "live_posthog: refusing to signal unsafe pgid='${_live_pgid}' for pid='${_live_pid}'" >&2
+    _live_mode="skip"
+    return 1
+}
+
+# Returns 0 if any non-zombie process currently belongs to <pgid>, 1 otherwise.
+_live_pgid_alive() { # <pgid>
+    local pgid="$1" ps_out=""
+    _live_is_uint "$pgid" && [ "$pgid" -gt 1 ] || return 1
+    kill -0 -- -"$pgid" 2>/dev/null || return 1
+    if ps_out="$(ps -e -o pgid=,stat= 2>/dev/null)" && command -v awk >/dev/null 2>&1; then
+        printf '%s\n' "$ps_out" | awk -v g="$pgid" '$1 == g && $2 !~ /^Z/ { found=1; exit } END { exit !found }'
+        return $?
+    fi
+    return 0
+}
+
+_live_signal_at() { # <sig> <idx> [quiet]
+    local sig="$1" idx="$2" quiet="${3:-0}"
+    local _live_mode="" _live_pid="" _live_pgid=""
+    _live_entry_mode "$idx" "$quiet" || return 0
+    if [ "$_live_mode" = "group" ]; then
+        kill "-$sig" -- -"$_live_pgid" 2>/dev/null || true
+    elif [ "$_live_mode" = "pid" ]; then
+        kill "-$sig" "$_live_pid" 2>/dev/null || true
+    fi
+}
+
+_live_alive_at() { # <idx>
+    local idx="$1"
+    local _live_mode="" _live_pid="" _live_pgid=""
+    _live_entry_mode "$idx" 1 || return 1
+    if [ "$_live_mode" = "group" ]; then
+        _live_pgid_alive "$_live_pgid"
+        return $?
+    elif [ "$_live_mode" = "pid" ]; then
+        kill -0 "$_live_pid" 2>/dev/null
+        return $?
+    fi
+    return 1
+}
+
+_live_wait_drained() { # <idx> [max_ticks]
+    local idx="$1" max_ticks="${2:-20}" tick
+    for (( tick = 0; tick < max_ticks; tick++ )); do
+        _live_alive_at "$idx" || return 0
+        sleep 0.1
+    done
+    _live_alive_at "$idx" && return 1
+    return 0
+}
+
 live_forget_pid() { # <pid>
-    local target="$1" idx new_pids=() new_names=()
+    local target="$1" idx has_pgids=0 new_pids=() new_names=() new_pgids=()
+    [ "${#live_pgids[@]}" -gt 0 ] && has_pgids=1
     for (( idx = 0; idx < ${#live_pids[@]}; idx++ )); do
         if [ "${live_pids[$idx]}" != "$target" ]; then
             new_pids+=("${live_pids[$idx]}")
             new_names+=("${live_pid_names[$idx]:-}")
+            if [ "$has_pgids" -eq 1 ] && [ -n "${live_pgids[$idx]+set}" ]; then
+                new_pgids+=("${live_pgids[$idx]}")
+            fi
         fi
     done
     live_pids=(${new_pids[@]+"${new_pids[@]}"})
     live_pid_names=(${new_names[@]+"${new_names[@]}"})
+    live_pgids=(${new_pgids[@]+"${new_pgids[@]}"})
 }
+
+_live_on_signal() { # <signal> <exit_code>
+    local code="$2"
+    [ "${_live_stopping:-0}" -eq 1 ] && return 0
+    # Ignore duplicate INT/TERM while draining and escalating to KILL on child groups.
+    trap '' INT TERM
+    live_stop "$code"
+    trap - EXIT INT TERM
+    exit "$code"
+}
+
+live_install_traps() {
+    trap live_stop EXIT
+    trap '_live_on_signal INT 130' INT
+    trap '_live_on_signal TERM 143' TERM
+}
+
 live_stop() {
-    local status=$? pid log max_ticks tick any_alive
-    if [ "${#live_pids[@]}" -gt 0 ]; then
+    local status="${1:-$?}" idx pid total max_ticks tick any_alive log
+    [ "${_live_stopping:-0}" -eq 1 ] && return 0
+    _live_stopping=1
+    total="${#live_pids[@]}"
+    if [ "$total" -gt 0 ]; then
         # Ephemeral green non-recording CI runs skip the 3s SIGTERM drain wait (all logs are
         # flushed once Playwright exits and the VM is discarded immediately after telemetry).
         # Recording runs always keep the 15s SIGTERM window so ENACT_FOOTPRINT_CORE flushes;
@@ -63,10 +217,18 @@ live_stop() {
             && [ "${GITHUB_ACTIONS:-}" = "true" ] \
             && [ "${RUNNER_ENVIRONMENT:-}" = "github-hosted" ] \
             && [ -z "${ENACT_HOST_CACHE:-}" ]; then
-            for pid in "${live_pids[@]}"; do kill -KILL "$pid" 2>/dev/null || true; done
-            wait 2>/dev/null || true
+            for (( idx = 0; idx < total; idx++ )); do
+                _live_signal_at KILL "$idx"
+            done
+            for (( idx = 0; idx < total; idx++ )); do
+                local _live_mode="" _live_pid="" _live_pgid=""
+                _live_entry_mode "$idx" 1 || continue
+                wait "$_live_pid" 2>/dev/null || true
+            done
         else
-            for pid in "${live_pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+            for (( idx = 0; idx < total; idx++ )); do
+                _live_signal_at TERM "$idx"
+            done
             # Recording runs need a grace window so Python processes flush ENACT_FOOTPRINT_CORE on SIGTERM;
             # non-recording runs cap graceful drain at 3s before SIGKILL so Celery/Node don't stall exit for ~40s.
             if [ -n "${live_recording:-}" ]; then
@@ -76,8 +238,8 @@ live_stop() {
             fi
             for (( tick = 0; tick < max_ticks; tick++ )); do
                 any_alive=0
-                for pid in "${live_pids[@]}"; do
-                    if kill -0 "$pid" 2>/dev/null; then
+                for (( idx = 0; idx < total; idx++ )); do
+                    if _live_alive_at "$idx"; then
                         any_alive=1
                         break
                     fi
@@ -85,11 +247,20 @@ live_stop() {
                 [ "$any_alive" -eq 0 ] && break
                 sleep 0.25
             done
-            for pid in "${live_pids[@]}"; do
-                kill -0 "$pid" 2>/dev/null && kill -KILL "$pid" 2>/dev/null || true
+            for (( idx = 0; idx < total; idx++ )); do
+                if _live_alive_at "$idx"; then
+                    _live_signal_at KILL "$idx" 1
+                fi
             done
-            wait 2>/dev/null || true
+            for (( idx = 0; idx < total; idx++ )); do
+                local _live_mode="" _live_pid="" _live_pgid=""
+                _live_entry_mode "$idx" 1 || continue
+                wait "$_live_pid" 2>/dev/null || true
+            done
         fi
+        live_pids=()
+        live_pid_names=()
+        live_pgids=()
     fi
     if [ -n "${live_base_env_file:-}" ]; then
         rm -f "$live_base_env_file" 2>/dev/null || true
@@ -127,6 +298,7 @@ live_stop() {
             tail -n 60 "$log"
         done
     fi
+    _live_stopping=0
 }
 
 live_clone_databases() { # <database>
@@ -150,7 +322,7 @@ live_setup() { # [--skip-db-clone] <component> <job> <redis db> <log dir>
     live_ch_db="posthog_${live_worker}"
     live_logs="$4"
     rm -rf "$live_logs" && mkdir -p "$live_logs"
-    trap live_stop EXIT
+    live_install_traps
 
     # Snapshot only the allowlisted non-secret base-template environment (TEST=1, base
     # CLICKHOUSE_DATABASE, PG*/ENVE_*; no tokens/secrets, no live_record trace vars) to a
@@ -382,16 +554,18 @@ live_wait_ready() { # <name> <pid> <port> <url|-> [tries]
         --name "$1" --pid "$2" --port "$3" --url "$4" --timeout "$timeout_s" --interval 0.25
 }
 
-# Starts <command...> in the background, logging to <name>.log, without waiting.
-# Sets LIVE_LAST_PID so callers can launch multiple independent services concurrently
-# and then call live_wait_ready on each.
+# Starts <command...> in the background in its own dedicated process group (portable across
+# macOS and Linux without `setsid`), logging to <name>.log, without waiting.
+# `python3 -S` skips site imports so caller PYTHONPATH hooks never affect the trampoline;
+# `os.execvp` preserves PID == PGID and keeps LIVE_LAST_PID identical for callers.
 live_start_async() { # <name> <command...>
     local name="$1"
     shift
-    (cd "${LIVE_CWD:-.}" && exec "$@") >"$live_logs/$name.log" 2>&1 &
+    (cd "${LIVE_CWD:-.}" && exec python3 -S -c 'import os, sys; os.setpgrp(); os.execvp(sys.argv[1], sys.argv[1:])' "$@") >"$live_logs/$name.log" 2>&1 &
     LIVE_LAST_PID=$!
     live_pids+=("$LIVE_LAST_PID")
     live_pid_names+=("$name")
+    live_pgids+=("$LIVE_LAST_PID")
 }
 
 # Starts <command...> in the background, logging to <name>.log, and waits for it on <port>
@@ -455,15 +629,19 @@ live_set_target() { # <target>
 # Stops the processes started since live_pids held <count>, SIGTERM first (a recording process
 # writes its record as it exits), logs per-service shutdown timing, and forgets them.
 live_stop_from() { # <count>
-    local mark="$1" idx pid name t0 elapsed outcome tick any_alive
+    local mark="$1" idx pid name t0 elapsed outcome tick any_alive total
+    total="${#live_pids[@]}"
+    [ "$mark" -lt "$total" ] || return 0
     t0=$SECONDS
-    for pid in "${live_pids[@]:$mark}"; do kill "$pid" 2>/dev/null || true; done
+    for (( idx = mark; idx < total; idx++ )); do
+        _live_signal_at TERM "$idx"
+    done
     # Shared 15s deadline across all stopping services (polling every 0.25s) so Python
     # processes flush ENACT_FOOTPRINT_CORE concurrently without serial 60s stalls.
     for (( tick = 0; tick < 60; tick++ )); do
         any_alive=0
-        for pid in "${live_pids[@]:$mark}"; do
-            if kill -0 "$pid" 2>/dev/null; then
+        for (( idx = mark; idx < total; idx++ )); do
+            if _live_alive_at "$idx"; then
                 any_alive=1
                 break
             fi
@@ -471,20 +649,47 @@ live_stop_from() { # <count>
         [ "$any_alive" -eq 0 ] && break
         sleep 0.25
     done
-    for (( idx = mark; idx < ${#live_pids[@]}; idx++ )); do
+    local retain=" " rc=0
+    for (( idx = mark; idx < total; idx++ )); do
         pid="${live_pids[$idx]}"
         name="${live_pid_names[$idx]:-pid-$pid}"
-        outcome="exit"
-        if kill -0 "$pid" 2>/dev/null; then
-            outcome="KILL"
-            kill -KILL "$pid" 2>/dev/null || true
+        local _live_mode="" _live_pid="" _live_pgid=""
+        if ! _live_entry_mode "$idx" 1; then
+            outcome="skipped"
+        else
+            outcome="exit"
+            if _live_alive_at "$idx"; then
+                outcome="KILL"
+                _live_signal_at KILL "$idx" 1
+            fi
+            wait "$_live_pid" 2>/dev/null || true
+            # Reaping an already-dead leader does not prove the group is empty; confirm
+            # drain before forgetting so the next recording spec cannot overlap a dying worker.
+            if ! _live_wait_drained "$idx" 20; then
+                outcome="KILL-STILL-ALIVE"
+                retain+="$idx "
+                rc=1
+                echo "live_stop_from: service=$name pid=$pid pgid=${_live_pgid:-none} still alive after KILL; keeping tracked" >&2
+            fi
         fi
-        wait "$pid" 2>/dev/null || true
         elapsed=$(( SECONDS - t0 ))
         echo "live_stop_from: service=$name pid=$pid elapsed=${elapsed}s outcome=$outcome" >&2
     done
-    live_pids=("${live_pids[@]:0:$mark}")
-    live_pid_names=("${live_pid_names[@]:0:$mark}")
+    local has_pgids=0 new_pids=() new_names=() new_pgids=()
+    [ "${#live_pgids[@]}" -gt 0 ] && has_pgids=1
+    for (( idx = 0; idx < total; idx++ )); do
+        if [ "$idx" -lt "$mark" ] || [[ "$retain" == *" $idx "* ]]; then
+            new_pids+=("${live_pids[$idx]}")
+            new_names+=("${live_pid_names[$idx]:-}")
+            if [ "$has_pgids" -eq 1 ] && [ -n "${live_pgids[$idx]+set}" ]; then
+                new_pgids+=("${live_pgids[$idx]}")
+            fi
+        fi
+    done
+    live_pids=(${new_pids[@]+"${new_pids[@]}"})
+    live_pid_names=(${new_names[@]+"${new_names[@]}"})
+    live_pgids=(${new_pgids[@]+"${new_pgids[@]}"})
+    return "$rc"
 }
 
 # What the app cached in Redis (Django's caches, the query cache, posthog's own keys), not
@@ -522,7 +727,10 @@ live_each_spec() { # <start> <run> <spec...>
         each_results+=("$each_spec=$each_status")
     done
     echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] stopping app processes" >&2
-    live_stop_from "$each_mark"
+    if ! live_stop_from "$each_mark"; then
+        echo "live_each_spec: refusing to write footprint map because app process group did not drain" >&2
+        return 1
+    fi
     echo "live_each_spec: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] writing footprint map" >&2
     ENACT_FOOTPRINT_DIR="$live_recording/maps" LIVE_JOB="${0##*/}" \
         uv run --no-sync python .enact/recorders/live/live_footprint.py write "$live_recording" "${each_results[@]}"

@@ -300,7 +300,7 @@ class TestE2EStartupWiring(unittest.TestCase):
         self.assertIn('DATABASE_URL="${live_pg_url}/postgres"', script)
         cs_pos = script.index("phase=collectstatic_launch")
         p1_pos = script.index("phase1_t0=$SECONDS")
-        sd_launch_pos = script.index("manage.py setup_dev")
+        sd_launch_pos = script.index("live_start_async setup_dev")
         cs_join_pos = script.index("phase=collectstatic_done")
         granian_early_pos = script.index("phase=granian_early_launch")
         sd_done_pos = script.index("phase=setup_dev_done")
@@ -321,7 +321,7 @@ class TestE2EStartupWiring(unittest.TestCase):
         self.assertIn('live_start_async setup_dev "${live_run[@]}" DISABLE_MMDB=1', script)
         self.assertIn('live_forget_pid "$collectstatic_pid"', script)
         self.assertIn('live_forget_pid "$setup_dev_pid"', script)
-        self.assertIn('kill -KILL "$granian_early_pid"', script)
+        self.assertNotIn('kill -KILL "$granian_early_pid"', non_comment)
         self.assertNotIn("(cd playwright &&", non_comment, "Playwright must run from repo root so product spec paths have no ../ prefix")
         self.assertIn('"$root/playwright/node_modules/.bin/playwright" test', script)
 
@@ -405,6 +405,10 @@ fi
             with self.assertRaises(ProcessLookupError):
                 os.kill(gpid, 0)
 
+    @unittest.skipIf(
+        sys.platform == "darwin" and os.environ.get("ENACT_ALLOW_HOST_PG_TESTS") != "1",
+        "runs live_start_async/live_stop group signals; run under Linux unshare",
+    )
     def test_early_exit_with_blocked_setup_dev_kills_and_preserves_rc(self) -> None:
         """Behavioral check for codex review (218-codex-p2-seed-cleanup): if setup_dev is
         registered via live_start_async and the shell exits early before wait (e.g., symlink
