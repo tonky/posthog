@@ -94,6 +94,19 @@ live_stop() {
     if [ -n "${live_base_env_file:-}" ]; then
         rm -f "$live_base_env_file" 2>/dev/null || true
     fi
+    if [ -n "${live_logs:-}" ]; then
+        local _svc_dir="" _newest_svc_dir="" _shard_idx="${ENACT_SHARD_INDEX:-1}"
+        for _svc_dir in .enact/state/runs/*/services; do
+            [ -d "$_svc_dir" ] || continue
+            if [ -z "$_newest_svc_dir" ] || [ "$_svc_dir" -nt "$_newest_svc_dir" ]; then
+                _newest_svc_dir="$_svc_dir"
+            fi
+        done
+        if [ -n "$_newest_svc_dir" ]; then
+            [ -f "$live_logs/setup_dev.log" ] && cp "$live_logs/setup_dev.log" "$_newest_svc_dir/e2e-setup_dev-s${_shard_idx}.log" 2>/dev/null || true
+            [ -f "$live_logs/server.log" ] && cp "$live_logs/server.log" "$_newest_svc_dir/e2e-granian-s${_shard_idx}.log" 2>/dev/null || true
+        fi
+    fi
     if [ "$status" -ne 0 ] && [ -n "${live_logs:-}" ]; then
         for log in "$live_logs"/*.log; do
             [ -e "$log" ] || continue
@@ -392,7 +405,7 @@ live_start_celery() {
 
 live_start_web_async() { # <workers>
     live_start_async server \
-        "${live_run[@]}" uv run --no-sync python -m granian --interface asgi "${LIVE_ASGI_APP:-posthog.asgi:application}" \
+        "${live_run[@]}" PYTHONUNBUFFERED=1 uv run --no-sync python -m granian --interface asgi "${LIVE_ASGI_APP:-posthog.asgi:application}" \
         --host 127.0.0.1 --port "$live_web_port" --workers "$1"
 }
 
