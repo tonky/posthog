@@ -266,7 +266,7 @@ pipeline: schema.#Pipeline & {
 			bypass_owner_threshold: 10
 			full_run_label:         "enact:full"
 			// The sharded suites and the two that run in one piece.
-			python_suites: list.Concat([_pyShardedComponents, ["py_tools", "stripe_mock"]])
+			suites: list.Concat([_pyShardedComponents, ["py_tools", "stripe_mock"]])
 		}
 		dev_mode:            true
 		plan_artifact:       true

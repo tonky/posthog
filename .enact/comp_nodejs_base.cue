@@ -149,7 +149,8 @@ pipeline: components: {
 			worker:    "ax102"
 			resources: {cpus: 4.0, memory_mb: 6144}
 			outputs: {
-				arch_independent: true
+				arch_independent:   true
+				local_smoke_unread: true
 				paths: [".enact/state/pg-templates/v3"]
 				key:   _testDbKey
 			}
