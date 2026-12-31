@@ -92,11 +92,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -510,17 +510,84 @@ jobs:
         path: |-
           share/GeoLite2-City.mmdb
           share/GeoLite2-City.json
+    - name: Probe Host Pinned Cache [GeoLite2 City MMDB database]
+      id: host_pinned_cache_geolite2_mmdb_probe
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.runner_caches.outputs.host != '' }}
+      run: |
+        set -euo pipefail
+        _incomplete() {
+          echo "$1" >&2
+          printf 'complete=false\n' >> "$GITHUB_OUTPUT"
+          exit 0
+        }
+        _sha256() {
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$1" | awk '{print $1}'
+          else
+            shasum -a 256 "$1" | awk '{print $1}'
+          fi
+        }
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -z "$host" ] || [ ! -d "$host/shared" ]; then
+          _incomplete "::notice::Pinned cache 'geolite2-mmdb' host dir unavailable; marking incomplete"
+        fi
+        src="$host/shared/GeoLite2-City-818a6606dbe8aade.mmdb"
+        if [ -L "$src" ] || [ ! -f "$src" ] || [ ! -s "$src" ]; then _incomplete "::notice::Pinned cache 'geolite2-mmdb' host file missing or symlink ($src)"; fi
+        actual=$(_sha256 "$src") || _incomplete "::warning::Pinned cache 'geolite2-mmdb' failed to hash $src"
+        if [ "$actual" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then _incomplete "::warning::Pinned cache 'geolite2-mmdb' host SHA-256 mismatch ($src): got $actual, expected 818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa"; fi
+        csrc="$host/shared/GeoLite2-City-818a6606dbe8aade.json"
+        if [ -L "$csrc" ] || [ ! -f "$csrc" ] || [ ! -s "$csrc" ]; then _incomplete "::notice::Pinned cache 'geolite2-mmdb' host companion missing or symlink ($csrc)"; fi
+        printf 'complete=true\n' >> "$GITHUB_OUTPUT"
+    - name: Restore Cache for Host Backfill [GeoLite2 City MMDB database]
+      id: backfill_cache_geolite2_mmdb
+      if: steps.warm_select.outputs.needed == 'true' && steps.runner_caches.outputs.host != '' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit == 'true' && steps.host_pinned_cache_geolite2_mmdb_probe.outputs.complete != 'true'
+      continue-on-error: true
+      uses: actions/cache/restore@v6
+      with:
+        key: geolite2-mmdb-3-${{ runner.os }}-pin-d8a2c5c43c13cc86-${{ hashFiles('bin/download-mmdb') }}
+        path: |-
+          share/GeoLite2-City.mmdb
+          share/GeoLite2-City.json
+    - name: Verify Pinned Cache for Host Backfill [GeoLite2 City MMDB database]
+      id: verify_backfill_cache_geolite2_mmdb
+      if: ${{ steps.warm_select.outputs.needed == 'true' && steps.runner_caches.outputs.host != '' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit == 'true' && steps.host_pinned_cache_geolite2_mmdb_probe.outputs.complete != 'true' && steps.backfill_cache_geolite2_mmdb.outputs.cache-hit == 'true' }}
+      run: |-
+        set -euo pipefail
+        mismatch=0
+        if [ -L 'share' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.mmdb' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share/GeoLite2-City.mmdb" >&2
+          exit 1
+        fi
+        if [ ! -f 'share/GeoLite2-City.mmdb' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' missing required file: share/GeoLite2-City.mmdb" >&2
+          mismatch=1
+        else
+          actual=$(sha256sum 'share/GeoLite2-City.mmdb' | awk '{print $1}')
+          if [ "$actual" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then
+            echo "::error::Pinned cache 'geolite2-mmdb' SHA-256 mismatch for share/GeoLite2-City.mmdb: got $actual, expected 818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa" >&2
+            rm -f -- 'share/GeoLite2-City.mmdb' || { echo "::error::Failed to remove mismatched pinned cache file: share/GeoLite2-City.mmdb" >&2; exit 1; }
+            [ ! -e 'share/GeoLite2-City.mmdb' ] || { echo "::error::Mismatched pinned cache file still exists: share/GeoLite2-City.mmdb" >&2; exit 1; }
+            mismatch=1
+          fi
+        fi
+        if [ "$mismatch" != 0 ]; then
+          exit 1
+        fi
     - name: Fetch enact & enve
       if: ${{ steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' }}
       timeout-minutes: 5
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -682,6 +749,71 @@ jobs:
         path: |-
           share/GeoLite2-City.mmdb
           share/GeoLite2-City.json
+    - name: Sync Host Pinned Cache [GeoLite2 City MMDB database]
+      if: ${{ (github.event_name == 'schedule' || (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref_type == 'branch' && (github.ref_name == github.event.repository.default_branch || github.ref_name == 'onboard')) && steps.runner_caches.outputs.host != '' && (steps.warm_select.outputs.needed == 'true' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit != 'true' && steps.seed_cache_geolite2_mmdb.outcome == 'success' && steps.verify_cache_geolite2_mmdb.outcome == 'success' || steps.warm_select.outputs.needed == 'true' && steps.runner_caches.outputs.host != '' && steps.cache_geolite2_mmdb_lookup.outputs.cache-hit == 'true' && steps.host_pinned_cache_geolite2_mmdb_probe.outputs.complete != 'true' && steps.backfill_cache_geolite2_mmdb.outputs.cache-hit == 'true' && steps.verify_backfill_cache_geolite2_mmdb.outcome == 'success') }}
+      run: |
+        set -euo pipefail
+        _tmps=()
+        _cleanup() {
+          [ "${#_tmps[@]}" -gt 0 ] || return 0
+          rm -f -- "${_tmps[@]}" 2>/dev/null || true
+        }
+        trap _cleanup EXIT
+        _warn_exit() { echo "::warning::$1" >&2; exit 0; }
+        _sha256() {
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$1" | awk '{print $1}'
+          else
+            shasum -a 256 "$1" | awk '{print $1}'
+          fi
+        }
+        host="${ENACT_HOST_CACHE:-}"
+        [ -n "$host" ] || _warn_exit "Pinned cache 'geolite2-mmdb' ENACT_HOST_CACHE unset; skipping host sync"
+        dir="$host/shared"
+        mkdir -p -- "$dir" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' cannot create $dir; skipping host sync"
+        [ -d "$dir" ] && [ -w "$dir" ] || _warn_exit "Pinned cache 'geolite2-mmdb' $dir is not writable; skipping host sync"
+        if command -v flock >/dev/null 2>&1; then
+          { exec 9>"$dir/.GeoLite2-City-818a6606dbe8aade.lock"; } 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' cannot open lock file; skipping host sync"
+          flock -x 9 || _warn_exit "Pinned cache 'geolite2-mmdb' flock failed; skipping host sync"
+        fi
+        if [ -L 'share' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.mmdb' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share/GeoLite2-City.mmdb" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.mmdb' ] || [ ! -f 'share/GeoLite2-City.mmdb' ] || [ ! -s 'share/GeoLite2-City.mmdb' ]; then _warn_exit "Pinned cache 'geolite2-mmdb' workspace file missing/symlink (share/GeoLite2-City.mmdb); host cache untouched"; fi
+        actual=$(_sha256 'share/GeoLite2-City.mmdb') || _warn_exit "Pinned cache 'geolite2-mmdb' failed to hash share/GeoLite2-City.mmdb; host cache untouched"
+        if [ "$actual" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then _warn_exit "Pinned cache 'geolite2-mmdb' workspace SHA-256 mismatch (share/GeoLite2-City.mmdb): got $actual, expected 818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa; host cache untouched"; fi
+        if [ -L 'share' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.json' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share/GeoLite2-City.json" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.json' ] || [ ! -f 'share/GeoLite2-City.json' ] || [ ! -s 'share/GeoLite2-City.json' ]; then _warn_exit "Pinned cache 'geolite2-mmdb' workspace companion missing/symlink (share/GeoLite2-City.json); host cache untouched"; fi
+        _t0=$(mktemp "$dir/.stage.XXXXXX" 2>/dev/null) || _warn_exit "Pinned cache 'geolite2-mmdb' mktemp failed in $dir; skipping host sync"
+        _tmps+=("$_t0")
+        cp -f -- 'share/GeoLite2-City.mmdb' "$_t0" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' copy failed for share/GeoLite2-City.mmdb; skipping host sync"
+        chmod 0644 "$_t0" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' chmod failed for share/GeoLite2-City.mmdb; skipping host sync"
+        _s0=$(_sha256 "$_t0") || _warn_exit "Pinned cache 'geolite2-mmdb' re-hash failed for share/GeoLite2-City.mmdb; skipping host sync"
+        if [ "$_s0" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then _warn_exit "Pinned cache 'geolite2-mmdb' temp SHA-256 mismatch for share/GeoLite2-City.mmdb; skipping host sync"; fi
+        _c0=$(mktemp "$dir/.stage.XXXXXX" 2>/dev/null) || _warn_exit "Pinned cache 'geolite2-mmdb' mktemp failed in $dir; skipping host sync"
+        _tmps+=("$_c0")
+        cp -f -- 'share/GeoLite2-City.json' "$_c0" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' copy failed for share/GeoLite2-City.json; skipping host sync"
+        chmod 0644 "$_c0" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' chmod failed for share/GeoLite2-City.json; skipping host sync"
+        dst="$dir/GeoLite2-City-818a6606dbe8aade.mmdb"
+        if [ -d "$dst" ] || [ -L "$dst" ]; then _warn_exit "Pinned cache 'geolite2-mmdb' destination is dir/symlink ($dst); skipping host sync"; fi
+        mv -f -- "$_t0" "$dst" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' atomic rename failed for $dst; skipping host sync"
+        dst="$dir/GeoLite2-City-818a6606dbe8aade.json"
+        if [ -d "$dst" ] || [ -L "$dst" ]; then _warn_exit "Pinned cache 'geolite2-mmdb' destination is dir/symlink ($dst); skipping host sync"; fi
+        mv -f -- "$_c0" "$dst" 2>/dev/null || _warn_exit "Pinned cache 'geolite2-mmdb' atomic rename failed for $dst; skipping host sync"
+        _tmps=()
+        echo "::notice::Pinned cache 'geolite2-mmdb' synced atomically to host cache ($dir)"
   warm-cache-live-ch-migrations:
     name: Warm Cache [Live ClickHouse migration snapshots]
     env:
@@ -912,11 +1044,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1316,11 +1448,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1525,11 +1657,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1610,11 +1742,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1711,11 +1843,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -1880,11 +2012,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2004,11 +2136,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2129,11 +2261,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -2313,11 +2445,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"

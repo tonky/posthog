@@ -100,11 +100,11 @@ jobs:
       run: |
         set -euo pipefail
         case "$(uname -m)" in
-          aarch64|arm64) P=linux-aarch64; S_enact="d927317c50b280545f1bcdae6aa4bf7f3f18e40a75ab2fa4504bc124fd1b78c4"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
-          *) P=linux-x86_64; S_enact="84c430c4a3b146fd0f13bda3bc38248f0368499982f153e3e5ac81dcea36b7c3"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
+          aarch64|arm64) P=linux-aarch64; S_enact="d10dae335473fdf64265edb14c6148228c1bab2f7c93152ab99b21b4ade31712"; S_enve="1029babc67170a925fc6445e37a061239d97e66077becfbdd0a2424fab39ed71"; S_loader="a7914a8d73503d652491cf18a14e98fdc25a0d39c5d6fa8198ebb486ca2e453a" ;;
+          *) P=linux-x86_64; S_enact="90478d916aadce00bc8366c59247e6e84fe1b0cb9fb9298f842adbf93d15ef0a"; S_enve="5a938ee6d520488af9d428df1b17fb6f13d222f355272d76ba7ffb2fc70e44d4"; S_loader="d8b91824946f75dd30ff316dbcd242adeb934490b2efdd647759a6caacf5d789" ;;
         esac
         C_enact="7219bbf55f48"
-        tag="v0.1.0-dev.103"
+        tag="v0.1.0-dev.104"
         base="https://github.com/tonky/posthog/releases/download/$tag"
         dest="${ENACT_BINARIES_DIR:?}/$P"
         mkdir -p "$dest"
@@ -502,6 +502,95 @@ jobs:
         ENACT_OUTPUTS_STEPS: ${{ toJson(steps) }}
         ENACT_R2_BUCKET: ${{ secrets.R2_BUCKET || env.R2_BUCKET }}
       background: true
+    - name: Stage Host Pinned Cache [GeoLite2 City MMDB database]
+      id: host_stage_cache_geolite2_mmdb
+      if: ${{ steps.runner_caches.outputs.host != '' && contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') }}
+      run: |
+        set -euo pipefail
+        _tmp=""
+        trap 'if [ -n "${_tmp:-}" ]; then rm -f -- "$_tmp"; fi' EXIT
+        _miss() {
+          echo "$1" >&2
+          printf 'hit=false\n' >> "$GITHUB_OUTPUT"
+          exit 0
+        }
+        _sha256() {
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "$1" | awk '{print $1}'
+          else
+            shasum -a 256 "$1" | awk '{print $1}'
+          fi
+        }
+        host="${ENACT_HOST_CACHE:-}"
+        if [ -z "$host" ] || [ ! -d "$host/shared" ]; then
+          _miss "::notice::Pinned cache 'geolite2-mmdb' host cache directory unavailable; falling back to Actions cache"
+        fi
+        src="$host/shared/GeoLite2-City-818a6606dbe8aade.mmdb"
+        if [ -L "$src" ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' host copy is a symlink ($src); refusing local copy and falling back to Actions cache"
+        fi
+        if [ ! -f "$src" ] || [ ! -s "$src" ]; then
+          _miss "::notice::Pinned cache 'geolite2-mmdb' host copy missing ($src); falling back to Actions cache"
+        fi
+        actual=$(_sha256 "$src") || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to hash $src; falling back to Actions cache"
+        if [ "$actual" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' host copy SHA-256 mismatch for $src: got $actual, expected 818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa; refusing local copy (host cache untouched) and falling back to Actions cache"
+        fi
+        csrc="$host/shared/GeoLite2-City-818a6606dbe8aade.json"
+        if [ -L "$csrc" ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' host companion is a symlink ($csrc); refusing local copy and falling back to Actions cache"
+        fi
+        if [ ! -f "$csrc" ] || [ ! -s "$csrc" ]; then
+          _miss "::notice::Pinned cache 'geolite2-mmdb' host companion missing ($csrc); falling back to Actions cache"
+        fi
+        if [ -L 'share' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.mmdb' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share/GeoLite2-City.mmdb" >&2
+          exit 1
+        fi
+        mkdir -p -- 'share'
+        if [ -d 'share/GeoLite2-City.mmdb' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' destination is a directory (share/GeoLite2-City.mmdb); refusing overwrite and falling back to Actions cache"
+        fi
+        src="$host/shared/GeoLite2-City-818a6606dbe8aade.mmdb"
+        _tmp=$(mktemp 'share/GeoLite2-City.mmdb.tmp.XXXXXX') || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to allocate temp file for share/GeoLite2-City.mmdb; falling back to Actions cache"
+        cp -f -- "$src" "$_tmp" || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to copy $src; falling back to Actions cache"
+        chmod 0644 -- "$_tmp" || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to set mode 0644 for share/GeoLite2-City.mmdb; falling back to Actions cache"
+        staged_sha=$(_sha256 "$_tmp") || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to hash staged temp file for share/GeoLite2-City.mmdb; falling back to Actions cache"
+        if [ "$staged_sha" != '818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' staged temp SHA-256 mismatch for share/GeoLite2-City.mmdb: got $staged_sha, expected 818a6606dbe8aadecf5fbd460e5989bd626e33ae06de1e387fe5ccc76b04dcaa; falling back to Actions cache"
+        fi
+        if [ -d 'share/GeoLite2-City.mmdb' ] || [ -L 'share/GeoLite2-City.mmdb' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' destination changed to directory or symlink (share/GeoLite2-City.mmdb); refusing overwrite and falling back to Actions cache"
+        fi
+        mv -f -- "$_tmp" 'share/GeoLite2-City.mmdb' || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to atomically place share/GeoLite2-City.mmdb; falling back to Actions cache"
+        _tmp=""
+        if [ -L 'share' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share" >&2
+          exit 1
+        fi
+        if [ -L 'share/GeoLite2-City.json' ]; then
+          echo "::error::Pinned cache 'geolite2-mmdb' path component is a symlink: share/GeoLite2-City.json" >&2
+          exit 1
+        fi
+        mkdir -p -- 'share'
+        if [ -d 'share/GeoLite2-City.json' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' companion destination is a directory (share/GeoLite2-City.json); refusing overwrite and falling back to Actions cache"
+        fi
+        csrc="$host/shared/GeoLite2-City-818a6606dbe8aade.json"
+        _tmp=$(mktemp 'share/GeoLite2-City.json.tmp.XXXXXX') || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to allocate temp file for share/GeoLite2-City.json; falling back to Actions cache"
+        cp -f -- "$csrc" "$_tmp" || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to copy companion $csrc; falling back to Actions cache"
+        chmod 0644 -- "$_tmp" || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to set mode 0644 for share/GeoLite2-City.json; falling back to Actions cache"
+        if [ -d 'share/GeoLite2-City.json' ] || [ -L 'share/GeoLite2-City.json' ]; then
+          _miss "::warning::Pinned cache 'geolite2-mmdb' companion destination changed to directory or symlink (share/GeoLite2-City.json); refusing overwrite and falling back to Actions cache"
+        fi
+        mv -f -- "$_tmp" 'share/GeoLite2-City.json' || _miss "::warning::Pinned cache 'geolite2-mmdb' failed to atomically place share/GeoLite2-City.json; falling back to Actions cache"
+        _tmp=""
+        echo "::notice::Pinned cache 'geolite2-mmdb' staged from verified host cache ($host/shared)"
+        printf 'hit=true\n' >> "$GITHUB_OUTPUT"
     - parallel:
       - name: Restore indexed Go module cache
         id: restore-indexed-go-mod
@@ -621,7 +710,7 @@ jobs:
           ENACT_R2_PUBLIC_URL: https://posthog-cache.tonky.dev
       - name: Restore Cache [GeoLite2 City MMDB database]
         id: cache_geolite2_mmdb
-        if: contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,')
+        if: contains(format(',{0},', steps.plan.outputs.caches), ',geolite2-mmdb,') && steps.host_stage_cache_geolite2_mmdb.outputs.hit != 'true'
         continue-on-error: true
         uses: actions/cache/restore@v6
         with:
