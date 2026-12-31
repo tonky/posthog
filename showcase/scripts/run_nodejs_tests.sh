@@ -472,17 +472,29 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
     done
     if [ -n "$_ch_schema" ]; then
+        set_now_ms _t0
         clickhouse-client --port "$CLICKHOUSE_TCP_PORT" -q "DROP DATABASE IF EXISTS posthog_test SYNC"
+        set_now_ms _t1
+        ch_drop_ms=$((_t1 - _t0))
         sed "s|__ENACT_KAFKA_HOSTS__|${KAFKA_HOSTS}|g" "$_ch_schema" \
             | clickhouse-client --port "$CLICKHOUSE_TCP_PORT" --multiquery
+        set_now_ms _t2
+        ch_schema_ms=$((_t2 - _t1))
     else
+        ch_drop_ms=0
+        set_now_ms _t1
         TEST=1 uv run --no-sync python manage.py setup_test_environment --only-clickhouse
+        set_now_ms _t2
+        ch_schema_ms=$((_t2 - _t1))
     fi
+    set_now_ms _t3
     node showcase/scripts/create_test_kafka_topics.mjs
-    # The ingestion e2e suites probe ClickHouse's Kafka engine for 30s, producing at the latest
-    # offset. Its ~35 freshly created consumers take ~40s to get their partitions here; on CI
-    # the kafka-init and the workspace build before the tests outlast that. Wait for every
-    # assignment.
+    set_now_ms _t4
+    kafka_topics_ms=$((_t4 - _t3))
+    # The ingestion e2e suites probe ClickHouse's Kafka engine for 30s. New consumers were
+    # measured starting at `earliest` (not `latest`) on linux2; keep the readiness wait in
+    # place so every consumer holds its partitions before tests start (35-38s on reused
+    # services, 6-8s on clean ones; on CI, kafka-init and the workspace build outlast that).
     tables="SELECT count() FROM system.tables WHERE database = 'posthog_test' AND engine = 'Kafka'"
     assigned="SELECT countIf(length(assignments.topic) > 0) FROM system.kafka_consumers WHERE database = 'posthog_test'"
     deadline=$((SECONDS + ${ENACT_KAFKA_ASSIGNMENT_TIMEOUT:-180}))
@@ -493,6 +505,12 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
         sleep 1
     done
+    set_now_ms _t5
+    ch_kafka_assign_ms=$((_t5 - _t4))
+    echo "ch_drop_ms=$ch_drop_ms" >&2
+    echo "ch_schema_ms=$ch_schema_ms" >&2
+    echo "kafka_topics_ms=$kafka_topics_ms" >&2
+    echo "ch_kafka_assign_ms=$ch_kafka_assign_ms" >&2
 
     cd nodejs
     repo_root="$(cd .. && pwd -P)"
