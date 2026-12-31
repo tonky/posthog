@@ -268,6 +268,10 @@ live_ensure_geoip() {
     python3 "$_LIVE_POSTHOG_PY" ensure-geoip --repo "${1:-.}"
 }
 
+live_ensure_tiktoken() {
+    python3 "$_LIVE_POSTHOG_PY" ensure-tiktoken --repo "${1:-.}"
+}
+
 # "Prime posthog from cached schema" and the migrations: the template, like upstream's schema
 # dump, lacks the routed product apps' tables, whose migration records go so `migrate` creates
 # them on the default database. Then ClickHouse's (it reads posthog_instancesetting).

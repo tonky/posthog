@@ -261,6 +261,144 @@ def ensure_geoip(
         return mmdb
 
 
+# Exact blobs pre-warmed by upstream Dockerfile:212-214 so restricted-egress E2E runs
+# never fetch openaipublic.blob.core.windows.net at runtime (Board 358).
+# Cache filenames are sha1(url).hexdigest() per tiktoken.load.read_file_cached.
+PINNED_TIKTOKEN_BLOBS: tuple[tuple[str, str, str, str], ...] = (
+    (
+        "o200k_base",
+        "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken",
+        "fb374d419588a4632f3f557e76b4b70aebbca790",
+        "446a9538cb6c348e3516120d7c08b09f57c36495e2acfffe59a5bf8b0cfb1a2d",
+    ),
+    (
+        "cl100k_base",
+        "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken",
+        "9b5ad71b2ce5302211f9c61530b329a4922fc6a4",
+        "223921b76ee99bde995b7ff738513eef100fb51d18c93597a113bcffe865b2a7",
+    ),
+)
+
+
+def _tiktoken_local_candidates(
+    name: str,
+    cache_key: str,
+    env: Mapping[str, str],
+) -> list[Path]:
+    candidates: list[Path] = []
+    host_cache = (env.get("ENACT_HOST_CACHE") or "").strip()
+    if host_cache:
+        candidates.append(Path(host_cache) / "shared" / "tiktoken-cache" / cache_key)
+    candidates.append(Path.home() / ".cache" / "enact" / "tiktoken-cache" / cache_key)
+    cargo_homes: list[Path] = []
+    if env.get("CARGO_HOME"):
+        cargo_homes.append(Path(env["CARGO_HOME"]))
+    default_cargo = Path.home() / ".cargo"
+    if default_cargo not in cargo_homes:
+        cargo_homes.append(default_cargo)
+    for ch in cargo_homes:
+        reg_src = ch / "registry" / "src"
+        if reg_src.is_dir():
+            candidates.extend(sorted(reg_src.glob(f"*/tiktoken-rs-*/assets/{name}.tiktoken")))
+    return candidates
+
+
+def ensure_tiktoken(
+    repo: Path,
+    env: Mapping[str, str] | None = None,
+    *,
+    opener: Callable[..., bytes] | None = None,
+    sleep_fn: Callable[[float], None] = time.sleep,
+) -> Path:
+    """Ensure pin-verified o200k_base and cl100k_base blobs exist in TIKTOKEN_CACHE_DIR.
+
+    Matches upstream Dockerfile:212-214. Reuses target dir, $ENACT_HOST_CACHE/shared,
+    ~/.cache/enact/tiktoken-cache, or local Cargo tiktoken-rs assets before falling back
+    to a SHA-256-verified download (3 tries with short pause; run strictly outside
+    live_run's blocked proxy).
+    """
+    e = os.environ if env is None else env
+    target_dir = Path(e.get("TIKTOKEN_CACHE_DIR") or (repo / ".enact" / "state" / "tiktoken-cache"))
+    host_cache = (e.get("ENACT_HOST_CACHE") or "").strip()
+    shared_dir = Path(host_cache) / "shared" / "tiktoken-cache" if host_cache else None
+    user_cache_dir = Path.home() / ".cache" / "enact" / "tiktoken-cache"
+
+    def _matches_pin(path: Path, expected_sha: str) -> bool:
+        return path.is_file() and path.stat().st_size > 0 and _sha256_file(path) == expected_sha
+
+    def _default_fetch(url: str) -> bytes:
+        with urllib.request.urlopen(url, timeout=30) as resp:  # noqa: S310
+            return resp.read()
+
+    fetch_fn = _default_fetch if opener is None else opener
+    lock_path = repo / ".enact" / "state" / "locks" / "tiktoken.flock"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    with exclusive_file_lock(lock_path):
+        for name, url, cache_key, expected_sha in PINNED_TIKTOKEN_BLOBS:
+            dest = target_dir / cache_key
+            if dest.is_file():
+                if _matches_pin(dest, expected_sha):
+                    continue
+                dest.unlink(missing_ok=True)
+
+            copied = False
+            for cand in _tiktoken_local_candidates(name, cache_key, e):
+                if cand.is_file() and _matches_pin(cand, expected_sha):
+                    _atomic_copy_file(cand, dest)
+                    if shared_dir is not None and not (shared_dir / cache_key).is_file():
+                        with contextlib.suppress(OSError):
+                            _atomic_copy_file(dest, shared_dir / cache_key)
+                    print(
+                        f"live_posthog: tiktoken {name} local hit ({cand} -> {dest}, pin {expected_sha[:12]})",
+                        file=sys.stderr,
+                    )
+                    copied = True
+                    break
+            if copied:
+                continue
+
+            data: bytes | None = None
+            last_err: Exception | None = None
+            for attempt in range(1, 4):
+                try:
+                    data = fetch_fn(url)
+                    break
+                except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    last_err = exc
+                    if attempt < 3:
+                        print(
+                            f"live_posthog: tiktoken {name} fetch attempt {attempt}/3 failed ({exc}); retrying",
+                            file=sys.stderr,
+                        )
+                        sleep_fn(float(attempt))
+            if data is None:
+                assert last_err is not None
+                raise last_err
+            actual_sha = hashlib.sha256(data).hexdigest()
+            if actual_sha != expected_sha:
+                raise RuntimeError(
+                    f"tiktoken blob {name} failed pin verification: got {actual_sha}, expected {expected_sha}"
+                )
+            fd, tmp_name = tempfile.mkstemp(prefix=f".{cache_key}.", dir=target_dir)
+            tmp_path = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "wb") as fh:
+                    fh.write(data)
+                os.replace(tmp_path, dest)
+            except BaseException:
+                tmp_path.unlink(missing_ok=True)
+                raise
+            for mirror_dir in (shared_dir, user_cache_dir):
+                if mirror_dir is not None:
+                    with contextlib.suppress(OSError):
+                        _atomic_copy_file(dest, mirror_dir / cache_key)
+            print(
+                f"live_posthog: tiktoken {name} downloaded & verified ({dest}, pin {expected_sha[:12]})",
+                file=sys.stderr,
+            )
+    return target_dir
+
+
 # ---------------------------------------------------------------------------
 # E2E Playwright & Granian worker sizing (PW=2 cap on <= 4 effective CPUs)
 # ---------------------------------------------------------------------------
@@ -2006,6 +2144,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_geoip = sub.add_parser("ensure-geoip")
     p_geoip.add_argument("--repo", default=".")
 
+    p_tiktoken = sub.add_parser("ensure-tiktoken")
+    p_tiktoken.add_argument("--repo", default=".")
+
     p_adopt = sub.add_parser("adopt-restored")
     p_adopt.add_argument("--snapshot-root", required=True)
     p_adopt.add_argument("--restored-root", default=None)
@@ -2122,6 +2263,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.cmd == "ensure-geoip":
         ensure_geoip(Path(args.repo).resolve())
+        return 0
+
+    if args.cmd == "ensure-tiktoken":
+        ensure_tiktoken(Path(args.repo).resolve())
         return 0
 
     if args.cmd == "adopt-restored":

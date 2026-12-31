@@ -95,8 +95,19 @@ site="http://localhost:$live_web_port"
 # `live_record` preserves `.enact/e2e` ahead of its boot shim.
 export PYTHONPATH="$root/.enact/e2e${PYTHONPATH:+:$PYTHONPATH}"
 LIVE_ASGI_APP="e2e_asgi:application"
+# Block non-loopback egress from all runtime app/service processes with instant
+# connection-refused failures (Board 358). Keep these proxy lines even though
+# `e2e_staticfiles_settings.py` sets `posthoganalytics.host`: direct clients such
+# as `posthog/ph_client.py::get_client` pass `https://us.i.posthog.com` explicitly
+# and rely on `requests` honoring HTTP(S)_PROXY. Applied strictly to `live_run`
+# and Playwright Node invocation (never `live_ensure_geoip` or `live_ensure_tiktoken`),
+# keeping loopback SeaweedFS and Playwright's `/api/setup_test/` working via `NO_PROXY`.
 live_run+=(E2E_TESTING=1 OPT_OUT_CAPTURE=0 CLOUD_DEPLOYMENT=E2E SITE_URL="$site" SECURE_COOKIES=0
-    EMAIL_HOST=email.test.posthog.net OBJECT_STORAGE_ENABLED=1
+    EMAIL_HOST=127.0.0.1 EMAIL_PORT=9 OBJECT_STORAGE_ENABLED=1
+    TIKTOKEN_CACHE_DIR="$root/.enact/state/tiktoken-cache"
+    HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9
+    http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9
+    NO_PROXY=127.0.0.1,localhost,::1 no_proxy=127.0.0.1,localhost,::1
     DJANGO_SETTINGS_MODULE=e2e_staticfiles_settings)
 # Django's capture_internal (a person property's edit and delete, ...) and capture_ai_internal
 # post to upstream's localhost:8010, compose's proxy in front of capture and capture-ai; here
@@ -132,17 +143,21 @@ live_start_async collectstatic bash -c '
     uv run --no-sync python manage.py collectstatic --noinput --link --ignore '.enact-*'
 collectstatic_pid="$LIVE_LAST_PID"
 
-# Overlap GeoIP validation/download, Kafka topic creation (including personhog topics in the
-# same AdminClient batch, avoiding 2 serial JVM kafka-topics.sh calls), and Postgres restore/migrations.
+# Overlap GeoIP validation/download, tiktoken cache warming, Kafka topic creation (including
+# personhog topics in the same AdminClient batch), and Postgres restore/migrations.
 phase1_t0=$SECONDS
 live_ensure_geoip "$root" &
 mmdb_pid=$!
+live_ensure_tiktoken "$root" &
+tiktoken_pid=$!
 live_topics --extra-topics "personhog_updates,personhog_changelog_relay_dlq" &
 topics_pid=$!
 live_migrate_pg
 mmdb_rc=0; wait "$mmdb_pid" || mmdb_rc=$?
+tiktoken_rc=0; wait "$tiktoken_pid" || tiktoken_rc=$?
 topics_rc=0; wait "$topics_pid" || topics_rc=$?
 [ "$mmdb_rc" -eq 0 ] || { echo "run_e2e_tests.sh: download-mmdb failed ($mmdb_rc)" >&2; exit "$mmdb_rc"; }
+[ "$tiktoken_rc" -eq 0 ] || { echo "run_e2e_tests.sh: ensure-tiktoken failed ($tiktoken_rc)" >&2; exit "$tiktoken_rc"; }
 [ "$topics_rc" -eq 0 ] || { echo "run_e2e_tests.sh: live_topics failed ($topics_rc)" >&2; exit "$topics_rc"; }
 e2e_phase_log "phase=phase1_done phase1_pg_topics_geoip=$(( SECONDS - phase1_t0 ))s"
 
@@ -304,7 +319,8 @@ for client in CONSUMER PRODUCER CDP_PRODUCER INGESTION_UPSTREAM_PRODUCER INGESTI
 done
 redis_port="${ENVE_SERVICE_REDIS_PORT:-6379}"
 ingestion_common_env=(
-    "${live_run[@]}" "${brokers[@]}" NODE_ENV=production NODE_OPTIONS=--max-old-space-size=512
+    "${live_run[@]}" "${brokers[@]}" NODE_ENV=production
+    NODE_OPTIONS="--max-old-space-size=512 --require $root/.enact/vitest/node_egress_guard.cjs"
     PERSONS_DATABASE_URL="$live_persons" BEHAVIORAL_COHORTS_DATABASE_URL="$live_database"
     CLICKHOUSE_HOST=127.0.0.1 CLICKHOUSE_SECURE=false CLICKHOUSE_VERIFY=false
     COOKIELESS_REDIS_HOST=127.0.0.1 COOKIELESS_REDIS_PORT="$redis_port"
@@ -446,9 +462,12 @@ e2e_run_batch() { # <workers> [spec...]
     # print exact repo-relative keys (`products/...`, `playwright/e2e/...`) instead of
     # `../products/...`, enabling strict receipt binding and pr_pass_reuse across all shards.
     (cd "$root" && CI=1 BASE_URL="$site" E2E_PROXY_URL="$proxy" PLAYWRIGHT_RETRIES=1 \
+        HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 \
+        http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 \
+        NO_PROXY=127.0.0.1,localhost,::1 no_proxy=127.0.0.1,localhost,::1 \
         PLAYWRIGHT_RESULTS_DIR="$results/run" \
         NODE_PATH="$root/.enact/e2e-frontend-shims/node_modules:$root/playwright/node_modules${NODE_PATH:+:$NODE_PATH}" \
-        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $root/.enact/vitest/node_env_preload.cjs" \
+        NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require $root/.enact/vitest/node_env_preload.cjs --require $root/.enact/vitest/node_egress_guard.cjs" \
         "$root/playwright/node_modules/.bin/playwright" test --config "$root/showcase/playwright.enact.config.ts" "$@" \
         ${reporters[@]+"${reporters[@]}"} --workers="$workers" --update-snapshots) || rc=$?
     if [ "$rc" -ne 0 ]; then
