@@ -637,6 +637,8 @@ with_templates {callback}
         self.assertIn("test_db_lock_path() {", db_text)
         self.assertNotIn("test_db_lock_path() {", lock_text)
         self.assertNotIn("_lock_key_segment() {", lock_text)
+        self.assertIn("template_key_lock_path() {", db_text)
+        self.assertNotIn("template_key_lock_path() {", lock_text)
 
     def test_standalone_snapshot_and_restore_use_same_lock_file_as_with_templates(self) -> None:
         cases = [
@@ -726,6 +728,191 @@ printf 'stub\\n' > "$out"
                         self.assertEqual(Path(fl[0][2]).name, Path(wt_lock).name)
                         if Path(wt_lock).is_absolute():
                             self.assertEqual(os.path.realpath(fl[0][2]), os.path.realpath(wt_lock))
+
+                        expected_mode = "x" if subcmd == "snapshot" else "s"
+                        self.assertGreaterEqual(len(fl), 2, f"expected fd 9 and fd 8 locks, got: {fl}")
+                        self.assertEqual(fl[1][0], 8, f"expected fd 8 lock second, got: {fl}")
+                        self.assertEqual(fl[1][1], expected_mode, f"expected mode {expected_mode}, got: {fl}")
+                        self.assertIn(f"locks/v3/{TEMPLATE_KEY}/publish.lock", fl[1][2])
+
+    def test_standalone_snapshot_waits_for_shared_publish_lock_and_restore_shares_it(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo, snap_root, bin_dir, log_dir = _setup_repo(tmp)
+            _seed_snapshot(snap_root)
+            (repo / "showcase" / "scripts" / "template_inputs.py").write_text(
+                f"""#!/usr/bin/env python3
+import json, sys
+sub = sys.argv[1]
+if sub == "key":
+    print("{TEMPLATE_KEY}")
+elif sub == "migrations":
+    print(json.dumps({{"format": 2, "seed_fingerprint": "s", "migrations": {{}}}}))
+else:
+    sys.exit(1)
+""",
+                encoding="utf-8",
+            )
+            dump_marker = tmp / "dump_started"
+            _write_file_exec(
+                bin_dir / "pg_dump",
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+: > "{dump_marker}"
+out=""
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-f" ]; then out="$2"; shift 2; else shift; fi
+done
+printf 'stub\\n' > "$out"
+""",
+            )
+            _write_file_exec(bin_dir / "pg_restore", "#!/usr/bin/env bash\nexit 0\n")
+
+            key_lock = snap_root / "locks" / "v3" / TEMPLATE_KEY / "publish.lock"
+            key_lock.parent.mkdir(parents=True, exist_ok=True)
+            holder_in = tmp / "holder_locked"
+            holder_rel = tmp / "holder_release"
+            holder_env = _base_env(bin_dir, snap_root, log_dir, "HOLDER")
+            holder = subprocess.Popen(
+                [
+                    "bash",
+                    "-c",
+                    f"""
+set -euo pipefail
+exec 8>>"{key_lock}"
+flock -s 8
+: > "{holder_in}"
+deadline=$((SECONDS + 8))
+while [ ! -f "{holder_rel}" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || exit 99
+    sleep 0.02
+done
+""",
+                ],
+                cwd=str(repo),
+                env=holder_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                _wait_for(holder_in.exists, desc="holder to acquire shared publish.lock")
+
+                # Standalone restore takes -s and runs immediately alongside another -s holder.
+                restore_env = _base_env(bin_dir, snap_root, log_dir, "CLI_RESTORE_SHARED")
+                restore_env.update({"PGHOST": "127.0.0.1", "PGPORT": "5433", "TEST_TEMPLATE_READY": "1"})
+                restore_proc = subprocess.run(
+                    ["bash", "showcase/scripts/test_databases.sh", "restore"],
+                    cwd=str(repo),
+                    env=restore_env,
+                    capture_output=True,
+                    text=True,
+                    timeout=5.0,
+                )
+                self.assertEqual(restore_proc.returncode, 0, f"restore stderr: {restore_proc.stderr}")
+                fl_r = _read_flock_events(log_dir, "CLI_RESTORE_SHARED")
+                self.assertGreaterEqual(len(fl_r), 2)
+                self.assertEqual((fl_r[0][0], fl_r[1][0], fl_r[1][1]), (9, 8, "s"))
+                self.assertIn(f"locks/v3/{TEMPLATE_KEY}/publish.lock", fl_r[1][2])
+
+                # Standalone snapshot takes -x and must wait until holder releases -s.
+                snap_env = _base_env(bin_dir, snap_root, log_dir, "CLI_SNAP_WAIT")
+                snap_env.update({"PGHOST": "127.0.0.1", "PGPORT": "5434", "TEST_TEMPLATE_READY": "1"})
+                snap_proc = subprocess.Popen(
+                    ["bash", "showcase/scripts/test_databases.sh", "snapshot"],
+                    cwd=str(repo),
+                    env=snap_env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                )
+                try:
+                    time.sleep(0.3)
+                    self.assertIsNone(snap_proc.poll(), "snapshot bypassed shared publish.lock")
+                    self.assertFalse(dump_marker.exists(), "pg_dump ran while shared publish.lock was held")
+                    holder_rel.touch()
+                    _, snap_err = snap_proc.communicate(timeout=TIMEOUT_SECONDS)
+                    _, holder_err = holder.communicate(timeout=TIMEOUT_SECONDS)
+                    self.assertEqual(snap_proc.returncode, 0, f"snapshot stderr: {snap_err}")
+                    self.assertEqual(holder.returncode, 0, f"holder stderr: {holder_err}")
+                    self.assertTrue(dump_marker.exists())
+                finally:
+                    _cleanup_proc(snap_proc)
+
+                fl_s = _read_flock_events(log_dir, "CLI_SNAP_WAIT")
+                self.assertGreaterEqual(len(fl_s), 2)
+                self.assertEqual((fl_s[0][0], fl_s[1][0], fl_s[1][1]), (9, 8, "x"))
+                self.assertIn(f"locks/v3/{TEMPLATE_KEY}/publish.lock", fl_s[1][2])
+            finally:
+                holder_rel.touch()
+                _cleanup_proc(holder)
+
+            # Second direction: standalone restore takes -s and must wait while publisher holds -x.
+            restore_marker = tmp / "restore_started"
+            _write_file_exec(
+                bin_dir / "pg_restore",
+                f"""#!/usr/bin/env bash
+set -euo pipefail
+: > "{restore_marker}"
+""",
+            )
+            pub_in = tmp / "pub_locked"
+            pub_rel = tmp / "pub_release"
+            pub_env = _base_env(bin_dir, snap_root, log_dir, "PUBLISHER")
+            pub = subprocess.Popen(
+                [
+                    "bash",
+                    "-c",
+                    f"""
+set -euo pipefail
+exec 8>>"{key_lock}"
+flock -x 8
+: > "{pub_in}"
+deadline=$((SECONDS + 8))
+while [ ! -f "{pub_rel}" ]; do
+    [ "$SECONDS" -lt "$deadline" ] || exit 99
+    sleep 0.02
+done
+""",
+                ],
+                cwd=str(repo),
+                env=pub_env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                _wait_for(pub_in.exists, desc="publisher to acquire exclusive publish.lock")
+                r_wait_env = _base_env(bin_dir, snap_root, log_dir, "CLI_RESTORE_WAIT")
+                r_wait_env.update({"PGHOST": "127.0.0.1", "PGPORT": "5435", "TEST_TEMPLATE_READY": "1"})
+                r_wait_proc = subprocess.Popen(
+                    ["bash", "showcase/scripts/test_databases.sh", "restore"],
+                    cwd=str(repo),
+                    env=r_wait_env,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                )
+                try:
+                    time.sleep(0.3)
+                    self.assertIsNone(r_wait_proc.poll(), "restore bypassed exclusive publish.lock")
+                    self.assertFalse(restore_marker.exists(), "pg_restore ran while exclusive publish.lock was held")
+                    pub_rel.touch()
+                    _, r_err = r_wait_proc.communicate(timeout=TIMEOUT_SECONDS)
+                    _, pub_err = pub.communicate(timeout=TIMEOUT_SECONDS)
+                    self.assertEqual(r_wait_proc.returncode, 0, f"restore stderr: {r_err}")
+                    self.assertEqual(pub.returncode, 0, f"publisher stderr: {pub_err}")
+                    self.assertTrue(restore_marker.exists())
+                finally:
+                    _cleanup_proc(r_wait_proc)
+
+                fl_rw = _read_flock_events(log_dir, "CLI_RESTORE_WAIT")
+                self.assertGreaterEqual(len(fl_rw), 2)
+                self.assertEqual((fl_rw[0][0], fl_rw[1][0], fl_rw[1][1]), (9, 8, "s"))
+                self.assertIn(f"locks/v3/{TEMPLATE_KEY}/publish.lock", fl_rw[1][2])
+            finally:
+                pub_rel.touch()
+                _cleanup_proc(pub)
 
 
 if __name__ == "__main__":

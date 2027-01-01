@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -328,6 +329,31 @@ class BaseTopUpRaceTest(unittest.TestCase):
                 ["postgres.dump=copied-payload", "persons.dump=copied-payload"],
             )
             self.assertEqual(list((snap_root / "tmp").glob("base-copy.*")), [])
+
+    def test_prunes_stale_base_copy_dirs_and_keeps_recent_ones(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d)
+            repo, snap_root, bin_dir, log_dir = _setup_repo(tmp)
+            gen1 = _seed_gen(snap_root, KEY_A, GEN_1, b"gen1-payload\n")
+
+            tmp_root = snap_root / "tmp"
+            tmp_root.mkdir(parents=True, exist_ok=True)
+            stale_dir = tmp_root / "base-copy.stale123"
+            stale_dir.mkdir()
+            (stale_dir / "postgres.dump").write_bytes(b"old")
+            old_ts = time.time() - (2 * 86400)
+            os.utime(stale_dir, (old_ts, old_ts))
+
+            fresh_dir = tmp_root / "base-copy.fresh456"
+            fresh_dir.mkdir()
+            (fresh_dir / "postgres.dump").write_bytes(b"active")
+
+            proc = _run_bootstrap(repo, snap_root, bin_dir, log_dir, [str(gen1)])
+            self.assertEqual(proc.returncode, 0, f"stderr: {proc.stderr}")
+
+            self.assertFalse(stale_dir.exists(), "stale base-copy.* (>1 day) should be pruned")
+            self.assertTrue(fresh_dir.exists(), "fresh base-copy.* (<1 day) must not be pruned")
+            self.assertEqual(sorted(p.name for p in tmp_root.glob("base-copy.*")), ["base-copy.fresh456"])
 
 
 if __name__ == "__main__":

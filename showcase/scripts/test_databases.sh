@@ -43,6 +43,10 @@ test_db_lock_path() {
     printf '.enact/state/test-databases/pg-%s-%s.lock\n' "$pg_host" "$pg_port"
 }
 
+template_key_lock_path() {
+    printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
+}
+
 TEMPLATE_DB="test_posthog"
 TEMPLATE_PERSONS_DB="test_posthog_persons"
 # A cheap database-backed test whose session setup creates and migrates the
@@ -350,6 +354,8 @@ _restore_base_from_private_copy() ( # <base_gen_dir>
     local base="$1" private_root private_dir fname base_format expected actual
     private_root="$SNAPSHOT_ROOT/tmp"
     if mkdir -p "$private_root" 2>/dev/null; then
+        # Best-effort prune of abandoned base-copy dirs older than 1 day (leaves active runs intact).
+        find "$private_root" -maxdepth 1 -type d -name 'base-copy.*' -mtime +0 -exec rm -rf -- {} + 2>/dev/null || true
         private_dir=$(mktemp -d "$private_root/base-copy.XXXXXXXX") || return 2
     else
         private_dir=$(mktemp -d) || return 2
@@ -719,15 +725,17 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
     mkdir -p "$(dirname "$db_lock")" || exit 1
     exec 9>>"$db_lock"
     flock 9 || exit 1
-    mkdir -p "$SNAPSHOT_ROOT" || exit 1
-    exec 8>>"$SNAPSHOT_ROOT/templates.lock"
-    flock 8 || exit 1
     configure_template_cache || exit 1
+    key_lock=$(template_key_lock_path) || exit 1
+    mkdir -p "$(dirname "$key_lock")" || exit 1
+    exec 8>>"$key_lock"
     case "$1" in
         snapshot)
+            flock -x 8 || exit 1
             dump_snapshots
             ;;
         restore)
+            flock -s 8 || exit 1
             restore_from_snapshots
             ;;
     esac

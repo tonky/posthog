@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Per-key publish.lock / flock -s shared-read lock split for PostHog v3
-# database templates, wired outside test_databases.sh so test_databases.sh
-# stays byte-identical and existing pg-template keys (v3) do not invalidate.
+# database templates.
 #
 # Source this file immediately AFTER test_databases.sh (which defines
-# test_db_lock_path()). It overrides with_templates() to replace the coarse
-# global exclusive lock ($SNAPSHOT_ROOT/templates.lock) with:
+# test_db_lock_path() and template_key_lock_path()). It overrides
+# with_templates() to replace the coarse global exclusive lock
+# ($SNAPSHOT_ROOT/templates.lock) with:
 #   1. Per-Postgres-instance exclusive lock (resolved by test_db_lock_path()
 #      from canonical PGHOST + PGPORT, or verbatim ENACT_TEST_DB_LOCK, fd 9)
 #      protecting that server instance's template databases.
@@ -29,10 +29,6 @@
 #          files and never block each other.
 #        - fd 8 is closed immediately after snapshot restore/publish (or after
 #          dump_snapshots completes), before clone callbacks run.
-
-template_key_lock_path() {
-    printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
-}
 
 # Atomically seed `<dest_dir>` from repo-relative `.enact/state/pg-templates/v3/<key>`
 # materialized by `test_db:template`. Never touches `live-v1/` or `ch-v1/`.
