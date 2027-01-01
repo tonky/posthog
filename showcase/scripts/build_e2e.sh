@@ -14,22 +14,31 @@ if [ ! -f common/hogvm/typescript/dist/.enact-build-key ] && [ -f .enact/state/l
     cp -a .enact/state/live-bin/e2e/hogvm-ts-dist/. common/hogvm/typescript/dist/
 fi
 showcase/scripts/build_hogvm.sh
-showcase/scripts/build_replay_headless.sh
+if [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" != "1" ]; then
+    showcase/scripts/build_replay_headless.sh
+fi
 
 # Fail closed if the restored stamp is present without its required built outputs.
 if [ -f nodejs/dist/.enact-build-key ]; then
-    for out in \
-        nodejs/dist/index.js \
-        common/replay-headless/dist/player.html \
-        common/replay-headless/dist/protocol.js \
-        rust/replay-anonymizer-node/dist/index.js \
-        rust/replay-anonymizer-node/index.node \
-        rust/common/hogvm/node/index.node; do
+    _e2e_required_outs=(
+        nodejs/dist/index.js
+        rust/replay-anonymizer-node/dist/index.js
+        rust/replay-anonymizer-node/index.node
+        rust/common/hogvm/node/index.node
+    )
+    if [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" != "1" ]; then
+        _e2e_required_outs+=(
+            common/replay-headless/dist/player.html
+            common/replay-headless/dist/protocol.js
+        )
+    fi
+    for out in "${_e2e_required_outs[@]}"; do
         if [ ! -e "$out" ]; then
             rm -f nodejs/dist/.enact-build-key
             break
         fi
     done
+    unset _e2e_required_outs
 fi
 
 # Inputs match `_liveIngestionNode` + `_buildOnceKey` in `.enact/components.cue` so
@@ -39,6 +48,8 @@ fi
 # skipped completely on an exact verified hit.
 if [ -f showcase/scripts/native_addon_cache.py ]; then
     e2e_nodejs_cmd=(bash -c 'python3 showcase/scripts/native_addon_cache.py ensure && pnpm --filter=@posthog/nodejs build')
+elif [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
+    e2e_nodejs_cmd=(bash -c 'bin/turbo --filter=@posthog/nodejs... --filter=!@posthog/replay-headless --only build --force')
 else
     e2e_nodejs_cmd=(bash -c 'bin/turbo --filter=@posthog/nodejs build --force && rm -f common/replay-headless/dist/.enact-build-key && showcase/scripts/build_replay_headless.sh')
 fi

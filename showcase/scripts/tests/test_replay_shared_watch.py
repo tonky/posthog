@@ -25,6 +25,7 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
         replay_cue = (ENACT_DIR / "comp_nodejs_replay.cue").read_text(encoding="utf-8")
         base_cue = (ENACT_DIR / "comp_nodejs_base.cue").read_text(encoding="utf-8")
         e2e_cue = (ENACT_DIR / "comp_e2e.cue").read_text(encoding="utf-8")
+        rh_cue = (ENACT_DIR / "comp_replay_headless.cue").read_text(encoding="utf-8")
 
         self.assertIn(
             'depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons", "replay_shared"]',
@@ -33,7 +34,24 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
         self.assertIn('"common/replay-headless/**"', replay_cue)
         self.assertIn('"showcase/scripts/build_replay_headless.sh"', replay_cue)
         self.assertNotIn('"common/replay-headless/**"', base_cue)
-        self.assertGreaterEqual(e2e_cue.count('"showcase/scripts/build_replay_headless.sh"'), 2)
+
+        # Sole-writer split: replay_headless:build owns common/replay-headless/dist with no nodejs/rust inputs.
+        self.assertIn('"common/replay-headless/dist"', rh_cue)
+        self.assertIn('"common/replay-headless/dist/.enact-build-key"', rh_cue)
+        self.assertIn('"common/replay-headless/**"', rh_cue)
+        self.assertIn('"common/replay-shared/**"', rh_cue)
+        self.assertIn('"showcase/scripts/build_replay_headless.sh"', rh_cue)
+        self.assertIn('"showcase/scripts/build_once.sh"', rh_cue)
+        self.assertNotIn("nodejs/src", rh_cue)
+        self.assertNotIn("rust/", rh_cue)
+
+        e2e_node_paths = e2e_cue.split("let _e2eNodePaths =", 1)[1].split("let _e2eRustBins =", 1)[0]
+        self.assertNotIn("common/replay-headless", e2e_node_paths)
+        e2e_build_outputs = e2e_cue.split('"e2e_build":', 1)[1].split("tasks:", 1)[0]
+        self.assertNotIn('"common/replay-headless/dist"', e2e_build_outputs)
+        self.assertNotIn('"showcase/scripts/build_replay_headless.sh"', e2e_build_outputs)
+        self.assertIn('ENACT_REPLAY_HEADLESS_MANAGED: "1"', e2e_cue)
+        self.assertIn('"replay_headless:build"', e2e_cue)
 
     def test_non_replay_components_skip_replay_headless_build(self) -> None:
         text = RUN_NODEJS.read_text(encoding="utf-8")
@@ -56,6 +74,8 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             self.assertNotIn("--filter=@posthog/replay-headless", caller_text, caller)
 
         build_e2e_text = BUILD_E2E.read_text(encoding="utf-8")
+        self.assertIn('ENACT_REPLAY_HEADLESS_MANAGED:-0', build_e2e_text)
+        self.assertIn("--filter=!@posthog/replay-headless --only build --force", build_e2e_text)
         self.assertLess(
             build_e2e_text.index("showcase/scripts/build_replay_headless.sh"),
             build_e2e_text.index("showcase/scripts/build_once.sh e2e-nodejs-build"),
@@ -205,6 +225,61 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             self.assertIn("e2e-nodejs-build HIT", res.stdout)
             self.assertEqual(len((root / "turbo-nodejs.count").read_text().splitlines()), 1)
             self.assertEqual(player.read_text(encoding="utf-8"), "PLAYER:STATE_A")
+
+    def test_build_e2e_skips_replay_headless_when_managed(self) -> None:
+        for with_addon_cache in (True, False):
+            with self.subTest(with_addon_cache=with_addon_cache), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                scripts = root / "showcase" / "scripts"
+                scripts.mkdir(parents=True)
+                shutil.copy2(BUILD_E2E, scripts / "build_e2e.sh")
+                _write_exec(
+                    scripts / "build_replay_headless.sh",
+                    "#!/usr/bin/env bash\necho SHOULD_NOT_BUILD_REPLAY_HEADLESS >&2\nexit 99\n",
+                )
+                _write_exec(scripts / "build_hogvm.sh", "#!/usr/bin/env bash\nexit 0\n")
+                _write_exec(scripts / "build_plugin_transpiler.sh", "#!/usr/bin/env bash\nexit 0\n")
+                _write_exec(scripts / "exclusive.sh", '#!/usr/bin/env bash\nshift\nexec "$@"\n')
+                _write_exec(
+                    scripts / "build_once.sh",
+                    "#!/usr/bin/env python3\n"
+                    "import subprocess, sys\n"
+                    "sep = sys.argv.index('--')\n"
+                    "subprocess.run(sys.argv[sep+1:], check=True)\n",
+                )
+                if with_addon_cache:
+                    _write_exec(
+                        scripts / "native_addon_cache.py",
+                        "#!/usr/bin/env python3\nraise SystemExit(0)\n",
+                    )
+                fake_bin = root / "fake-bin"
+                _write_exec(fake_bin / "pnpm", "#!/usr/bin/env bash\nexit 0\n")
+                turbo_log = root / "turbo.log"
+                _write_exec(
+                    root / "bin" / "turbo",
+                    f"#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> {str(turbo_log)!r}\n",
+                )
+                stamp = root / "common" / "replay-headless" / "dist" / ".enact-build-key"
+                stamp.parent.mkdir(parents=True)
+                stamp.write_text("MANAGED_KEY\n", encoding="utf-8")
+
+                env = os.environ.copy()
+                env["PATH"] = f"{fake_bin}:{env['PATH']}"
+                env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
+                res = subprocess.run(
+                    ["bash", "showcase/scripts/build_e2e.sh"],
+                    cwd=root,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(stamp.read_text(encoding="utf-8"), "MANAGED_KEY\n")
+                if not with_addon_cache:
+                    args = turbo_log.read_text(encoding="utf-8").strip()
+                    self.assertIn("--filter=!@posthog/replay-headless", args)
+                    self.assertIn("--only", args)
+                    self.assertIn("--force", args)
 
     def test_nodejs_base_and_cdp_build_phase_skips_replay_headless_in_reduced_checkout(self) -> None:
         lines = RUN_NODEJS.read_text(encoding="utf-8").splitlines()
