@@ -75,6 +75,12 @@ pipeline: tests_not_run: [
 		]
 	},
 	{
+		reason: "stdlib unittest for CI wrapper .enact/session_replay/run_session_replay_pytest.py; no pipeline job runs it"
+		tests: [
+			".enact/session_replay/test_run_session_replay_pytest.py",
+		]
+	},
+	{
 		reason: "modules named like tests"
 		tests: [
 			"products/experiments/stats/bayesian/tests.py",
