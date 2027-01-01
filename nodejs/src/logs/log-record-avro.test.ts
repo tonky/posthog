@@ -23,7 +23,7 @@ import {
 } from './log-record-avro'
 import { MAX_LOG_RECORD_BYTES, logRecordSizeBytes } from './log-record-size'
 
-const LOG_RECORD_SCHEMA = avro.parse(`{
+const LOG_RECORD_SCHEMA = avro.parse(JSON.parse(`{
 "type": "record",
 "name": "LogRecord",
 "doc": "Schema for a structured log or trace event.",
@@ -116,7 +116,7 @@ const LOG_RECORD_SCHEMA = avro.parse(`{
     "doc": "Logical content size of the row (sum of byte lengths of string/map fields). Used by drop-rule accounting; does not include fixed-width numeric or timestamp fields."
     }
 ]
-}`)
+}`))
 
 const createRecord = (overrides: Partial<LogRecord> = {}): LogRecord => ({
     uuid: null,
