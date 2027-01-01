@@ -904,26 +904,103 @@ PY
 }
 
 # Acquire a non-blocking process-lifetime flock on <lock_path> (works on both macOS and Linux
-# without relying on GNU flock(1)). When acquired, marks <acquired_marker>, clears O_CLOEXEC
-# on the lock fd, and execs <cmd...> directly so the kernel keeps LOCK_EX held across <cmd>
-# and any surviving child/descendant (no wrapper process, no signal-forwarding race).
-# When busy, closes the fd, leaves <acquired_marker> absent, and exits 0 so the fallback
-# `enve run` never inherits the lock fd or collides on exit codes.
+# without relying on GNU flock(1)) and durably claim <current_gen> in the sibling
+# <lock_base>.primary.gen sidecar before executing <cmd...>.
+# When acquired and claimed, marks <acquired_marker>, clears O_CLOEXEC on the lock fd, and
+# execs <cmd...> directly so the kernel keeps LOCK_EX held across <cmd> and any surviving
+# child/descendant (no wrapper process, no signal-forwarding race).
+# The .primary.gen claim is never cleared on exit, error, or signal, so each service
+# generation enters the primary stack at most once.
+# When busy, invalid, already claimed, or unreadable/corrupt, closes the fd, leaves
+# <acquired_marker> absent, and exits 0 so the fallback `enve run` never inherits the lock
+# fd or collides on exit codes.
 try_run_with_primary_lock() {
     local lock_path="$1"
     local acquired_marker="$2"
-    shift 2
+    local current_gen="$3"
+    shift 3
     mkdir -p "$(dirname "$lock_path")"
-    python3 - "$lock_path" "$acquired_marker" "$@" <<'PY'
-import fcntl, os, sys
-lock_path, marker = sys.argv[1], sys.argv[2]
-cmd = sys.argv[3:]
+    python3 - "$lock_path" "$acquired_marker" "$current_gen" "$@" <<'PY'
+import errno, fcntl, os, re, sys, tempfile
+
+GEN_RE = re.compile(r"[A-Za-z0-9._:-]+")
+
+lock_path, marker, current_gen = sys.argv[1], sys.argv[2], sys.argv[3]
+cmd = sys.argv[4:]
+if lock_path.endswith(".primary.lock"):
+    claim_path = lock_path[: -len(".primary.lock")] + ".primary.gen"
+else:
+    claim_path = lock_path + ".gen"
+
 fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
 try:
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
 except BlockingIOError:
     os.close(fd)
     sys.exit(0)
+
+def fail_closed() -> None:
+    os.close(fd)
+    sys.exit(0)
+
+if not GEN_RE.fullmatch(current_gen):
+    fail_closed()
+
+claimed = None
+try:
+    with open(claim_path, "rb") as cf:
+        raw = cf.read()
+    text = raw.decode("utf-8")
+    if text.endswith("\n"):
+        text = text[:-1]
+    if not GEN_RE.fullmatch(text):
+        fail_closed()
+    claimed = text
+except FileNotFoundError:
+    claimed = None
+except (OSError, UnicodeDecodeError):
+    fail_closed()
+
+if claimed == current_gen:
+    fail_closed()
+
+parent_dir = os.path.dirname(claim_path) or "."
+tmp_fd = None
+tmp_path = None
+try:
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix=".primary.gen.tmp.", dir=parent_dir)
+    payload = (current_gen + "\n").encode("utf-8")
+    view = memoryview(payload)
+    written = 0
+    while written < len(payload):
+        n = os.write(tmp_fd, view[written:])
+        if n <= 0:
+            raise OSError(errno.EIO, "short write")
+        written += n
+    os.fsync(tmp_fd)
+    os.close(tmp_fd)
+    tmp_fd = None
+    os.replace(tmp_path, claim_path)
+    tmp_path = None
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    dir_fd = os.open(parent_dir, dir_flags)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+except OSError:
+    if tmp_fd is not None:
+        try:
+            os.close(tmp_fd)
+        except OSError:
+            pass
+    if tmp_path is not None:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+    fail_closed()
+
 # Move lock fd out of low fds (especially 3/4 used for nested service log redirection).
 hi = fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 64)
 os.close(fd)
@@ -935,19 +1012,20 @@ PY
 }
 
 # Reuse enact's already-booted service stack when available (always true on single-job CI
-# containers, and for the first concurrent Node shard locally). A non-blocking process-lifetime
-# flock scoped by (ENVE_INSTANCE, env_dir) ensures distinct env_dirs (e.g. nodejs vs
-# nodejs-dynamodb) do not contend, live holders (and their surviving children) cannot be
-# displaced, and dead/crashed holders release automatically; a second concurrent shard falls
-# back to its own isolated nested enve service instance instead of colliding on posthog_test /
-# test_cyclotron_node / Kafka group1.
-if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
+# containers, and for the first consumer of a given ENACT_SERVICE_GENERATION locally). A
+# non-blocking process-lifetime flock scoped by (ENVE_INSTANCE, env_dir) paired with a durable
+# .primary.gen sidecar ensures distinct env_dirs (e.g. nodejs vs nodejs-dynamodb) do not
+# contend, live holders (and their surviving children) cannot be displaced, each generation
+# is claimed at most once (even after exit or SIGKILL), and subsequent or concurrent shards
+# fall back to their own isolated nested enve service instance instead of colliding on
+# posthog_test / test_cyclotron_node / Kafka group1.
+if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${ENACT_SERVICE_GENERATION:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
     lock_env_file="$(resolve_env_file)"
     primary_lock="$(primary_lock_path "$PWD/.enact/state/nodejs" "$ENVE_INSTANCE" "$lock_env_file")"
     acquired_marker="$(mktemp)"
     rm -f "$acquired_marker"
     status=0
-    try_run_with_primary_lock "$primary_lock" "$acquired_marker" \
+    try_run_with_primary_lock "$primary_lock" "$acquired_marker" "$ENACT_SERVICE_GENERATION" \
         env NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
         bash -c 'echo "[$1] reusing enact service instance $2 (0s nested service boot)" >&2; shift 2; exec bash showcase/scripts/run_nodejs_tests.sh "$@"' _ "$shard" "$ENVE_INSTANCE" "$@" || status=$?
     if [ -f "$acquired_marker" ]; then
