@@ -53,6 +53,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "hogvm:build"]
+			parallel_safe: true
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/logs nodejs/tests/logs' @{targets_file}"

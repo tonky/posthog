@@ -74,6 +74,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build", "replay_headless:build"]
+			parallel_safe: true
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/session-replay nodejs/src/ingestion/pipelines/sessionreplay nodejs/tests/session-replay nodejs/tests/ingestion/pipelines/sessionreplay nodejs/src/common/utils/request-http2.test.ts' @{targets_file}"
