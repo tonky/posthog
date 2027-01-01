@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'crypto'
+import net from 'net'
 import supertest from 'supertest'
 import type { Application, Request, Response } from 'ultimate-express'
 import { brotliCompressSync, deflateSync, gzipSync } from 'zlib'
@@ -13,11 +14,171 @@ import { compressTwoPartsApart, compressWithoutEnding } from '~/tests/helpers/co
 import { waitForExpect } from '~/tests/helpers/expectations'
 import { RedisPool } from '~/types'
 
+const UPLOAD_CHUNK_SIZE = 2 * 1024
+const SOCKET_TIMEOUT_MS = 5000
+
+const parseHttpStatusCodes = (raw: string): number[] =>
+    Array.from(raw.matchAll(/HTTP\/1\.[01] (\d{3})/g), (match) => Number(match[1]))
+
+const hasCompleteChunkedBody = (body: Buffer): boolean => {
+    let offset = 0
+    while (offset < body.length) {
+        const lineEnd = body.indexOf('\r\n', offset)
+        if (lineEnd === -1) {
+            return false
+        }
+        const sizeToken = body.subarray(offset, lineEnd).toString('latin1').split(';', 1)[0].trim()
+        if (!/^[0-9a-f]+$/i.test(sizeToken)) {
+            return false
+        }
+        const chunkSize = parseInt(sizeToken, 16)
+        offset = lineEnd + 2
+        if (chunkSize === 0) {
+            return (
+                body.subarray(offset, offset + 2).equals(Buffer.from('\r\n')) || body.indexOf('\r\n\r\n', offset) !== -1
+            )
+        }
+        if (offset + chunkSize + 2 > body.length) {
+            return false
+        }
+        if (body[offset + chunkSize] !== 0x0d || body[offset + chunkSize + 1] !== 0x0a) {
+            return false
+        }
+        offset += chunkSize + 2
+    }
+    return false
+}
+
+const hasCompleteHttpResponse = (buf: Buffer): boolean => {
+    const headerEnd = buf.indexOf('\r\n\r\n')
+    if (headerEnd === -1) {
+        return false
+    }
+    const headers = buf.subarray(0, headerEnd).toString('latin1')
+    const body = buf.subarray(headerEnd + 4)
+    const contentLengthMatch = headers.match(/^content-length:\s*(\d+)\s*$/im)
+    if (contentLengthMatch) {
+        return body.length >= Number(contentLengthMatch[1])
+    }
+    const transferEncodingMatch = headers.match(/^transfer-encoding:\s*([^\r\n]+)$/im)
+    if (transferEncodingMatch && /\bchunked\b/i.test(transferEncodingMatch[1])) {
+        return hasCompleteChunkedBody(body)
+    }
+    return false
+}
+
+const isComplete413Response = (buf: Buffer): boolean => {
+    if (!hasCompleteHttpResponse(buf)) {
+        return false
+    }
+    const statusCodes = parseHttpStatusCodes(buf.toString('latin1'))
+    return statusCodes.length >= 1 && statusCodes[0] === 413
+}
+
+const isResetError = (err: unknown): boolean => {
+    const code = (err as NodeJS.ErrnoException | undefined)?.code
+    return code === 'EPIPE' || code === 'ECONNRESET'
+}
+
+const encodeChunked = (body: Buffer, chunkSize: number): Buffer => {
+    const parts: Buffer[] = []
+    for (let offset = 0; offset < body.length; offset += chunkSize) {
+        const chunk = body.subarray(offset, offset + chunkSize)
+        parts.push(Buffer.from(`${chunk.length.toString(16)}\r\n`, 'latin1'), chunk, Buffer.from('\r\n', 'latin1'))
+    }
+    parts.push(Buffer.from('0\r\n\r\n', 'latin1'))
+    return Buffer.concat(parts)
+}
+
+// Send Transfer-Encoding: chunked without Content-Length so ultimate-express takes
+// its streaming onData / inflate / stopped-guard paths instead of its Content-Length shortcut.
+const postChunkedOverRawSocket = (
+    port: number,
+    path: string,
+    headers: Record<string, string>,
+    body: Buffer
+): Promise<{ statusCodes: number[]; raw: string }> =>
+    new Promise((resolve, reject) => {
+        const socket = net.connect(port, '127.0.0.1')
+        let received: Buffer = Buffer.alloc(0)
+        let settled = false
+
+        const fail = (err: Error) => {
+            if (settled) {
+                return
+            }
+            settled = true
+            clearTimeout(overallTimer)
+            socket.destroy()
+            reject(err)
+        }
+
+        const finish = () => {
+            if (settled) {
+                return
+            }
+            settled = true
+            clearTimeout(overallTimer)
+            const raw = received.toString('latin1')
+            if (!hasCompleteHttpResponse(received)) {
+                socket.destroy()
+                reject(
+                    new Error(
+                        `Socket closed before complete HTTP response was received (bytes=${received.length}): ${raw}`
+                    )
+                )
+                return
+            }
+            socket.destroy()
+            resolve({ statusCodes: parseHttpStatusCodes(raw), raw })
+        }
+
+        const overallTimer = setTimeout(() => {
+            fail(new Error(`Timed out waiting for chunked upload response (bytes=${received.length})`))
+        }, SOCKET_TIMEOUT_MS)
+
+        const handleError = (err: Error) => {
+            if (isResetError(err) && isComplete413Response(received)) {
+                return
+            }
+            fail(err)
+        }
+
+        socket.on('data', (chunk) => {
+            received = Buffer.concat([received, chunk])
+        })
+        socket.on('error', handleError)
+        socket.on('close', finish)
+        socket.on('connect', () => {
+            const requestHeaders = Object.entries({
+                Host: `127.0.0.1:${port}`,
+                'Content-Type': 'application/json',
+                'Transfer-Encoding': 'chunked',
+                Connection: 'close',
+                ...headers,
+            })
+                .filter(([key]) => key.toLowerCase() !== 'content-length')
+                .map(([key, value]) => `${key}: ${value}`)
+                .join('\r\n')
+            const payload = Buffer.concat([
+                Buffer.from(`POST ${path} HTTP/1.1\r\n${requestHeaders}\r\n\r\n`, 'latin1'),
+                encodeChunked(body, UPLOAD_CHUNK_SIZE),
+            ])
+            socket.write(payload, (err) => {
+                if (err) {
+                    handleError(err)
+                }
+            })
+            socket.end()
+        })
+    })
+
 describe('setupExpressApp JSON body limit', () => {
     let app: Application
     let server: ReturnType<Application['listen']>
+    let port: number
 
-    beforeAll(() => {
+    beforeAll(async () => {
         app = setupExpressApp({ jsonBodyLimit: '1kb', readOnlyPathPrefixes: ['/read-only/'] })
         app.post('/echo', (req: Request, res: Response) => {
             res.status(200).json({ ok: true })
@@ -25,7 +186,11 @@ describe('setupExpressApp JSON body limit', () => {
         app.post('/body', (req: ModifiedRequest, res: Response) => {
             res.status(200).json({ parsed: req.body, raw: req.rawBody })
         })
-        server = app.listen(0, () => {})
+        port = await new Promise<number>((resolve) => {
+            server = app.listen(0, () => {
+                resolve((app as unknown as { address: () => { port: number } }).address().port)
+            })
+        })
     })
 
     afterAll(() => {
@@ -48,28 +213,23 @@ describe('setupExpressApp JSON body limit', () => {
     })
 
     const checkFailedGzip = (): Buffer => {
-        const body = gzipSync(JSON.stringify({ data: randomBytes(3 * 1024 * 1024).toString('base64') }))
+        // Exceed zlib's 16 KB output chunk so maxOutputLength trips (413) before the corrupted trailer (400).
+        const body = gzipSync(JSON.stringify({ data: 'x'.repeat(64 * 1024) }))
         body[body.length - 1] ^= 0xff
         return body
     }
 
     it.each([
-        ['a JSON body', {}, () => Buffer.from(JSON.stringify({ data: 'x'.repeat(2 * 1024 * 1024) }))],
+        ['a JSON body', {}, () => Buffer.from(JSON.stringify({ data: 'x'.repeat(8 * 1024) }))],
         ['a gzip JSON body that fails its check', { 'Content-Encoding': 'gzip' }, checkFailedGzip],
     ] as const)(
         'answers %s over the limit, sent in chunks, with one 413, and keeps serving',
         async (_case, headers, makeBody) => {
             const body = makeBody()
-            const upload = supertest(app)
-                .post('/echo')
-                .set({ 'Content-Type': 'application/json', ...headers })
-            for (let offset = 0; offset < body.length; offset += 64 * 1024) {
-                upload.write(body.subarray(offset, offset + 64 * 1024))
-            }
-            const oversized = await upload
+            const oversized = await postChunkedOverRawSocket(port, '/echo', headers, body)
             const next = await supertest(app).post('/echo').send({ data: 'x' })
 
-            expect({ oversized: oversized.status, next: next.status }).toEqual({ oversized: 413, next: 200 })
+            expect({ oversized: oversized.statusCodes, next: next.status }).toEqual({ oversized: [413], next: 200 })
         }
     )
 
