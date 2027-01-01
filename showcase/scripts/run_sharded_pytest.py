@@ -497,13 +497,40 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
-    dist_dir = root / "frontend" / "dist"
+PYTEST_FRONTEND_DIST_REL = Path(".enact/state/pytest-frontend-dist")
+PYTEST_PLACEHOLDER_HTML_PAGES: tuple[str, ...] = ("index", "layout", "exporter")
+PYTEST_PLACEHOLDER_DIST_SETTINGS = "pytest_placeholder_dist_settings"
+
+
+def resolve_placeholder_frontend_dist(root: Path, env: Mapping[str, str]) -> Path:
+    configured = env.get("ENACT_PYTEST_FRONTEND_DIST", "").strip()
+    return Path(configured) if configured else root / PYTEST_FRONTEND_DIST_REL
+
+
+def ensure_placeholder_frontend_dist(root: Path, env: Mapping[str, str] | None = None) -> Path:
+    dist_dir = resolve_placeholder_frontend_dist(root, env or {})
     dist_dir.mkdir(parents=True, exist_ok=True)
-    for page in ("index", "layout", "exporter"):
+    for page in PYTEST_PLACEHOLDER_HTML_PAGES:
         stub = dist_dir / f"{page}.html"
         if not stub.exists():
             stub.touch()
+    manifest = dist_dir / "stable-chunks-manifest.json"
+    if manifest.exists():
+        manifest.unlink(missing_ok=True)
+    return dist_dir
+
+
+def configure_placeholder_dist_env(root: Path, env: dict[str, str]) -> Path:
+    dist_dir = resolve_placeholder_frontend_dist(root, env)
+    env["ENACT_PYTEST_FRONTEND_DIST"] = str(dist_dir)
+    current_settings = env.get("DJANGO_SETTINGS_MODULE", "").strip()
+    if current_settings in ("", "posthog.settings", PYTEST_PLACEHOLDER_DIST_SETTINGS):
+        env["DJANGO_SETTINGS_MODULE"] = PYTEST_PLACEHOLDER_DIST_SETTINGS
+    return dist_dir
+
+
+def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
+    ensure_placeholder_frontend_dist(root, env)
 
     mmdb = root / "share" / "GeoLite2-City.mmdb"
     mmdb_meta = root / "share" / "GeoLite2-City.json"
@@ -1869,6 +1896,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     shard = env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1"
     env["PYTHONPATH"] = build_pythonpath(root, env)
+    configure_placeholder_dist_env(root, env)
     env["POSTHOG_REPO_ROOT"] = str(root)
     env.setdefault("ENACT_REPLAY_RESULTS", str(root / ".enact" / "state" / "pytest"))
 
