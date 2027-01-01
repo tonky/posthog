@@ -1514,6 +1514,32 @@ def _partition_args_for_parallel_workers(
     return buckets
 
 
+def _timings_filename(shard: int | str, group: str = "", run_id: str = "") -> str:
+    """Return the timings JSON filename, scoped by `run_id` when present to avoid concurrent clobbering."""
+    name = f"shard-{shard}" + (f"-{group}" if group else "")
+    safe_run_id = re.sub(r"[^A-Za-z0-9_-]+", "_", run_id).strip("_-") if run_id else ""
+    if safe_run_id:
+        return f"timings-{name}-{safe_run_id}.json"
+    return f"timings-{name}.json"
+
+
+def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
+    results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
+    if not results_dir:
+        return None
+    try:
+        shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
+    except ValueError:
+        shard_num = 1
+    timings_name = _timings_filename(shard_num, group, run_env.get("ENACT_TIMINGS_RUN_ID", ""))
+    tpath = Path(results_dir) / timings_name
+    try:
+        tpath.unlink()
+    except OSError:
+        pass
+    return tpath
+
+
 def execute_planned_runs(
     runs: Sequence[PlannedRun],
     *,
@@ -1546,22 +1572,6 @@ def execute_planned_runs(
                 check=False,
             ).returncode
 
-    def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
-        results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
-        if not results_dir:
-            return None
-        try:
-            shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
-        except ValueError:
-            shard_num = 1
-        timings_name = f"timings-shard-{shard_num}" + (f"-{group}" if group else "") + ".json"
-        tpath = Path(results_dir) / timings_name
-        try:
-            tpath.unlink()
-        except OSError:
-            pass
-        return tpath
-
     runner = run_cmd_fn or _default_run_cmd
     overall = 0
     emitted_early_failures = 0
@@ -1576,66 +1586,73 @@ def execute_planned_runs(
             timings_run_id: str,
         ) -> int:
             nonlocal emitted_early_failures
-            if code == 0 and timings_path is not None:
-                emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
-            failure_detail = ""
-            if code == 5:
-                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
-                if disp.accepted:
-                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
-                    print(
-                        f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
-                        f"(collected={disp.collected}, selected={disp.selected}, "
-                        f"deselected={disp.deselected}, reasons={reasons_summary})",
-                        flush=True,
-                    )
-                    code = 0
-                else:
-                    detail = (
-                        f" (disposition={disp.disposition}, collected={disp.collected}, "
-                        f"selected={disp.selected}, deselected={disp.deselected}, "
-                        f"unexplained={disp.unexplained_deselected})"
-                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
-                        else ""
-                    )
-                    failure_detail = f"collected no tests from its targets{detail}"
-                    print(
-                        f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
-                        file=sys.stderr,
-                    )
-            if code != 0:
-                failed_tests: list[FailedTestSummary] = []
-                if timings_path is not None:
-                    try:
-                        report = json.loads(timings_path.read_text(encoding="utf-8"))
-                    except (OSError, ValueError, TypeError):
-                        report = None
-                    if isinstance(report, Mapping):
-                        failed_tests = extract_final_failed_tests(report, target_run.directory, expected_run_id=timings_run_id)
-                recap_title, recap_msg = format_early_group_failure(
-                    target_run,
-                    exit_code=code,
-                    env=run_env,
-                    failed_tests=failed_tests,
-                    detail=failure_detail,
-                )
-                first_line = _truncate_utf8_escaped(
-                    recap_msg.splitlines()[0] if recap_msg else f"exit={code}",
-                    escape_fn=lambda s: s,
-                    max_bytes=EARLY_FAILURE_MESSAGE_MAX_BYTES,
-                )
-                failed_group_recaps.append(f"  - [{recap_title}]: {first_line}")
-                if emitted_early_failures < early_failure_annotation_limit:
-                    emit_early_group_failure(
+            try:
+                if code == 0 and timings_path is not None:
+                    emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
+                failure_detail = ""
+                if code == 5:
+                    disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
+                    if disp.accepted:
+                        reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
+                        print(
+                            f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
+                            f"(collected={disp.collected}, selected={disp.selected}, "
+                            f"deselected={disp.deselected}, reasons={reasons_summary})",
+                            flush=True,
+                        )
+                        code = 0
+                    else:
+                        detail = (
+                            f" (disposition={disp.disposition}, collected={disp.collected}, "
+                            f"selected={disp.selected}, deselected={disp.deselected}, "
+                            f"unexplained={disp.unexplained_deselected})"
+                            if disp.disposition not in ("missing", "invalid", "group_mismatch")
+                            else ""
+                        )
+                        failure_detail = f"collected no tests from its targets{detail}"
+                        print(
+                            f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
+                            file=sys.stderr,
+                        )
+                if code != 0:
+                    failed_tests: list[FailedTestSummary] = []
+                    if timings_path is not None:
+                        try:
+                            report = json.loads(timings_path.read_text(encoding="utf-8"))
+                        except (OSError, ValueError, TypeError):
+                            report = None
+                        if isinstance(report, Mapping):
+                            failed_tests = extract_final_failed_tests(report, target_run.directory, expected_run_id=timings_run_id)
+                    recap_title, recap_msg = format_early_group_failure(
                         target_run,
                         exit_code=code,
                         env=run_env,
-                        timings_path=timings_path,
-                        expected_run_id=timings_run_id,
+                        failed_tests=failed_tests,
                         detail=failure_detail,
                     )
-                    emitted_early_failures += 1
-            return code
+                    first_line = _truncate_utf8_escaped(
+                        recap_msg.splitlines()[0] if recap_msg else f"exit={code}",
+                        escape_fn=lambda s: s,
+                        max_bytes=EARLY_FAILURE_MESSAGE_MAX_BYTES,
+                    )
+                    failed_group_recaps.append(f"  - [{recap_title}]: {first_line}")
+                    if emitted_early_failures < early_failure_annotation_limit:
+                        emit_early_group_failure(
+                            target_run,
+                            exit_code=code,
+                            env=run_env,
+                            timings_path=timings_path,
+                            expected_run_id=timings_run_id,
+                            detail=failure_detail,
+                        )
+                        emitted_early_failures += 1
+                return code
+            finally:
+                if timings_path is not None and timings_run_id:
+                    try:
+                        timings_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
         if run_cmd_fn is None:
             check_code = runner(
