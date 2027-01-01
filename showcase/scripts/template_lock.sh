@@ -6,12 +6,13 @@
 # Source this file immediately AFTER test_databases.sh. It overrides
 # with_templates() to replace the coarse global exclusive lock
 # ($SNAPSHOT_ROOT/templates.lock) with:
-#   1. Per-Postgres exclusive lock ($TEST_DB_LOCK, fd 9) protecting this
-#      service instance's template databases.
+#   1. Per-Postgres-instance exclusive lock (resolved by test_db_lock_path()
+#      from canonical PGHOST + PGPORT, or verbatim ENACT_TEST_DB_LOCK, fd 9)
+#      protecting that server instance's template databases.
 #   2. Per-key lock ($SNAPSHOT_ROOT/locks/v3/$TEMPLATE_KEY/publish.lock, fd 8),
-#      kept outside $SNAPSHOT_ROOT/v3/ so `enact helper pg-template verify`
-#      and hosted actions/cache archives only see clean <key>/{current-v3,v3.*}
-#      entries:
+#      always acquired strictly after fd 9 and kept outside $SNAPSHOT_ROOT/v3/
+#      so `enact helper pg-template verify` and hosted actions/cache archives
+#      only see clean <key>/{current-v3,v3.*} entries:
 #        - Warm consumers acquire a shared lock (`flock -s 8`) so multiple
 #          concurrent warm restores for the same key run in parallel without
 #          serialization.
@@ -20,10 +21,40 @@
 #          `$SNAPSHOT_DIR/current-v3` before building. If a racing producer
 #          published the key while waiting, we downgrade to `flock -s 8` and
 #          restore instead of duplicating the cold build.
+#        - Direct `with_templates dump_snapshots` calls hold `flock -x 8`
+#          across the dump (reusing fd 8 if already held exclusively from a
+#          cold build) so a dump on one Postgres instance never races with a
+#          restore on another Postgres instance for the same key.
 #        - Readers/writers on different keys lock different `publish.lock`
 #          files and never block each other.
-#        - fd 8 is closed immediately after snapshot restore/publish, before
-#          sync_sqlx_migrations, wait_templates_free, and the caller's clone.
+#        - fd 8 is closed immediately after snapshot restore/publish (or after
+#          dump_snapshots completes), before clone callbacks run.
+
+_lock_key_segment() {
+    local value="$1"
+    # Replace anything outside [A-Za-z0-9.] with '_' so '-' remains an
+    # unambiguous field separator and filenames are safe across platforms.
+    value="${value//[^A-Za-z0-9.]/_}"
+    printf '%s' "${value:-default}"
+}
+
+test_db_lock_path() {
+    if [ -n "${ENACT_TEST_DB_LOCK:-}" ]; then
+        printf '%s\n' "$ENACT_TEST_DB_LOCK"
+        return 0
+    fi
+    local raw_host="${PGHOST:-}" pg_host pg_port
+    case "$raw_host" in
+        ""|"127.0.0.1"|"localhost"|"LOCALHOST")
+            pg_host="127.0.0.1"
+            ;;
+        *)
+            pg_host=$(_lock_key_segment "$raw_host")
+            ;;
+    esac
+    pg_port=$(_lock_key_segment "${PGPORT:-5432}")
+    printf '.enact/state/test-databases/pg-%s-%s.lock\n' "$pg_host" "$pg_port"
+}
 
 template_key_lock_path() {
     printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
@@ -215,16 +246,20 @@ seed_snapshot_from_verified_sibling() {
 }
 
 with_templates() { # <command...>
-    mkdir -p "$(dirname "$TEST_DB_LOCK")" || return 1
+    local db_lock
+    db_lock=$(test_db_lock_path) || return 1
+    mkdir -p "$(dirname "$db_lock")" || return 1
     (
         flock 9 || exit 1
         configure_template_cache || exit 1
+        local key_lock_held=""
         if ! template_ready; then
             local key_lock
             key_lock=$(template_key_lock_path) || exit 1
             mkdir -p "$(dirname "$key_lock")" || exit 1
             exec 8>>"$key_lock"
             flock -s 8 || exit 1
+            key_lock_held="s"
             if [ -f "$SNAPSHOT_DIR/current-v3" ]; then
                 restore_from_snapshots || exit 1
             else
@@ -232,34 +267,55 @@ with_templates() { # <command...>
                 # upgrade deadlock when two cold producers miss simultaneously.
                 flock -u 8 || exit 1
                 flock -x 8 || exit 1
+                key_lock_held="x"
                 if [ -f "$SNAPSHOT_DIR/current-v3" ]; then
                     # A racing producer published this key while we waited: downgrade
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
+                    key_lock_held="s"
                     restore_from_snapshots || exit 1
                 elif seed_snapshot_from_artifact; then
                     # Seeded $SNAPSHOT_DIR from test_db:template's artifact: downgrade
                     # to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
+                    key_lock_held="s"
                     restore_from_snapshots || exit 1
                 elif seed_snapshot_from_verified_sibling; then
                     # Promoted a verified cross-arch/cross-host sibling artifact directly
                     # into $SNAPSHOT_DIR: downgrade to shared and restore (0s forward migration).
                     flock -s 8 || exit 1
+                    key_lock_held="s"
                     restore_from_snapshots || exit 1
                 elif rehydrate_from_protected_snapshots; then
                     # Rehydrated $SNAPSHOT_DIR from protected backend-templates snapshot:
                     # downgrade to shared so concurrent warm readers proceed in parallel.
                     flock -s 8 || exit 1
+                    key_lock_held="s"
                     restore_from_snapshots || exit 1
                 else
                     bootstrap_templates || exit 1
                 fi
             fi
-            exec 8>&-
+            if [ "${1:-}" != "dump_snapshots" ] || [ "$key_lock_held" != "x" ]; then
+                exec 8>&-
+                key_lock_held=""
+            fi
         fi
         sync_sqlx_migrations || exit 1
         wait_templates_free || exit 1
-        "$@"
-    ) 9>"$TEST_DB_LOCK"
+        if [ "${1:-}" = "dump_snapshots" ] && [ "$key_lock_held" != "x" ]; then
+            local dump_key_lock
+            dump_key_lock=$(template_key_lock_path) || exit 1
+            mkdir -p "$(dirname "$dump_key_lock")" || exit 1
+            exec 8>>"$dump_key_lock"
+            flock -x 8 || exit 1
+            key_lock_held="x"
+        fi
+        local rc=0
+        "$@" || rc=$?
+        if [ -n "$key_lock_held" ]; then
+            exec 8>&-
+        fi
+        exit "$rc"
+    ) 9>>"$db_lock"
 }
