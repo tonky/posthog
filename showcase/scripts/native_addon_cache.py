@@ -26,6 +26,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -514,31 +515,59 @@ def verify_cache_entry(
     return True, "verified", manifest
 
 
+def _file_matches_manifest(dst: Path, meta: dict) -> bool:
+    try:
+        st = os.lstat(dst)
+    except OSError:
+        return False
+    if not stat.S_ISREG(st.st_mode):
+        return False
+    expected_size = meta.get("size")
+    if not isinstance(expected_size, int) or st.st_size != expected_size:
+        return False
+    expected_mode = meta.get("mode")
+    if isinstance(expected_mode, int) and (st.st_mode & 0o777) != (expected_mode & 0o777):
+        return False
+    expected_sha = meta.get("sha256")
+    if not isinstance(expected_sha, str):
+        return False
+    try:
+        return sha256_file(dst) == expected_sha
+    except OSError:
+        return False
+
+
 def restore_addon_files(entry_dir: Path, pkg_dir: Path, manifest: dict) -> int:
     files_root = entry_dir / "files"
     acquire_reader_lease(entry_dir)
     pkg_dir.mkdir(parents=True, exist_ok=True)
-    stage_root = pkg_dir / f".restore.{uuid.uuid4().hex[:8]}"
-    staged_pairs: list[tuple[Path, Path]] = []
+    to_restore: list[tuple[str, dict]] = []
     total_bytes = 0
-    try:
-        stage_root.mkdir(parents=True, exist_ok=True)
-        for rel, meta in sorted(manifest["files"].items()):
-            src = files_root / rel
-            staged = stage_root / rel
-            staged.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(src, staged)
-            mode = meta.get("mode")
-            if isinstance(mode, int):
-                os.chmod(staged, mode & 0o777)
-            staged_pairs.append((staged, pkg_dir / rel))
-            total_bytes += int(meta["size"])
-        # Commit staged outputs into pkg_dir only after every file copied cleanly.
-        for staged, dst in staged_pairs:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            os.replace(staged, dst)
-    finally:
-        shutil.rmtree(stage_root, ignore_errors=True)
+    for rel, meta in sorted(manifest["files"].items()):
+        total_bytes += int(meta["size"])
+        if _file_matches_manifest(pkg_dir / rel, meta):
+            continue
+        to_restore.append((rel, meta))
+    if to_restore:
+        stage_root = pkg_dir / f".restore.{uuid.uuid4().hex[:8]}"
+        staged_pairs: list[tuple[Path, Path]] = []
+        try:
+            stage_root.mkdir(parents=True, exist_ok=True)
+            for rel, meta in to_restore:
+                src = files_root / rel
+                staged = stage_root / rel
+                staged.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, staged)
+                mode = meta.get("mode")
+                if isinstance(mode, int):
+                    os.chmod(staged, mode & 0o777)
+                staged_pairs.append((staged, pkg_dir / rel))
+            # Commit staged outputs into pkg_dir only after every file copied cleanly.
+            for staged, dst in staged_pairs:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(staged, dst)
+        finally:
+            shutil.rmtree(stage_root, ignore_errors=True)
 
     # Refresh mtime on verified entry markers for host GC LRU accounting.
     for marker in (entry_dir / "manifest.json", entry_dir):
