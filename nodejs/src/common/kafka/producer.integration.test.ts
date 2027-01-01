@@ -7,7 +7,7 @@ import { KafkaProducerWrapper } from './producer'
 
 jest.setTimeout(30000)
 
-const KAFKA_CONFIG = { 'metadata.broker.list': 'kafka:9092' }
+const KAFKA_CONFIG = { 'metadata.broker.list': process.env.KAFKA_HOSTS ?? 'kafka:9092' }
 
 function deleteTopic(topic: string): Promise<void> {
     const client = AdminClient.create(KAFKA_CONFIG)
