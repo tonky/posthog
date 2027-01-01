@@ -146,7 +146,7 @@ pipeline: components: {
 				]
 			}
 			tasks: [{
-				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py --default-targets '\(strings.Join(_pyToolsTests, " "))' @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE DO_NOT_TRACK=1 TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py --default-targets '\(strings.Join(_pyToolsTests, " "))' @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services: []
