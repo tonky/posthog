@@ -631,6 +631,102 @@ with_templates {callback}
                     )
                     self.assertIn(f"locks/v3/{TEMPLATE_KEY}/publish.lock", fd8_ex_events[0][2])
 
+    def test_test_db_lock_path_has_single_definition_in_test_databases_sh(self) -> None:
+        db_text = (_SCRIPTS / "test_databases.sh").read_text(encoding="utf-8")
+        lock_text = (_SCRIPTS / "template_lock.sh").read_text(encoding="utf-8")
+        self.assertIn("test_db_lock_path() {", db_text)
+        self.assertNotIn("test_db_lock_path() {", lock_text)
+        self.assertNotIn("_lock_key_segment() {", lock_text)
+
+    def test_standalone_snapshot_and_restore_use_same_lock_file_as_with_templates(self) -> None:
+        cases = [
+            ("default_localhost", {"PGHOST": "localhost", "PGPORT": "5432"}, "pg-127.0.0.1-5432.lock"),
+            ("port_5433", {"PGHOST": "127.0.0.1", "PGPORT": "5433"}, "pg-127.0.0.1-5433.lock"),
+            ("explicit_override", {"PGHOST": "127.0.0.1", "PGPORT": "5434"}, "override.lock"),
+        ]
+        for label, extra, expected_suffix in cases:
+            for subcmd in ("snapshot", "restore"):
+                with self.subTest(label=label, subcmd=subcmd):
+                    with tempfile.TemporaryDirectory() as d:
+                        tmp = Path(d)
+                        repo, snap_root, bin_dir, log_dir = _setup_repo(tmp)
+                        _seed_snapshot(snap_root)
+                        (repo / "showcase" / "scripts" / "template_inputs.py").write_text(
+                            f"""#!/usr/bin/env python3
+import json, sys
+sub = sys.argv[1]
+if sub == "key":
+    print("{TEMPLATE_KEY}")
+elif sub == "migrations":
+    print(json.dumps({{"format": 2, "seed_fingerprint": "s", "migrations": {{}}}}))
+else:
+    sys.exit(1)
+""",
+                            encoding="utf-8",
+                        )
+                        _write_file_exec(
+                            bin_dir / "pg_dump",
+                            """#!/usr/bin/env bash
+set -euo pipefail
+out=""
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-f" ]; then
+        out="$2"
+        shift 2
+    else
+        shift
+    fi
+done
+printf 'stub\\n' > "$out"
+""",
+                        )
+                        _write_file_exec(bin_dir / "pg_restore", "#!/usr/bin/env bash\nexit 0\n")
+
+                        env = _base_env(bin_dir, snap_root, log_dir, f"CLI_{subcmd}")
+                        env.update(extra)
+                        env["TEST_TEMPLATE_READY"] = "1"
+                        if label == "explicit_override":
+                            env["ENACT_TEST_DB_LOCK"] = str(tmp / "override.lock")
+
+                        proc = subprocess.run(
+                            ["bash", "showcase/scripts/test_databases.sh", subcmd],
+                            cwd=str(repo),
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            timeout=TIMEOUT_SECONDS,
+                        )
+                        self.assertEqual(proc.returncode, 0, f"{subcmd} stderr: {proc.stderr}")
+
+                        fl = _read_flock_events(log_dir, f"CLI_{subcmd}")
+                        self.assertTrue(fl and fl[0][0] == 9, f"expected fd 9 lock first, got: {fl}")
+                        self.assertTrue(
+                            fl[0][2].endswith(expected_suffix),
+                            f"expected lock ending with {expected_suffix}, got {fl[0][2]}",
+                        )
+
+                        # Confirm standalone resolver matches with_templates() lock path verbatim.
+                        resolve_env = dict(env)
+                        resolve_env["TEST_CALLER_ID"] = f"WT_{subcmd}"
+                        wt = subprocess.run(
+                            [
+                                "bash",
+                                "-c",
+                                "set -euo pipefail; source showcase/scripts/test_databases.sh; "
+                                "source showcase/scripts/template_lock.sh; test_db_lock_path",
+                            ],
+                            cwd=str(repo),
+                            env=resolve_env,
+                            capture_output=True,
+                            text=True,
+                            check=True,
+                            timeout=TIMEOUT_SECONDS,
+                        )
+                        wt_lock = wt.stdout.strip()
+                        self.assertEqual(Path(fl[0][2]).name, Path(wt_lock).name)
+                        if Path(wt_lock).is_absolute():
+                            self.assertEqual(os.path.realpath(fl[0][2]), os.path.realpath(wt_lock))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,9 +3,9 @@
 # database templates, wired outside test_databases.sh so test_databases.sh
 # stays byte-identical and existing pg-template keys (v3) do not invalidate.
 #
-# Source this file immediately AFTER test_databases.sh. It overrides
-# with_templates() to replace the coarse global exclusive lock
-# ($SNAPSHOT_ROOT/templates.lock) with:
+# Source this file immediately AFTER test_databases.sh (which defines
+# test_db_lock_path()). It overrides with_templates() to replace the coarse
+# global exclusive lock ($SNAPSHOT_ROOT/templates.lock) with:
 #   1. Per-Postgres-instance exclusive lock (resolved by test_db_lock_path()
 #      from canonical PGHOST + PGPORT, or verbatim ENACT_TEST_DB_LOCK, fd 9)
 #      protecting that server instance's template databases.
@@ -29,32 +29,6 @@
 #          files and never block each other.
 #        - fd 8 is closed immediately after snapshot restore/publish (or after
 #          dump_snapshots completes), before clone callbacks run.
-
-_lock_key_segment() {
-    local value="$1"
-    # Replace anything outside [A-Za-z0-9.] with '_' so '-' remains an
-    # unambiguous field separator and filenames are safe across platforms.
-    value="${value//[^A-Za-z0-9.]/_}"
-    printf '%s' "${value:-default}"
-}
-
-test_db_lock_path() {
-    if [ -n "${ENACT_TEST_DB_LOCK:-}" ]; then
-        printf '%s\n' "$ENACT_TEST_DB_LOCK"
-        return 0
-    fi
-    local raw_host="${PGHOST:-}" pg_host pg_port
-    case "$raw_host" in
-        ""|"127.0.0.1"|"localhost"|"LOCALHOST")
-            pg_host="127.0.0.1"
-            ;;
-        *)
-            pg_host=$(_lock_key_segment "$raw_host")
-            ;;
-    esac
-    pg_port=$(_lock_key_segment "${PGPORT:-5432}")
-    printf '.enact/state/test-databases/pg-%s-%s.lock\n' "$pg_host" "$pg_port"
-}
 
 template_key_lock_path() {
     printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
