@@ -124,6 +124,34 @@ class RestoreAddonFilesTest(unittest.TestCase):
                 self.assertEqual(after_dist.st_ino, before_dist.st_ino)
                 self.assertEqual(after_dist.st_mtime_ns, before_dist.st_mtime_ns)
 
+    def test_missing_companion_dist_file_restores_without_touching_matching_binary(self) -> None:
+        expected_node = b"fake-node-binary-v1"
+        expected_dist = b"module.exports = {};\n"
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            cache_root, _edir, pkg_dir, spec, abi, _digest = self._setup_cached_addon(
+                root, payload=expected_node, companion=expected_dist, mode=0o755
+            )
+            node_bin = pkg_dir / "index.node"
+            dist_js = pkg_dir / "dist" / "index.js"
+            old_ts = 1_700_000_000
+            os.utime(node_bin, (old_ts, old_ts))
+            before_node = node_bin.lstat()
+            dist_js.unlink()
+
+            with (
+                mock.patch.object(native_addon_cache, "collect_build_env", return_value={}),
+                mock.patch.object(native_addon_cache, "build_addon_via_cargo", side_effect=AssertionError("unexpected build")),
+            ):
+                status, reason = native_addon_cache.ensure_addon(root, [cache_root], spec, abi)
+
+            self.assertEqual((status, reason), ("hit", "verified"))
+            self.assertEqual(dist_js.read_bytes(), expected_dist)
+            self.assertEqual(dist_js.lstat().st_mode & 0o777, 0o644)
+            after_node = node_bin.lstat()
+            self.assertEqual(after_node.st_ino, before_node.st_ino)
+            self.assertEqual(after_node.st_mtime_ns, before_node.st_mtime_ns)
+
 
 if __name__ == "__main__":
     unittest.main()
