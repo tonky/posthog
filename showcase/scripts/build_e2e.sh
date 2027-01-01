@@ -58,8 +58,7 @@ showcase/scripts/build_once.sh e2e-nodejs-build nodejs/dist/.enact-build-key \
     common/hogvm/typescript/src common/hogvm/typescript/package.json \
     common/hogvm/typescript/tsconfig.json common/hogvm/typescript/tsconfig.build.json \
     common/hogvm/typescript/.parcelrc \
-    common/replay-headless/src common/replay-headless/package.json \
-    common/replay-headless/tsconfig.json common/replay-headless/build.mjs \
+    common/replay-headless/src/protocol.ts \
     common/replay-shared/src common/replay-shared/package.json \
     rust/common/hogvm rust/replay-anonymizer rust/replay-anonymizer-node \
     showcase/scripts/build_e2e.sh showcase/scripts/build_once.sh \

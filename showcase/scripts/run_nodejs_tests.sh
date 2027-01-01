@@ -790,13 +790,18 @@ case "${ENACT_COMPONENT:-}" in
     *)
         if _has_prebuilt_addons; then
             echo "native addons prebuilt (nodejs_addons:build output hit)"
-            showcase/scripts/build_replay_headless.sh
         elif [ -f showcase/scripts/native_addon_cache.py ]; then
             showcase/scripts/exclusive.sh nodejs-build python3 showcase/scripts/native_addon_cache.py ensure
-            showcase/scripts/build_replay_headless.sh
         else
             showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
-            rm -f common/replay-headless/dist/.enact-build-key
+            [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ] || rm -f common/replay-headless/dist/.enact-build-key
+        fi
+        if [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
+            for out in common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js; do
+                [ -e "$out" ] || { echo "missing required replay-headless output: $out" >&2; exit 1; }
+            done
+            echo "replay-headless prebuilt (replay_headless:build output hit)"
+        else
             showcase/scripts/build_replay_headless.sh
         fi
         ;;
