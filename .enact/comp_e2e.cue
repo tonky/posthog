@@ -53,6 +53,7 @@ let _e2eNodePaths = [
 	"nodejs/tsconfig.json",
 	"common/hogvm/typescript/src/**",
 	"common/hogvm/typescript/{package.json,tsconfig.json,tsconfig.build.json,.parcelrc}",
+	"common/replay-headless/src/protocol.ts",
 	"common/replay-shared/src/**",
 	"common/replay-shared/package.json",
 ]

@@ -46,7 +46,11 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
         self.assertNotIn("rust/", rh_cue)
 
         e2e_node_paths = e2e_cue.split("let _e2eNodePaths =", 1)[1].split("let _e2eRustBins =", 1)[0]
-        self.assertNotIn("common/replay-headless", e2e_node_paths)
+        self.assertIn('"common/replay-headless/src/protocol.ts"', e2e_node_paths)
+        self.assertNotIn("common/replay-headless/**", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/src/**", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/{", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/build.mjs", e2e_node_paths)
         e2e_build_outputs = e2e_cue.split('"e2e_build":', 1)[1].split("tasks:", 1)[0]
         self.assertNotIn('"common/replay-headless/dist"', e2e_build_outputs)
         self.assertNotIn('"showcase/scripts/build_replay_headless.sh"', e2e_build_outputs)
