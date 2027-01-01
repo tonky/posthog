@@ -388,7 +388,10 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             elif mode == "addon_cache":
                 _write_exec(root / "showcase" / "scripts" / "native_addon_cache.py", "#!/usr/bin/env python3\n")
             elif mode == "turbo":
-                _write_exec(root / "bin" / "turbo", "#!/usr/bin/env bash\nexit 0\n")
+                _write_exec(
+                    root / "bin" / "turbo",
+                    f"#!/usr/bin/env bash\necho TURBO >> {str(root / 'turbo.log')!r}\n",
+                )
             return root, rh_log
 
         for mode in ("prebuilt", "addon_cache", "turbo"):
@@ -396,16 +399,25 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
                 root, rh_log = _make_root(td, mode)
                 dist = root / "common" / "replay-headless" / "dist"
                 dist.mkdir(parents=True)
-                (dist / "player.html").write_text("ok", encoding="utf-8")
-                (dist / "protocol.js").write_text("ok", encoding="utf-8")
+                player = dist / "player.html"
+                protocol = dist / "protocol.js"
+                player.write_text("ok", encoding="utf-8")
+                protocol.write_text("ok", encoding="utf-8")
                 stamp = dist / ".enact-build-key"
                 stamp.write_text("MANAGED\n", encoding="utf-8")
                 env = os.environ.copy()
                 env["ENACT_COMPONENT"] = "nodejs_replay"
                 env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
                 res = subprocess.run(["bash", "-euo", "pipefail", "-c", build_case], cwd=root, env=env, capture_output=True, text=True)
-                self.assertEqual(res.returncode, 0, res.stderr)
+                if mode == "turbo":
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn("refusing turbo prepare fallback", res.stderr)
+                    self.assertFalse((root / "turbo.log").exists())
+                else:
+                    self.assertEqual(res.returncode, 0, res.stderr)
                 self.assertFalse(rh_log.exists())
+                self.assertEqual(player.read_text(encoding="utf-8"), "ok")
+                self.assertEqual(protocol.read_text(encoding="utf-8"), "ok")
                 self.assertEqual(stamp.read_text(encoding="utf-8"), "MANAGED\n")
 
             for missing in ("player.html", "protocol.js"):
@@ -421,7 +433,11 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
                     env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
                     res = subprocess.run(["bash", "-euo", "pipefail", "-c", build_case], cwd=root, env=env, capture_output=True, text=True)
                     self.assertNotEqual(res.returncode, 0)
-                    self.assertIn(missing, res.stderr)
+                    if mode == "turbo":
+                        self.assertIn("refusing turbo prepare fallback", res.stderr)
+                        self.assertFalse((root / "turbo.log").exists())
+                    else:
+                        self.assertIn(missing, res.stderr)
                     self.assertFalse(rh_log.exists())
 
             with self.subTest(mode=mode, case="unmanaged_builds"), tempfile.TemporaryDirectory() as td:

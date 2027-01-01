@@ -792,9 +792,12 @@ case "${ENACT_COMPONENT:-}" in
             echo "native addons prebuilt (nodejs_addons:build output hit)"
         elif [ -f showcase/scripts/native_addon_cache.py ]; then
             showcase/scripts/exclusive.sh nodejs-build python3 showcase/scripts/native_addon_cache.py ensure
+        elif [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
+            echo "native addons missing and showcase/scripts/native_addon_cache.py unavailable with ENACT_REPLAY_HEADLESS_MANAGED=1 (refusing turbo prepare fallback)" >&2
+            exit 1
         else
             showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
-            [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ] || rm -f common/replay-headless/dist/.enact-build-key
+            rm -f common/replay-headless/dist/.enact-build-key
         fi
         if [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
             for out in common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js; do
