@@ -409,7 +409,10 @@ kafka_broker_settings() {
 if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # In the shard's instance. jest writes to the shard's own stdout and stderr (fds 3 and 4);
     # enve's output, the services' logs, goes to the instance's log.
-    if { true >&3 && true >&4; } 2>/dev/null; then exec 1>&3 2>&4 3>&- 4>&-; fi
+    if [ "${NODEJS_NESTED_FDS:-}" = 1 ]; then
+        unset NODEJS_NESTED_FDS
+        if { true >&3 && true >&4; } 2>/dev/null; then exec 1>&3 2>&4 3>&- 4>&-; fi
+    fi
     [ "${ENVE_INSTANCE:-}" = "$NODEJS_SHARD_INSTANCE" ] || {
         echo "✗ run_nodejs_tests.sh: in instance '${ENVE_INSTANCE:-}', not the shard's $NODEJS_SHARD_INSTANCE" >&2
         exit 70
@@ -913,9 +916,12 @@ try:
 except BlockingIOError:
     os.close(fd)
     sys.exit(0)
+# Move lock fd out of low fds (especially 3/4 used for nested service log redirection).
+hi = fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 64)
+os.close(fd)
 with open(marker, "w") as mf:
     mf.write(str(os.getpid()))
-os.set_inheritable(fd, True)
+os.set_inheritable(hi, True)
 os.execvp(cmd[0], cmd)
 PY
 }
@@ -982,7 +988,7 @@ case "${ENACT_COMPONENT:-}" in
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev"
         ;;
 esac
-NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
+NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" NODEJS_NESTED_FDS=1 \
     enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services="$nodejs_services" \
     -- bash showcase/scripts/run_nodejs_tests.sh "$@" 3>&1 4>&2 >"$log" 2>&1 || status=$?
 if [ "$status" -ne 0 ]; then
