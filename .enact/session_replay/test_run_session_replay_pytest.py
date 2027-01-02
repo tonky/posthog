@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 _STAGE_DIR = Path(__file__).resolve().parent
 _WRAPPER_PATH = _STAGE_DIR / "run_session_replay_pytest.py"
@@ -420,6 +423,80 @@ class SessionReplayWrapperTests(unittest.TestCase):
                         m = json.loads((odir_n / name).read_text(encoding="utf-8"))
                         self.assertEqual(m["targets"][self.tf]["outcome"], {"incomplete": {"exit": rc or 1}})
                         self.assertNotIn("collection_identity", m["targets"][self.tf])
+
+    def test_witness_plugin_schema2_collection_identity_parity(self) -> None:
+        witness_path = _STAGE_DIR / "session_replay_witness_plugin.py"
+        wspec = importlib.util.spec_from_file_location("session_replay_witness_plugin_ref", witness_path)
+        assert wspec is not None and wspec.loader is not None
+        witness_mod = importlib.util.module_from_spec(wspec)
+        wspec.loader.exec_module(witness_mod)
+
+        ci_path = _RSP_PATH.parent / "collection_identity.py"
+        cspec = importlib.util.spec_from_file_location("collection_identity_ref", ci_path)
+        assert cspec is not None and cspec.loader is not None
+        ci_mod = importlib.util.module_from_spec(cspec)
+        cspec.loader.exec_module(ci_mod)
+
+        # `_is_ci()` must mirror `GITHUB_ACTIONS is not None` strictly (not `CI=true` or non-empty check).
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(witness_mod._is_ci())
+        with mock.patch.dict(os.environ, {"CI": "true"}, clear=True):
+            self.assertFalse(witness_mod._is_ci())
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}, clear=True):
+            self.assertTrue(witness_mod._is_ci())
+
+        inputs_digest = "sha256:" + "a" * 64
+        q_pol = ("posthog-base-core-quarantine", "qdig")
+        v_pol = (ci_mod.VENDOR_GATE_POLICY_ID, "vdig")
+        mode_indep = {q_pol[0]}
+
+        # Missing or malformed inputs digest fails closed (returns None).
+        for bad_inputs in (None, "", "sha256:short"):
+            cfg_bad = SimpleNamespace(
+                _enact_collection_inputs_digest=bad_inputs,
+                _enact_mode_independent_policies=mode_indep,
+                option=SimpleNamespace(markexpr="", keyword="", deselect=None),
+            )
+            self.assertIsNone(witness_mod._compute_collection_identity(cfg_bad, {"t::1": list(q_pol)}))
+
+        # Per-target attested policy only (not session-wide _enact_active_collection_policies!).
+        cfg = SimpleNamespace(
+            _enact_collection_inputs_digest=inputs_digest,
+            _enact_mode_independent_policies=mode_indep,
+            _enact_active_collection_policies={q_pol[0]: q_pol[1], v_pol[0]: v_pol[1]},
+            option=SimpleNamespace(markexpr="", keyword="", deselect=None),
+        )
+        with mock.patch.dict(os.environ, {}, clear=True):
+            got_q_non_ci = witness_mod._compute_collection_identity(cfg, {"t::1": list(q_pol)})
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}, clear=True):
+            got_q_ci = witness_mod._compute_collection_identity(cfg, {"t::1": list(q_pol)})
+            got_v_ci = witness_mod._compute_collection_identity(cfg, {"t::1": list(v_pol)})
+            got_both_ci = witness_mod._compute_collection_identity(
+                cfg, {"t::1": list(q_pol), "t::2": list(v_pol)}
+            )
+
+        want_q = ci_mod.format_collection_identity_digest(
+            policies={q_pol[0]: q_pol[1]},
+            inputs_digest=inputs_digest,
+            mode_independent_policies=mode_indep,
+            ci=False,
+        )
+        want_v = ci_mod.format_collection_identity_digest(
+            policies={v_pol[0]: v_pol[1]},
+            inputs_digest=inputs_digest,
+            mode_independent_policies=mode_indep,
+            ci=True,
+        )
+        want_both = ci_mod.format_collection_identity_digest(
+            policies={q_pol[0]: q_pol[1], v_pol[0]: v_pol[1]},
+            inputs_digest=inputs_digest,
+            mode_independent_policies=mode_indep,
+            ci=True,
+        )
+        self.assertEqual(got_q_non_ci, want_q)
+        self.assertEqual(got_q_ci, want_q)
+        self.assertEqual(got_v_ci, want_v)
+        self.assertEqual(got_both_ci, want_both)
 
 
 if __name__ == "__main__":
