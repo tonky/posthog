@@ -409,7 +409,10 @@ kafka_broker_settings() {
 if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
     # In the shard's instance. jest writes to the shard's own stdout and stderr (fds 3 and 4);
     # enve's output, the services' logs, goes to the instance's log.
-    if { true >&3 && true >&4; } 2>/dev/null; then exec 1>&3 2>&4 3>&- 4>&-; fi
+    if [ "${NODEJS_NESTED_FDS:-}" = 1 ]; then
+        unset NODEJS_NESTED_FDS
+        if { true >&3 && true >&4; } 2>/dev/null; then exec 1>&3 2>&4 3>&- 4>&-; fi
+    fi
     [ "${ENVE_INSTANCE:-}" = "$NODEJS_SHARD_INSTANCE" ] || {
         echo "✗ run_nodejs_tests.sh: in instance '${ENVE_INSTANCE:-}', not the shard's $NODEJS_SHARD_INSTANCE" >&2
         exit 70
@@ -472,17 +475,29 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
     done
     if [ -n "$_ch_schema" ]; then
+        set_now_ms _t0
         clickhouse-client --port "$CLICKHOUSE_TCP_PORT" -q "DROP DATABASE IF EXISTS posthog_test SYNC"
+        set_now_ms _t1
+        ch_drop_ms=$((_t1 - _t0))
         sed "s|__ENACT_KAFKA_HOSTS__|${KAFKA_HOSTS}|g" "$_ch_schema" \
             | clickhouse-client --port "$CLICKHOUSE_TCP_PORT" --multiquery
+        set_now_ms _t2
+        ch_schema_ms=$((_t2 - _t1))
     else
+        ch_drop_ms=0
+        set_now_ms _t1
         TEST=1 uv run --no-sync python manage.py setup_test_environment --only-clickhouse
+        set_now_ms _t2
+        ch_schema_ms=$((_t2 - _t1))
     fi
+    set_now_ms _t3
     node showcase/scripts/create_test_kafka_topics.mjs
-    # The ingestion e2e suites probe ClickHouse's Kafka engine for 30s, producing at the latest
-    # offset. Its ~35 freshly created consumers take ~40s to get their partitions here; on CI
-    # the kafka-init and the workspace build before the tests outlast that. Wait for every
-    # assignment.
+    set_now_ms _t4
+    kafka_topics_ms=$((_t4 - _t3))
+    # The ingestion e2e suites probe ClickHouse's Kafka engine for 30s. New consumers were
+    # measured starting at `earliest` (not `latest`) on linux2; keep the readiness wait in
+    # place so every consumer holds its partitions before tests start (35-38s on reused
+    # services, 6-8s on clean ones; on CI, kafka-init and the workspace build outlast that).
     tables="SELECT count() FROM system.tables WHERE database = 'posthog_test' AND engine = 'Kafka'"
     assigned="SELECT countIf(length(assignments.topic) > 0) FROM system.kafka_consumers WHERE database = 'posthog_test'"
     deadline=$((SECONDS + ${ENACT_KAFKA_ASSIGNMENT_TIMEOUT:-180}))
@@ -493,6 +508,12 @@ if [ -n "${NODEJS_SHARD_INSTANCE:-}" ]; then
         fi
         sleep 1
     done
+    set_now_ms _t5
+    ch_kafka_assign_ms=$((_t5 - _t4))
+    echo "ch_drop_ms=$ch_drop_ms" >&2
+    echo "ch_schema_ms=$ch_schema_ms" >&2
+    echo "kafka_topics_ms=$kafka_topics_ms" >&2
+    echo "ch_kafka_assign_ms=$ch_kafka_assign_ms" >&2
 
     cd nodejs
     repo_root="$(cd .. && pwd -P)"
@@ -790,13 +811,21 @@ case "${ENACT_COMPONENT:-}" in
     *)
         if _has_prebuilt_addons; then
             echo "native addons prebuilt (nodejs_addons:build output hit)"
-            showcase/scripts/build_replay_headless.sh
         elif [ -f showcase/scripts/native_addon_cache.py ]; then
             showcase/scripts/exclusive.sh nodejs-build python3 showcase/scripts/native_addon_cache.py ensure
-            showcase/scripts/build_replay_headless.sh
+        elif [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
+            echo "native addons missing and showcase/scripts/native_addon_cache.py unavailable with ENACT_REPLAY_HEADLESS_MANAGED=1 (refusing turbo prepare fallback)" >&2
+            exit 1
         else
             showcase/scripts/exclusive.sh nodejs-build env -u SHARD_INDEX -u SHARD_COUNT bin/turbo --filter=@posthog/nodejs prepare
             rm -f common/replay-headless/dist/.enact-build-key
+        fi
+        if [ "${ENACT_REPLAY_HEADLESS_MANAGED:-0}" = "1" ]; then
+            for out in common/replay-headless/dist/player.html common/replay-headless/dist/protocol.js; do
+                [ -e "$out" ] || { echo "missing required replay-headless output: $out" >&2; exit 1; }
+            done
+            echo "replay-headless prebuilt (replay_headless:build output hit)"
+        else
             showcase/scripts/build_replay_headless.sh
         fi
         ;;
@@ -845,20 +874,162 @@ elif [ "$#" -gt 0 ]; then
     fi
 fi
 
+# Resolve the environment CUE file for both primary-lock scoping and nested service fallback.
+resolve_env_file() {
+    if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
+        printf '%s\n' "$ENACT_ENVIRONMENT_FILE"
+    elif [ -f ".enact/env/nodejs/enve.cue" ]; then
+        printf '%s\n' ".enact/env/nodejs/enve.cue"
+    elif [ -f ".enact/env/nodejs-rust/enve.cue" ]; then
+        printf '%s\n' ".enact/env/nodejs-rust/enve.cue"
+    fi
+}
+
+# Resolve the primary-instance lock path scoped by ENVE_INSTANCE and resolved env_dir.
+# Never unlink an flock file; the kernel releases LOCK_EX when the holder exits or dies.
+primary_lock_path() {
+    local lock_root="$1"
+    local instance="$2"
+    local env_file="$3"
+    python3 - "$lock_root" "$instance" "$env_file" <<'PY'
+import hashlib, os, sys
+lock_root, instance, env_file = sys.argv[1:4]
+env_dir = os.path.realpath(os.path.dirname(env_file) if env_file else "unknown")
+safe_inst = "".join(c if c.isalnum() or c in "._-" else "_" for c in instance)
+digest = hashlib.sha256(env_dir.encode("utf-8")).hexdigest()[:12]
+tag = os.path.basename(env_dir) or "root"
+safe_tag = "".join(c if c.isalnum() or c in "._-" else "_" for c in tag)
+print(os.path.join(lock_root, f"{safe_inst}.{safe_tag}-{digest}.primary.lock"))
+PY
+}
+
+# Acquire a non-blocking process-lifetime flock on <lock_path> (works on both macOS and Linux
+# without relying on GNU flock(1)) and durably claim <current_gen> in the sibling
+# <lock_base>.primary.gen sidecar before executing <cmd...>.
+# When acquired and claimed, marks <acquired_marker>, clears O_CLOEXEC on the lock fd, and
+# execs <cmd...> directly so the kernel keeps LOCK_EX held across <cmd> and any surviving
+# child/descendant (no wrapper process, no signal-forwarding race).
+# The .primary.gen claim is never cleared on exit, error, or signal, so each service
+# generation enters the primary stack at most once.
+# When busy, invalid, already claimed, or unreadable/corrupt, closes the fd, leaves
+# <acquired_marker> absent, and exits 0 so the fallback `enve run` never inherits the lock
+# fd or collides on exit codes.
+try_run_with_primary_lock() {
+    local lock_path="$1"
+    local acquired_marker="$2"
+    local current_gen="$3"
+    shift 3
+    mkdir -p "$(dirname "$lock_path")"
+    python3 - "$lock_path" "$acquired_marker" "$current_gen" "$@" <<'PY'
+import errno, fcntl, os, re, sys, tempfile
+
+GEN_RE = re.compile(r"[A-Za-z0-9._:-]+")
+
+lock_path, marker, current_gen = sys.argv[1], sys.argv[2], sys.argv[3]
+cmd = sys.argv[4:]
+if lock_path.endswith(".primary.lock"):
+    claim_path = lock_path[: -len(".primary.lock")] + ".primary.gen"
+else:
+    claim_path = lock_path + ".gen"
+
+fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+try:
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+except BlockingIOError:
+    os.close(fd)
+    sys.exit(0)
+
+def fail_closed() -> None:
+    os.close(fd)
+    sys.exit(0)
+
+if not GEN_RE.fullmatch(current_gen):
+    fail_closed()
+
+claimed = None
+try:
+    with open(claim_path, "rb") as cf:
+        raw = cf.read()
+    text = raw.decode("utf-8")
+    if text.endswith("\n"):
+        text = text[:-1]
+    if not GEN_RE.fullmatch(text):
+        fail_closed()
+    claimed = text
+except FileNotFoundError:
+    claimed = None
+except (OSError, UnicodeDecodeError):
+    fail_closed()
+
+if claimed == current_gen:
+    fail_closed()
+
+parent_dir = os.path.dirname(claim_path) or "."
+tmp_fd = None
+tmp_path = None
+try:
+    tmp_fd, tmp_path = tempfile.mkstemp(prefix=".primary.gen.tmp.", dir=parent_dir)
+    payload = (current_gen + "\n").encode("utf-8")
+    view = memoryview(payload)
+    written = 0
+    while written < len(payload):
+        n = os.write(tmp_fd, view[written:])
+        if n <= 0:
+            raise OSError(errno.EIO, "short write")
+        written += n
+    os.fsync(tmp_fd)
+    os.close(tmp_fd)
+    tmp_fd = None
+    os.replace(tmp_path, claim_path)
+    tmp_path = None
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    dir_fd = os.open(parent_dir, dir_flags)
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+except OSError:
+    if tmp_fd is not None:
+        try:
+            os.close(tmp_fd)
+        except OSError:
+            pass
+    if tmp_path is not None:
+        try:
+            os.unlink(tmp_path)
+        except OSError:
+            pass
+    fail_closed()
+
+# Move lock fd out of low fds (especially 3/4 used for nested service log redirection).
+hi = fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 64)
+os.close(fd)
+with open(marker, "w") as mf:
+    mf.write(str(os.getpid()))
+os.set_inheritable(hi, True)
+os.execvp(cmd[0], cmd)
+PY
+}
+
 # Reuse enact's already-booted service stack when available (always true on single-job CI
-# containers, and for the first concurrent Node shard locally). A non-blocking mkdir lock
-# ensures that if a second local Node shard runs concurrently in the same enact instance,
-# it falls back to its own isolated nested enve service instance instead of colliding on
+# containers, and for the first consumer of a given ENACT_SERVICE_GENERATION locally). A
+# non-blocking process-lifetime flock scoped by (ENVE_INSTANCE, env_dir) paired with a durable
+# .primary.gen sidecar ensures distinct env_dirs (e.g. nodejs vs nodejs-dynamodb) do not
+# contend, live holders (and their surviving children) cannot be displaced, each generation
+# is claimed at most once (even after exit or SIGKILL), and subsequent or concurrent shards
+# fall back to their own isolated nested enve service instance instead of colliding on
 # posthog_test / test_cyclotron_node / Kafka group1.
-if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
-    primary_lock="$PWD/.enact/state/nodejs/${ENVE_INSTANCE}.primary.lock"
-    mkdir -p "$(dirname "$primary_lock")"
-    if mkdir "$primary_lock" 2>/dev/null; then
-        trap 'rmdir "$primary_lock" 2>/dev/null || true' EXIT
-        echo "[$shard] reusing enact service instance $ENVE_INSTANCE (0s nested service boot)" >&2
-        status=0
-        NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
-            bash showcase/scripts/run_nodejs_tests.sh "$@" || status=$?
+if [ -n "${ENACT_SERVICES_ACTIVE:-}" ] && [ -n "${ENVE_INSTANCE:-}" ] && [ -n "${ENACT_SERVICE_GENERATION:-}" ] && [ -n "${CLICKHOUSE_TCP_PORT:-}" ] && [ -n "${KAFKA_HOSTS:-}" ]; then
+    lock_env_file="$(resolve_env_file)"
+    primary_lock="$(primary_lock_path "$PWD/.enact/state/nodejs" "$ENVE_INSTANCE" "$lock_env_file")"
+    acquired_marker="$(mktemp)"
+    rm -f "$acquired_marker"
+    status=0
+    try_run_with_primary_lock "$primary_lock" "$acquired_marker" "$ENACT_SERVICE_GENERATION" \
+        env NODEJS_SHARD_INSTANCE="$ENVE_INSTANCE" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
+        bash -c 'echo "[$1] reusing enact service instance $2 (0s nested service boot)" >&2; shift 2; exec bash showcase/scripts/run_nodejs_tests.sh "$@"' _ "$shard" "$ENVE_INSTANCE" "$@" || status=$?
+    if [ -f "$acquired_marker" ]; then
+        rm -f "$acquired_marker"
         exit "$status"
     fi
 fi
@@ -879,12 +1050,9 @@ if [ "${ENACT_NO_ISOLATE:-}" = 1 ] || [ "${ENACT_NO_ISOLATE:-}" = true ] || [ -n
     isolation_flag=(--isolation=host)
 fi
 env_flag=()
-if [ -n "${ENACT_ENVIRONMENT_FILE:-}" ]; then
-    env_flag=(-f "$ENACT_ENVIRONMENT_FILE")
-elif [ -f ".enact/env/nodejs/enve.cue" ]; then
-    env_flag=(-f ".enact/env/nodejs/enve.cue")
-elif [ -f ".enact/env/nodejs-rust/enve.cue" ]; then
-    env_flag=(-f ".enact/env/nodejs-rust/enve.cue")
+resolved_env_file="$(resolve_env_file)"
+if [ -n "$resolved_env_file" ]; then
+    env_flag=(-f "$resolved_env_file")
 fi
 case "${ENACT_COMPONENT:-}" in
     nodejs_ingestion)
@@ -906,7 +1074,7 @@ case "${ENACT_COMPONENT:-}" in
         nodejs_services="postgres,redis,clickhouse,kafka,seaweedfs,seaweedfs-open,valkey-cluster,dynamodb,maildev"
         ;;
 esac
-NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" \
+NODEJS_SHARD_INSTANCE="$instance" NODEJS_LANES="$lanes" NODEJS_SUITE="$suite" NODEJS_NESTED_FDS=1 \
     enve run ${env_flag[@]+"${env_flag[@]}"} --locked ${isolation_flag[@]+"${isolation_flag[@]}"} --instance "$instance" --wait=10m --no-deps --with-services="$nodejs_services" \
     -- bash showcase/scripts/run_nodejs_tests.sh "$@" 3>&1 4>&2 >"$log" 2>&1 || status=$?
 if [ "$status" -ne 0 ]; then

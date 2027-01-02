@@ -12,7 +12,7 @@ pipeline: components: {
 		name:        "ci-infra"
 		kind:        "toolchain"
 		root:        "."
-		watch_paths: [".enact/*.cue", "cue.mod/**", ".github/workflows/**", "showcase/scripts/collection_identity.py"]
+		watch_paths: [".enact/*.cue", "cue.mod/**", ".github/workflows/**", "showcase/scripts/collection_identity.py", "showcase/scripts/collection_identity_inputs.py"]
 		workspace_scope: include: ["bin"]
 	}
 	"js-root": {

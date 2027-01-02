@@ -2,6 +2,7 @@ import dataclasses
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import time_machine
 from posthog.test.base import (
     BaseTest,
     ClickhouseTestMixin,
@@ -366,6 +367,7 @@ class TestLastValuesByBucket(ClickhouseTestMixin, BaseTest):
             ("flag_evaluations_only", FlagEvaluationsMode.FLAG_EVALUATIONS_ONLY),
         ]
     )
+    @time_machine.travel("2026-10-02T12:00:00Z", tick=False)
     def test_reads_the_calls_where_the_mode_keeps_them(self, _name: str, mode: FlagEvaluationsMode) -> None:
         OrganizationFeatureFlagsConfig.objects.update_or_create(
             organization=self.organization, defaults={"flag_evaluations_mode": mode}

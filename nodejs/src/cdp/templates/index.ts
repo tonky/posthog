@@ -1,6 +1,6 @@
 import { DESTINATION_PLUGINS, TRANSFORMATION_PLUGINS } from '../legacy-plugins'
 import { SEGMENT_DESTINATIONS } from '../segment/segment-templates'
-import { HogFunctionTemplate, NativeTemplate } from '../types'
+import { HogFunctionTemplate } from '../types'
 import { template as appcuesTemplate } from './_destinations/appcues/appcues.template'
 import { template as beehiivTemplate } from './_destinations/beehiiv/beehiiv.template'
 import { template as clickupTemplate } from './_destinations/clickup/clickup.template'
@@ -18,7 +18,6 @@ import { template as linearTemplate } from './_destinations/linear/linear.templa
 import { template as linkedinAdsTemplate } from './_destinations/linkedin_ads/linkedin.template'
 import { template as metaAdsTemplate } from './_destinations/meta_ads/meta.template'
 import { template as microsoftAdsTemplate } from './_destinations/microsoft_ads/microsoft.template'
-import { template as nativeWebhookTemplate } from './_destinations/native_webhook/webhook.template'
 import { template as openaiAdsTemplate } from './_destinations/openai_ads/openai.template'
 import { template as pagerdutyTemplate } from './_destinations/pagerduty/pagerduty.template'
 import { template as pinterestAdsTemplate } from './_destinations/pinterest_ads/pinterest.template'
@@ -81,6 +80,9 @@ import { template as logDefaultTemplate } from './_transformations_log/default/d
 import { template as logDropBySeverityTemplate } from './_transformations_log/drop-by-severity/drop-by-severity.template'
 import { template as logPiiScrubTemplate } from './_transformations_log/pii-scrub/pii-scrub.template'
 import { template as logRedactAttributesTemplate } from './_transformations_log/redact-attributes/redact-attributes.template'
+import { NATIVE_HOG_FUNCTIONS, NATIVE_HOG_FUNCTIONS_BY_ID } from './native-hog-functions'
+
+export { NATIVE_HOG_FUNCTIONS, NATIVE_HOG_FUNCTIONS_BY_ID }
 
 export const HOG_FUNCTION_TEMPLATES_COMING_SOON: HogFunctionTemplate[] = allComingSoonTemplates
 
@@ -167,22 +169,6 @@ export const HOG_FUNCTION_TEMPLATES_TRANSFORMATIONS_LOG: HogFunctionTemplate[] =
     logRedactAttributesTemplate,
 ]
 
-export const NATIVE_HOG_FUNCTIONS: (HogFunctionTemplate & NativeTemplate)[] = [nativeWebhookTemplate].map((plugin) => ({
-    ...plugin,
-    code_language: 'javascript',
-    code: 'return event;',
-    inputs_schema: [
-        ...plugin.inputs_schema,
-        {
-            key: 'debug_mode',
-            label: 'Debug Mode',
-            type: 'boolean',
-            description: 'Will log configuration and request details',
-            default: false,
-        },
-    ],
-}))
-
 export const HOG_FUNCTION_TEMPLATES_SOURCES: HogFunctionTemplate[] = [
     incomingWebhookTemplate,
     stripeWebhookTemplate,
@@ -200,14 +186,6 @@ export const HOG_FUNCTION_TEMPLATES_SEGMENT_DESTINATIONS: HogFunctionTemplate[] 
 
 export const HOG_FUNCTION_TEMPLATES_TRANSFORMATIONS_DEPRECATED: HogFunctionTemplate[] = TRANSFORMATION_PLUGINS.map(
     (x) => x.template
-)
-
-export const NATIVE_HOG_FUNCTIONS_BY_ID = NATIVE_HOG_FUNCTIONS.reduce(
-    (acc, plugin) => {
-        acc[plugin.id] = plugin
-        return acc
-    },
-    {} as Record<string, NativeTemplate>
 )
 
 export const HOG_FUNCTION_TEMPLATES: HogFunctionTemplate[] = [

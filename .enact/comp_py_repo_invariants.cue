@@ -125,8 +125,9 @@ pipeline: components: {
 			".enact/timings/py_repo_invariants.json",
 		]
 		recorder:         "own"
-		shards:           2
-		max_shards:       4
+		// Keep unsharded until enact stops splitting not_run tests in expand_heavy_file_rows.
+		shards:           1
+		max_shards:       1
 		resources:        {cpus: 2.0, memory_mb: 5120}
 		record_resources: {cpus: 2.0, memory_mb: 5120}
 		target_scope: {

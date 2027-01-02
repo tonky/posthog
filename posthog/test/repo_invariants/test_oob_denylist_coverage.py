@@ -7,6 +7,7 @@ The check proves a file calls the matcher. It cannot prove the call runs before 
 placement stays a review matter.
 """
 
+import os
 import sys
 from pathlib import Path
 
@@ -61,13 +62,24 @@ def _resolves_hostnames(text: str) -> bool:
 def collect() -> list[str]:
     found: set[str] = set()
     for root in SCANNED_ROOTS:
-        for path in (REPO_ROOT / root).rglob("*"):
-            if path.suffix not in SCANNED_SUFFIXES or not path.is_file():
+        root_dir = REPO_ROOT / root
+        if not root_dir.is_dir():
+            continue
+        for dirpath, dirnames, filenames in os.walk(root_dir, followlinks=False):
+            rel_dir = Path(dirpath).relative_to(REPO_ROOT)
+            if any(part in SKIPPED_PARTS for part in rel_dir.parts):
+                dirnames[:] = []
                 continue
-            if any(part in SKIPPED_PARTS for part in path.parts) or _is_test(path):
-                continue
-            if _resolves_hostnames(path.read_text(errors="ignore")):
-                found.add(str(path.relative_to(REPO_ROOT)))
+            dirnames[:] = [d for d in dirnames if d not in SKIPPED_PARTS]
+            for filename in filenames:
+                path = Path(dirpath, filename)
+                if path.suffix not in SCANNED_SUFFIXES or not path.is_file():
+                    continue
+                rel_path = path.relative_to(REPO_ROOT)
+                if _is_test(rel_path):
+                    continue
+                if _resolves_hostnames(path.read_text(errors="ignore")):
+                    found.add(str(rel_path))
     return sorted(found)
 
 

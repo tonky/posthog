@@ -25,15 +25,39 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
         replay_cue = (ENACT_DIR / "comp_nodejs_replay.cue").read_text(encoding="utf-8")
         base_cue = (ENACT_DIR / "comp_nodejs_base.cue").read_text(encoding="utf-8")
         e2e_cue = (ENACT_DIR / "comp_e2e.cue").read_text(encoding="utf-8")
+        rh_cue = (ENACT_DIR / "comp_replay_headless.cue").read_text(encoding="utf-8")
 
         self.assertIn(
-            'depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons", "replay_shared"]',
+            'depends_on:       ["nodejs_ingestion_core", "test_db", "nodejs_addons", "replay_shared", "replay_headless"]',
             replay_cue,
         )
+        self.assertIn('"replay_headless:build"', replay_cue)
+        self.assertIn('ENACT_REPLAY_HEADLESS_MANAGED: "1"', replay_cue)
         self.assertIn('"common/replay-headless/**"', replay_cue)
         self.assertIn('"showcase/scripts/build_replay_headless.sh"', replay_cue)
         self.assertNotIn('"common/replay-headless/**"', base_cue)
-        self.assertGreaterEqual(e2e_cue.count('"showcase/scripts/build_replay_headless.sh"'), 2)
+
+        # Sole-writer split: replay_headless:build owns common/replay-headless/dist with no nodejs/rust inputs.
+        self.assertIn('"common/replay-headless/dist"', rh_cue)
+        self.assertIn('"common/replay-headless/dist/.enact-build-key"', rh_cue)
+        self.assertIn('"common/replay-headless/**"', rh_cue)
+        self.assertIn('"common/replay-shared/**"', rh_cue)
+        self.assertIn('"showcase/scripts/build_replay_headless.sh"', rh_cue)
+        self.assertIn('"showcase/scripts/build_once.sh"', rh_cue)
+        self.assertNotIn("nodejs/src", rh_cue)
+        self.assertNotIn("rust/", rh_cue)
+
+        e2e_node_paths = e2e_cue.split("let _e2eNodePaths =", 1)[1].split("let _e2eRustBins =", 1)[0]
+        self.assertIn('"common/replay-headless/src/protocol.ts"', e2e_node_paths)
+        self.assertNotIn("common/replay-headless/**", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/src/**", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/{", e2e_node_paths)
+        self.assertNotIn("common/replay-headless/build.mjs", e2e_node_paths)
+        e2e_build_outputs = e2e_cue.split('"e2e_build":', 1)[1].split("tasks:", 1)[0]
+        self.assertNotIn('"common/replay-headless/dist"', e2e_build_outputs)
+        self.assertNotIn('"showcase/scripts/build_replay_headless.sh"', e2e_build_outputs)
+        self.assertIn('ENACT_REPLAY_HEADLESS_MANAGED: "1"', e2e_cue)
+        self.assertIn('"replay_headless:build"', e2e_cue)
 
     def test_non_replay_components_skip_replay_headless_build(self) -> None:
         text = RUN_NODEJS.read_text(encoding="utf-8")
@@ -56,6 +80,12 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             self.assertNotIn("--filter=@posthog/replay-headless", caller_text, caller)
 
         build_e2e_text = BUILD_E2E.read_text(encoding="utf-8")
+        self.assertIn('ENACT_REPLAY_HEADLESS_MANAGED:-0', build_e2e_text)
+        self.assertIn("--filter=!@posthog/replay-headless --only build --force", build_e2e_text)
+        build_once_block = build_e2e_text.split("showcase/scripts/build_once.sh e2e-nodejs-build", 1)[1].split(" -- ", 1)[0]
+        self.assertIn("common/replay-headless/src/protocol.ts", build_once_block)
+        self.assertNotIn("common/replay-headless/src ", build_once_block)
+        self.assertNotIn("common/replay-headless/build.mjs", build_once_block)
         self.assertLess(
             build_e2e_text.index("showcase/scripts/build_replay_headless.sh"),
             build_e2e_text.index("showcase/scripts/build_once.sh e2e-nodejs-build"),
@@ -206,6 +236,61 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
             self.assertEqual(len((root / "turbo-nodejs.count").read_text().splitlines()), 1)
             self.assertEqual(player.read_text(encoding="utf-8"), "PLAYER:STATE_A")
 
+    def test_build_e2e_skips_replay_headless_when_managed(self) -> None:
+        for with_addon_cache in (True, False):
+            with self.subTest(with_addon_cache=with_addon_cache), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                scripts = root / "showcase" / "scripts"
+                scripts.mkdir(parents=True)
+                shutil.copy2(BUILD_E2E, scripts / "build_e2e.sh")
+                _write_exec(
+                    scripts / "build_replay_headless.sh",
+                    "#!/usr/bin/env bash\necho SHOULD_NOT_BUILD_REPLAY_HEADLESS >&2\nexit 99\n",
+                )
+                _write_exec(scripts / "build_hogvm.sh", "#!/usr/bin/env bash\nexit 0\n")
+                _write_exec(scripts / "build_plugin_transpiler.sh", "#!/usr/bin/env bash\nexit 0\n")
+                _write_exec(scripts / "exclusive.sh", '#!/usr/bin/env bash\nshift\nexec "$@"\n')
+                _write_exec(
+                    scripts / "build_once.sh",
+                    "#!/usr/bin/env python3\n"
+                    "import subprocess, sys\n"
+                    "sep = sys.argv.index('--')\n"
+                    "subprocess.run(sys.argv[sep+1:], check=True)\n",
+                )
+                if with_addon_cache:
+                    _write_exec(
+                        scripts / "native_addon_cache.py",
+                        "#!/usr/bin/env python3\nraise SystemExit(0)\n",
+                    )
+                fake_bin = root / "fake-bin"
+                _write_exec(fake_bin / "pnpm", "#!/usr/bin/env bash\nexit 0\n")
+                turbo_log = root / "turbo.log"
+                _write_exec(
+                    root / "bin" / "turbo",
+                    f"#!/usr/bin/env bash\nprintf '%s\\n' \"$*\" >> {str(turbo_log)!r}\n",
+                )
+                stamp = root / "common" / "replay-headless" / "dist" / ".enact-build-key"
+                stamp.parent.mkdir(parents=True)
+                stamp.write_text("MANAGED_KEY\n", encoding="utf-8")
+
+                env = os.environ.copy()
+                env["PATH"] = f"{fake_bin}:{env['PATH']}"
+                env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
+                res = subprocess.run(
+                    ["bash", "showcase/scripts/build_e2e.sh"],
+                    cwd=root,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(stamp.read_text(encoding="utf-8"), "MANAGED_KEY\n")
+                if not with_addon_cache:
+                    args = turbo_log.read_text(encoding="utf-8").strip()
+                    self.assertIn("--filter=!@posthog/replay-headless", args)
+                    self.assertIn("--only", args)
+                    self.assertIn("--force", args)
+
     def test_nodejs_base_and_cdp_build_phase_skips_replay_headless_in_reduced_checkout(self) -> None:
         lines = RUN_NODEJS.read_text(encoding="utf-8").splitlines()
         start = next(i for i, line in enumerate(lines) if line.startswith("_has_prebuilt_addons()"))
@@ -241,6 +326,136 @@ class ReplaySharedWatchAndBuildTest(unittest.TestCase):
                 )
                 self.assertEqual(res.returncode, 0, f"{comp}: {res.stderr}")
                 self.assertFalse((root / "common" / "replay-headless").exists())
+
+    def test_every_replay_headless_consumer_component_needs_producer_and_sets_managed_flag(self) -> None:
+        text = RUN_NODEJS.read_text(encoding="utf-8")
+        lines = text.splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith("_has_prebuilt_addons()"))
+        end = next(i for i, line in enumerate(lines[start:], start) if line.strip() == "esac")
+        skip_arms = set()
+        for line in lines[start : end + 1]:
+            s = line.strip()
+            if s.startswith("nodejs_") and s.endswith(")"):
+                for part in s[:-1].split("|"):
+                    skip_arms.add(part.strip())
+
+        checked = 0
+        for cue_path in sorted(ENACT_DIR.glob("comp_nodejs_*.cue")):
+            cue = cue_path.read_text(encoding="utf-8")
+            if "run_nodejs_tests.sh" not in cue:
+                continue
+            comp_name = cue_path.stem.removeprefix("comp_")
+            # comp_nodejs_cdp.cue defines multiple components sharing the skip arms.
+            if comp_name in skip_arms:
+                continue
+            if comp_name == "nodejs_cdp":
+                self.assertIn("nodejs_cdp_quarantine_core", skip_arms)
+                self.assertIn("nodejs_cdp_quarantine_hog", skip_arms)
+                continue
+            checked += 1
+            self.assertIn('"replay_headless:build"', cue, f"{cue_path.name} must need replay_headless:build")
+            self.assertIn(
+                'ENACT_REPLAY_HEADLESS_MANAGED: "1"',
+                cue,
+                f"{cue_path.name} must set ENACT_REPLAY_HEADLESS_MANAGED=1",
+            )
+        self.assertGreaterEqual(checked, 1)
+
+    def test_nodejs_replay_managed_mode_verifies_without_building_across_all_branches(self) -> None:
+        lines = RUN_NODEJS.read_text(encoding="utf-8").splitlines()
+        start = next(i for i, line in enumerate(lines) if line.startswith("_has_prebuilt_addons()"))
+        end = next(i for i, line in enumerate(lines[start:], start) if line.strip() == "esac")
+        build_case = "\n".join(lines[start : end + 1])
+
+        def _make_root(td: str, mode: str) -> tuple[Path, Path]:
+            root = Path(td)
+            rh_log = root / "rh.log"
+            _write_exec(
+                root / "showcase" / "scripts" / "build_replay_headless.sh",
+                f"#!/usr/bin/env bash\necho BUILT >> {str(rh_log)!r}\n",
+            )
+            _write_exec(root / "showcase" / "scripts" / "exclusive.sh", '#!/usr/bin/env bash\nshift\nexec "$@"\n')
+            if mode == "prebuilt":
+                for rel in (
+                    "rust/common/hogvm/node/index.node",
+                    "rust/replay-anonymizer-node/index.node",
+                    "rust/replay-anonymizer-node/dist/index.js",
+                    "rust/ai-research/replay-core-v4-node/index.node",
+                ):
+                    p = root / rel
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    p.write_text("ok", encoding="utf-8")
+            elif mode == "addon_cache":
+                _write_exec(root / "showcase" / "scripts" / "native_addon_cache.py", "#!/usr/bin/env python3\n")
+            elif mode == "turbo":
+                _write_exec(
+                    root / "bin" / "turbo",
+                    f"#!/usr/bin/env bash\necho TURBO >> {str(root / 'turbo.log')!r}\n",
+                )
+            return root, rh_log
+
+        for mode in ("prebuilt", "addon_cache", "turbo"):
+            with self.subTest(mode=mode, case="managed_present"), tempfile.TemporaryDirectory() as td:
+                root, rh_log = _make_root(td, mode)
+                dist = root / "common" / "replay-headless" / "dist"
+                dist.mkdir(parents=True)
+                player = dist / "player.html"
+                protocol = dist / "protocol.js"
+                player.write_text("ok", encoding="utf-8")
+                protocol.write_text("ok", encoding="utf-8")
+                stamp = dist / ".enact-build-key"
+                stamp.write_text("MANAGED\n", encoding="utf-8")
+                env = os.environ.copy()
+                env["ENACT_COMPONENT"] = "nodejs_replay"
+                env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
+                res = subprocess.run(["bash", "-euo", "pipefail", "-c", build_case], cwd=root, env=env, capture_output=True, text=True)
+                if mode == "turbo":
+                    self.assertNotEqual(res.returncode, 0)
+                    self.assertIn("refusing turbo prepare fallback", res.stderr)
+                    self.assertFalse((root / "turbo.log").exists())
+                else:
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertFalse(rh_log.exists())
+                self.assertEqual(player.read_text(encoding="utf-8"), "ok")
+                self.assertEqual(protocol.read_text(encoding="utf-8"), "ok")
+                self.assertEqual(stamp.read_text(encoding="utf-8"), "MANAGED\n")
+
+            for missing in ("player.html", "protocol.js"):
+                with self.subTest(mode=mode, case=f"managed_missing_{missing}"), tempfile.TemporaryDirectory() as td:
+                    root, rh_log = _make_root(td, mode)
+                    dist = root / "common" / "replay-headless" / "dist"
+                    dist.mkdir(parents=True)
+                    for fname in ("player.html", "protocol.js"):
+                        if fname != missing:
+                            (dist / fname).write_text("ok", encoding="utf-8")
+                    env = os.environ.copy()
+                    env["ENACT_COMPONENT"] = "nodejs_replay"
+                    env["ENACT_REPLAY_HEADLESS_MANAGED"] = "1"
+                    res = subprocess.run(["bash", "-euo", "pipefail", "-c", build_case], cwd=root, env=env, capture_output=True, text=True)
+                    self.assertNotEqual(res.returncode, 0)
+                    if mode == "turbo":
+                        self.assertIn("refusing turbo prepare fallback", res.stderr)
+                        self.assertFalse((root / "turbo.log").exists())
+                    else:
+                        self.assertIn(missing, res.stderr)
+                    self.assertFalse(rh_log.exists())
+
+            with self.subTest(mode=mode, case="unmanaged_builds"), tempfile.TemporaryDirectory() as td:
+                root, rh_log = _make_root(td, mode)
+                dist = root / "common" / "replay-headless" / "dist"
+                dist.mkdir(parents=True)
+                stamp = dist / ".enact-build-key"
+                stamp.write_text("OLD\n", encoding="utf-8")
+                env = os.environ.copy()
+                env["ENACT_COMPONENT"] = "nodejs_replay"
+                env.pop("ENACT_REPLAY_HEADLESS_MANAGED", None)
+                res = subprocess.run(["bash", "-euo", "pipefail", "-c", build_case], cwd=root, env=env, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, res.stderr)
+                self.assertEqual(rh_log.read_text(encoding="utf-8").strip(), "BUILT")
+                if mode == "turbo":
+                    self.assertFalse(stamp.exists())
+                else:
+                    self.assertTrue(stamp.exists())
 
 
 if __name__ == "__main__":

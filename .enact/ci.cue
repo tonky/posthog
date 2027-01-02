@@ -132,8 +132,11 @@ _pyCollectionIdentity: {
 	inputs: [
 		"posthog/conftest.py",
 		"posthog/cloud_utils.py",
+		"pytest.ini",
 		"showcase/scripts/collection_identity.py",
+		"showcase/scripts/collection_identity_inputs.py",
 		"showcase/pytest_plugins/pytest_attested_exclusions.py",
+		"showcase/pytest_plugins/pytest_empty_operand_guard.py",
 	]
 }
 
@@ -267,6 +270,12 @@ pipeline: schema.#Pipeline & {
 			full_run_label:         "enact:full"
 			// The sharded suites and the two that run in one piece.
 			suites: list.Concat([_pyShardedComponents, ["py_tools", "stripe_mock"]])
+			local: {
+				budget_sec:           120
+				fixed_sec:            5
+				suite_startup_sec:    0
+				per_file_collect_sec: 0.10
+			}
 		}
 		dev_mode:            true
 		plan_artifact:       true

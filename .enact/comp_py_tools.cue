@@ -141,12 +141,18 @@ pipeline: components: {
 			collection_identity: {
 				command: "python3 showcase/tools/tool_exclusions.py"
 				inputs: [
-					"showcase/tools/tool_exclusions.py",
+					"posthog/conftest.py",
+					"posthog/cloud_utils.py",
+					"pytest.ini",
+					"showcase/scripts/collection_identity.py",
+					"showcase/scripts/collection_identity_inputs.py",
 					"showcase/pytest_plugins/pytest_attested_exclusions.py",
+					"showcase/pytest_plugins/pytest_empty_operand_guard.py",
+					"showcase/tools/tool_exclusions.py",
 				]
 			}
 			tasks: [{
-				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py --default-targets '\(strings.Join(_pyToolsTests, " "))' @{targets_file}"
+				command:          "env -u REQUESTS_CA_BUNDLE -u CURL_CA_BUNDLE DO_NOT_TRACK=1 TEST=1 SKIP_SERVICE_VERSION_REQUIREMENTS=1 python3 showcase/tools/tool_pytest.py --default-targets '\(strings.Join(_pyToolsTests, " "))' @{targets_file}"
 				timeout:          "30m"
 				error_exit_codes: [2, 3, 4, 5]
 				services: []

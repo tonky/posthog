@@ -133,7 +133,40 @@ profiles: dev: schema.#Profile & {
 			command: "infra/clickhouse/start.sh"
 			lifecycle: {
 				preStart: {run: "showcase/scripts/exclusive.sh clickhouse-host-udfs infra/clickhouse/build_host_udfs.sh", timeout: "10m"}
-				postStart: "clickhouse-client --port $PORT_NATIVE -q 'SELECT 1; SYSTEM FLUSH LOGS;'"
+				postStart: """
+					clickhouse-client --port $PORT_NATIVE -q 'SELECT 1; SYSTEM FLUSH LOGS;' && exec python3 -c 'import os, subprocess, sys, time
+					port = os.environ["PORT_NATIVE"]
+					deadline = time.monotonic() + 15.0
+					attempt = 0
+					last_err = ""
+					query = "SELECT count() FROM system.zookeeper WHERE path = " + chr(39) + "/" + chr(39)
+					while True:
+						rem = deadline - time.monotonic()
+						if rem < 0.05:
+							break
+						attempt += 1
+						grace = min(0.5, max(0.05, rem * 0.25))
+						cap = min(3.0, max(0.05, rem - grace))
+						r = subprocess.run(
+							["timeout", "--signal=TERM", f"--kill-after={grace:.3f}s", f"{cap:.3f}s", "clickhouse-client", "--port", port, "-q", query],
+							stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+						)
+						if r.returncode == 0:
+							if attempt > 1:
+								print(f"clickhouse keeper ready after {attempt} attempts", file=sys.stderr)
+							sys.exit(0)
+						msg = (r.stderr or "").strip()
+						if msg:
+							last_err = " | ".join(line.strip() for line in msg.splitlines()[-3:] if line.strip())[:500]
+						rem = deadline - time.monotonic()
+						if rem <= 0:
+							break
+						time.sleep(min(0.25, rem))
+					detail = last_err or "no answer from Keeper in 15 s"
+					print(f"clickhouse keeper not ready after {attempt} attempts: {detail}", file=sys.stderr)
+					sys.exit(1)
+					'
+					"""
 			}
 		}
 		// Native Rust Kafka-compatible broker (Nisshi v0.9.0) — ~20 MB RAM, <1s ready (replaces JVM Apache Kafka).

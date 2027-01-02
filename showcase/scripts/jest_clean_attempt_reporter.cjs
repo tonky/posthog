@@ -131,9 +131,38 @@ function summarizeResults(results) {
   };
 }
 
-function emitTargetTimings(results) {
+function resolveRepoRoot() {
+  const configured = process.env.ENACT_JEST_REPO_ROOT || process.env.ENACT_REPO_ROOT;
+  return path.resolve(configured || path.join(__dirname, '..', '..'));
+}
+
+function tryRealpath(targetPath) {
+  try {
+    return fs.realpathSync(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+function toRepoRelativePosix(repoRoot, testFilePath) {
+  const resolvedRoot = path.resolve(repoRoot);
+  const candidates = [[resolvedRoot, testFilePath]];
+  const realRoot = tryRealpath(resolvedRoot);
+  const realFile = tryRealpath(testFilePath);
+  if (realRoot && realFile && (realRoot !== resolvedRoot || realFile !== testFilePath)) {
+    candidates.push([realRoot, realFile]);
+  }
+  for (const [root, file] of candidates) {
+    const rel = path.relative(root, file).split(path.sep).join('/');
+    if (rel && rel !== '..' && !rel.startsWith('../') && !path.isAbsolute(rel)) {
+      return rel;
+    }
+  }
+  return '';
+}
+
+function emitTargetTimings(results, repoRoot = resolveRepoRoot()) {
   const rawFiles = Array.isArray(results?.testResults) ? results.testResults : [];
-  const cwd = process.cwd();
   for (const fileResult of rawFiles) {
     if (!fileResult || fileResult.skipped || fileResult.testExecError != null) {
       continue;
@@ -152,8 +181,8 @@ function emitTargetTimings(results) {
       continue;
     }
     const ms = Math.max(1, Math.round(runtimeMs));
-    const relPath = path.relative(cwd, testFilePath).split(path.sep).join('/');
-    if (relPath && !relPath.startsWith('..')) {
+    const relPath = toRepoRelativePosix(repoRoot, testFilePath);
+    if (relPath) {
       process.stdout.write(`${TARGET_MS_PREFIX}\t${relPath}\t${ms}\n`);
     }
   }
@@ -226,7 +255,11 @@ function evaluateShardReports(expectedInvocations, reportPaths) {
 EnactJestCleanAttemptReporter.summarizeResults = summarizeResults;
 EnactJestCleanAttemptReporter.isCleanReport = isCleanReport;
 EnactJestCleanAttemptReporter.evaluateShardReports = evaluateShardReports;
+EnactJestCleanAttemptReporter.emitTargetTimings = emitTargetTimings;
+EnactJestCleanAttemptReporter.resolveRepoRoot = resolveRepoRoot;
+EnactJestCleanAttemptReporter.toRepoRelativePosix = toRepoRelativePosix;
 EnactJestCleanAttemptReporter.CLEAN_MARKER = CLEAN_MARKER;
+EnactJestCleanAttemptReporter.TARGET_MS_PREFIX = TARGET_MS_PREFIX;
 
 module.exports = EnactJestCleanAttemptReporter;
 

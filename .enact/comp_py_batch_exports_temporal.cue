@@ -69,6 +69,28 @@ pipeline: components: {
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
+			reviewed_skips: [
+				{
+					file: "products/batch_exports/backend/tests/temporal/pipeline/test_internal_stage.py"
+					reasons: [
+						"No need to test backfill within last 6 days for non-backfill",
+						"A backfill's table depends on its start, not on when its run ends",
+					]
+				},
+				{
+					file: "products/batch_exports/backend/tests/temporal/destinations/postgres/test_activity.py"
+					reasons: [
+						"Unnecessary test case as persons batch export is not affected by 'exclude_events'",
+						"Unnecessary test case as sessions batch export is not affected by 'exclude_events'",
+					]
+				},
+				{
+					file: "products/batch_exports/backend/tests/temporal/destinations/postgres/test_workflow.py"
+					reasons: [
+						"Unnecessary test case as person batch export is not affected by 'exclude_events'",
+					]
+				},
+			]
 			tasks: [{
 				// Every export starts new worker processes. Without compiled files, which a fresh
 				// checkout lacks, each compiles thousands of modules again (~14 s on a CI runner).

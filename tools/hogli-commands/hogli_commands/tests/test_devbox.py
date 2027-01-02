@@ -6726,11 +6726,51 @@ class TestDevboxSecretsLend:
 
     BOX_SCRIPT = Path(secrets_lend.__file__).with_name("devbox-secrets.sh")
 
-    def _box(self, tmp_path: Path, *args: str, stdin: str = "") -> subprocess.CompletedProcess[str]:
+    def _box(
+        self, tmp_path: Path, *args: str, stdin: str = "", cleanup_pgids: list[int] | None = None
+    ) -> subprocess.CompletedProcess[str]:
         env = {**os.environ, "HOME": str(tmp_path / "home"), "DEVBOX_SECRETS_DIR": str(tmp_path / "shm")}
+        if cleanup_pgids is not None:
+            # Keep background `expire-at` sleepers inside this call's process group (Linux has
+            # `setsid`) so teardown kills only the sleeper owned by this test.
+            shim_dir = tmp_path / "bin"
+            shim_dir.mkdir(exist_ok=True)
+            setsid_shim = shim_dir / "setsid"
+            if not setsid_shim.exists():
+                setsid_shim.write_text('#!/usr/bin/env bash\nexec "$@"\n')
+                setsid_shim.chmod(0o755)
+            env["PATH"] = f"{shim_dir}{os.pathsep}{env.get('PATH', '')}"
+            proc = subprocess.Popen(
+                ["bash", str(self.BOX_SCRIPT), *args],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=env,
+                start_new_session=True,
+            )
+            try:
+                stdout, stderr = proc.communicate(input=stdin)
+            except BaseException:
+                self._stop_owned_sleepers([proc.pid])
+                raise
+            if args and args[0] == "store":
+                if proc.returncode == 0:
+                    cleanup_pgids.append(proc.pid)
+                else:
+                    self._stop_owned_sleepers([proc.pid])
+            return subprocess.CompletedProcess(proc.args, proc.returncode, stdout, stderr)
         return subprocess.run(
             ["bash", str(self.BOX_SCRIPT), *args], input=stdin, capture_output=True, text=True, env=env
         )
+
+    @staticmethod
+    def _stop_owned_sleepers(pgids: list[int]) -> None:
+        for pgid in pgids:
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
 
     def test_push_sends_values_on_stdin_only(self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
         references = tmp_path / "devbox-secrets.env"
@@ -6817,36 +6857,54 @@ class TestDevboxSecretsLend:
 
     def test_box_script_hands_secrets_to_one_command_until_they_expire(self, tmp_path: Path) -> None:
         in_an_hour = str(int(time.time()) + 3600)
-        stored = self._box(tmp_path, "store", in_an_hour, stdin="OPENAI_API_KEY=sk 'quoted' $value\n")
-        assert stored.returncode == 0, stored.stderr
+        pgids: list[int] = []
+        try:
+            stored = self._box(
+                tmp_path, "store", in_an_hour, stdin="OPENAI_API_KEY=sk 'quoted' $value\n", cleanup_pgids=pgids
+            )
+            assert stored.returncode == 0, stored.stderr
 
-        stored_env = (tmp_path / "shm/env").read_text()
-        ran = self._box(tmp_path, "run", "--", "bash", "-c", 'printf %s "$OPENAI_API_KEY"')
-        assert ran.stdout == "sk 'quoted' $value"
-        marked = self._box(tmp_path, "run", "--", "bash", "-c", 'printf %s "$DEVBOX_SECRETS_LENT"')
-        assert marked.stdout == "1"
-        assert "OPENAI_API_KEY" in self._box(tmp_path, "status").stdout
-        assert "devbox-secrets run --" in (tmp_path / "home/.claude/CLAUDE.md").read_text()
+            stored_env = (tmp_path / "shm/env").read_text()
+            ran = self._box(tmp_path, "run", "--", "bash", "-c", 'printf %s "$OPENAI_API_KEY"')
+            assert ran.stdout == "sk 'quoted' $value"
+            marked = self._box(tmp_path, "run", "--", "bash", "-c", 'printf %s "$DEVBOX_SECRETS_LENT"')
+            assert marked.stdout == "1"
+            assert "OPENAI_API_KEY" in self._box(tmp_path, "status").stdout
+            assert "devbox-secrets run --" in (tmp_path / "home/.claude/CLAUDE.md").read_text()
 
-        failed = self._box(tmp_path, "store", in_an_hour, stdin="ANTHROPIC_API_KEY=new\nnot a name\n")
-        assert failed.returncode != 0
-        assert (tmp_path / "shm/env").read_text() == stored_env
-        assert not list(tmp_path.glob(".devbox-secrets-staging.*"))
+            failed = self._box(
+                tmp_path, "store", in_an_hour, stdin="ANTHROPIC_API_KEY=new\nnot a name\n", cleanup_pgids=pgids
+            )
+            assert failed.returncode != 0
+            assert (tmp_path / "shm/env").read_text() == stored_env
+            assert not list(tmp_path.glob(".devbox-secrets-staging.*"))
 
-        (tmp_path / "shm/expires").write_text("1\n")
-        expired = self._box(tmp_path, "run", "--", "true")
-        assert expired.returncode != 0
-        assert not (tmp_path / "shm").exists()
+            (tmp_path / "shm/expires").write_text("1\n")
+            expired = self._box(tmp_path, "run", "--", "true")
+            assert expired.returncode != 0
+            assert not (tmp_path / "shm").exists()
+        finally:
+            self._stop_owned_sleepers(pgids)
 
     def test_box_script_expiry_deletes_only_its_own_lend(self, tmp_path: Path) -> None:
-        self._box(tmp_path, "store", str(int(time.time()) + 3600), stdin="OPENAI_API_KEY=sk\n")
-        (tmp_path / "shm/expires").write_text("1000\n")
+        pgids: list[int] = []
+        try:
+            self._box(
+                tmp_path,
+                "store",
+                str(int(time.time()) + 3600),
+                stdin="OPENAI_API_KEY=sk\n",
+                cleanup_pgids=pgids,
+            )
+            (tmp_path / "shm/expires").write_text("1000\n")
 
-        self._box(tmp_path, "expire-at", "999")
-        assert (tmp_path / "shm/env").exists()
+            self._box(tmp_path, "expire-at", "999")
+            assert (tmp_path / "shm/env").exists()
 
-        self._box(tmp_path, "expire-at", "1000")
-        assert not (tmp_path / "shm").exists()
+            self._box(tmp_path, "expire-at", "1000")
+            assert not (tmp_path / "shm").exists()
+        finally:
+            self._stop_owned_sleepers(pgids)
 
     @pytest.mark.parametrize(
         "probe_answer, expected_output",

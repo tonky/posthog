@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { brotliDecompressSync } from 'zlib'
 
@@ -23,11 +23,25 @@ process.env.CLICKHOUSE_DATABASE = 'posthog_test'
 // database instead, so lookups are deterministic. Use IPs from the test ranges
 // (e.g. 89.160.20.129 → Linköping, 216.160.83.56 → Milton) in tests.
 const fixturePath = join(__dirname, 'tests', 'assets', 'GeoLite2-City-Test.mmdb.br')
-const mmdbPath = join(__dirname, '.tmp', `GeoLite2-City-Test-${process.env.JEST_WORKER_ID ?? 'main'}.mmdb`)
+const mmdbDir = join(__dirname, '.tmp')
+const mmdbPath = join(mmdbDir, `GeoLite2-City-Test-${process.env.JEST_WORKER_ID ?? 'main'}.mmdb`)
 
-mkdirSync(join(__dirname, '.tmp'), { recursive: true })
-writeFileSync(mmdbPath, brotliDecompressSync(readFileSync(fixturePath)))
+// Publish fixture files atomically via unique same-dir temp + renameSync so concurrent
+// jobs sharing nodejs/.tmp never observe a truncated or partially-written file mid-read.
+const writeFileAtomic = (dest: string, data: Buffer | string): void => {
+    const tmpPath = `${dest}.${process.pid}.${process.hrtime.bigint()}.tmp`
+    try {
+        writeFileSync(tmpPath, data)
+        renameSync(tmpPath, dest)
+    } catch (err) {
+        rmSync(tmpPath, { force: true })
+        throw err
+    }
+}
+
+mkdirSync(mmdbDir, { recursive: true })
+writeFileAtomic(mmdbPath, brotliDecompressSync(readFileSync(fixturePath)))
 // Sidecar metadata file, so GeoIPService doesn't warn about a missing one on every load
-writeFileSync(mmdbPath.replace('.mmdb', '.json'), JSON.stringify({ date: '2025-01-01' }))
+writeFileAtomic(mmdbPath.replace('.mmdb', '.json'), JSON.stringify({ date: '2025-01-01' }))
 
 process.env.MMDB_FILE_LOCATION = mmdbPath

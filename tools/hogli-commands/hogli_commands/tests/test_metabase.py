@@ -926,7 +926,7 @@ def test_metabase_query_save_to_file(cache_dir: Path, monkeypatch: pytest.Monkey
     )
     assert result.exit_code == 0, result.output
     assert out_path.read_text() == "x\n42\n"
-    assert "42" not in result.output.replace("Wrote", "")  # value didn't leak to stdout
+    assert "42" not in result.output.replace(str(out_path), "")  # value didn't leak to stdout
     mode = out_path.stat().st_mode & 0o777
     assert mode == 0o600, f"--save output must be owner-only, got {oct(mode)}"
 

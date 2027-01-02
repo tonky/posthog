@@ -64,6 +64,12 @@ pipeline: components: {
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
+			reviewed_skips: [
+				{
+					file: "posthog/temporal/tests/common/test_error_tracking.py"
+					reasons: ["Skipping test because fail is False and capture_additional_properties is True"]
+				},
+			]
 			tasks: [{
 				command:          "ENACT_PYTEST_XDIST_WORKERS=1 bash showcase/scripts/run_sharded_pytest.sh @{targets_file}"
 				timeout:          "30m"

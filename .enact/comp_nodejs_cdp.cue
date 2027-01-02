@@ -71,6 +71,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build"]
+			parallel_safe: true
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp nodejs/src/ai-observability' @{targets_file}"
@@ -121,6 +122,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build"]
+			parallel_safe: true
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"
@@ -174,6 +176,7 @@ pipeline: components: {
 		}
 		jobs: test: {
 			needs:         ["test_db:template", "nodejs_addons:build", "hogvm:build"]
+			parallel_safe: true
 			pr_pass_reuse: true
 			tasks: [{
 				command: "../showcase/scripts/run_nodejs_tests.sh --default-target 'nodejs/src/cdp/services/poison-batch/batch-quarantine-e2e.serial.test.ts' @{targets_file}"

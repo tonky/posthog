@@ -497,13 +497,40 @@ def _file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
-    dist_dir = root / "frontend" / "dist"
+PYTEST_FRONTEND_DIST_REL = Path(".enact/state/pytest-frontend-dist")
+PYTEST_PLACEHOLDER_HTML_PAGES: tuple[str, ...] = ("index", "layout", "exporter")
+PYTEST_PLACEHOLDER_DIST_SETTINGS = "pytest_placeholder_dist_settings"
+
+
+def resolve_placeholder_frontend_dist(root: Path, env: Mapping[str, str]) -> Path:
+    configured = env.get("ENACT_PYTEST_FRONTEND_DIST", "").strip()
+    return Path(configured) if configured else root / PYTEST_FRONTEND_DIST_REL
+
+
+def ensure_placeholder_frontend_dist(root: Path, env: Mapping[str, str] | None = None) -> Path:
+    dist_dir = resolve_placeholder_frontend_dist(root, env or {})
     dist_dir.mkdir(parents=True, exist_ok=True)
-    for page in ("index", "layout", "exporter"):
+    for page in PYTEST_PLACEHOLDER_HTML_PAGES:
         stub = dist_dir / f"{page}.html"
         if not stub.exists():
             stub.touch()
+    manifest = dist_dir / "stable-chunks-manifest.json"
+    if manifest.exists():
+        manifest.unlink(missing_ok=True)
+    return dist_dir
+
+
+def configure_placeholder_dist_env(root: Path, env: dict[str, str]) -> Path:
+    dist_dir = resolve_placeholder_frontend_dist(root, env)
+    env["ENACT_PYTEST_FRONTEND_DIST"] = str(dist_dir)
+    current_settings = env.get("DJANGO_SETTINGS_MODULE", "").strip()
+    if current_settings in ("", "posthog.settings", PYTEST_PLACEHOLDER_DIST_SETTINGS):
+        env["DJANGO_SETTINGS_MODULE"] = PYTEST_PLACEHOLDER_DIST_SETTINGS
+    return dist_dir
+
+
+def ensure_needed_files(root: Path, env: Mapping[str, str]) -> None:
+    ensure_placeholder_frontend_dist(root, env)
 
     mmdb = root / "share" / "GeoLite2-City.mmdb"
     mmdb_meta = root / "share" / "GeoLite2-City.json"
@@ -663,6 +690,14 @@ def resolve_xdist_workers(env: Mapping[str, str]) -> int:
     return 0
 
 
+def _db_provision_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Return a copy of `env` without the template-neutral placeholder-dist settings shim."""
+    db_env = dict(env)
+    if db_env.get("DJANGO_SETTINGS_MODULE") == PYTEST_PLACEHOLDER_DIST_SETTINGS:
+        db_env.pop("DJANGO_SETTINGS_MODULE", None)
+    return db_env
+
+
 def provision_worker_databases(
     root: Path,
     env: dict[str, str],
@@ -671,6 +706,7 @@ def provision_worker_databases(
     provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
 ) -> str:
     """Provision per-shard databases via `run_sharded_pytest.sh --provision-db` and merge exported env vars."""
+    db_env = _db_provision_env(env)
     with tempfile.TemporaryDirectory() as tmp_dir:
         out_json = Path(tmp_dir) / "db-env.json"
         cmd = [
@@ -681,11 +717,11 @@ def provision_worker_databases(
             shard,
         ]
         if provision_runner is not None:
-            res = provision_runner(cmd, root, env)
+            res = provision_runner(cmd, root, db_env)
             if res.returncode != 0:
                 raise subprocess.CalledProcessError(res.returncode, cmd)
         else:
-            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+            subprocess.run(cmd, cwd=str(root), env=db_env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
         return env["ENACT_WORKER_ID"]
@@ -700,6 +736,7 @@ def provision_xdist_databases(
     provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
 ) -> str:
     """Provision per-xdist-worker databases (`gw0..gw{N-1}`) via `--provision-xdist-db`."""
+    db_env = _db_provision_env(env)
     with tempfile.TemporaryDirectory() as tmp_dir:
         out_json = Path(tmp_dir) / "xdist-db-env.json"
         cmd = [
@@ -711,11 +748,11 @@ def provision_xdist_databases(
             str(num_workers),
         ]
         if provision_runner is not None:
-            res = provision_runner(cmd, root, env)
+            res = provision_runner(cmd, root, db_env)
             if res.returncode != 0:
                 raise subprocess.CalledProcessError(res.returncode, cmd)
         else:
-            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+            subprocess.run(cmd, cwd=str(root), env=db_env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
         # Keep controller unset so pytest-xdist workers set gw0..gw{N-1} cleanly.
@@ -1514,6 +1551,32 @@ def _partition_args_for_parallel_workers(
     return buckets
 
 
+def _timings_filename(shard: int | str, group: str = "", run_id: str = "") -> str:
+    """Return the timings JSON filename, scoped by `run_id` when present to avoid concurrent clobbering."""
+    name = f"shard-{shard}" + (f"-{group}" if group else "")
+    safe_run_id = re.sub(r"[^A-Za-z0-9_-]+", "_", run_id).strip("_-") if run_id else ""
+    if safe_run_id:
+        return f"timings-{name}-{safe_run_id}.json"
+    return f"timings-{name}.json"
+
+
+def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
+    results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
+    if not results_dir:
+        return None
+    try:
+        shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
+    except ValueError:
+        shard_num = 1
+    timings_name = _timings_filename(shard_num, group, run_env.get("ENACT_TIMINGS_RUN_ID", ""))
+    tpath = Path(results_dir) / timings_name
+    try:
+        tpath.unlink()
+    except OSError:
+        pass
+    return tpath
+
+
 def execute_planned_runs(
     runs: Sequence[PlannedRun],
     *,
@@ -1546,22 +1609,6 @@ def execute_planned_runs(
                 check=False,
             ).returncode
 
-    def _prepare_timings_path(run_env: Mapping[str, str], group: str) -> Path | None:
-        results_dir = run_env.get("ENACT_REPLAY_RESULTS", "")
-        if not results_dir:
-            return None
-        try:
-            shard_num = int(run_env.get("ENACT_SHARD_INDEX") or "1")
-        except ValueError:
-            shard_num = 1
-        timings_name = f"timings-shard-{shard_num}" + (f"-{group}" if group else "") + ".json"
-        tpath = Path(results_dir) / timings_name
-        try:
-            tpath.unlink()
-        except OSError:
-            pass
-        return tpath
-
     runner = run_cmd_fn or _default_run_cmd
     overall = 0
     emitted_early_failures = 0
@@ -1576,66 +1623,73 @@ def execute_planned_runs(
             timings_run_id: str,
         ) -> int:
             nonlocal emitted_early_failures
-            if code == 0 and timings_path is not None:
-                emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
-            failure_detail = ""
-            if code == 5:
-                disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
-                if disp.accepted:
-                    reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
-                    print(
-                        f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
-                        f"(collected={disp.collected}, selected={disp.selected}, "
-                        f"deselected={disp.deselected}, reasons={reasons_summary})",
-                        flush=True,
-                    )
-                    code = 0
-                else:
-                    detail = (
-                        f" (disposition={disp.disposition}, collected={disp.collected}, "
-                        f"selected={disp.selected}, deselected={disp.deselected}, "
-                        f"unexplained={disp.unexplained_deselected})"
-                        if disp.disposition not in ("missing", "invalid", "group_mismatch")
-                        else ""
-                    )
-                    failure_detail = f"collected no tests from its targets{detail}"
-                    print(
-                        f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
-                        file=sys.stderr,
-                    )
-            if code != 0:
-                failed_tests: list[FailedTestSummary] = []
-                if timings_path is not None:
-                    try:
-                        report = json.loads(timings_path.read_text(encoding="utf-8"))
-                    except (OSError, ValueError, TypeError):
-                        report = None
-                    if isinstance(report, Mapping):
-                        failed_tests = extract_final_failed_tests(report, target_run.directory, expected_run_id=timings_run_id)
-                recap_title, recap_msg = format_early_group_failure(
-                    target_run,
-                    exit_code=code,
-                    env=run_env,
-                    failed_tests=failed_tests,
-                    detail=failure_detail,
-                )
-                first_line = _truncate_utf8_escaped(
-                    recap_msg.splitlines()[0] if recap_msg else f"exit={code}",
-                    escape_fn=lambda s: s,
-                    max_bytes=EARLY_FAILURE_MESSAGE_MAX_BYTES,
-                )
-                failed_group_recaps.append(f"  - [{recap_title}]: {first_line}")
-                if emitted_early_failures < early_failure_annotation_limit:
-                    emit_early_group_failure(
+            try:
+                if code == 0 and timings_path is not None:
+                    emit_clean_target_ms(timings_path, target_run.directory, expected_run_id=timings_run_id)
+                failure_detail = ""
+                if code == 5:
+                    disp = evaluate_empty_collection_disposition(disposition_path, expected_group=target_run.group)
+                    if disp.accepted:
+                        reasons_summary = ", ".join(f"{k}={v}" for k, v in sorted(disp.reasons.items()))
+                        print(
+                            f"⊘ pytest [{target_run.group}] in {target_run.directory}: expected CI exclusion "
+                            f"(collected={disp.collected}, selected={disp.selected}, "
+                            f"deselected={disp.deselected}, reasons={reasons_summary})",
+                            flush=True,
+                        )
+                        code = 0
+                    else:
+                        detail = (
+                            f" (disposition={disp.disposition}, collected={disp.collected}, "
+                            f"selected={disp.selected}, deselected={disp.deselected}, "
+                            f"unexplained={disp.unexplained_deselected})"
+                            if disp.disposition not in ("missing", "invalid", "group_mismatch")
+                            else ""
+                        )
+                        failure_detail = f"collected no tests from its targets{detail}"
+                        print(
+                            f"✗ pytest [{target_run.group}] in {target_run.directory} {failure_detail}",
+                            file=sys.stderr,
+                        )
+                if code != 0:
+                    failed_tests: list[FailedTestSummary] = []
+                    if timings_path is not None:
+                        try:
+                            report = json.loads(timings_path.read_text(encoding="utf-8"))
+                        except (OSError, ValueError, TypeError):
+                            report = None
+                        if isinstance(report, Mapping):
+                            failed_tests = extract_final_failed_tests(report, target_run.directory, expected_run_id=timings_run_id)
+                    recap_title, recap_msg = format_early_group_failure(
                         target_run,
                         exit_code=code,
                         env=run_env,
-                        timings_path=timings_path,
-                        expected_run_id=timings_run_id,
+                        failed_tests=failed_tests,
                         detail=failure_detail,
                     )
-                    emitted_early_failures += 1
-            return code
+                    first_line = _truncate_utf8_escaped(
+                        recap_msg.splitlines()[0] if recap_msg else f"exit={code}",
+                        escape_fn=lambda s: s,
+                        max_bytes=EARLY_FAILURE_MESSAGE_MAX_BYTES,
+                    )
+                    failed_group_recaps.append(f"  - [{recap_title}]: {first_line}")
+                    if emitted_early_failures < early_failure_annotation_limit:
+                        emit_early_group_failure(
+                            target_run,
+                            exit_code=code,
+                            env=run_env,
+                            timings_path=timings_path,
+                            expected_run_id=timings_run_id,
+                            detail=failure_detail,
+                        )
+                        emitted_early_failures += 1
+                return code
+            finally:
+                if timings_path is not None and timings_run_id:
+                    try:
+                        timings_path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
         if run_cmd_fn is None:
             check_code = runner(
@@ -1856,6 +1910,23 @@ def _install_compiled_modules(root: Path) -> None:
         print(f"run_sharded_pytest: {count} compiled modules in {took:.1f}s", file=sys.stderr, flush=True)
 
 
+def apply_pytest_unset_env(env: dict[str, str]) -> list[str]:
+    """Unset env vars listed in `ENACT_PYTEST_UNSET_ENV` after DB provisioning.
+
+    Lets a component (e.g. `py_cdp` unsetting `CDP_API_URL`) keep its declared
+    enve.cue environment intact during `--provision-db` / `pg-template key` /
+    cold bootstrap while ensuring pytest and Django see those variables unset.
+    """
+    raw = env.get("ENACT_PYTEST_UNSET_ENV", "").strip()
+    if not raw:
+        return []
+    removed: list[str] = []
+    for name in re.split(r"[,\s]+", raw):
+        if name and env.pop(name, None) is not None:
+            removed.append(name)
+    return removed
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     root = Path.cwd()
@@ -1869,6 +1940,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     shard = env.get("ENACT_SHARD_INDEX") or env.get("SHARD") or "1"
     env["PYTHONPATH"] = build_pythonpath(root, env)
+    configure_placeholder_dist_env(root, env)
     env["POSTHOG_REPO_ROOT"] = str(root)
     env.setdefault("ENACT_REPLAY_RESULTS", str(root / ".enact" / "state" / "pytest"))
 
@@ -1917,6 +1989,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
             )
         _maybe_generate_shard_rsa_keys(root, env)
+
+    apply_pytest_unset_env(env)
 
     env.pop("LD_PRELOAD", None)
     os_name = detect_os_name(env)

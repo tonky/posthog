@@ -7,7 +7,7 @@ Writes `$ENACT_SR_WITNESS_DIR/witness-<worker>.json` atomically at session finis
 recording `collected`, `selected`, `deselected_split_class_0`, `deselected_attested`,
 `deselected_unexplained`, `finished_clean`, `failed`, `testsfailed`, `exit_code`, and
 `collection_identity` (computed iff attested exclusions were used, matching
-`pytest_footprint.py::_collection_identity_for`).
+`collection_identity.py` / `pytest_footprint.py` `schema: 2`).
 """
 
 from __future__ import annotations
@@ -43,8 +43,21 @@ def _digest_json(payload: object) -> str:
     return f"sha256:{hashlib.sha256(raw).hexdigest()}"
 
 
+_HEX_CHARS = frozenset("0123456789abcdef")
+
+
 def _is_ci() -> bool:
-    return os.environ.get("GITHUB_ACTIONS") == "true" or os.environ.get("CI") == "true"
+    """Mirror `posthog.cloud_utils.is_ci()` exactly (`GITHUB_ACTIONS is not None`)."""
+    return os.environ.get("GITHUB_ACTIONS") is not None
+
+
+def _is_valid_sha256_digest(value: object) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 71
+        and value.startswith("sha256:")
+        and all(ch in _HEX_CHARS for ch in value[7:])
+    )
 
 
 def _state(config) -> dict:
@@ -157,26 +170,42 @@ def pytest_sessionstart(session) -> None:
 
 
 def _compute_collection_identity(config, attested_map: dict[str, list[str]]) -> str | None:
+    """Compute the per-target `schema: 2` collection identity digest matching
+    `collection_identity.py` and `pytest_footprint.py`."""
     if not attested_map:
         return None
+    inputs_digest = getattr(config, "_enact_collection_inputs_digest", None)
+    if not _is_valid_sha256_digest(inputs_digest):
+        return None
     policies: dict[str, str] = {}
-    active = getattr(config, "_enact_active_collection_policies", None)
-    if isinstance(active, dict):
-        for pid, pdig in active.items():
-            if isinstance(pid, str) and isinstance(pdig, str):
-                policies[pid] = pdig
-    for pid, pdig in attested_map.values():
-        policies.setdefault(pid, pdig)
+    for entry in attested_map.values():
+        if not isinstance(entry, (tuple, list)) or len(entry) != 2:
+            return None
+        pid, pdig = entry
+        if not isinstance(pid, str) or not pid or not isinstance(pdig, str) or not pdig:
+            return None
+        policies[pid] = pdig
     option = getattr(config, "option", None)
     markexpr = (getattr(option, "markexpr", None) or "").strip()
-    return _digest_json(
-        {
-            "schema": 1,
-            "ci": _is_ci(),
-            "markexpr": markexpr,
-            "policies": sorted([pid, pdig] for pid, pdig in policies.items()),
-        }
+    if markexpr and not getattr(option, "keyword", None) and not getattr(option, "deselect", None):
+        policies[f"markexpr:{markexpr}"] = _digest_json(
+            {"kind": "markexpr", "markexpr": markexpr, "ci": _is_ci()}
+        )
+    raw_mode_indep = getattr(config, "_enact_mode_independent_policies", None)
+    mode_independent = (
+        {p for p in raw_mode_indep if isinstance(p, str) and p}
+        if isinstance(raw_mode_indep, (set, frozenset))
+        else set()
     )
+    payload: dict[str, object] = {
+        "schema": 2,
+        "markexpr": markexpr,
+        "collection_inputs": inputs_digest,
+        "policies": sorted([pid, pdig] for pid, pdig in policies.items()),
+    }
+    if not all(pid in mode_independent for pid in policies):
+        payload["ci"] = _is_ci()
+    return _digest_json(payload)
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

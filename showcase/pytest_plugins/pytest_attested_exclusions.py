@@ -10,7 +10,10 @@ See `targets/posthog-onboard/LEARNINGS.md` for per-case quarantine reasons.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
+import sys
+from pathlib import Path
 
 POLICY_ID = "posthog-base-core-quarantine"
 
@@ -33,6 +36,31 @@ POLICY_DIGEST = hashlib.sha256(
 ).hexdigest()
 
 _MISSING = object()
+_INPUTS_MODULE_NAME = "_enact_collection_identity_inputs"
+
+
+def _load_inputs_helper():
+    cached = sys.modules.get(_INPUTS_MODULE_NAME)
+    if cached is not None:
+        return cached
+    helper_path = (
+        Path(__file__).resolve().parents[1] / "scripts" / "collection_identity_inputs.py"
+    )
+    spec = importlib.util.spec_from_file_location(_INPUTS_MODULE_NAME, helper_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load collection identity inputs helper: {helper_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[_INPUTS_MODULE_NAME] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _attach_collection_inputs_digest(config) -> str | None:
+    try:
+        helper = _load_inputs_helper()
+    except (OSError, ImportError, ValueError):
+        return None
+    return helper.attach_collection_inputs_digest(config)
 
 
 def _ensure_policy_registered(config) -> None:
@@ -41,6 +69,14 @@ def _ensure_policy_registered(config) -> None:
         policies = {}
         config._enact_active_collection_policies = policies
     policies[POLICY_ID] = POLICY_DIGEST
+
+    mode_independent = getattr(config, "_enact_mode_independent_policies", None)
+    if not isinstance(mode_independent, set):
+        mode_independent = set()
+        config._enact_mode_independent_policies = mode_independent
+    mode_independent.add(POLICY_ID)
+
+    _attach_collection_inputs_digest(config)
 
 
 def pytest_configure(config) -> None:
