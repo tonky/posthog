@@ -17,7 +17,36 @@
 # lock; later workers wait for the lock and then for the templates to be free.
 # Source this file and call prepare_worker_databases <worker>.
 
-TEST_DB_LOCK="${ENACT_TEST_DB_LOCK:-.enact/state/test-databases.lock}"
+_lock_key_segment() {
+    local value="$1"
+    # Replace anything outside [A-Za-z0-9.] with '_' so '-' remains an
+    # unambiguous field separator and filenames are safe across platforms.
+    value="${value//[^A-Za-z0-9.]/_}"
+    printf '%s' "${value:-default}"
+}
+
+test_db_lock_path() {
+    if [ -n "${ENACT_TEST_DB_LOCK:-}" ]; then
+        printf '%s\n' "$ENACT_TEST_DB_LOCK"
+        return 0
+    fi
+    local raw_host="${PGHOST:-}" pg_host pg_port
+    case "$raw_host" in
+        ""|"127.0.0.1"|"localhost"|"LOCALHOST")
+            pg_host="127.0.0.1"
+            ;;
+        *)
+            pg_host=$(_lock_key_segment "$raw_host")
+            ;;
+    esac
+    pg_port=$(_lock_key_segment "${PGPORT:-5432}")
+    printf '.enact/state/test-databases/pg-%s-%s.lock\n' "$pg_host" "$pg_port"
+}
+
+template_key_lock_path() {
+    printf '%s/locks/v3/%s/publish.lock\n' "${SNAPSHOT_ROOT%/}" "$TEMPLATE_KEY"
+}
+
 TEMPLATE_DB="test_posthog"
 TEMPLATE_PERSONS_DB="test_posthog_persons"
 # A cheap database-backed test whose session setup creates and migrates the
@@ -314,8 +343,56 @@ cold_build() {
     mkdir -p "${COLD_BUILD_SECONDS_FILE%/*}" && echo "$((SECONDS - started))" > "$COLD_BUILD_SECONDS_FILE"
 }
 
+# Stage a cross-key base generation into a private temp directory without taking
+# a second per-key lock, verify its manifest and SHA-256s strictly inside that
+# private copy, and restore from it.
+# Returns:
+#   0 = restored successfully from the private copy
+#   2 = source generation vanished, was invalid, or failed verification (retry lookup once)
+#   1 = restore itself failed (e.g. Postgres / pg_restore error)
+_restore_base_from_private_copy() ( # <base_gen_dir>
+    local base="$1" private_root private_dir fname base_format expected actual
+    private_root="$SNAPSHOT_ROOT/tmp"
+    if mkdir -p "$private_root" 2>/dev/null; then
+        # Best-effort prune of abandoned base-copy dirs older than 1 day (leaves active runs intact).
+        find "$private_root" -maxdepth 1 -type d -name 'base-copy.*' -mtime +0 -exec rm -rf -- {} + 2>/dev/null || true
+        private_dir=$(mktemp -d "$private_root/base-copy.XXXXXXXX") || return 2
+    else
+        private_dir=$(mktemp -d) || return 2
+    fi
+    trap '[ -n "${private_dir:-}" ] && rm -rf "$private_dir"' EXIT
+    for fname in manifest postgres.dump persons.dump migrations.json; do
+        if [ ! -f "$base/$fname" ] || [ -L "$base/$fname" ]; then
+            echo "Test database base snapshot vanished or invalid: $base/$fname" >&2
+            return 2
+        fi
+        # Prefer hard links (shared inode survives source retirement with zero copy cost;
+        # works on both macOS and Linux) and fall back to cp -p across devices.
+        if ! ln "$base/$fname" "$private_dir/$fname" 2>/dev/null; then
+            if ! cp -p "$base/$fname" "$private_dir/$fname" 2>/dev/null; then
+                echo "Test database base snapshot copy failed: $base/$fname" >&2
+                return 2
+            fi
+        fi
+    done
+    base_format=$(head -n1 "$private_dir/manifest" 2>/dev/null | cut -d' ' -f1)
+    if [ -z "$base_format" ]; then
+        echo "Test database base snapshot manifest unreadable: $base" >&2
+        return 2
+    fi
+    expected=$(cat "$private_dir/manifest" 2>/dev/null) || return 2
+    actual=$(cd "$private_dir" && snapshot_manifest "$base_format") || return 2
+    if [ "$expected" != "$actual" ]; then
+        echo "Test database base snapshot $base failed verification in private copy." >&2
+        return 2
+    fi
+    reset_templates || return 1
+    pg_restore -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$TEMPLATE_DB" --no-owner --no-acl --exit-on-error "$private_dir/postgres.dump" || return 1
+    pg_restore -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d "$TEMPLATE_PERSONS_DB" --no-owner --no-acl --exit-on-error "$private_dir/persons.dump" || return 1
+)
+
 bootstrap_templates() {
-    local base
+    local base="" attempt rc=0 restored_base=""
     if [ -e "$SNAPSHOT_DIR/current-v3" ]; then
         restore_from_snapshots
         return $?
@@ -326,14 +403,31 @@ bootstrap_templates() {
     fi
     # A miss tops up the newest dump the checkout's migrations extend, as upstream's CI
     # tops up its newest schema dump: minutes for a new migration, not a full rebuild.
-    if base=$(pg_template base "$SNAPSHOT_ROOT/v3") \
-        && restore_generation "$base" "$(head -n1 "$base/manifest" | cut -d' ' -f1)"; then
-        echo "Test database cache miss: $TEMPLATE_KEY; migrating $base forward (rehydrate=${REHYDRATE_REASON:-unknown})." >&2
+    # Never acquire a second per-key lock; stage a private copy and retry lookup once
+    # if the source generation vanishes or fails verification during concurrent retirement.
+    for attempt in 1 2; do
+        if ! base=$(pg_template base "$SNAPSHOT_ROOT/v3") || [ -z "$base" ]; then
+            break
+        fi
+        rc=0
+        _restore_base_from_private_copy "$base" || rc=$?
+        if [ "$rc" -eq 0 ]; then
+            restored_base="$base"
+            break
+        fi
+        if [ "$rc" -eq 2 ] && [ "$attempt" -eq 1 ]; then
+            echo "Test database base snapshot $base vanished or failed verification; retrying base lookup once." >&2
+            continue
+        fi
+        break
+    done
+    if [ -n "$restored_base" ]; then
+        echo "Test database cache miss: $TEMPLATE_KEY; migrating $restored_base forward (rehydrate=${REHYDRATE_REASON:-unknown})." >&2
         sync_sqlx_migrations || return 1
         if ! run_bootstrap_test; then
             # The dump's setup already ran (persons tables moved out of test_posthog): a
             # migration it can't take forward still builds, from nothing.
-            echo "Migrating $base forward failed." >&2
+            echo "Migrating $restored_base forward failed." >&2
             cold_build || return 1
         fi
     else
@@ -370,18 +464,20 @@ clone_database() { # <name> <template>
 # Runs <command...> once the migrated templates are ready, holding the locks that keep other
 # workers from building, restoring or cloning them meanwhile.
 with_templates() { # <command...>
-    mkdir -p "$(dirname "$TEST_DB_LOCK")" || return 1
+    local db_lock
+    db_lock=$(test_db_lock_path) || return 1
+    mkdir -p "$(dirname "$db_lock")" || return 1
     (
         flock 9 || exit 1
         mkdir -p "$SNAPSHOT_ROOT" || exit 1
-        exec 8>"$SNAPSHOT_ROOT/templates.lock"
+        exec 8>>"$SNAPSHOT_ROOT/templates.lock"
         flock 8 || exit 1
         configure_template_cache || exit 1
         if ! template_ready; then bootstrap_templates || exit 1; fi
         sync_sqlx_migrations || exit 1
         wait_templates_free || exit 1
         "$@"
-    ) 9>"$TEST_DB_LOCK"
+    ) 9>>"$db_lock"
 }
 
 # A fresh clone of the migrated Django template (call through with_templates).
@@ -618,23 +714,29 @@ prepare_xdist_worker_databases() { # <base> <num_workers>
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
-    mkdir -p "$(dirname "$TEST_DB_LOCK")" || exit 1
-    exec 9>"$TEST_DB_LOCK"
-    flock 9 || exit 1
-    mkdir -p "$SNAPSHOT_ROOT" || exit 1
-    exec 8>"$SNAPSHOT_ROOT/templates.lock"
-    flock 8 || exit 1
-    configure_template_cache || exit 1
     case "${1:-}" in
-        snapshot)
-            dump_snapshots
-            ;;
-        restore)
-            restore_from_snapshots
-            ;;
+        snapshot|restore) ;;
         *)
             echo "Usage: $0 [snapshot|restore]" >&2
             exit 1
+            ;;
+    esac
+    db_lock=$(test_db_lock_path) || exit 1
+    mkdir -p "$(dirname "$db_lock")" || exit 1
+    exec 9>>"$db_lock"
+    flock 9 || exit 1
+    configure_template_cache || exit 1
+    key_lock=$(template_key_lock_path) || exit 1
+    mkdir -p "$(dirname "$key_lock")" || exit 1
+    exec 8>>"$key_lock"
+    case "$1" in
+        snapshot)
+            flock -x 8 || exit 1
+            dump_snapshots
+            ;;
+        restore)
+            flock -s 8 || exit 1
+            restore_from_snapshots
             ;;
     esac
 fi

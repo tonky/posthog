@@ -1900,6 +1900,23 @@ def _install_compiled_modules(root: Path) -> None:
         print(f"run_sharded_pytest: {count} compiled modules in {took:.1f}s", file=sys.stderr, flush=True)
 
 
+def apply_pytest_unset_env(env: dict[str, str]) -> list[str]:
+    """Unset env vars listed in `ENACT_PYTEST_UNSET_ENV` after DB provisioning.
+
+    Lets a component (e.g. `py_cdp` unsetting `CDP_API_URL`) keep its declared
+    enve.cue environment intact during `--provision-db` / `pg-template key` /
+    cold bootstrap while ensuring pytest and Django see those variables unset.
+    """
+    raw = env.get("ENACT_PYTEST_UNSET_ENV", "").strip()
+    if not raw:
+        return []
+    removed: list[str] = []
+    for name in re.split(r"[,\s]+", raw):
+        if name and env.pop(name, None) is not None:
+            removed.append(name)
+    return removed
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     root = Path.cwd()
@@ -1962,6 +1979,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"@{env['PGHOST']}:{env['PGPORT']}/test_posthog_{worker_id}"
             )
         _maybe_generate_shard_rsa_keys(root, env)
+
+    apply_pytest_unset_env(env)
 
     env.pop("LD_PRELOAD", None)
     os_name = detect_os_name(env)
