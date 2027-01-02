@@ -101,12 +101,18 @@ class TestStrictAndFixContracts:
         assert result.exit_code == 1
         assert "6 open layers" in result.output
 
+    @patch("hogli_commands.ci_preflight._port_open", return_value=False)
     @patch("hogli_commands.ci_preflight._emit_telemetry")
     @patch("hogli_commands.ci_preflight._staleness", return_value=("pass", "even with master", {}))
     @patch("hogli_commands.ci_preflight._fetch_master")
     @patch("hogli_commands.ci_preflight.changed_files", return_value=["posthog/api/does_not_exist.py"])
     def test_strict_never_blocks_on_advisory(
-        self, mock_changed: MagicMock, mock_fetch: MagicMock, mock_stale: MagicMock, mock_emit: MagicMock
+        self,
+        mock_changed: MagicMock,
+        mock_fetch: MagicMock,
+        mock_stale: MagicMock,
+        mock_emit: MagicMock,
+        mock_port: MagicMock,
     ) -> None:
         result = runner.invoke(cli, ["ci:preflight", "--strict"])
         assert "build:openapi" in result.output
@@ -152,12 +158,18 @@ class TestStrictAndFixContracts:
         # can never be cleared by running the fix.
         assert "out of date" not in result.output
 
+    @patch("hogli_commands.ci_preflight._port_open", return_value=False)
     @patch("hogli_commands.ci_preflight._emit_telemetry")
     @patch("hogli_commands.ci_preflight._staleness", return_value=("pass", "even with master", {}))
     @patch("hogli_commands.ci_preflight._fetch_master")
     @patch("hogli_commands.ci_preflight.changed_files", return_value=["posthog/api/does_not_exist.py"])
     def test_guidance_only_check_is_not_counted_as_an_advisory(
-        self, mock_changed: MagicMock, mock_fetch: MagicMock, mock_stale: MagicMock, mock_emit: MagicMock
+        self,
+        mock_changed: MagicMock,
+        mock_fetch: MagicMock,
+        mock_stale: MagicMock,
+        mock_emit: MagicMock,
+        mock_port: MagicMock,
     ) -> None:
         result = runner.invoke(cli, ["ci:preflight", "--json"])
         summary = json.loads(result.output)
@@ -167,6 +179,7 @@ class TestStrictAndFixContracts:
         # for the checks that did measure something.
         assert summary["advisories"] == 0
 
+    @patch("hogli_commands.ci_preflight._port_open", return_value=False)
     @patch("hogli_commands.ci_preflight._emit_telemetry")
     @patch("hogli_commands.ci_preflight._staleness", return_value=("pass", "even with master", {}))
     @patch("hogli_commands.ci_preflight._fetch_master")
@@ -179,6 +192,7 @@ class TestStrictAndFixContracts:
         mock_fetch: MagicMock,
         mock_stale: MagicMock,
         mock_emit: MagicMock,
+        mock_port: MagicMock,
     ) -> None:
         result = runner.invoke(cli, ["ci:preflight", "--strict"])
 
@@ -457,6 +471,7 @@ class TestDepotMirrorsCheck:
             (["posthog/api/does_not_exist.py"], 0, None),
         ],
     )
+    @patch("hogli_commands.ci_preflight._port_open", return_value=False)
     @patch("hogli_commands.ci_preflight._emit_telemetry")
     @patch("hogli_commands.ci_preflight._staleness", return_value=("pass", "even with master", {}))
     @patch("hogli_commands.ci_preflight._fetch_master")
@@ -469,6 +484,7 @@ class TestDepotMirrorsCheck:
         mock_fetch: MagicMock,
         mock_stale: MagicMock,
         mock_emit: MagicMock,
+        mock_port: MagicMock,
         changed: list[str],
         expected_exit: int,
         expected_fragment: str | None,

@@ -4237,6 +4237,7 @@ class TestCalendarSyncViewSet(APIBaseTest):
 
         self.assertEqual(status.HTTP_400_BAD_REQUEST, response.status_code)
 
+    @time_machine.travel("2026-04-10T12:00:00Z", tick=False)
     def test_backfill_rejects_an_account_without_gmail_permission(self) -> None:
         self._become_admin()
         integration = self._create_syncable_integration()

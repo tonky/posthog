@@ -1059,7 +1059,11 @@ class TestPersonalAPIKeysWithScopeAPIAuthentication(PersonalAPIKeysBaseTest):
         )
         assert response.status_code == status.HTTP_200_OK
 
-    def test_sharing_refresh_with_personal_api_key(self):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_sharing_refresh_with_personal_api_key(self, _mock_connect):
         insight = Insight.objects.create(team=self.team, name="XYZ", created_by=self.user)
 
         # First enable sharing

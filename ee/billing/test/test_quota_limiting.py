@@ -1434,8 +1434,12 @@ class TestQuotaLimiting(BaseTest):
         self.assertEqual(call_args[0][1], {"organization_id": self.organization.id})
 
     @parameterized.expand([("deactivated", False, True), ("never_deactivated", None, False)])
+    @patch(
+        "posthog.temporal.common.client.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
     def test_deactivated_organization_is_limited_for_feature_flags_only(
-        self, _name: str, is_active: bool | None, expected_limited: bool
+        self, _name: str, is_active: bool | None, expected_limited: bool, _mock_connect: object
     ) -> None:
         self.redis_client.delete("@posthog/quota-limits/feature_flag_requests")
 
@@ -1472,7 +1476,11 @@ class TestQuotaLimiting(BaseTest):
         assert limited(QuotaResource.FEATURE_FLAG_REQUESTS) is False
 
     @time_machine.travel("2021-01-25T00:00:00Z", tick=False)
-    def test_reactivating_an_organization_keeps_its_feature_flags_grace_period(self) -> None:
+    @patch(
+        "posthog.temporal.common.client.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_reactivating_an_organization_keeps_its_feature_flags_grace_period(self, _mock_connect: object) -> None:
         self.redis_client.delete("@posthog/quota-limits/feature_flag_requests")
         self.organization.usage = {
             "feature_flag_requests": {"usage": 110, "limit": 100},

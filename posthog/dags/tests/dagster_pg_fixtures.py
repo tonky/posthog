@@ -50,6 +50,11 @@ def _dagster_postgres_instance():
             "class": "PostgresScheduleStorage",
             "config": {"postgres_url": _DAGSTER_TEST_PG_URL},
         },
+        "compute_logs": {
+            "module": "dagster._core.storage.noop_compute_log_manager",
+            "class": "NoOpComputeLogManager",
+            "config": {},
+        },
     }
 
     with tempfile.TemporaryDirectory() as tmpdir:

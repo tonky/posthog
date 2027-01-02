@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import time_machine
 from posthog.test.base import _create_event, _create_person, snapshot_clickhouse_queries
+from unittest.mock import patch
 
 from posthog.schema import (
     CurrencyCode,
@@ -469,6 +470,15 @@ class TestGroupsRevenueAnalytics(TestGroupsRevenueAnalyticsMixin):
 class TestGroupsRevenueAnalyticsManagedViewsets(
     TestGroupsRevenueAnalyticsMixin, RevenueAnalyticsManagedViewsetsTestMixin
 ):
+    def setUp(self) -> None:
+        super().setUp()
+        connect_patcher = patch(
+            "products.data_modeling.backend.schedule.async_connect",
+            side_effect=RuntimeError("Failed client connect: refused"),
+        )
+        connect_patcher.start()
+        self.addCleanup(connect_patcher.stop)
+
     def test_get_revenue_for_events(self):
         self.setup_events()
 
