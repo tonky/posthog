@@ -33,6 +33,7 @@ Regenerate the baseline (only to ratchet DOWN, after fixing a collision):
     python posthog/test/repo_invariants/test_pytest_module_collisions.py
 """
 
+import os
 import re
 from fnmatch import fnmatch
 from pathlib import Path
@@ -104,14 +105,21 @@ def _module_name(path: Path) -> str:
     return ".".join(reversed(parts))
 
 
+def _is_norecursed(part: str) -> bool:
+    return any(fnmatch(part, pattern) for pattern in NORECURSEDIRS)
+
+
 def _test_files() -> dict[str, str]:
     found = {}
-    for path in REPO_ROOT.rglob("*.py"):
-        if not any(path.match(glob) for glob in TEST_FILE_GLOBS):
-            continue
-        if any(fnmatch(part, pattern) for part in path.parts for pattern in NORECURSEDIRS):
-            continue
-        found[str(path.relative_to(REPO_ROOT))] = _module_name(path)
+    for dirpath, dirnames, filenames in os.walk(REPO_ROOT, followlinks=False):
+        dirnames[:] = [d for d in dirnames if not _is_norecursed(d)]
+        for filename in filenames:
+            if not filename.endswith(".py") or _is_norecursed(filename):
+                continue
+            path = Path(dirpath, filename)
+            if not any(path.match(glob) for glob in TEST_FILE_GLOBS):
+                continue
+            found[str(path.relative_to(REPO_ROOT))] = _module_name(path)
     return found
 
 

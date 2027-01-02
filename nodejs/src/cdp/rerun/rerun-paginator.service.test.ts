@@ -163,11 +163,15 @@ describe('RerunPaginatorService integration', () => {
         }, 90_000)
     }
 
+    // Fixed timestamp inside the default 2026 window matching the event timestamp in seedRows.
+    const TEST_SCHEDULED_AT = new Date('2026-05-10T09:00:00Z')
+
     // Produce a raw lifecycle row with a chosen (here: undecodable) invocation_globals,
     // bypassing the seeding service so we can exercise the paginator's per-row
     // rehydration-failure path — a poison-pill record whose stored globals can't be
     // decoded must be skipped, not abort the whole recovery batch.
-    const seedRawRow = async (invocationId: string, invocationGlobals: string): Promise<void> => {
+    const seedRawRow = async (invocationId: string, invocationGlobals: string, scheduledAt?: Date): Promise<void> => {
+        const scheduledAtUtc = scheduledAt ? DateTime.fromJSDate(scheduledAt, { zone: 'utc' }) : DateTime.utc()
         await kafkaProducer.queueMessages({
             topic: KAFKA_HOG_INVOCATION_RESULTS,
             messages: [
@@ -182,7 +186,7 @@ describe('RerunPaginatorService integration', () => {
                         status: 'failed',
                         attempts: 0,
                         is_retry: 0,
-                        scheduled_at: DateTime.utc().toFormat("yyyy-MM-dd HH:mm:ss.SSS'000'"),
+                        scheduled_at: scheduledAtUtc.toFormat("yyyy-MM-dd HH:mm:ss.SSS'000'"),
                         started_at: null,
                         finished_at: null,
                         duration_ms: null,
@@ -305,9 +309,19 @@ describe('RerunPaginatorService integration', () => {
     describe('by-ids mode', () => {
         it('rehydrates and re-enqueues only the requested invocations, ignoring others', async () => {
             await seedRows([
-                { invocation_id: 'inv-a', status: 'failed', error: new Error('http_5xx error') },
-                { invocation_id: 'inv-b', status: 'succeeded' },
-                { invocation_id: 'inv-c', status: 'failed', error: new Error('timeout') },
+                {
+                    invocation_id: 'inv-a',
+                    status: 'failed',
+                    error: new Error('http_5xx error'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+                { invocation_id: 'inv-b', status: 'succeeded', scheduledAt: TEST_SCHEDULED_AT },
+                {
+                    invocation_id: 'inv-c',
+                    status: 'failed',
+                    error: new Error('timeout'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
             ])
 
             const state = buildState({
@@ -348,7 +362,14 @@ describe('RerunPaginatorService integration', () => {
         })
 
         it('skips invocation ids that have no matching row in clickhouse', async () => {
-            await seedRows([{ invocation_id: 'inv-real', status: 'failed', error: new Error('5xx') }])
+            await seedRows([
+                {
+                    invocation_id: 'inv-real',
+                    status: 'failed',
+                    error: new Error('5xx'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+            ])
 
             const state = buildState({
                 request: {
@@ -376,8 +397,8 @@ describe('RerunPaginatorService integration', () => {
             const ids = Array.from({ length: 3000 }, () => randomUUID())
             const [first, last] = [ids[0], ids[ids.length - 1]]
             await seedRows([
-                { invocation_id: first, status: 'failed', error: new Error('5xx') },
-                { invocation_id: last, status: 'failed', error: new Error('5xx') },
+                { invocation_id: first, status: 'failed', error: new Error('5xx'), scheduledAt: TEST_SCHEDULED_AT },
+                { invocation_id: last, status: 'failed', error: new Error('5xx'), scheduledAt: TEST_SCHEDULED_AT },
             ])
 
             let state = buildState({
@@ -412,7 +433,14 @@ describe('RerunPaginatorService integration', () => {
         })
 
         it('reruns an ID once when a job queued earlier repeats it across pages', async () => {
-            await seedRows([{ invocation_id: 'inv-repeated', status: 'failed', error: new Error('5xx') }])
+            await seedRows([
+                {
+                    invocation_id: 'inv-repeated',
+                    status: 'failed',
+                    error: new Error('5xx'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+            ])
             const others = Array.from({ length: RERUN_PAGE_SIZE }, () => randomUUID())
 
             let state = buildState({
@@ -470,7 +498,14 @@ describe('RerunPaginatorService integration', () => {
         })
 
         it('re-enqueues bare globals — inputs are not stored or pre-resolved by the paginator', async () => {
-            await seedRows([{ invocation_id: 'inv-rebuild', status: 'failed', error: new Error('boom') }])
+            await seedRows([
+                {
+                    invocation_id: 'inv-rebuild',
+                    status: 'failed',
+                    error: new Error('boom'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+            ])
 
             const state = buildState({
                 request: {
@@ -493,8 +528,15 @@ describe('RerunPaginatorService integration', () => {
         })
 
         it('skips a record that fails to rehydrate and still re-enqueues the rest of the batch', async () => {
-            await seedRows([{ invocation_id: 'inv-good', status: 'failed', error: new Error('5xx') }])
-            await seedRawRow('inv-bad', 'not-a-decodable-globals-blob')
+            await seedRows([
+                {
+                    invocation_id: 'inv-good',
+                    status: 'failed',
+                    error: new Error('5xx'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+            ])
+            await seedRawRow('inv-bad', 'not-a-decodable-globals-blob', TEST_SCHEDULED_AT)
 
             const state = buildState({
                 request: {
@@ -524,9 +566,19 @@ describe('RerunPaginatorService integration', () => {
     describe('by-filter mode', () => {
         it('defaults to status=failed and only matches failed rows in the window', async () => {
             await seedRows([
-                { invocation_id: 'ok-1', status: 'succeeded' },
-                { invocation_id: 'fail-1', status: 'failed', error: new Error('500 err') },
-                { invocation_id: 'fail-2', status: 'failed', error: new Error('timeout') },
+                { invocation_id: 'ok-1', status: 'succeeded', scheduledAt: TEST_SCHEDULED_AT },
+                {
+                    invocation_id: 'fail-1',
+                    status: 'failed',
+                    error: new Error('500 err'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+                {
+                    invocation_id: 'fail-2',
+                    status: 'failed',
+                    error: new Error('timeout'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
             ])
 
             const state = buildState({
@@ -548,8 +600,18 @@ describe('RerunPaginatorService integration', () => {
 
         it('honours error_kind filter (only http_5xx rows are rerun)', async () => {
             await seedRows([
-                { invocation_id: 'inv-500', status: 'failed', error: new Error('500 server error') },
-                { invocation_id: 'inv-timeout', status: 'failed', error: new Error('Request timed out') },
+                {
+                    invocation_id: 'inv-500',
+                    status: 'failed',
+                    error: new Error('500 server error'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+                {
+                    invocation_id: 'inv-timeout',
+                    status: 'failed',
+                    error: new Error('Request timed out'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
             ])
 
             const state = buildState({
@@ -581,8 +643,14 @@ describe('RerunPaginatorService integration', () => {
                     error: new Error(
                         'The custom sender address "placeholder@example.com" is not a valid email address.'
                     ),
+                    scheduledAt: TEST_SCHEDULED_AT,
                 },
-                { invocation_id: 'inv-other', status: 'failed', error: new Error('Some unrelated hog error') },
+                {
+                    invocation_id: 'inv-other',
+                    status: 'failed',
+                    error: new Error('Some unrelated hog error'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
             ])
 
             const state = buildState({
@@ -741,9 +809,9 @@ describe('RerunPaginatorService integration', () => {
 
         it('honours max_count by capping queued+skipped at the user-provided limit', async () => {
             await seedRows([
-                { invocation_id: 'a', status: 'failed', error: new Error('5xx') },
-                { invocation_id: 'b', status: 'failed', error: new Error('5xx') },
-                { invocation_id: 'c', status: 'failed', error: new Error('5xx') },
+                { invocation_id: 'a', status: 'failed', error: new Error('5xx'), scheduledAt: TEST_SCHEDULED_AT },
+                { invocation_id: 'b', status: 'failed', error: new Error('5xx'), scheduledAt: TEST_SCHEDULED_AT },
+                { invocation_id: 'c', status: 'failed', error: new Error('5xx'), scheduledAt: TEST_SCHEDULED_AT },
             ])
 
             const state = buildState({
@@ -825,6 +893,7 @@ describe('RerunPaginatorService integration', () => {
                     error: new Error('poison pill'),
                     errorKind: 'janitor_poison_pill',
                     rerunAttempts: 1,
+                    scheduledAt: TEST_SCHEDULED_AT,
                 },
                 {
                     invocation_id: 'pp-over-cap',
@@ -832,6 +901,7 @@ describe('RerunPaginatorService integration', () => {
                     error: new Error('poison pill'),
                     errorKind: 'janitor_poison_pill',
                     rerunAttempts: 5,
+                    scheduledAt: TEST_SCHEDULED_AT,
                 },
             ])
 
@@ -877,7 +947,14 @@ describe('RerunPaginatorService integration', () => {
             // Seed under the orphaned function...
             const prevFn = hogFunction
             hogFunction = orphanedFn
-            await seedRows([{ invocation_id: 'inv-orphan', status: 'failed', error: new Error('5xx') }])
+            await seedRows([
+                {
+                    invocation_id: 'inv-orphan',
+                    status: 'failed',
+                    error: new Error('5xx'),
+                    scheduledAt: TEST_SCHEDULED_AT,
+                },
+            ])
             hogFunction = prevFn
 
             // ...then ask the paginator to rerun it. The paginator's hog function

@@ -53,8 +53,7 @@ let _e2eNodePaths = [
 	"nodejs/tsconfig.json",
 	"common/hogvm/typescript/src/**",
 	"common/hogvm/typescript/{package.json,tsconfig.json,tsconfig.build.json,.parcelrc}",
-	"common/replay-headless/src/**",
-	"common/replay-headless/{package.json,tsconfig.json,build.mjs}",
+	"common/replay-headless/src/protocol.ts",
 	"common/replay-shared/src/**",
 	"common/replay-shared/package.json",
 ]
@@ -87,7 +86,6 @@ pipeline: components: {
 				"common/plugin_transpiler/**",
 				"showcase/scripts/build_e2e.sh",
 				"showcase/scripts/build_hogvm.sh",
-				"showcase/scripts/build_replay_headless.sh",
 				"showcase/scripts/e2e_npm_native_cache.py",
 				"showcase/scripts/pnpm_policy_receipt.py",
 				"showcase/scripts/native_addon_cache.py",
@@ -108,7 +106,6 @@ pipeline: components: {
 				paths: [
 					"nodejs/dist",
 					"nodejs/dist/.enact-build-key",
-					"common/replay-headless/dist",
 					".enact/state/live-bin/e2e",
 				]
 				key: list.Concat([
@@ -121,7 +118,6 @@ pipeline: components: {
 						"common/plugin_transpiler/**",
 						"showcase/scripts/build_e2e.sh",
 						"showcase/scripts/build_hogvm.sh",
-						"showcase/scripts/build_replay_headless.sh",
 						"showcase/scripts/e2e_npm_native_cache.py",
 						"showcase/scripts/pnpm_policy_receipt.py",
 						"showcase/scripts/native_addon_cache.py",
@@ -133,7 +129,8 @@ pipeline: components: {
 			}
 			tasks: [{
 				name:    "Build E2E Node & Rust services"
-				command: "bash -euo pipefail -c 'TURBO_ENV_MODE=loose RUSTFLAGS=\"${RUSTFLAGS:+$RUSTFLAGS }--cfg tokio_unstable --remap-path-prefix=$PWD=.\" showcase/scripts/build_e2e.sh' && bash -euo pipefail -c 'stage=.enact/state/live-bin/e2e; if [ -f \"$stage/.enact-rust-build-key\" ]; then for b in capture ingestion-consumer personhog-replica personhog-router personhog-leader personhog-identity personhog-publisher personhog-writer personhog-changelog-relay built-from.json; do [ -e \"$stage/$b\" ] || { rm -f \"$stage/.enact-rust-build-key\"; break; }; done; fi; showcase/scripts/build_once.sh e2e-rust-bins \"$stage/.enact-rust-build-key\" rust/Cargo.toml rust/Cargo.lock rust/capture rust/ingestion-consumer rust/ingestion-worker-proto rust/ingestion/worker-routing rust/personhog-changelog-relay rust/personhog-common rust/personhog-coordination rust/personhog-identity rust/personhog-leader rust/personhog-proto rust/personhog-replica rust/personhog-router rust/personhog-writer rust/common proto .enact/env/nodejs-rust/enve.cue .enact/env/nodejs-rust/enve.lock showcase/scripts/live_stage_rust.sh showcase/scripts/rust_ci_env.sh .enact/recorders/rust_footprint.py -- bash -euo pipefail -c \"source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e \(_e2eRustBins)\"'"
+				env: ENACT_REPLAY_HEADLESS_MANAGED: "1"
+				command: "showcase/scripts/build_e2e.sh && bash -euo pipefail -c 'stage=.enact/state/live-bin/e2e; if [ -f \"$stage/.enact-rust-build-key\" ]; then for b in capture ingestion-consumer personhog-replica personhog-router personhog-leader personhog-identity personhog-publisher personhog-writer personhog-changelog-relay built-from.json; do [ -e \"$stage/$b\" ] || { rm -f \"$stage/.enact-rust-build-key\"; break; }; done; fi; showcase/scripts/build_once.sh e2e-rust-bins \"$stage/.enact-rust-build-key\" rust/Cargo.toml rust/Cargo.lock rust/capture rust/ingestion-consumer rust/ingestion-worker-proto rust/ingestion/worker-routing rust/personhog-changelog-relay rust/personhog-common rust/personhog-coordination rust/personhog-identity rust/personhog-leader rust/personhog-proto rust/personhog-replica rust/personhog-router rust/personhog-writer rust/common proto .enact/env/nodejs-rust/enve.cue .enact/env/nodejs-rust/enve.lock showcase/scripts/live_stage_rust.sh showcase/scripts/rust_ci_env.sh .enact/recorders/rust_footprint.py -- bash -euo pipefail -c \"source showcase/scripts/live_stage_rust.sh && live_stage_rust .enact/state/live-bin/e2e \(_e2eRustBins)\"'"
 				timeout: "30m"
 			}]
 		}
@@ -148,7 +145,7 @@ pipeline: components: {
 		technology:       "python"
 		environment_file: ".enact/env/e2e/enve.cue"
 		root:             "."
-		depends_on:       ["py-root", "js-root", "base_src", "frontend", "plugin_transpiler", "e2e_build", "test_db"]
+		depends_on:       ["py-root", "js-root", "base_src", "frontend", "plugin_transpiler", "replay_headless", "e2e_build", "test_db"]
 		workspace_scope: include: [
 			"posthog", "ee", "products", "common", "bin",
 			"tools/hogli-commands", "tools/hogli", "packages/owners-yaml", "packages/personhog-proto",
@@ -164,6 +161,7 @@ pipeline: components: {
 			".enact/comp_e2e.cue",
 			".enact/comp_frontend.cue",
 			".enact/comp_plugin_transpiler.cue",
+			".enact/comp_replay_headless.cue",
 			".enact/comp_nodejs_addons.cue",
 			".enact/comp_quill.cue",
 			".enact/env/e2e/**",
@@ -234,7 +232,7 @@ pipeline: components: {
 					startup_sec:  28
 				}
 				record_resources: resources
-				needs:            ["frontend:build", "plugin_transpiler:build", "nodejs_addons:build", "e2e_build:build", "test_db:template"]
+				needs:            ["frontend:build", "plugin_transpiler:build", "replay_headless:build", "nodejs_addons:build", "e2e_build:build", "test_db:template"]
 				tasks: [
 					{
 						name:    "Verify Restored E2E Outputs"
