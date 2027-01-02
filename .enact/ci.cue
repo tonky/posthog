@@ -132,8 +132,11 @@ _pyCollectionIdentity: {
 	inputs: [
 		"posthog/conftest.py",
 		"posthog/cloud_utils.py",
+		"pytest.ini",
 		"showcase/scripts/collection_identity.py",
+		"showcase/scripts/collection_identity_inputs.py",
 		"showcase/pytest_plugins/pytest_attested_exclusions.py",
+		"showcase/pytest_plugins/pytest_empty_operand_guard.py",
 	]
 }
 

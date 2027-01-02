@@ -28,6 +28,7 @@ so real import/syntax tracebacks are never masked.
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import inspect
 import json
 import os
@@ -233,6 +234,36 @@ def _write_disposition(path_str: str, payload: dict[str, object]) -> None:
 
 
 VENDOR_GATE_POLICY_ID = "posthog.conftest._gate_vendor_credential_tests:ci"
+_INPUTS_MODULE_NAME = "_enact_collection_identity_inputs"
+
+
+def _load_inputs_helper():
+    cached = sys.modules.get(_INPUTS_MODULE_NAME)
+    if cached is not None:
+        return cached
+    helper_path = (
+        Path(__file__).resolve().parents[1] / "scripts" / "collection_identity_inputs.py"
+    )
+    spec = importlib.util.spec_from_file_location(_INPUTS_MODULE_NAME, helper_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load collection identity inputs helper: {helper_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[_INPUTS_MODULE_NAME] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _is_ci() -> bool:
+    """Mirror `posthog.cloud_utils.is_ci()` exactly (`GITHUB_ACTIONS is not None`)."""
+    return _load_inputs_helper().is_ci_env()
+
+
+def _attach_collection_inputs_digest(config) -> str | None:
+    try:
+        helper = _load_inputs_helper()
+    except (OSError, ImportError, ValueError):
+        return None
+    return helper.attach_collection_inputs_digest(config)
 
 
 def _vendor_gate_policy_digest(fn, ci_active: bool) -> str | None:
@@ -358,10 +389,14 @@ def pytest_configure(config) -> None:
         config._enact_attested_deselections = {}
     if not isinstance(getattr(config, "_enact_active_collection_policies", None), dict):
         config._enact_active_collection_policies = {}
+    if not isinstance(getattr(config, "_enact_mode_independent_policies", None), set):
+        config._enact_mode_independent_policies = set()
+    _attach_collection_inputs_digest(config)
 
 
 @_tryfirst
 def pytest_collection_modifyitems(session, config, items) -> None:
+    _attach_collection_inputs_digest(config)
     _install_vendor_gate_attestation(config)
     seen = getattr(config, "_enact_empty_operand_seen", None)
     if seen is not None:
