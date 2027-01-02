@@ -2,9 +2,10 @@
 
 Every Django test loads that plugin, so an entry there outdates all their recordings.
 
-Run as a script in CI it prints the suite's collection identity, as `pytest_footprint.py`
+Run as a script it prints the suite's `schema: 2` collection identity, as `pytest_footprint.py`
 records it. `collection_identity.py` can't: it adds the policy of `posthog/conftest.py`, which
-these tests never load.
+these tests never load. Because this policy is static and mode-independent, local and CI runs
+emit the same digest when `markexpr` is empty.
 """
 
 from __future__ import annotations
@@ -27,6 +28,9 @@ EXACT_EXCLUDED_NODEIDS: frozenset[str] = frozenset(
 
 POLICY_DIGEST = hashlib.sha256(json.dumps(sorted(EXACT_EXCLUDED_NODEIDS)).encode("utf-8")).hexdigest()
 
+_SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+_COLLECTION_IDENTITY_MODULE_NAME = "_enact_collection_identity"
+
 _spec = importlib.util.spec_from_file_location(
     "_tool_attested_exclusions",
     Path(__file__).resolve().parents[1] / "pytest_plugins" / "pytest_attested_exclusions.py",
@@ -42,13 +46,41 @@ pytest_configure = _plugin.pytest_configure
 pytest_collection_modifyitems = _plugin.pytest_collection_modifyitems
 
 
-def collection_identity() -> str:
-    identity = {"schema": 1, "ci": True, "markexpr": "", "policies": [[POLICY_ID, POLICY_DIGEST]]}
-    raw = json.dumps(identity, sort_keys=True, separators=(",", ":")).encode("utf-8")
-    return f"sha256:{hashlib.sha256(raw).hexdigest()}"
+def _load_collection_identity():
+    cached = sys.modules.get(_COLLECTION_IDENTITY_MODULE_NAME)
+    if cached is not None:
+        return cached
+    module_path = _SCRIPTS_DIR / "collection_identity.py"
+    spec = importlib.util.spec_from_file_location(_COLLECTION_IDENTITY_MODULE_NAME, module_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"could not load collection identity module: {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[_COLLECTION_IDENTITY_MODULE_NAME] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def collection_identity(
+    *,
+    repo_root: Path | None = None,
+    ci: bool | None = None,
+    markexpr: str = "",
+) -> str:
+    inputs_helper = _plugin._load_inputs_helper()
+    ci_helper = _load_collection_identity()
+    inputs_digest = inputs_helper.compute_collection_inputs_digest(repo_root=repo_root)
+    ci_active = inputs_helper.is_ci_env(os.environ) if ci is None else bool(ci)
+    return ci_helper.format_collection_identity_digest(
+        policies={POLICY_ID: POLICY_DIGEST},
+        inputs_digest=inputs_digest,
+        mode_independent_policies=frozenset({POLICY_ID}),
+        ci=ci_active,
+        markexpr=markexpr,
+    )
 
 
 if __name__ == "__main__":
-    if os.environ.get("GITHUB_ACTIONS") is None:
-        sys.exit("tool_exclusions: GITHUB_ACTIONS is unset, so the recorded identity would differ")
-    print(collection_identity())  # noqa: T201
+    try:
+        print(collection_identity())  # noqa: T201
+    except (OSError, ValueError) as exc:
+        sys.exit(f"tool_exclusions: {exc}")
