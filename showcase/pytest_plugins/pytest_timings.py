@@ -1,7 +1,8 @@
 """Machine-dependent pytest timings; deliberately separate from replay snapshots.
 
 Each pytest process writes, into $ENACT_REPLAY_RESULTS (.enact/state/pytest):
-  timings-shard-<n>[-<group>].json    its phases and each test's, for reading
+  timings-shard-<n>[-<group>][-<run_id>].json  its phases and each test's, for reading
+                                                (scoped by ENACT_TIMINGS_RUN_ID when set)
   durations-shard-<n>[-<group>].json  what each test cost the shard, for enact's shard
                                       balancing (analysis.durations): setup, call and
                                       teardown, plus an even share of the process's start-up
@@ -159,6 +160,15 @@ def durations(report: dict, contention: float | None) -> dict:
     return out
 
 
+def _timings_filename(shard: int | str, group: str = "", run_id: str = "") -> str:
+    """Return the timings JSON filename, scoped by `run_id` when present to avoid concurrent clobbering."""
+    name = f"shard-{shard}" + (f"-{group}" if group else "")
+    safe_run_id = re.sub(r"[^A-Za-z0-9_-]+", "_", run_id).strip("_-") if run_id else ""
+    if safe_run_id:
+        return f"timings-{name}-{safe_run_id}.json"
+    return f"timings-{name}.json"
+
+
 def _atomic_write_json(path: Path, payload: dict) -> None:
     fd, temp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
     with os.fdopen(fd, "w", encoding="utf-8") as out:
@@ -179,7 +189,7 @@ def pytest_sessionfinish(session, exitstatus):
     destination = Path(os.environ.get("ENACT_REPLAY_RESULTS", ".enact/state/pytest"))
     destination.mkdir(parents=True, exist_ok=True)
     name = f"shard-{_report['shard']}" + (f"-{_group}" if _group else "")
-    _atomic_write_json(destination / f"timings-{name}.json", _report)
+    _atomic_write_json(destination / _timings_filename(_report["shard"], _group, run_id), _report)
     loads = [x for x in (_load_start, _load_per_cpu()) if x is not None]
     contention = sum(loads) / len(loads) if loads else None
     rows = durations(_report, contention)
