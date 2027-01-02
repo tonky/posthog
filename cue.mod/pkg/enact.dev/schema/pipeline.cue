@@ -20,6 +20,19 @@ package schema
 	if mode == "bounded" {min: #ForecastResources, max: #ForecastResources}
 }
 
+// Reviewed exact-reason skip rule for a single test target file on a job.
+#ReviewedSkipRule: {
+	// Exact repo-relative target path (no globs).
+	file: string & !=""
+	// Exact skip reason strings allowed on every platform.
+	reasons: [string & !="", ...(string & !="")]
+	// Optional: rule applies only when ALL listed env vars are absent (not set, even to "")
+	// in the job's effective environment. Fails closed unless the suite's effective env
+	// (including `enve`) is explicitly resolved, or every task's `unset_env` removes the
+	// var without a later `task.env` override.
+	when_env_unset?: [...(string & !="")]
+}
+
 #Job: {
 	// Explicit locked role; omitted jobs inherit their component or nearest enve.cue.
 	environment_file?: #EnvironmentFile
@@ -56,6 +69,12 @@ package schema
 	// some platform. A test file those alone skipped where CI recorded it is then selected as
 	// any other on another platform, not run there on every change. Default: false.
 	literal_skips_everywhere?: bool
+	// Reviewed exact-reason skip rules for specific test target files on this job.
+	// A footprint whose complete (`truncated == false`) conditional skip reasons all match
+	// exact entries for its exact file (and whose `when_env_unset` vars are all absent,
+	// not set even to "", in the job's effective environment) narrows on other platforms
+	// instead of running on every change.
+	reviewed_skips?: [...#ReviewedSkipRule]
 	// Go package directories (exact) whose tests, listed by name, may share a traced run: no
 	// test there may pass on another's leftovers without reading what it reads alone. Each
 	// job taking this one's footprints (`footprints_from`) must declare a package too, or it
@@ -480,6 +499,17 @@ package schema
 	// capped, and an entry naming no component's `test` job is refused.
 	suites?:        [string & !="", ...string & !=""]
 	python_suites?: [string & !="", ...string & !=""]
+	// Optional whole-run wall-time budget for local `enact run --smoke` only.
+	local?:         #LocalSmokeBudgetConfig
+}
+
+// Whole-run wall-time budget knobs for local `enact run --smoke` only.
+// Ignored by CI (`enact ci matrix --smoke-budget`), Grafana, and normal runs.
+#LocalSmokeBudgetConfig: {
+	budget_sec?:           number & >0 | *120
+	fixed_sec?:            number & >=0 | *5
+	suite_startup_sec?:    number & >=0 | *0
+	per_file_collect_sec?: number & >=0 | *0.10
 }
 
 // An opt-in remote cache: enve closures (pulled on a miss, pushed on save events), task
