@@ -4207,6 +4207,7 @@ class TestCalendarSyncViewSet(APIBaseTest):
             f"google-calendar-sync-{integration.id}",
         )
 
+    @time_machine.travel("2026-04-10T12:00:00Z", tick=False)
     def test_backfill_rejects_the_connection_creator_without_admin_access(self) -> None:
         integration = self._create_syncable_integration()
 
@@ -4319,6 +4320,7 @@ class TestCalendarSyncViewSet(APIBaseTest):
             ),
         ]
     )
+    @time_machine.travel("2026-04-10T12:00:00Z", tick=False)
     def test_sync_actions_404_for_another_teams_integration(self, action: str, payload: dict[str, str]) -> None:
         self._become_admin()
         other_team = Team.objects.create(organization=self.organization, name="other")

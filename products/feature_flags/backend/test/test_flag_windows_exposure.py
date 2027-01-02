@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+import time_machine
 from posthog.test.base import (
     BaseTest,
     ClickhouseTestMixin,
@@ -655,6 +656,7 @@ class TestExposureByBucket(ClickhouseTestMixin, BaseTest):
             ("flag_evaluations_only", FlagEvaluationsMode.FLAG_EVALUATIONS_ONLY),
         ]
     )
+    @time_machine.travel("2026-10-02T12:00:00Z", tick=False)
     def test_reads_the_flag_reasons_where_the_mode_keeps_every_flag_call(
         self, _name: str, mode: FlagEvaluationsMode
     ) -> None:
