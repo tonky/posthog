@@ -83,6 +83,43 @@ def _count_pointer_keys(root: Path, store: str) -> int:
     )
 
 
+def _all_restored_keys_present(snapshot_root: Path, restored_root: Path) -> bool:
+    if not restored_root.is_dir():
+        return False
+    saw_key = False
+    for store in ("live-v1", "ch-v1"):
+        source_store = restored_root / store
+        for source in sorted(source_store.iterdir()) if source_store.is_dir() else ():
+            generation = _lmc._parse_pointer(source) if source.is_dir() else None
+            if generation is None:
+                continue
+            saw_key = True
+            if not (snapshot_root / store / source.name).exists():
+                return False
+    return saw_key
+
+
+def install_compiled_modules(repo: Path) -> int:
+    """Unpack test_db:template's compiled-modules.tar once per checkout (best-effort)."""
+    try:
+        import compiled_modules as _cm  # noqa: PLC0415
+
+        t0 = time.monotonic()
+        archives = list((repo / _cm.TEMPLATES).glob(f"*/{_cm.ARCHIVE_NAME}"))
+        if not archives:
+            print("e2e_compiled_modules: archive absent", file=sys.stderr)
+            return 0
+        count = _cm.install(repo)
+        elapsed = time.monotonic() - t0
+        if count is None:
+            print("e2e_compiled_modules: already installed", file=sys.stderr)
+        else:
+            print(f"e2e_compiled_modules: unpacked {count} compiled modules in {elapsed:.2f}s", file=sys.stderr)
+    except Exception as exc:
+        print(f"e2e_compiled_modules: skipped ({exc})", file=sys.stderr)
+    return 0
+
+
 def adopt_restored_snapshots(snapshot_root: Path, restored_root: Path) -> list[str]:
     """Copy the generations CI restored under ``restored_root`` into a host-owned root.
 
@@ -2151,6 +2188,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_adopt.add_argument("--snapshot-root", required=True)
     p_adopt.add_argument("--restored-root", default=None)
 
+    p_cm = sub.add_parser("install-compiled-modules")
+    p_cm.add_argument("--repo", default=".")
+
     p_seed = sub.add_parser("seed-snapshots")
     p_seed.add_argument("--repo", default=".")
     p_seed.add_argument("--snapshot-root", default=None)
@@ -2269,6 +2309,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         ensure_tiktoken(Path(args.repo).resolve())
         return 0
 
+    if args.cmd == "install-compiled-modules":
+        return install_compiled_modules(Path(args.repo).resolve())
+
     if args.cmd == "adopt-restored":
         snap = Path(args.snapshot_root)
         restored = Path(args.restored_root or Path.cwd() / ".enact" / "state" / "restored-live-snapshots")
@@ -2277,8 +2320,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             for name in adopted:
                 print(f"live-snapshots: adopted the restored {name}", file=sys.stderr)
         elif not (restored.is_dir() and snap.exists() and restored.resolve() == snap.resolve()):
+            label = "already present" if _all_restored_keys_present(snap, restored) else "nothing adopted"
             print(
-                f"live-snapshots: nothing adopted "
+                f"live-snapshots: {label} "
                 f"(snapshot_root={snap} [live-v1:{_count_pointer_keys(snap, 'live-v1')}, ch-v1:{_count_pointer_keys(snap, 'ch-v1')}], "
                 f"restored_root={restored} [exists={restored.is_dir()}, "
                 f"live-v1:{_count_pointer_keys(restored, 'live-v1')}, ch-v1:{_count_pointer_keys(restored, 'ch-v1')}])",

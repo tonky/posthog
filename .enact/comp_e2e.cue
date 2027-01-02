@@ -174,6 +174,7 @@ pipeline: components: {
 			"showcase/playwright.enact.config.ts",
 			".enact/vitest/**",
 			"showcase/scripts/build_once.sh",
+			"showcase/scripts/compiled_modules.py",
 			"showcase/scripts/run_e2e_tests.sh",
 			"showcase/scripts/setup_e2e_runner.sh",
 			"showcase/scripts/e2e_npm_native_cache.py",

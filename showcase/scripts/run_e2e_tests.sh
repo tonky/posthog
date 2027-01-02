@@ -28,6 +28,7 @@ e2e_phase_log() { # <kv...>
     echo "run_e2e_tests: [$(date -u +%Y-%m-%dT%H:%M:%SZ)] elapsed=$(( SECONDS - e2e_script_t0 ))s $*" >&2
 }
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+python3 "$root/.enact/e2e/live_posthog.py" install-compiled-modules --repo "$root" || true
 # enact gives the specs relative to the task's directory (or via @<targets_file> /
 # ENACT_TARGETS_FILE); Playwright matches them against absolute paths, so they go from the
 # checkout's root, as upstream's selection names them.
