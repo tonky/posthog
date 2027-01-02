@@ -302,6 +302,18 @@ class TestCollectionIdentity(unittest.TestCase):
             "pyproject.toml gained [tool.pytest...]; hash only pytest settings and add to canonical inputs",
         )
 
+        # .enact/root.cue ci-infra.watch_paths must include both producer and shared inputs helper.
+        root_cue = (ENACT_DIR / "root.cue").read_text(encoding="utf-8")
+        m_ci_infra = re.search(
+            r'"ci-infra":\s*\{.*?watch_paths:\s*\[(.*?)\]',
+            root_cue,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(m_ci_infra, "ci-infra.watch_paths missing from .enact/root.cue")
+        watch_paths = re.findall(r'"([^"]+)"', m_ci_infra.group(1))
+        self.assertIn("showcase/scripts/collection_identity.py", watch_paths)
+        self.assertIn("showcase/scripts/collection_identity_inputs.py", watch_paths)
+
     def test_cli_non_ci_emits_one_line_and_fails_with_vendor_env(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             conftest, cloud_utils = self._write_synth_repo(Path(td))
