@@ -859,7 +859,11 @@ class TestSharing(APIBaseTest):
         with self.assertRaises(IntegrityError):
             config2.save()
 
-    def test_token_rotation_creates_new_config(self):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_token_rotation_creates_new_config(self, _mock_connect: Mock):
         """Test that token rotation creates a new configuration and expires the old one"""
         from posthog.models.sharing_configuration import SharingConfiguration
 
@@ -2490,7 +2494,11 @@ class TestSharingPublishGate(APIBaseTest):
         assert response.status_code == status.HTTP_200_OK, response.content
         check.assert_called_once()
 
-    def test_publisher_with_access_can_enable_sharing(self):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_publisher_with_access_can_enable_sharing(self, _mock_connect: Mock):
         response = self._enable_sharing("dashboard")
 
         assert response.status_code == status.HTTP_200_OK, response.content
@@ -2598,8 +2606,12 @@ class TestSharingPublishGate(APIBaseTest):
             ("metrics_allowed", "metrics", "viewer", "SELECT * FROM posthog.metric_samples", None),
         ]
     )
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
     def test_table_access_denial_blocks_publishing(
-        self, _name: str, resource: str, access_level: str, sql: str, denied_table: str | None
+        self, _name: str, resource: str, access_level: str, sql: str, denied_table: str | None, _mock_connect: Mock
     ):
         AccessControl.objects.create(team=self.team, resource=resource, access_level=access_level)
         self.insight.query = {"kind": "DataTableNode", "source": {"kind": "HogQLQuery", "query": sql}}
@@ -2643,7 +2655,11 @@ class TestSharingPublishGate(APIBaseTest):
         )
 
     @parameterized.expand([("denied",), ("allowed",)])
-    def test_runner_level_resource_access_gates_publishing(self, case: str):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_runner_level_resource_access_gates_publishing(self, case: str, _mock_connect: Mock):
         # AccountsQuery enforces access in validate_query_runner_access (resource level),
         # not per-table - the compile check alone is blind to it.
         self.insight.query = {"kind": "AccountsQuery"}
@@ -2660,7 +2676,11 @@ class TestSharingPublishGate(APIBaseTest):
         else:
             assert response.status_code == status.HTTP_200_OK, response.content
 
-    def test_already_enabled_share_is_not_regated(self):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_already_enabled_share_is_not_regated(self, _mock_connect: Mock):
         config = SharingConfiguration.objects.create(team=self.team, insight=self.insight, enabled=True)
         self._deny_warehouse()
 
@@ -2676,7 +2696,11 @@ class TestSharingPublishGate(APIBaseTest):
         assert config.enabled is True
 
     @parameterized.expand([("non_materialized",), ("materialized",)])
-    def test_granted_view_over_denied_table_gates_unless_materialized(self, case: str):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_granted_view_over_denied_table_gates_unless_materialized(self, case: str, _mock_connect: Mock):
         inner = DataWarehouseSavedQuery.objects.create(
             team=self.team,
             name="restricted_inner",
@@ -2726,7 +2750,11 @@ class TestSharingPublishGate(APIBaseTest):
             assert response.status_code == status.HTTP_400_BAD_REQUEST, response.content
             assert "restricted_inner" in str(response.json())
 
-    def test_unparseable_query_does_not_block_publishing(self):
+    @patch(
+        "products.exports.backend.api.exports.async_connect",
+        side_effect=RuntimeError("Failed client connect: refused"),
+    )
+    def test_unparseable_query_does_not_block_publishing(self, _mock_connect: Mock):
         self._deny_warehouse()
         self.insight.query = {
             "kind": "DataTableNode",

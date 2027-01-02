@@ -558,6 +558,15 @@ class TestPersonsRevenueAnalytics(TestPersonsRevenueAnalyticsMixin):
 class TestPersonsRevenueAnalyticsManagedViewsets(
     TestPersonsRevenueAnalyticsMixin, RevenueAnalyticsManagedViewsetsTestMixin
 ):
+    def setUp(self) -> None:
+        super().setUp()
+        connect_patcher = patch(
+            "products.data_modeling.backend.schedule.async_connect",
+            side_effect=RuntimeError("Failed client connect: refused"),
+        )
+        connect_patcher.start()
+        self.addCleanup(connect_patcher.stop)
+
     @parameterized.expand([e.value for e in PersonsOnEventsMode])
     def test_virtual_property_in_trend(self, mode):
         self.setup_events()
