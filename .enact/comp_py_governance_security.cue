@@ -70,6 +70,12 @@ pipeline: components: {
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
+			reviewed_skips: [
+				{
+					file: "products/approvals/backend/tests/test_owner_operation_decision_table.py"
+					reasons: ["a flag has no owner at creation; the create column is covered under standalone"]
+				},
+			]
 			tasks: [{
 				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/access_control/backend products/approvals/backend products/security/backend products/legal_documents/backend products/stamphog/backend products/platform_features/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"

@@ -72,6 +72,20 @@ pipeline: components: {
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
+			reviewed_skips: [
+				{
+					file: "products/warehouse_sources/backend/temporal/data_imports/sources/tests/test_job_input_classification_invariants.py"
+					reasons: ["source holds no credential reference"]
+				},
+				{
+					file: "products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_end_to_end.py"
+					reasons: ["Requires Docker/testcontainers MySQL daemon (absent in daemonless Enact)"]
+				},
+				{
+					file: "products/warehouse_sources/backend/temporal/data_imports/tests/e2e/test_mysql_source.py"
+					reasons: ["Requires Docker/testcontainers MySQL daemon (absent in daemonless Enact)"]
+				},
+			]
 			tasks: [{
 				command:          "bash -c 'export PYTHONPATH=\"$PWD/showcase/scripts:${PYTHONPATH:-}\"; export AWS_S3_ALLOW_UNSAFE_RENAME=true; export PYTEST_ADDOPTS=\"-p pytest_warehouse_s3_endpoint -p pytest_warehouse_catalog_no_docker ${PYTEST_ADDOPTS:-}\"; exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"' _ @{targets_file}"
 				timeout:          "30m"

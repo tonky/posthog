@@ -44,6 +44,20 @@ pipeline: components: {
 		jobs: test: {
 			needs:         ["test_db:template"]
 			pr_pass_reuse: true
+			reviewed_skips: [
+				{
+					file: "products/product_analytics/backend/hogql_queries/funnels/test/test_funnel.py"
+					reasons: [#"Using "Other" as a breakdown is not yet implemented in HogQL Actors Queries"#]
+				},
+				{
+					file: "products/product_analytics/backend/hogql_queries/funnels/test/test_funnel_unordered.py"
+					reasons: [#"Using "Other" as a breakdown is not yet implemented in HogQL Actors Queries"#]
+				},
+				{
+					file: "products/product_analytics/backend/hogql_queries/funnels/test/test_funnel_strict.py"
+					reasons: [#"Using "Other" as a breakdown is not yet implemented in HogQL Actors Queries"#]
+				},
+			]
 			tasks: [{
 				command:          "bash -c 'if [ \"$1\" = \"@\" ]; then exec bash showcase/scripts/run_sharded_pytest.sh products/product_analytics/backend; else exec bash showcase/scripts/run_sharded_pytest.sh \"$1\"; fi' _ @{targets_file}"
 				timeout:          "30m"
