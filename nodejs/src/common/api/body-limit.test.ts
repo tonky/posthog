@@ -145,7 +145,7 @@ const postChunkedOverRawSocket = (
         }
 
         socket.on('data', (chunk) => {
-            received = Buffer.concat([received, chunk])
+            received = Buffer.concat([received, typeof chunk === 'string' ? Buffer.from(chunk, 'latin1') : chunk])
         })
         socket.on('error', handleError)
         socket.on('close', finish)
