@@ -690,6 +690,14 @@ def resolve_xdist_workers(env: Mapping[str, str]) -> int:
     return 0
 
 
+def _db_provision_env(env: Mapping[str, str]) -> dict[str, str]:
+    """Return a copy of `env` without the template-neutral placeholder-dist settings shim."""
+    db_env = dict(env)
+    if db_env.get("DJANGO_SETTINGS_MODULE") == PYTEST_PLACEHOLDER_DIST_SETTINGS:
+        db_env.pop("DJANGO_SETTINGS_MODULE", None)
+    return db_env
+
+
 def provision_worker_databases(
     root: Path,
     env: dict[str, str],
@@ -698,6 +706,7 @@ def provision_worker_databases(
     provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
 ) -> str:
     """Provision per-shard databases via `run_sharded_pytest.sh --provision-db` and merge exported env vars."""
+    db_env = _db_provision_env(env)
     with tempfile.TemporaryDirectory() as tmp_dir:
         out_json = Path(tmp_dir) / "db-env.json"
         cmd = [
@@ -708,11 +717,11 @@ def provision_worker_databases(
             shard,
         ]
         if provision_runner is not None:
-            res = provision_runner(cmd, root, env)
+            res = provision_runner(cmd, root, db_env)
             if res.returncode != 0:
                 raise subprocess.CalledProcessError(res.returncode, cmd)
         else:
-            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+            subprocess.run(cmd, cwd=str(root), env=db_env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
         return env["ENACT_WORKER_ID"]
@@ -727,6 +736,7 @@ def provision_xdist_databases(
     provision_runner: Callable[[list[str], Path, Mapping[str, str]], subprocess.CompletedProcess[str]] | None = None,
 ) -> str:
     """Provision per-xdist-worker databases (`gw0..gw{N-1}`) via `--provision-xdist-db`."""
+    db_env = _db_provision_env(env)
     with tempfile.TemporaryDirectory() as tmp_dir:
         out_json = Path(tmp_dir) / "xdist-db-env.json"
         cmd = [
@@ -738,11 +748,11 @@ def provision_xdist_databases(
             str(num_workers),
         ]
         if provision_runner is not None:
-            res = provision_runner(cmd, root, env)
+            res = provision_runner(cmd, root, db_env)
             if res.returncode != 0:
                 raise subprocess.CalledProcessError(res.returncode, cmd)
         else:
-            subprocess.run(cmd, cwd=str(root), env=env, close_fds=True, check=True)
+            subprocess.run(cmd, cwd=str(root), env=db_env, close_fds=True, check=True)
         exported = json.loads(out_json.read_text(encoding="utf-8"))
         env.update({k: str(v) for k, v in exported.items()})
         # Keep controller unset so pytest-xdist workers set gw0..gw{N-1} cleanly.

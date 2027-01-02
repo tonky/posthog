@@ -6,10 +6,12 @@ import importlib
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
 import unittest
+from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
@@ -68,6 +70,48 @@ class PlaceholderDistRunnerTests(unittest.TestCase):
         dist_custom = _RSP.configure_placeholder_dist_env(root, env_custom)
         self.assertEqual(dist_custom, Path("/tmp/custom-placeholder-dist"))
         self.assertEqual(env_custom["ENACT_PYTEST_FRONTEND_DIST"], "/tmp/custom-placeholder-dist")
+        self.assertEqual(env_custom["DJANGO_SETTINGS_MODULE"], "posthog.settings.connector_gateway")
+
+    def test_provision_worker_databases_strips_placeholder_dist_settings_only(self) -> None:
+        root = Path("/tmp/fake-posthog")
+        seen_envs: list[dict[str, str]] = []
+
+        def fake_runner(cmd: list[str], _cwd: Path, env: Mapping[str, str]) -> subprocess.CompletedProcess[str]:
+            seen_envs.append(dict(env))
+            out_json = Path(cmd[cmd.index("--provision-db") + 1])
+            out_json.write_text(json.dumps({"ENACT_WORKER_ID": "w1"}), encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        env_placeholder = {"DJANGO_SETTINGS_MODULE": _RSP.PYTEST_PLACEHOLDER_DIST_SETTINGS}
+        worker_id = _RSP.provision_worker_databases(root, env_placeholder, "1", provision_runner=fake_runner)
+        self.assertEqual(worker_id, "w1")
+        self.assertNotIn("DJANGO_SETTINGS_MODULE", seen_envs[0])
+        self.assertEqual(env_placeholder["DJANGO_SETTINGS_MODULE"], _RSP.PYTEST_PLACEHOLDER_DIST_SETTINGS)
+
+        env_custom = {"DJANGO_SETTINGS_MODULE": "posthog.settings.connector_gateway"}
+        _RSP.provision_worker_databases(root, env_custom, "1", provision_runner=fake_runner)
+        self.assertEqual(seen_envs[1]["DJANGO_SETTINGS_MODULE"], "posthog.settings.connector_gateway")
+        self.assertEqual(env_custom["DJANGO_SETTINGS_MODULE"], "posthog.settings.connector_gateway")
+
+    def test_provision_xdist_databases_strips_placeholder_dist_settings_only(self) -> None:
+        root = Path("/tmp/fake-posthog")
+        seen_envs: list[dict[str, str]] = []
+
+        def fake_runner(cmd: list[str], _cwd: Path, env: Mapping[str, str]) -> subprocess.CompletedProcess[str]:
+            seen_envs.append(dict(env))
+            out_json = Path(cmd[cmd.index("--provision-xdist-db") + 1])
+            out_json.write_text(json.dumps({"ENACT_WORKER_ID": "w2"}), encoding="utf-8")
+            return subprocess.CompletedProcess(cmd, 0)
+
+        env_placeholder = {"DJANGO_SETTINGS_MODULE": _RSP.PYTEST_PLACEHOLDER_DIST_SETTINGS}
+        worker_id = _RSP.provision_xdist_databases(root, env_placeholder, "1", 4, provision_runner=fake_runner)
+        self.assertEqual(worker_id, "w2")
+        self.assertNotIn("DJANGO_SETTINGS_MODULE", seen_envs[0])
+        self.assertEqual(env_placeholder["DJANGO_SETTINGS_MODULE"], _RSP.PYTEST_PLACEHOLDER_DIST_SETTINGS)
+
+        env_custom = {"DJANGO_SETTINGS_MODULE": "posthog.settings.connector_gateway"}
+        _RSP.provision_xdist_databases(root, env_custom, "1", 4, provision_runner=fake_runner)
+        self.assertEqual(seen_envs[1]["DJANGO_SETTINGS_MODULE"], "posthog.settings.connector_gateway")
         self.assertEqual(env_custom["DJANGO_SETTINGS_MODULE"], "posthog.settings.connector_gateway")
 
 
